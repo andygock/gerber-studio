@@ -1,0 +1,60 @@
+export type GerberSource = string | Uint8Array;
+
+/** Offsets are zero-based UTF-16 indices; lines and columns are one-based. End is exclusive. */
+export interface SourceSpan {
+  readonly startOffset: number;
+  readonly endOffset: number;
+  readonly startLine: number;
+  readonly startColumn: number;
+  readonly endLine: number;
+  readonly endColumn: number;
+}
+
+export interface GerberDiagnostic {
+  readonly severity: 'error' | 'warning' | 'info';
+  readonly code: string;
+  readonly message: string;
+  readonly span?: SourceSpan;
+}
+
+export interface CoordinateLexemes {
+  readonly x?: string;
+  readonly y?: string;
+  readonly i?: string;
+  readonly j?: string;
+}
+
+interface CommandBase { readonly raw: string; readonly span: SourceSpan }
+
+export type GerberParameter =
+  | { readonly code: 'FS'; readonly zeroSuppression: 'leading' | 'trailing'; readonly notation: 'absolute' | 'incremental'; readonly x: readonly [number, number]; readonly y: readonly [number, number] }
+  | { readonly code: 'MO'; readonly units: 'mm' | 'in' }
+  | { readonly code: 'AD'; readonly aperture: string; readonly template: string; readonly modifiers: readonly string[] }
+  | { readonly code: 'LP'; readonly polarity: 'dark' | 'clear' }
+  | { readonly code: 'AM'; readonly name: string; readonly statements: readonly MacroStatement[] }
+  | { readonly code: 'AB' | 'SR' | 'LM' | 'LR' | 'LS' | 'TF' | 'TA' | 'TO' | 'TD'; readonly body: string };
+
+/** Macro expressions stay lossless; evaluation belongs to the interpreter. */
+export type MacroStatement =
+  | { readonly kind: 'comment'; readonly text: string; readonly raw: string; readonly span: SourceSpan }
+  | { readonly kind: 'assignment'; readonly variable: string; readonly expression: string; readonly raw: string; readonly span: SourceSpan }
+  | { readonly kind: 'primitive'; readonly code: string; readonly expressions: readonly string[]; readonly raw: string; readonly span: SourceSpan };
+
+export type GerberCommand = CommandBase & (
+  | { readonly kind: 'operation'; readonly coordinates: CoordinateLexemes; readonly dCode?: string; readonly gCodes: readonly string[] }
+  | { readonly kind: 'parameter'; readonly parameter: GerberParameter; readonly blockSpan: SourceSpan }
+  | { readonly kind: 'comment'; readonly text: string }
+  | { readonly kind: 'end'; readonly code: 'M02' }
+  | { readonly kind: 'unknown'; readonly geometryImpact: 'unknown' }
+);
+
+export interface GerberParseOptions { readonly strict?: boolean }
+export interface GerberParseResult {
+  readonly commands: readonly GerberCommand[];
+  readonly diagnostics: readonly GerberDiagnostic[];
+  readonly sourceInfo: { readonly encoding: 'ascii-compatible'; readonly length: number };
+}
+
+/** Planned M01 implementation; M00 exports contracts only, never a pretend parse result. */
+export type GerberParser = (source: GerberSource, options?: GerberParseOptions) => GerberParseResult;
+export const parserImplementationStatus = 'NOT_IMPLEMENTED' as const;

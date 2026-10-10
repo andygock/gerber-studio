@@ -1,7 +1,7 @@
 G04 Draft fixture F001 circular flash, independently check before approval*
-%FSLAX24Y24*%
+%FSLAX26Y26*%
 %MOMM*%
 %ADD10C,2.000*%
 D10*
-X050000Y040000D03*
+X05000000Y04000000D03*
 M02*

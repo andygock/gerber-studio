@@ -1,6 +1,6 @@
 # Standalone reusable Gerber parser library contract
 
-**Status:** DESIGN REQUIREMENT, not implemented. M00 creates scaffolding; M01 delivers a basic working version; M02 stabilises the public contract; M06 adds advanced command coverage. This library must be useful outside Gerber Studio.
+**Status:** M00 package/types scaffold implemented. No parsing runtime yet. M01 delivers a basic working version; M02 stabilises the public contract; M06 adds advanced command coverage. See `packages/gerber-parser/README.md` for exact implemented unions, span and encoding policies. `test:parser-package` currently reports NOT_IMPLEMENTED (exit 2).
 
 ## Purpose and ownership
 

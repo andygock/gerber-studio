@@ -1,0 +1,256 @@
+{
+  "candidate": "gerber-parser 4.2.7",
+  "results": [
+    {
+      "id": "F001",
+      "commands": [
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 2,
+          "prop": "units",
+          "value": "mm"
+        },
+        {
+          "type": "tool",
+          "line": 3,
+          "code": "10",
+          "tool": {
+            "shape": "circle",
+            "params": [
+              2
+            ],
+            "hole": []
+          }
+        },
+        {
+          "type": "set",
+          "line": 4,
+          "prop": "tool",
+          "value": "10"
+        },
+        {
+          "type": "op",
+          "line": 5,
+          "op": "flash",
+          "coord": {
+            "x": 5,
+            "y": 4
+          }
+        },
+        {
+          "type": "done",
+          "line": 6
+        }
+      ],
+      "warnings": [],
+      "error": null
+    },
+    {
+      "id": "F006",
+      "commands": [
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 2,
+          "prop": "units",
+          "value": "in"
+        },
+        {
+          "type": "tool",
+          "line": 3,
+          "code": "10",
+          "tool": {
+            "shape": "circle",
+            "params": [
+              0.2
+            ],
+            "hole": []
+          }
+        },
+        {
+          "type": "set",
+          "line": 4,
+          "prop": "tool",
+          "value": "10"
+        },
+        {
+          "type": "op",
+          "line": 5,
+          "op": "flash",
+          "coord": {
+            "x": 1,
+            "y": 0.5
+          }
+        },
+        {
+          "type": "done",
+          "line": 6
+        }
+      ],
+      "warnings": [],
+      "error": null
+    },
+    {
+      "id": "UNKNOWN",
+      "commands": [
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "units",
+          "value": "mm"
+        },
+        {
+          "type": "done",
+          "line": 3
+        }
+      ],
+      "warnings": [
+        {
+          "message": "block \"%ZZ123\" was not recognized and was ignored",
+          "line": 2
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "MISSING_EOF",
+      "commands": [
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "units",
+          "value": "mm"
+        }
+      ],
+      "warnings": [],
+      "error": null
+    },
+    {
+      "id": "TRANSFORM",
+      "commands": [
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "units",
+          "value": "mm"
+        },
+        {
+          "type": "done",
+          "line": 5
+        }
+      ],
+      "warnings": [
+        {
+          "message": "block \"%LMX\" was not recognized and was ignored",
+          "line": 2
+        },
+        {
+          "message": "block \"%LR90\" was not recognized and was ignored",
+          "line": 3
+        },
+        {
+          "message": "block \"%LS2\" was not recognized and was ignored",
+          "line": 4
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "BLOCK",
+      "commands": [
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "nota",
+          "value": "A"
+        },
+        {
+          "type": "set",
+          "line": 0,
+          "prop": "epsilon",
+          "value": 0.0000015
+        },
+        {
+          "type": "set",
+          "line": 1,
+          "prop": "units",
+          "value": "mm"
+        },
+        {
+          "type": "done",
+          "line": 4
+        }
+      ],
+      "warnings": [
+        {
+          "message": "block \"%ABD11\" was not recognized and was ignored",
+          "line": 2
+        },
+        {
+          "message": "block \"%AB\" was not recognized and was ignored",
+          "line": 3
+        }
+      ],
+      "error": null
+    }
+  ]
+}

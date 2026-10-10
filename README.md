@@ -1,31 +1,44 @@
-# Gerber Studio, Codex-ready planning package (v1.3)
+# Gerber Studio
 
-This folder contains an **updated implementation plan**, not a functioning Gerber converter. The parser is specified as a separately reusable TypeScript library. Basic multi-Gerber drag-and-drop, aligned layers and file-picker fallback are requirements of the initial working vertical slice (M01), not deferred until ZIP support. It is designed to be copied into a new Git project and executed incrementally by Codex.
+A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. **M00 foundation and fixture review are verified.** This build has a styled Next.js workspace shell, portable parser types and independent reference tooling. Gerber import, parsing, preview and conversion are not yet available; they begin in M01.
 
-**No Git worktrees.** **CSS Modules only, with shared CSS variables; no Tailwind CSS.** One ordinary working directory, normal milestone branches and a single modifying agent. Each verified milestone becomes one squash commit on `main`, with an annotated `milestone/Mxx` tag. Reference fixtures are independently generated, reviewed and hashed before approval.
+## Run locally
 
-## Start
+Requirements: Node 22.14+, pnpm 12.3.4, Python 3.12 and Git. Use pnpm for all JavaScript packages. The workspace preserves a seven-day minimum release age.
 
-1. Copy this directory's files into the intended repository.
-2. Initialise `git` and make a clean initial commit on `main`.
-3. Open Codex in that repository and use the prompt below.
-4. The planned `pnpm milestone:*` commands are **not yet implemented**. M00 creates them and tests them in a disposable repository.
+```powershell
+pnpm install --frozen-lockfile
+python -m venv .venv
+.venv/Scripts/python -m pip install -r scripts/reference/requirements.txt
+pnpm dev
+```
 
-## Codex starting prompt
+On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files stay local; the foundation has no upload/import endpoint.
 
-    Read AGENTS.md, docs/IMPLEMENTATION_PLAN.md, docs/PROGRESS.md,
-    docs/PLANS.md, docs/PARSER_LIBRARY.md, docs/IMPORT_AND_LAYERS.md,
-    docs/REFERENCE_FIXTURES.md and the M00 ExecPlan.
-    Execute M00 in this single working directory. Do not create or
-    use Git worktrees and do not run parallel writing agents. Establish
-    independently verified known-good reference fixtures before
-    implementing geometry or exporters. Scaffold the reusable parser
-    package, and deliver multi-file drag-and-drop/aligned layers in M01.
-    Add tests and update progress
-    notes throughout. Verify acceptance criteria and create one clean
-    milestone commit and annotated tag when complete. Never push.
-    Continue sequentially only when the previous milestone passed.
+## Verification
 
-Read `docs/IMPLEMENTATION_PLAN.md` for design and milestone requirements; `docs/REFERENCE_FIXTURES.md` for independently approved expected geometry; `docs/TESTING.md` for test gates and `docs/milestones/` for runnable execution plans.
+```powershell
+pnpm lint
+pnpm typecheck
+pnpm test:unit
+pnpm build
+pnpm test:reference
+pnpm test:dxf
+pnpm milestone:verify M00
+```
 
-The example Gerber inputs in `tests/fixtures/gerber` (including the mixed-unit, aligned two-layer package A001) are mathematical **seed drafts**, not yet approved release goldens. M00 requires independent tool cross-checking and manifest approval before using them as trusted oracles.
+The milestone command runs on the matching active milestone branch. F001–F006/A001 were approved by Andy on 2026-10-11; missing approval causes a refusal. `test:parser-package`, `test:layers` and `test:e2e` explicitly return NOT_IMPLEMENTED (exit 2), rather than pretending to pass. Browser checks are configured but run only when explicitly requested, using the in-app browser under this repository's agent policy.
+
+The app uses CSS Modules and shared CSS custom properties; `pnpm check:styles` enforces the styling boundary. The parser package has ESM/declarations with no runtime dependencies or DOM/Node types. Its implementation is not available in M00. BoardDocument/BoardLayer contracts preserve per-file state and absolute millimetre alignment; the File adapter contract lives only in the web app.
+
+## Reference workflow
+
+`pnpm reference:generate` independently reconstructs seed command programmes and builds mathematical SVG/DXF candidates under ignored `artifacts/reference-candidate`. `pnpm reference:render` runs unrelated Tracespace rendering. Neither command writes approved truth. Explicit draft recording uses `scripts/reference/record-candidates.py`, which refuses approved manifests. `pnpm reference:acquire` downloads the official Ucamco resources locally and records an inventory; downloads are ignored pending rights review.
+
+Review [the M00 packet](docs/reference-fixtures/M00-REVIEW.md), [fixture policy](docs/REFERENCE_FIXTURES.md) and [library audit](docs/decisions/ADR-002-library-audit.md). The six numerical expected geometry files retain their original physical truth; draft syntax was corrected to current-spec six-decimal coordinates and explicit linear plotting.
+
+## Milestones
+
+Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on `milestone/M00`. Completion reruns gates, checks scoped changes and unchanged main, squashes to one milestone commit and creates an annotated tag. It never pushes remotely. Later milestones must add their own verification gates; the CLI rejects unimplemented gate lists.
+
+See [progress](docs/PROGRESS.md), [M00 ExecPlan](docs/milestones/M00.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Do not begin M01 until M00's approval/completion gates pass.

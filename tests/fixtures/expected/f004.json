@@ -10,7 +10,7 @@
   "area_mm2": 48,
   "holes": 1,
   "derivation": "(8 * 8) - (4 * 4)",
-  "review_status": "draft",
-  "independent_viewer_review": "pending",
+  "review_status": "approved",
+  "independent_viewer_review": "Approved by Andy on 2026-10-11; Tracespace 4.2.8 and independent analytical references",
   "tolerance_mm": 0.001
 }

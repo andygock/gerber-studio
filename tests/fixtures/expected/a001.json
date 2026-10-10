@@ -20,7 +20,7 @@
     "F006": 20.268299163899908
   },
   "area_policy": "Do not sum/union/subtract layers into one geometry; retain two independent layer regions",
-  "review_status": "draft",
-  "independent_viewer_review": "pending",
+  "review_status": "approved",
+  "independent_viewer_review": "Approved by Andy on 2026-10-11; Tracespace 4.2.8 and independent analytical references",
   "tolerance_mm": 0.001
 }

@@ -1,6 +1,8 @@
 # Gerber Studio test and verification policy
 
-**Styling checks:** `pnpm check:styles` should reject Tailwind dependency/config/directives. Playwright must check drag/drop states, keyboard focus, responsive layers/viewer and any shared-token/theme changes. Use CSS Modules for all UI styling; see `docs/STYLING.md`.
+**M00 tooling implemented:** lint/styles, strict typecheck, Vitest, production build, manifest schema/checksums, reproducible independent references and ezdxf audit. Parser-package/layer/browser suites explicitly return NOT_IMPLEMENTED. See M00 report for executed results.
+
+**Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Browser testing is opt-in under the user-supplied agent rules: when explicitly requested, use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
 
 ## Tiers
 
@@ -70,7 +72,7 @@ Tolerance thresholds are **design targets**, not measured results. Validate them
     pnpm build
     pnpm milestone:verify M05
 
-All commands above are **planned** scripts to be implemented in M00 and extended incrementally. The planning bundle does not falsely claim they run now.
+Only the M00 scripts listed above are implemented. Geometry/SVG/e2e/runtime parser/layer suites will be delivered by their milestones. The configured Playwright dependency is not invoked by CI or the milestone CLI; browser automation requires an explicit request and the in-app browser.
 
 ## Test evidence in reports
 

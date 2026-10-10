@@ -2,7 +2,11 @@
 
 One working directory, one writing Codex process. No Git worktrees or parallel editing agents. Use `main` plus ordinary short-lived `milestone/Mxx` branches checked out in the same directory.
 
-## Proposed workflow (implement in M00)
+## Implemented M00 workflow
+
+`scripts/milestone.ts` implements these commands, with disposable-repository tests under `tests/unit/milestone.test.ts`. `verify` records individual command logs, exit codes, log hashes, source fingerprint and approval failures under ignored `artifacts/milestones/Mxx/`. Later milestones must add explicit verification gate lists; they cannot inherit M00 checks as a claim of coverage.
+
+The M00 bootstrap branch was created manually from main e6a955e; `git config milestone.M00.baseMain e6a955e` records the baseline. Normal `start` records that baseline automatically. After copying/restoring an interrupted checkout, recover a missing config only from documented milestone-start evidence, never by assuming a newly moved main is correct.
 
 1. `git status --short --branch`; abort on unrelated changes that might be overwritten.
 2. `pnpm milestone:start M03` checks prerequisites, creates/checks out `milestone/M03` in the same checkout, updates progress and confirms expected branch.

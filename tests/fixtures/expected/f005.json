@@ -14,7 +14,7 @@
   "area_mm2": 24.0,
   "holes": 0,
   "derivation": "rectangle 6 mm by 4 mm centred at (25.4,12.7) mm",
-  "review_status": "draft",
-  "independent_viewer_review": "pending",
+  "review_status": "approved",
+  "independent_viewer_review": "Approved by Andy on 2026-10-11; Tracespace 4.2.8 and independent analytical references",
   "tolerance_mm": 0.001
 }

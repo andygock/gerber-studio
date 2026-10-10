@@ -1,0 +1,47 @@
+{
+  "status": "approved",
+  "reviewer": "Andy",
+  "reviewed_at": "2026-10-11",
+  "evidence_packet": "docs/reference-fixtures/M00-REVIEW.md",
+  "approval_request": "Please review the fixture packet and confirm whether you approve F001-F006 and A001 as reference goldens, with your reviewer name, or identify any disputed fixtures.",
+  "user_response": "Andy",
+  "interpretation": "Reviewer name supplied in response to explicit approval request; no disputes reported.",
+  "fixtures": [
+    {
+      "id": "F001",
+      "source_sha256": "c1fcd1f8c6051a011b37ef5234ddedfbe6c004faa52b565326e097bd0826fb0a",
+      "expected_sha256": "379dbd1115621ff33b689b4e87e26b34702576d06e1b641e7686a0dbef2660f2"
+    },
+    {
+      "id": "F002",
+      "source_sha256": "e94cff3d1f8f047643bde6b78ccef95a5edd9f20a40f833e95f623d2570ef03c",
+      "expected_sha256": "0ca4d29d2da26f715419c1f917ae298f5260af2b81104f2a733e96c66166e0f9"
+    },
+    {
+      "id": "F003",
+      "source_sha256": "4332256f6af6de61c6628600f411a005f43f675b5ac022439f5e94fe8e8ab7f1",
+      "expected_sha256": "f6adbe516c60c5bcf0ac0d372ca6368c578f867fad0e048a8635b8fd15d94fc6"
+    },
+    {
+      "id": "F004",
+      "source_sha256": "c288056f6797b1bf5e73534137ba77276c4627de6fb6cc4b2c8ee4c87a775c7c",
+      "expected_sha256": "9235978ab85e009926901f92f11e4b8440ad2a1000357b4b573eb60f39f6461e"
+    },
+    {
+      "id": "F005",
+      "source_sha256": "7abf4812cc567b4bbab654764209a809004de8bca287326de40c30b378a31212",
+      "expected_sha256": "0edba8bdf2bff8480c2f8aa4455e509932a9225dd347923acd47dd1f3cf3ec2e"
+    },
+    {
+      "id": "F006",
+      "source_sha256": "0777ec1bfec42762d793a44a93dadde018560ab02bd88a1000531032f3d020f0",
+      "expected_sha256": "03f8bf9c1fe03ce841f3c7c1d56d669a2993fc739498ce7401ca69388975deab"
+    },
+    {
+      "id": "A001",
+      "source_sha256": "6a979fdc71260fe3227a422f126612d6bc803923280f17c8085cce5ee6ed000b",
+      "expected_sha256": "0dfbe04e814b3de602fe06f0cfb4c538af7f6a433c81c647a97f7f8852ec22df"
+    }
+  ],
+  "geometry_change": "None; only review metadata changed from draft to approved."
+}

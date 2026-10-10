@@ -1,6 +1,6 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
-**Status:** DESIGN REQUIREMENT, not implemented. Mandatory basic multi-file flow in **M01**, polished in **M04** and extended to ZIP/batch exports in **M07**.
+**Status:** M00 readonly `BoardDocument<Geometry>`/`BoardLayer<Geometry>` contracts implemented in `packages/shared/src/index.ts`; web-only adapter contract in `apps/web/import/contracts.ts`. No runtime import or viewer yet. Mandatory basic multi-file flow in **M01**, polished in **M04** and extended to ZIP/batch exports in **M07**. `test:layers` reports NOT_IMPLEMENTED (exit 2).
 
 ## User-visible behaviour
 
