@@ -1,0 +1,336 @@
+{
+  "schema_version": 1,
+  "description": "Analytical seed fixtures with independent renderer evidence, approved by Andy on 2026-10-11. Frozen input, expected and reference hashes.",
+  "fixtures": [
+    {
+      "id": "F001",
+      "source_file": "gerber/f001-circle-flash.gbr",
+      "source_sha256": "c1fcd1f8c6051a011b37ef5234ddedfbe6c004faa52b565326e097bd0826fb0a",
+      "expected_file": "expected/f001.json",
+      "expected_sha256": "379dbd1115621ff33b689b4e87e26b34702576d06e1b641e7686a0dbef2660f2",
+      "status": "approved",
+      "analytical_basis": "pi * 1^2; centre (5,4), radius 1",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F002",
+      "source_file": "gerber/f002-rect-flash.gbr",
+      "source_sha256": "e94cff3d1f8f047643bde6b78ccef95a5edd9f20a40f833e95f623d2570ef03c",
+      "expected_file": "expected/f002.json",
+      "expected_sha256": "0ca4d29d2da26f715419c1f917ae298f5260af2b81104f2a733e96c66166e0f9",
+      "status": "approved",
+      "analytical_basis": "4 * 2; centre (5,5)",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F003",
+      "source_file": "gerber/f003-round-track.gbr",
+      "source_sha256": "4332256f6af6de61c6628600f411a005f43f675b5ac022439f5e94fe8e8ab7f1",
+      "expected_file": "expected/f003.json",
+      "expected_sha256": "f6adbe516c60c5bcf0ac0d372ca6368c578f867fad0e048a8635b8fd15d94fc6",
+      "status": "approved",
+      "analytical_basis": "length 2 * width 1 + pi * (0.5)^2",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F004",
+      "source_file": "gerber/f004-clear-hole.gbr",
+      "source_sha256": "c288056f6797b1bf5e73534137ba77276c4627de6fb6cc4b2c8ee4c87a775c7c",
+      "expected_file": "expected/f004.json",
+      "expected_sha256": "9235978ab85e009926901f92f11e4b8440ad2a1000357b4b573eb60f39f6461e",
+      "status": "approved",
+      "analytical_basis": "(8 * 8) - (4 * 4)",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F005",
+      "source_file": "gerber/f005-layer-mm-rectangle.gbr",
+      "source_sha256": "7abf4812cc567b4bbab654764209a809004de8bca287326de40c30b378a31212",
+      "expected_file": "expected/f005.json",
+      "expected_sha256": "0edba8bdf2bff8480c2f8aa4455e509932a9225dd347923acd47dd1f3cf3ec2e",
+      "status": "approved",
+      "analytical_basis": "6 mm * 4 mm rectangle, centre (25.4,12.7) mm",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F006",
+      "source_file": "gerber/f006-layer-inch-circle.gbr",
+      "source_sha256": "0777ec1bfec42762d793a44a93dadde018560ab02bd88a1000531032f3d020f0",
+      "expected_file": "expected/f006.json",
+      "expected_sha256": "03f8bf9c1fe03ce841f3c7c1d56d669a2993fc739498ce7401ca69388975deab",
+      "status": "approved",
+      "analytical_basis": "pi * (0.100 inch * 25.4 mm/inch)^2; same physical centre as F005",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Project-provided analytical seed; no explicit redistribution licence supplied",
+      "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "A001",
+      "description": "Two independently parsed aligned Gerber layers, one mm and one inch",
+      "archive_file": "archives/a001-aligned-mixed-units.zip",
+      "archive_sha256": "6a979fdc71260fe3227a422f126612d6bc803923280f17c8085cce5ee6ed000b",
+      "sources": [
+        "F005",
+        "F006"
+      ],
+      "expected_file": "expected/a001.json",
+      "expected_sha256": "0dfbe04e814b3de602fe06f0cfb4c538af7f6a433c81c647a97f7f8852ec22df",
+      "status": "approved",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5/librsvg; scripts/reference/render.ts with physical unit scaling",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "reference/approval-m00.json",
+      "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    }
+  ],
+  "reference_files": [
+    {
+      "path": "reference/a001-tracespace.png",
+      "sha256": "df9714fe5782d7a51bf8095cd10ac18fdcd4f27298a6cd572d548b0434b9e776",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/a001-tracespace.svg",
+      "sha256": "bd040746b8ab59f07645307df683e7949ff9379ba5fc69d022fca89448f468d6",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/analytical-measurements.json",
+      "sha256": "42cfce07f75dfa3a8339f40604c0f5419e8fbb79990413c3c9f8caaf89330b83",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f001-analytical.dxf",
+      "sha256": "f5358b6fa8a22f206c5d269a5d31065f7d517c505d0d8ae96102787204ab1a35",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f001-analytical.svg",
+      "sha256": "7907a755c13f5553370e047ef009bb2cc8c3ae7708f8665a03f2ee981df68ce0",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f001-tracespace.png",
+      "sha256": "f07158eebf527eb60ccf4d1c6d49fb733ac7fa4cd5c8e772ee5ad013d5f2b6a1",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f001-tracespace.svg",
+      "sha256": "2ab3b8b5c9eb3157ec05601a4dd54f18bde033f1f7aa04837d1f4ee5efdea9b7",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f002-analytical.dxf",
+      "sha256": "01c53bf26450dc26f5b8aa2c97450e786bd53f64bcedc02d28d9ad7c313b3129",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f002-analytical.svg",
+      "sha256": "f940ddd9b04e7125b6c137385b6587913bca57c26ac706acc6cb1ee2baa5e895",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f002-tracespace.png",
+      "sha256": "a2241a71452db4f3f530e52ce37738b1ba3532796acaa7ba9ff279aac5fee372",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f002-tracespace.svg",
+      "sha256": "280a3ba70f482f3860c46e519237ef83ab8af430feee1d6d123884c70cc5e1e6",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f003-analytical.dxf",
+      "sha256": "19996ab8ac56ca40d76cf189073f0b41875f428a1d95a3711b872cd93948c8e3",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f003-analytical.svg",
+      "sha256": "2fb2eca0142114978027f89734f3fbc9281f839a84255902d0e585b93c41d9ca",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f003-tracespace.png",
+      "sha256": "672269bdf0bc07edeadae7bdbf2c62f505d8c04bd98ce4b01c2037fd0484a8be",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f003-tracespace.svg",
+      "sha256": "1858774ec0e800a21c34719db72ca840ed4de73753fc5de47ce292c2364d1983",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f004-analytical.dxf",
+      "sha256": "6808def9a6f7d5fa9eb7ea85c4681e51b0f9d73f2e11d1604636387bb5d3e8f8",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f004-analytical.svg",
+      "sha256": "839107696733e7dec34a33b66fbd33258184b74b1426ff1ce5ed58878fe2144a",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f004-tracespace.png",
+      "sha256": "3148cf42cfac2789a82e5e64294ea4ee47cf2e0057242a75f040d0a4d19f98d6",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f004-tracespace.svg",
+      "sha256": "6d9e2fb7d6f0183fcb8a174a99cbf62f0c8d09c8ad48452efeb64aa885337ea1",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f005-analytical.dxf",
+      "sha256": "45c36a66f9e83b48cdf95fc0184e171e84d1d13c45e4a91ec481589aea5b1ea8",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f005-analytical.svg",
+      "sha256": "3177d5075040c0674d2d5fbcd4233240083137c202b7cdefdf3d73a948dff1bb",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f005-tracespace.png",
+      "sha256": "81b08f422247492cf2c2699f64da4487f9c9a2ade634956684385e6d94b56e26",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f005-tracespace.svg",
+      "sha256": "6bcbb256f7117a4dc4186f7d3cc89f6169af1716ed3c0e7b78b2c3346ea0b9aa",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f006-analytical.dxf",
+      "sha256": "c6a541604d3d3cea26040f97e4a67f3a347d79cae62b02a1a4a29ea4559a5264",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f006-analytical.svg",
+      "sha256": "665244b383eb6fe67686506513bf837a7fdc1b5e53307de9c07051c683d4c5e1",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f006-tracespace.png",
+      "sha256": "0c25699a08fcac9c9cecfca8eb175478cc1fa548788fb08fb023379235b479d0",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/f006-tracespace.svg",
+      "sha256": "7653bdbf5c94e522a62b611bffe3d39abc2c5fbdfbd78f8d6f2f82d78d94d3bf",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f001.gbr",
+      "sha256": "e913986c7408cd6d0772f784d522efdb9bd3d22ab419f04451ec26f54b5380b2",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f002.gbr",
+      "sha256": "daf67cef7eacaedb3d50ec3c4c464fbda90b14d55f685971ea112b2faa700af7",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f003.gbr",
+      "sha256": "ebf4b66ccda0b1db41d60a032255a034c5a3e29c49e627700d14d8fda95c00e8",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f004.gbr",
+      "sha256": "500bc28cda4fc1d18353fb54868e9c44e4bc6794c9cfdbaf879501595e48669f",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f005.gbr",
+      "sha256": "ce040ecc9ee435d27489eb86cd04d84ef49c46879e6443e53d919970eebcf726",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/generated-gerber/f006.gbr",
+      "sha256": "00e764b9be4b5cb94397d66f2483241f76f759025c9cb48b42cdb3cd387a090f",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/parser-audit.json",
+      "sha256": "f3ad50f4a4140636abad503672a624306c615f4026ee3f7618c119d9b918c467",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/review-sheet.png",
+      "sha256": "2dc752369775e468772350532693c9e084ffabe04204625f0b42548a612a8838",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/viewer-evidence.json",
+      "sha256": "e89b1cee8358e303ff4cc8c6658d2b51f2bcdba14167f545bdc909d02c96855e",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "syntax/expectations.json",
+      "sha256": "e2a40b8da583d0eea16b83c409422341b6e4fee37fae797e7aa166bfd7de6dfb",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "syntax/invalid-missing-eof.gbr",
+      "sha256": "e8bc5c90d2034c812a83b5cbad272c58ba48cb7f6409ccf1318f4f717528c745",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "syntax/invalid-unknown-parameter.gbr",
+      "sha256": "ba6d26aa38f0e27fe9cdeb99d6f13ab05566eeb40ef3509144e757c31d34236c",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "syntax/legacy-format-24.gbr",
+      "sha256": "628e3e1ba73460d44f164e54a592c3b5a18990afdfdc7591ad70252305ac4dc7",
+      "origin": "Independent analytical builder / Tracespace audit; DRAFT, awaiting reviewer"
+    },
+    {
+      "path": "reference/approval-m00.json",
+      "sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e",
+      "origin": "Named human reviewer approval: Andy, 2026-10-11"
+    }
+  ]
+}

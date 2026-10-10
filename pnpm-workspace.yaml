@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+  - examples/*
+minimumReleaseAge: 10080
+allowBuilds:
+  esbuild: true
+  sharp: true

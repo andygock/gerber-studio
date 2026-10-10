@@ -1,0 +1,16 @@
+{
+  "fixture_id": "F003",
+  "units": "mm",
+  "bounds_mm": [
+    0.5,
+    0.5,
+    3.5,
+    1.5
+  ],
+  "area_mm2": 2.785398163397,
+  "holes": 0,
+  "derivation": "length 2 * width 1 + pi * (0.5)^2",
+  "review_status": "approved",
+  "independent_viewer_review": "Approved by Andy on 2026-10-11; Tracespace 4.2.8 and independent analytical references",
+  "tolerance_mm": 0.001
+}

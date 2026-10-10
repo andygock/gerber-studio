@@ -1,0 +1,96 @@
+import { type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+
+export interface ImportFile {
+  readonly name: string;
+  readonly size: number;
+  text(): Promise<string>;
+}
+export const emptyBoard: BoardDocument<GeometryDocument> = {
+  id: 'board',
+  worldUnits: 'mm',
+  layers: [],
+  boundsMm: null,
+};
+const colours = ['#8ee1bf', '#e5bc74', '#8ab6ed', '#e49bc8', '#c6b7ed'];
+export const importLimits = { files: 32, bytes: 1_000_000, totalBytes: 8_000_000 } as const;
+
+export async function importFiles(
+  files: readonly ImportFile[],
+  makeId: () => string,
+  firstIndex = 0,
+): Promise<readonly BoardLayer<GeometryDocument>[]> {
+  let total = 0;
+  const layers: BoardLayer<GeometryDocument>[] = [];
+  for (const file of files) {
+    const id = makeId();
+    const base = {
+      id,
+      sourceName: file.name,
+      displayName: file.name,
+      visible: true,
+      opacity: 1,
+      colour: colours[(firstIndex + layers.length) % colours.length] ?? '#8ee1bf',
+      attributes: {},
+      source: '',
+      sourceUnits: null,
+      parseResult: null,
+      geometry: null,
+      boundsMm: null,
+    };
+    total += file.size;
+    const reject = (code: string, message: string): BoardLayer<GeometryDocument> => ({
+      ...base,
+      state: 'error',
+      diagnostics: [{ severity: 'error', code, message }],
+    });
+    if (
+      firstIndex + layers.length >= importLimits.files ||
+      file.size > importLimits.bytes ||
+      total > importLimits.totalBytes
+    )
+      layers.push(reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.'));
+    else if (/\.(zip|drl|xln)$/i.test(file.name))
+      layers.push(
+        reject(
+          'UNSUPPORTED_FILE',
+          /\.zip$/i.test(file.name)
+            ? 'ZIP import requires M07.'
+            : 'Excellon import is not supported.',
+        ),
+      );
+    else {
+      try {
+        const source = await file.text();
+        if (source.length > importLimits.bytes || source.startsWith('PK\x03\x04')) {
+          layers.push(reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.'));
+          continue;
+        }
+        const { parseResult, diagnostics, geometry, sourceUnits } = interpretGerber(source);
+        layers.push({
+          ...base,
+          source,
+          sourceUnits,
+          parseResult,
+          diagnostics,
+          geometry,
+          boundsMm: geometry?.boundsMm ?? null,
+          state: geometry ? 'ready' : 'error',
+        });
+      } catch {
+        layers.push(reject('READ_FAILED', 'Unable to read this file.'));
+      }
+    }
+  }
+  return layers;
+}
+export function withLayers(
+  layers: readonly BoardLayer<GeometryDocument>[],
+): BoardDocument<GeometryDocument> {
+  return { ...emptyBoard, layers, boundsMm: unionBounds(layers.map((layer) => layer.boundsMm)) };
+}
+/** Drop and picker both use this conversion, retaining repeated names and ordering. */
+export function selectedFiles(files: ArrayLike<ImportFile>): readonly ImportFile[] {
+  return Array.from(files);
+}

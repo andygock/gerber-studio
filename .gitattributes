@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.pdf binary
+# Preserve independently generated DXF string records, including legitimate trailing spaces.
+*.dxf text eol=lf whitespace=-blank-at-eol

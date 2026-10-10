@@ -1,0 +1,22 @@
+{
+  "name": "@gerber-studio/gerber-parser",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Portable loss-aware Gerber syntax parser",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
