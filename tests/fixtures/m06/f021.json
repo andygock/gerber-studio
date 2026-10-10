@@ -1,0 +1,59 @@
+{
+  "fixture_id": "F021",
+  "name": "macro-expressions",
+  "bounds_mm": [
+    -3,
+    -3,
+    7,
+    3
+  ],
+  "area_mm2": 32.27433388230814,
+  "holes": 0,
+  "components": 2,
+  "reference_contours": [
+    [
+      "circle",
+      [
+        0,
+        0,
+        3
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          5,
+          -1,
+          0
+        ],
+        [
+          7,
+          -1,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          0
+        ]
+      ],
+      false
+    ]
+  ],
+  "derivation": "$3=2*2+4/2=6; undefined $9=0; circle plus separate square",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

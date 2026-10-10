@@ -1,0 +1,11 @@
+G04 Independent M03 fixture F011 annulus-polarity*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10C,6*%
+%ADD11C,2*%
+D10*
+X5000000Y5000000D03*
+%LPC*%
+D11*
+X5000000Y5000000D03*
+M02*

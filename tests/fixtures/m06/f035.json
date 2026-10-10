@@ -1,0 +1,128 @@
+{
+  "fixture_id": "F035",
+  "name": "step-repeat",
+  "bounds_mm": [
+    0,
+    0.5,
+    6,
+    4.5
+  ],
+  "area_mm2": 8,
+  "holes": 0,
+  "components": 4,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          0,
+          0.5,
+          0
+        ],
+        [
+          2,
+          0.5,
+          0
+        ],
+        [
+          2,
+          1.5,
+          0
+        ],
+        [
+          0,
+          1.5,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          0,
+          3.5,
+          0
+        ],
+        [
+          2,
+          3.5,
+          0
+        ],
+        [
+          2,
+          4.5,
+          0
+        ],
+        [
+          0,
+          4.5,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          4,
+          0.5,
+          0
+        ],
+        [
+          6,
+          0.5,
+          0
+        ],
+        [
+          6,
+          1.5,
+          0
+        ],
+        [
+          4,
+          1.5,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          4,
+          3.5,
+          0
+        ],
+        [
+          6,
+          3.5,
+          0
+        ],
+        [
+          6,
+          4.5,
+          0
+        ],
+        [
+          4,
+          4.5,
+          0
+        ]
+      ],
+      false
+    ]
+  ],
+  "derivation": "four independent rectangles; I/J in source units, Y copies before X",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 4,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

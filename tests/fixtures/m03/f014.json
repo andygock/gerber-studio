@@ -1,0 +1,99 @@
+{
+  "fixture_id": "F014",
+  "name": "nested-island",
+  "units": "mm",
+  "bounds_mm": [
+    0,
+    0,
+    10,
+    10
+  ],
+  "area_mm2": 68,
+  "holes": 1,
+  "components": 2,
+  "contours": 3,
+  "derivation": "100-36+4",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.05,
+  "review_status": "approved",
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          0,
+          0
+        ],
+        [
+          10,
+          10,
+          0
+        ],
+        [
+          0,
+          10,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          0
+        ],
+        [
+          8,
+          8,
+          0
+        ],
+        [
+          2,
+          8,
+          0
+        ]
+      ],
+      true
+    ],
+    [
+      "path",
+      [
+        [
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          0
+        ],
+        [
+          4,
+          6,
+          0
+        ]
+      ],
+      false
+    ]
+  ]
+}

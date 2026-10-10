@@ -1,0 +1,8 @@
+G04 Independent M03 fixture F012 overlap-rectangles*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10R,4X4*%
+D10*
+X3000000Y3000000D03*
+X5000000Y3000000D03*
+M02*

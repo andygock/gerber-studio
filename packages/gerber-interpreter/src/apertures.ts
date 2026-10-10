@@ -1,0 +1,400 @@
+import {
+  type Contour,
+  type Exposure,
+  type GeometryDocument,
+  resolveExposures,
+  type Shape,
+  shapeContours,
+  type Vertex,
+} from '@gerber-studio/geometry';
+import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
+import type { PointMm } from '@gerber-studio/shared';
+
+export interface Transform {
+  readonly mirror: 'N' | 'X' | 'Y' | 'XY';
+  readonly rotation: number;
+  readonly scale: number;
+}
+export const identity: Transform = { mirror: 'N', rotation: 0, scale: 1 };
+export type Attributes = Readonly<Record<string, readonly string[]>>;
+export interface ObjectMetadata {
+  readonly span: SourceSpan;
+  readonly polarity: 'dark' | 'clear';
+  readonly aperture: number | null;
+  readonly apertureAttributes: Attributes;
+  readonly objectAttributes: Attributes;
+  readonly contained?: readonly ObjectMetadata[];
+}
+export interface Aperture {
+  readonly objects?: readonly {
+    readonly operations: readonly Exposure[];
+    readonly polarity: 'dark' | 'clear';
+  }[];
+  readonly block?: readonly Exposure[];
+  readonly blockMetadata?: readonly ObjectMetadata[];
+  readonly strokeRadius?: number;
+  readonly simple?: Shape;
+  readonly attributes: Attributes;
+  readonly cache: Map<string, GeometryDocument>;
+}
+export function transformContours(
+  contours: readonly Contour[],
+  transform: Transform,
+  at: PointMm = { x: 0, y: 0 },
+): Contour[] {
+  const sx = transform.mirror.includes('X') ? -1 : 1,
+    sy = transform.mirror.includes('Y') ? -1 : 1;
+  const angle = ((transform.rotation % 360) * Math.PI) / 180,
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  const point = (x: number, y: number) => ({
+    x: at.x + transform.scale * (sx * x * c - sy * y * s),
+    y: at.y + transform.scale * (sx * x * s + sy * y * c),
+  });
+  return contours.map(
+    (contour): Contour =>
+      contour.kind === 'circle'
+        ? {
+            ...contour,
+            centre: point(contour.centre.x, contour.centre.y),
+            radius: contour.radius * transform.scale,
+          }
+        : {
+            ...contour,
+            vertices: contour.vertices.map(([x, y, b]): Vertex => {
+              const p = point(x, y);
+              return [p.x, p.y, b * sx * sy];
+            }),
+          },
+  );
+}
+export function transformShape(
+  shape: Shape,
+  transform: Transform,
+  at: PointMm = { x: 0, y: 0 },
+): Shape {
+  if (shape.kind === 'compound' && shape.approximated && transform.scale > 1)
+    throw new Error(
+      'Scaling an already approximated block boundary would exceed its error budget.',
+    );
+  if (shape.kind === 'region')
+    return {
+      kind: 'region',
+      contours: transformContours(
+        shape.contours.map((vertices) => ({ kind: 'path', vertices, depth: 0 })),
+        transform,
+        at,
+      ).map((contour) => {
+        if (contour.kind !== 'path') throw new Error('Invalid region transform.');
+        return contour.vertices;
+      }),
+    };
+  return {
+    kind: 'compound',
+    contours: transformContours(shapeContours(shape), transform, at),
+    approximated: shape.kind === 'compound' && !!shape.approximated,
+  };
+}
+export function flashAperture(
+  aperture: Aperture,
+  transform: Transform,
+  at: PointMm,
+  polarity: 'dark' | 'clear',
+): Exposure[] {
+  if (aperture.simple?.kind === 'circle')
+    return [
+      {
+        shape: { kind: 'circle', centre: at, radius: aperture.simple.radius * transform.scale },
+        polarity,
+      },
+    ];
+  if (aperture.simple?.kind === 'rectangle' && transform.rotation % 180 === 0)
+    return [
+      {
+        shape: {
+          kind: 'rectangle',
+          centre: at,
+          width: aperture.simple.width * transform.scale,
+          height: aperture.simple.height * transform.scale,
+        },
+        polarity,
+      },
+    ];
+  if (aperture.block)
+    return aperture.block.map((object) => ({
+      shape: transformShape(object.shape, transform, at),
+      polarity:
+        polarity === 'dark' ? object.polarity : object.polarity === 'dark' ? 'clear' : 'dark',
+    }));
+  const key = JSON.stringify(transform);
+  let geometry = aperture.cache.get(key);
+  if (!geometry) {
+    const operations = (aperture.objects ?? []).map((object): Exposure => {
+      const transformed = object.operations.map((e) => ({
+        ...e,
+        shape: transformShape(e.shape, transform),
+      }));
+      if (transformed.length === 1 && transformed[0])
+        return { shape: transformed[0].shape, polarity: object.polarity };
+      const local = resolveExposures(transformed);
+      return {
+        shape: { kind: 'compound', contours: local.contours, approximated: local.approximated },
+        polarity: object.polarity,
+      };
+    });
+    geometry = resolveExposures(operations);
+    if (aperture.cache.size >= 128) aperture.cache.clear();
+    aperture.cache.set(key, geometry);
+  }
+  return [
+    {
+      shape: {
+        kind: 'compound',
+        contours: transformContours(geometry.contours, identity, at),
+        approximated: geometry.approximated,
+      },
+      polarity,
+    },
+  ];
+}
+const dark = (shape: Shape): Exposure => ({ shape, polarity: 'dark' });
+function positive(...values: number[]) {
+  if (values.some((v) => !(v > 0) || v > 100000 || !Number.isFinite(v)))
+    throw new Error('Invalid or excessive aperture dimensions.');
+}
+function polygon(count: number, diameter: number, centre: PointMm, rotation: number): Shape {
+  if (!Number.isInteger(count) || count < 3 || count > 12)
+    throw new Error('Polygon requires 3 to 12 vertices.');
+  positive(diameter);
+  return {
+    kind: 'region',
+    contours: [
+      Array.from({ length: count }, (_, i): Vertex => {
+        const angle = (rotation * Math.PI) / 180 + (i * 2 * Math.PI) / count;
+        return [
+          centre.x + (diameter / 2) * Math.cos(angle),
+          centre.y + (diameter / 2) * Math.sin(angle),
+          0,
+        ];
+      }),
+    ],
+  };
+}
+export function standardAperture(
+  template: string,
+  values: readonly number[],
+  scale: number,
+  attributes: Attributes,
+): Aperture {
+  const width = (values[0] ?? 0) * scale,
+    height = (values[1] ?? 0) * scale;
+  let shape: Shape, hole: number, minimum: number;
+  const centre = { x: 0, y: 0 };
+  positive(width);
+  if (template === 'C') {
+    shape = { kind: 'circle', centre, radius: width / 2 };
+    hole = (values[1] ?? 0) * scale;
+    minimum = width;
+  } else if (template === 'R' || template === 'O') {
+    positive(height);
+    hole = (values[2] ?? 0) * scale;
+    minimum = Math.min(width, height);
+    if (template === 'R') shape = { kind: 'rectangle', centre, width, height };
+    else if (width === height) shape = { kind: 'circle', centre, radius: width / 2 };
+    else {
+      const dx = Math.max(0, (width - height) / 2),
+        dy = Math.max(0, (height - width) / 2);
+      shape = {
+        kind: 'capsule',
+        start: { x: -dx, y: -dy },
+        end: { x: dx, y: dy },
+        radius: minimum / 2,
+      };
+    }
+  } else if (template === 'P') {
+    const count = values[1] ?? 0;
+    shape = polygon(count, width, centre, values[2] ?? 0);
+    hole = (values[3] ?? 0) * scale;
+    minimum = width * Math.cos(Math.PI / count);
+  } else throw new Error('Undefined aperture macro.');
+  if (hole < 0 || hole >= minimum)
+    throw new Error('Aperture hole must fit strictly inside its boundary.');
+  const operations = [dark(shape)];
+  if (hole)
+    operations.push({ shape: { kind: 'circle', centre, radius: hole / 2 }, polarity: 'clear' });
+  return {
+    objects: [{ operations, polarity: 'dark' }],
+    ...(!hole && (template === 'C' || template === 'R') ? { simple: shape } : {}),
+    attributes,
+    cache: new Map(),
+    ...(template === 'C' && !hole ? { strokeRadius: width / 2 } : {}),
+  };
+}
+/** Recursive descent keeps Gerber arithmetic isolated from JavaScript evaluation. */
+export function evaluateExpression(
+  expression: string,
+  variables: ReadonlyMap<number, number>,
+): number {
+  const tokens = expression.match(/\$\d+|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
+  if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || tokens.length > 10000)
+    throw new Error('Invalid macro expression.');
+  let index = 0;
+  const atom = (depth: number): number => {
+    if (depth > 64) throw new Error('Macro expression nesting exceeds 64.');
+    const token = tokens[index++];
+    if (token === '+' || token === '-') return (token === '-' ? -1 : 1) * atom(depth + 1);
+    if (token === '(') {
+      const value = sum(depth + 1);
+      if (tokens[index++] !== ')') throw new Error('Unclosed macro expression.');
+      return value;
+    }
+    if (!token) throw new Error('Missing macro operand.');
+    if (token.startsWith('$')) return variables.get(Number(token.slice(1))) ?? 0;
+    const value = Number(token);
+    if (!Number.isFinite(value)) throw new Error('Invalid macro number.');
+    return value;
+  };
+  const product = (depth: number): number => {
+    let value = atom(depth);
+    while (['x', 'X', '/'].includes(tokens[index] ?? '')) {
+      const operator = tokens[index++],
+        right = atom(depth);
+      if (operator === '/' && right === 0) throw new Error('Division by zero in macro.');
+      value = operator === '/' ? value / right : value * right;
+    }
+    return value;
+  };
+  const sum = (depth: number): number => {
+    let value = product(depth);
+    while (tokens[index] === '+' || tokens[index] === '-') {
+      const operator = tokens[index++],
+        right = product(depth);
+      value += operator === '+' ? right : -right;
+    }
+    return value;
+  };
+  const result = sum(0);
+  if (index !== tokens.length || !Number.isFinite(result) || Math.abs(result) > 1e12)
+    throw new Error('Invalid or excessive macro result.');
+  return result;
+}
+export function macroAperture(
+  statements: readonly MacroStatement[],
+  modifiers: readonly number[],
+  scale: number,
+  attributes: Attributes,
+): Aperture {
+  const variables = new Map(modifiers.map((v, i) => [i + 1, v]));
+  const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
+  for (const statement of statements) {
+    if (statement.kind === 'comment') continue;
+    if (statement.kind === 'assignment') {
+      const key = Number(statement.variable);
+      if (variables.has(key)) throw new Error('Macro variables cannot be redefined.');
+      variables.set(key, evaluateExpression(statement.expression, variables));
+      continue;
+    }
+    if (objects.length >= 1000) throw new Error('Macro primitive limit exceeded.');
+    const p = statement.expressions.map((e) => evaluateExpression(e, variables));
+    const get = (i: number) => p[i] ?? 0,
+      mm = (i: number) => {
+        const value = get(i) * scale;
+        if (!Number.isFinite(value) || Math.abs(value) > 100000)
+          throw new Error('Macro physical coordinates and dimensions exceed 100000 mm.');
+        return value;
+      };
+    const code = Number(statement.code);
+    let operations: Exposure[],
+      rotation: number,
+      exposure = 1;
+    if (code === 7) {
+      if (p.length !== 6) throw new Error('Thermal requires six parameters.');
+      const centre = { x: mm(0), y: mm(1) },
+        outer = mm(2),
+        inner = mm(3),
+        gap = mm(4);
+      positive(outer);
+      if (inner < 0 || inner >= outer || gap < 0 || gap >= outer / Math.sqrt(2))
+        throw new Error('Invalid thermal dimensions.');
+      operations = [dark({ kind: 'circle', centre, radius: outer / 2 })];
+      if (inner)
+        operations.push({
+          shape: { kind: 'circle', centre, radius: inner / 2 },
+          polarity: 'clear',
+        });
+      if (gap)
+        for (const [width, height] of [
+          [gap, outer],
+          [outer, gap],
+        ])
+          operations.push({
+            shape: { kind: 'rectangle', centre, width: width ?? 0, height: height ?? 0 },
+            polarity: 'clear',
+          });
+      rotation = get(5);
+    } else {
+      exposure = get(0);
+      if (exposure !== 0 && exposure !== 1) throw new Error('Macro exposure must be 0 or 1.');
+      let shape: Shape;
+      if (code === 1) {
+        if (p.length !== 4 && p.length !== 5)
+          throw new Error('Circle requires four or five parameters.');
+        positive(mm(1));
+        shape = { kind: 'circle', centre: { x: mm(2), y: mm(3) }, radius: mm(1) / 2 };
+        rotation = get(4);
+      } else if (code === 21) {
+        if (p.length !== 6) throw new Error('Centre line requires six parameters.');
+        positive(mm(1), mm(2));
+        shape = { kind: 'rectangle', centre: { x: mm(3), y: mm(4) }, width: mm(1), height: mm(2) };
+        rotation = get(5);
+      } else if (code === 20) {
+        if (p.length !== 7) throw new Error('Vector line requires seven parameters.');
+        positive(mm(1));
+        const x = mm(2),
+          y = mm(3),
+          u = mm(4),
+          v = mm(5),
+          length = Math.hypot(u - x, v - y);
+        positive(length);
+        const dx = ((v - y) * mm(1)) / (2 * length),
+          dy = ((u - x) * mm(1)) / (2 * length);
+        shape = {
+          kind: 'region',
+          contours: [
+            [
+              [x + dx, y - dy, 0],
+              [u + dx, v - dy, 0],
+              [u - dx, v + dy, 0],
+              [x - dx, y + dy, 0],
+            ],
+          ],
+        };
+        rotation = get(6);
+      } else if (code === 4) {
+        const count = get(1);
+        if (!Number.isInteger(count) || count < 3 || count > 5000 || p.length !== 2 * count + 5)
+          throw new Error('Invalid macro outline vertex count.');
+        const vertices = Array.from(
+          { length: count + 1 },
+          (_, i): Vertex => [mm(2 + i * 2), mm(3 + i * 2), 0],
+        );
+        if (vertices[0]?.[0] !== vertices.at(-1)?.[0] || vertices[0]?.[1] !== vertices.at(-1)?.[1])
+          throw new Error('Macro outline must close explicitly.');
+        vertices.pop();
+        shape = { kind: 'region', contours: [vertices] };
+        rotation = get(p.length - 1);
+      } else if (code === 5) {
+        if (p.length !== 6) throw new Error('Polygon requires six parameters.');
+        shape = polygon(get(1), mm(4), { x: mm(2), y: mm(3) }, 0);
+        rotation = get(5);
+      } else throw new Error(`Unsupported or legacy macro primitive ${code}.`);
+      operations = [dark(shape)];
+    }
+    operations = operations.map((op) => ({
+      ...op,
+      shape: transformShape(op.shape, { ...identity, rotation }),
+    }));
+    objects.push({ operations, polarity: exposure ? 'dark' : 'clear' });
+  }
+  return { objects, attributes, cache: new Map() };
+}

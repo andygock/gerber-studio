@@ -1,0 +1,59 @@
+{
+  "fixture_id": "F040",
+  "name": "polygon-hole",
+  "bounds_mm": [
+    -1.4142135623730951,
+    -1.4142135623730951,
+    1.4142135623730951,
+    1.4142135623730951
+  ],
+  "area_mm2": 7.214601836602552,
+  "holes": 1,
+  "components": 1,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          -1.4142135623730951,
+          -1.4142135623730951,
+          0
+        ],
+        [
+          1.4142135623730951,
+          -1.4142135623730951,
+          0
+        ],
+        [
+          1.4142135623730951,
+          1.4142135623730951,
+          0
+        ],
+        [
+          -1.4142135623730951,
+          1.4142135623730951,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        0,
+        0,
+        0.5
+      ],
+      true
+    ]
+  ],
+  "derivation": "rotated quadrilateral area 8 minus circular hole",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

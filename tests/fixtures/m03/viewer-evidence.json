@@ -1,0 +1,197 @@
+[
+  {
+    "id": "F007",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      0.5,
+      0.5,
+      4.5,
+      5.5
+    ],
+    "warnings": [],
+    "source_sha256": "a3d89018c15af9b813dd4e871352cc038e39afc790e473aa415ef0f45b6fab69",
+    "svg_sha256": "1fd28f3ade317c9246582ac600789f4c651ce368da4a36ee5c656269ac40b15d",
+    "png_sha256": "bae7aa353f64e295f2bf7020ab8b127419d10332bdecca47a5c68c6a50245103",
+    "review_status": "pending"
+  },
+  {
+    "id": "F008",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -0.5,
+      -0.5,
+      4.5,
+      4.5
+    ],
+    "warnings": [],
+    "source_sha256": "861f2f6a89131202b70cea23df7f2f09810a5f59350c3838a552c3fa5154d3e0",
+    "svg_sha256": "5efb57edd50fd590c418d886e3181257fd5a7ff088891100976da7dbd23af031",
+    "png_sha256": "7179df56cd49b2efe23bde4d839086422bd628929abc424ba7adcd402275a9bf",
+    "review_status": "pending"
+  },
+  {
+    "id": "F009",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -4.5,
+      -4.5,
+      4.5,
+      0.5
+    ],
+    "warnings": [],
+    "source_sha256": "328469131fdf60d04fe37c6d05eb2e179c07692ee0cb81c7d5d1517e4fb8d7d5",
+    "svg_sha256": "6e1a7135f4ed3fbad0cace0371ef39d2124ea0cee6b6d047d9f26435140ca6c2",
+    "png_sha256": "df7b08b91fc45f788dee593dc8b7ff1ef0c24cd11d2d37215ecd0a396d2b568c",
+    "review_status": "pending"
+  },
+  {
+    "id": "F010",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -4.5,
+      -4.5,
+      4.5,
+      4.5
+    ],
+    "warnings": [],
+    "source_sha256": "ffa91dc0f2c6cdcb2fc01745047151baaa28b64f5584e51e3248a75bb402b227",
+    "svg_sha256": "acc2f624652eeb359442871b6c1b0cf2329a057ae7f55ae58ef33b474598b0b7",
+    "png_sha256": "059040dd075d493011d456e94d3e981d76a156a28e31b0f463060cfc5ea895d1",
+    "review_status": "pending"
+  },
+  {
+    "id": "F011",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      2,
+      2,
+      8,
+      8
+    ],
+    "warnings": [],
+    "source_sha256": "768e2ffe8355232d6e7ba080772c99592b087e3f47a43ce0a51b69fab1f36fd3",
+    "svg_sha256": "1543f1f211c62c5cf74185da7cc8c93c6b05ac614ac1d526412681a745b2d150",
+    "png_sha256": "294c90f7928e9252b1208efee1cf442eb2a02a550e0dca6ab4f0a09bcc5c4a3d",
+    "review_status": "pending"
+  },
+  {
+    "id": "F012",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      1,
+      1,
+      7,
+      5
+    ],
+    "warnings": [],
+    "source_sha256": "7da466a9f07b2de4e94501798f76387521287f45c249eeed0d5e8c4011d18cfa",
+    "svg_sha256": "bb2c4b9ec42c8dac06d4485932aae0f336887886452846c9a69ffbb4bc6e0175",
+    "png_sha256": "72f69e137a3513d2e38eb4312f82793a9c4e12ed103db7594623716d56f471ef",
+    "review_status": "pending"
+  },
+  {
+    "id": "F013",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      0,
+      0,
+      10,
+      8
+    ],
+    "warnings": [],
+    "source_sha256": "22b79c13983144bc78f53e2b997a33d13b874bda94982116ee8fa9406110297e",
+    "svg_sha256": "afb0d6501943f7b822bba7f93c39b082e9ab6df7c941e5166889048980c77e2a",
+    "png_sha256": "2d304468ae1ed050f049d6fe87e8c78a163da97dcff97059e18477b536aa86e1",
+    "review_status": "pending"
+  },
+  {
+    "id": "F014",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      0,
+      0,
+      10,
+      10
+    ],
+    "warnings": [],
+    "source_sha256": "bffc1e79d595b27c52f2c89c190a6a2469953bff4394a8306a99318d2ff3208b",
+    "svg_sha256": "65522f2ee0305939973be151a580e8f6a232c545c40533c8f6528efaacfd0182",
+    "png_sha256": "c8c88dd0ed2b45588d9dcfc21ff6f1c4ee5167c617fadfcb70c3be5d9c522163",
+    "review_status": "pending"
+  },
+  {
+    "id": "F015",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      3,
+      3,
+      7,
+      7
+    ],
+    "warnings": [],
+    "source_sha256": "f41b18807f7f937efefe9699cfb7584de7bf4e86e117a9162a4ce2476e2dfde6",
+    "svg_sha256": "e0e7d581051a3101785dad94090ec87b0a1bf37a40573dc043d26773ff836187",
+    "png_sha256": "b1d6d9f59fe977b9673c437328716ae678a0514d393c619b6b7fe1d5357da856",
+    "review_status": "pending"
+  },
+  {
+    "id": "F016",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -2,
+      -2,
+      2,
+      2
+    ],
+    "warnings": [],
+    "source_sha256": "a3e04c6886442561f458a0d968b31c75b06866761615ab582991099b17f0137d",
+    "svg_sha256": "34fb746548aac89e7e8599acac52ef7edc9a09ef82053c47f1fd2f5da464cd07",
+    "png_sha256": "05585ac5771632d26da19d0cac7c02a4b82b8417f22e770d3322c9c0bb8e2055",
+    "review_status": "pending"
+  },
+  {
+    "id": "F017",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -0.5,
+      -0.5,
+      4.5,
+      4.5
+    ],
+    "warnings": [],
+    "source_sha256": "34666fcf544d8b378fd518f08fd21574c833898aa8b4d7c6ac03ac6170463981",
+    "svg_sha256": "5efb57edd50fd590c418d886e3181257fd5a7ff088891100976da7dbd23af031",
+    "png_sha256": "7179df56cd49b2efe23bde4d839086422bd628929abc424ba7adcd402275a9bf",
+    "review_status": "pending"
+  },
+  {
+    "id": "F018",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      -2,
+      -2,
+      2,
+      2
+    ],
+    "warnings": [],
+    "source_sha256": "dfc2ce694f8078f9830c833bf09b8b70835a72ac42b01cd3dc35a525e98bcedf",
+    "svg_sha256": "dd04dba733d0a8aa49a4fb8dcc6031bb372a084e8d0392c4c412cab01f32fb9f",
+    "png_sha256": "a10cd5760729789ed184a0b07d8e5cfa51fe08f314b08f78699fad4f31d306ca",
+    "review_status": "pending"
+  },
+  {
+    "id": "F019",
+    "tool": "gerber-to-svg 4.2.8",
+    "bounds_mm": [
+      0,
+      0,
+      4.001,
+      2
+    ],
+    "warnings": [],
+    "source_sha256": "a1004c0e9b4cf6444fb41b439562b8c24a234012ef70ef71a01b0818ef5c7de0",
+    "svg_sha256": "501766e1dfb5660d234e1edb951bd569b622e8d5477f560d68d3989e85b55237",
+    "png_sha256": "b65ecafcc398ff99d9a283694764ade442c286d1007e6e3d1346839e92fb5934",
+    "review_status": "pending"
+  }
+]

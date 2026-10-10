@@ -1,0 +1,10 @@
+G04 Independent M03 fixture F017 single-quadrant*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10C,1*%
+D10*
+G74*
+G03*
+X4000000Y0D02*
+X0Y4000000I4000000J0D01*
+M02*

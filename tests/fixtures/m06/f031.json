@@ -1,0 +1,102 @@
+{
+  "fixture_id": "F031",
+  "name": "clear-block-inversion",
+  "bounds_mm": [
+    -10,
+    -5,
+    10,
+    5
+  ],
+  "area_mm2": 188,
+  "holes": 1,
+  "components": 2,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          -10,
+          -5,
+          0
+        ],
+        [
+          10,
+          -5,
+          0
+        ],
+        [
+          10,
+          5,
+          0
+        ],
+        [
+          -10,
+          5,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          -2,
+          -2,
+          0
+        ],
+        [
+          2,
+          -2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          -2,
+          2,
+          0
+        ]
+      ],
+      true
+    ],
+    [
+      "path",
+      [
+        [
+          -1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ]
+      ],
+      false
+    ]
+  ],
+  "derivation": "200 - 16 + 4; clear block flash recursively toggles contained polarities",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 3,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

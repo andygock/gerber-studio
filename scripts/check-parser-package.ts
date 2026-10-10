@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 
 const root = process.cwd();
@@ -57,7 +58,7 @@ const output = await build({
   entryPoints: [resolve(consumer, 'index.ts')],
   bundle: true,
   platform: 'browser',
-  format: 'esm',
+  format: 'iife',
   write: false,
   metafile: true,
 });
@@ -68,6 +69,11 @@ if (
   )
 )
   throw new Error('Invalid browser dependency graph.');
+runInNewContext(
+  output.outputFiles[0]?.text ?? '',
+  { console: { log: (message: string) => console.log(message) }, Uint8Array },
+  { timeout: 1000 },
+);
 console.log(
-  'PASS: packed offline installation, Node ESM, strict declarations and browser bundle; no converter dependencies.',
+  'PASS: packed offline installation, Node ESM, strict declarations and isolated browser bundle execution; no converter dependencies.',
 );

@@ -1,6 +1,6 @@
 # Standalone reusable Gerber parser library contract
 
-**Status:** M01 runtime and packed Node/TypeScript/browser-bundle consumer implemented. Syntax scope and limits are documented in the package README. M02 extends the grammar and contract tests.
+**Status:** M06 extends the portable public parser to 0.2.0 with typed advanced commands, bounded nested AB and attribute fields; M02 established lossless syntax/spans, standard AD validation, compatibility FS formats, extended/macro statements, limits and structured diagnostics. Packed Node ESM, strict types and browser bundle/isolated VM tests pass. See the package README for scope and limits; advanced geometry is not parser support.
 
 ## Purpose and ownership
 
@@ -84,3 +84,7 @@ The parser should preserve numeric lexemes and source formatting, rather than pr
 ## Independent fixtures
 
 For syntax expectations, create separate tables of raw input → expected typed commands, spans and diagnostics derived from Ucamco grammar/spec, reviewed independently of parser code. Do not use parser output as the golden AST. Keep fixture approval process under `docs/REFERENCE_FIXTURES.md`.
+
+## M06 public AST compatibility
+
+Version 0.2.0 keeps raw bodies/spans and adds required discriminated fields for AB/SR/LM/LR/LS/TF/TA/TO/TD. Reader code using code/body remains valid; constructors of advanced parameter objects must supply the new fields. AM expressions remain lossless and accept specification whitespace/newlines; evaluation and primitive semantics stay in the interpreter. Package Node ESM/declarations/browser bundle remain standalone with no converter dependencies.

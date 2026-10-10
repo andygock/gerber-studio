@@ -1,0 +1,60 @@
+{
+  "fixture_id": "F037",
+  "name": "attribute-snapshots",
+  "bounds_mm": [
+    -1,
+    -1,
+    13,
+    1
+  ],
+  "area_mm2": 12.566370614359172,
+  "holes": 0,
+  "components": 4,
+  "reference_contours": [
+    [
+      "circle",
+      [
+        0,
+        0,
+        1
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        4,
+        0,
+        1
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        8,
+        0,
+        1
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        12,
+        0,
+        1
+      ],
+      false
+    ]
+  ],
+  "derivation": "four diameter-2 circles; attributes change metadata only, prior object snapshots immutable",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 4,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

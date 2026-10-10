@@ -1,0 +1,39 @@
+{
+  "fixture_id": "F018",
+  "name": "near-tangent-hole",
+  "units": "mm",
+  "bounds_mm": [
+    -2,
+    -2,
+    2,
+    2
+  ],
+  "area_mm2": 9.42477796076938,
+  "holes": 1,
+  "components": 1,
+  "contours": 2,
+  "derivation": "pi*(2^2-1^2); minimum gap 0.01 mm",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.05,
+  "review_status": "approved",
+  "reference_contours": [
+    [
+      "circle",
+      [
+        0,
+        0,
+        2
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        0.99,
+        0,
+        1
+      ],
+      true
+    ]
+  ]
+}
