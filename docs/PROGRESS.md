@@ -7,10 +7,30 @@
 **Last verified tag:** milestone/M05
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
-M05 completed through eleven passing gates, retaining separate buildable commits 927b168, ebe18c9 and ed67780; annotated milestone/M05. No history was squashed or rewritten. CAD outline import passed in OpenSCAD; that importer does not support HATCH. LibreCAD remains stopped and must not be launched.
+## Current objective
 
-M06 independent truth was built and reviewed before production changes: 22 authored cases F020–F041, analytical SVG/DXF, source-specific mathematical derivations, second ezdxf area/bounds/audit calculations and gerbv reference renders. Six original advanced gerbv renders reject or disagree with official block/transform/repeat rules; those outputs are quarantined. All 22 specification-derived flat equivalents cross-render correctly. None of the converter outputs establishes truth. Original-source renderer agreement is partial and explicitly distinguished from independent mathematical approval.
+Finish authorised M05/M06 via guarded M06 completion. Preserve every buildable section commit and fast-forward main without squashing. M05 completed with eleven passing local gates: 927b168, ebe18c9, ed67780 and annotated milestone/M05. M06 checkpoints d09a584 (independent references/public parser) and d27b71d (advanced interpreter/metadata) are saved. The parser section was separately built/tested before its commit.
 
-Typed advanced parser 0.2.0 retains raw bodies plus discriminated AB/SR/LM/LR/LS and X2/X3 fields, nested block grammar and exact spans. Geometry accepts resolved compound boundaries while preserving analytical curves. Advanced interpreter and UI implementation is currently in the working tree: macro primitives and arithmetic, holes, blocks, repeat order, loaded transforms, metadata snapshots and inspector. Package and production builds pass. Ninety-six parser/advanced tests, six portable advanced AST tests, four DOM flows and 22 SVG plus 88 DXF read-backs pass. All 11 official corpus programmes passed syntax and supported interpretation in the recorded feature audit; numerical truth is not inferred. Independent review found wrapped macro whitespace and cross-domain attribute-name collisions; both are fixed with regressions, along with explicit macro coordinate bounds. Final browser and completion gates remain pending.
+## Implemented and verified
 
-Parser/reference checkpoint d09a584 is saved after isolated build, 67 parser tests and standalone packed installation/declaration/browser-bundle checks. Next: commit the buildable advanced interpreter/UI section. Finish the official audit and final authorised in-app checks, run twelve M06 completion gates, preserve checkpoints with fast-forward main and tag. Stop after M06.
+M05 provides grouped/per-layer DXF R2013 outlines and normal solid HATCH, exact CIRCLE/bulge paths, physical mm/in rescaling, model-space ownership/unique handles and deterministic distinct CAD layers. Independent 24-case references plus four A001 grouping combinations pass. OpenSCAD 2021.01 imported nested outlines with three loops and correct dimensions; it rejects HATCH, which is audited/read back by ezdxf. LibreCAD is stopped and must not be launched.
+
+M06 provides macro codes 1/20/21/4/5/7, variables/arithmetic/local exposure, standard O/P/circular holes, nested blocks and contained polarity inversion, ordered repeat copies, loaded transforms with region exclusion, separated metadata dictionaries and immutable snapshots, typed standalone parser 0.2.0 and attribute inspection. Wrapped macro expressions and attribute-domain collisions were fixed after independent review. Thermal grouping preserves earlier macro material; already approximated block enlargement fails rather than exceeding tolerance.
+
+## Test evidence
+
+F020–F041 were mathematically specified, reviewed and frozen before production changes. Exact analytical SVG/DXF and separate ezdxf area/bounds calculations plus 22 gerbv flat-equivalent renders establish independent physical truth. Six original advanced gerbv sources reject or disagree and remain quarantined; no false original-renderer approval is claimed. All 11 official corpus programmes passed the recorded syntax/interpretation acceptance audit; this does not establish their numerical truth.
+
+Passing focused checks: 42 advanced interpreter tests, six portable AST tests, four DOM flows, parser numeric/modal regressions, packed 0.2.0 independent installation/declarations/browser bundle, strict types and production builds; 22 SVG and 88 DXF independent read-backs. Final in-app checks cover advanced Workers, metadata display/scrolling, grouped inch HATCH downloads, active cancellation, refreshed F013/thermal physical pixel samples and 1200 x 640 layout. No browser console errors observed. Recorded evidence is fingerprinted and hashed; CLI validates it without launching another browser.
+
+The 1000-flash stress Worker took 30319.90 ms and retained the independently expected 1000 components/zero holes/785.398163 mm². Controls remained responsive and cancellation retained existing layers. Cached draw timing 0.00 ms is timer precision, not a frame-time guarantee. OS file drag and reduced-motion preference emulation were not performed; actual DOM drop handlers and static animation-free reduced-motion rules are checked.
+
+## Discoveries and limitations
+
+An M05 review-metadata checksum recorded from CRLF bytes was corrected in d09a584 to canonical Git LF after an isolated checkpoint rebuild exposed it; physical truths and prior commits were unchanged. Documentation/test UTF-8 normalisation corrected legacy local encoding bytes. A temporary stash restore conflicted only in the milestone report; evidence was retained, the conflict resolved and the agent-owned stash removed after the implementation checkpoint.
+
+Zero-size apertures, deprecated macro primitives, unsupported legacy/image commands and enlarging already approximated block boundaries remain explicit limitations. CAD GUI filled-HATCH interoperability is unclaimed. ZIP/batch classification and later hardening remain M07/M08 scope.
+
+## Next exact action
+
+Save the final evidence checkpoint and run pnpm milestone:complete M06, which must pass all twelve mandatory gates and retain separate commits on main with annotated milestone/M06. If status is M06_COMPLETED, the requested scope is finished; stop. M07 requires a new instruction.

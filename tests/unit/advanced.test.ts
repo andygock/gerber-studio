@@ -67,6 +67,22 @@ describe('independently approved advanced geometry', () => {
     );
     expect(repeat.geometry?.boundsMm?.max.x).toBeCloseTo(6.35, 10);
   });
+  it.each([
+    ['Y', [13, 10, 22, 14]],
+    ['XY', [13, 6, 22, 12.5]],
+    ['N', [5, 10, 22, 14]],
+  ] as const)('F033 mirror %s follows independently calculated axis signs', (mirror, expected) => {
+    const source = readFileSync('tests/fixtures/m06/f033.gbr', 'utf8').replace(
+      '%LMX*%',
+      `%LM${mirror}*%`,
+    );
+    const geometry = interpretGerber(source).geometry;
+    if (!geometry?.boundsMm) throw new Error('Missing mirrored geometry.');
+    const b = geometry.boundsMm;
+    for (const [i, value] of [b.min.x, b.min.y, b.max.x, b.max.y].entries())
+      expect(value).toBeCloseTo(expected[i] ?? 0, 10);
+    expect(geometry.areaMm2).toBeCloseTo(10, 10);
+  });
   it('evaluates arithmetic precedence, unary signs and undefined variables without JS eval', () => {
     expect(evaluateExpression('-($1+2)x3/2+$9', new Map([[1, 4]]))).toBe(-9);
     expect(() => evaluateExpression('1/0', new Map())).toThrow();

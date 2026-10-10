@@ -174,7 +174,7 @@ Suggested scripts once implemented: `pnpm lint`, `pnpm typecheck`, `pnpm test:un
 - Keep `docs/milestones/Mxx.md` as the **living ExecPlan** and `docs/PROGRESS.md` as the concise handover summary. Each ExecPlan includes purpose, exact files/tasks, progress checkboxes, test evidence, surprises, decision log, residual risks and next executable action.
 - Work fixture-first for geometry changes: prepare independent expected facts and approval state before writing the production code, then implement and verify. Per Andy's 2026-10-11 instruction, Codex may approve fixtures after independent mathematical and unrelated-tool checks, recording evidence, reviewer, date and hashes without asking for routine approval. Production output must never establish reference truth.
 - Save checkpoint commits to the **milestone branch only** as needed. These are allowed to be incomplete and may fail tests, but the progress report must say so. No checkpoints on `main`.
-- A completion command reruns mandatory checks, validates notes, stages only project paths, creates a final branch checkpoint, checks `main` ancestry and cleanliness, then **squash-merges the milestone branch into `main`** and creates **one distinct tested commit** and annotated tag `milestone/Mxx`. Never push by default.
+- A completion command reruns mandatory checks, validates notes, stages only project paths, creates a final branch checkpoint, checks `main` ancestry and cleanliness, then **fast-forwards `main` while preserving every separate buildable checkpoint** and creates an annotated tag `milestone/Mxx`. Never push by default.
 - If verification fails, stop completion, keep changes and failure details on the branch. Never force checkout, reset, rebase or force-push to make automation pass. Where merge conflict or moved main is detected, abort before changing `main` and record the blocker.
 - The M00 milestone should bootstrap the scripts and test their workflows against a disposable repository. A clean initial `main` commit is needed before starting the M00 milestone branch.
 - After each session, record tests that ran, tests not run, exact failures, modified modules, fixture status and first next action. An agent restart must not require conversation history.
@@ -190,7 +190,7 @@ Suggested scripts once implemented: `pnpm lint`, `pnpm typecheck`, `pnpm test:un
 
 ## 10. Release definition of done
 
-1. Every completed milestone has a tested squash commit, annotated tag and report; no misleading green reports.
+1. Every completed milestone has a tested preserved checkpoint history, annotated tag and report; no misleading green reports.
 2. Preview, SVG and DXF match the canonical **approved** analytical and independent reference fixtures for all claimed supported features.
 3. Unsupported impactful Gerber instructions are diagnosed and normal exports halted.
 4. SVG has correct physical bounds and fill topology, with no hidden raster artwork.

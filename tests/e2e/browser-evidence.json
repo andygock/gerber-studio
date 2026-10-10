@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "a4bfa4659069ee952fe3402304d18cd4188a8fa45abe9fdab44d7e936f38b4ee",
+  "source_fingerprint": "e95a4d4755965bd3bccf28270dff9c48956b53a2d20cc211257931fa09577180",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -43,7 +43,7 @@
     {
       "name": "worker-cancel",
       "status": "PASS",
-      "evidence": "Cancelled during displayed Parsing and resolving geometry; Zoom remained responsive during processing; existing two layers retained and no cancelled layer appended."
+      "evidence": "Final M06 cancelled during Parsing and resolving geometry, Zoom remained responsive; existing three advanced layers retained and no cancelled result appended."
     },
     {
       "name": "hole-preview-export",
@@ -68,12 +68,27 @@
     {
       "name": "performance-profile",
       "status": "PASS",
-      "evidence": "Actual 1000 independently placed diameter-1 mm flashes: 1000 components, 0 holes, area 785.398163 mm2, bounds (-0.5,-0.5)-(78.5,48.5). Worker 31379.30 ms; cached redraw reported 0.00 ms at available timer precision. UI remained responsive; no frame-time guarantee inferred."
+      "evidence": "Final M06 real Worker: 1000 components, 0 holes, 785.398163 mm2 and (-0.5,-0.5)-(78.5,48.5) bounds; 30319.90 ms. Cached draw reported 0.00 ms at timer precision. Controls remained responsive and active cancellation retained the prior three layers."
     },
     {
       "name": "dxf-controls-downloads",
       "status": "PASS",
       "evidence": "Actual nested-island inch HATCH download independently audited, 3 loops and 10 mm bounds; grouped A001 and hidden-layer individual outline download retain separate layers and absolute coordinates."
+    },
+    {
+      "name": "advanced-worker-geometry",
+      "status": "PASS",
+      "evidence": "Actual F026 thermal, F033 transformed block and F037 attributes imported through separate Workers; correct independently specified bounds/topology. Three-layer inch HATCH download independently read/audited: 3 layers, 10 closed loops and 22 mm max X."
+    },
+    {
+      "name": "attribute-inspector",
+      "status": "PASS",
+      "evidence": "FileFunction Copper/L1/Top and immutable N1/N2 net plus U1/1 pin snapshots displayed in independently scrolling inspector; corrected definition-row layout reviewed."
+    },
+    {
+      "name": "thermal-preview",
+      "status": "PASS",
+      "evidence": "Actual isolated F026 thermal sampled at independent physical points (2,2) material, (0,2.5) gap, (1,1) inner cutout; observed DOM camera and JPEG colour tolerance recorded in check-advanced-browser-pixels.ts."
     }
   ],
   "screenshots": [
@@ -90,27 +105,39 @@
       "sha256": "c0b2d3e2386527fb8f5806519600d41e53d551c07524c993d721c2895a7cb0e3"
     },
     {
+      "path": "tests/e2e/screenshots/m06-attributes.jpg",
+      "sha256": "23211b72328169b1791160d0b43ee415de2906ec88b93716c67b172748d6770d"
+    },
+    {
+      "path": "tests/e2e/screenshots/m06-stress-profile.jpg",
+      "sha256": "845e38684c8df1229e4d3b8d7a6229e8cc314efd99e36201d8d0a987b3108a9b"
+    },
+    {
+      "path": "tests/e2e/screenshots/m06-thermal.jpg",
+      "sha256": "bad2948e7f089a1d3a759c64bc3718d16e90c3f846efad1084919e129417a6e4"
+    },
+    {
       "path": "tests/e2e/screenshots/stress-profile.jpg",
       "sha256": "0ae6bbfe11e6c06e23b7546d2ee9d43acc8cbe1c23bc69dca71b2d2f9e78b260"
     },
     {
       "path": "tests/e2e/screenshots/two-hole-preview.jpg",
-      "sha256": "c0b2d3e2386527fb8f5806519600d41e53d551c07524c993d721c2895a7cb0e3"
+      "sha256": "5aaa4a730e40c98c13aff264424eb815d6e6db97aac7e6356da85fa64e1146de"
     }
   ],
   "metrics": {
     "draw_ms": 0,
-    "worker_ms": 31379.3,
+    "worker_ms": 30319.9,
     "stress_shapes": 1000
   },
   "console_errors": [],
   "limitations": [
-    "Recorded evidence is validated by CLI; CLI does not rerun browser.",
-    "OS file dragging and reduced-motion preference emulation not performed.",
-    "31.38 s worst-case bounded stress processing remains a performance limitation.",
+    "Recorded evidence is checked by CLI; it does not rerun browser.",
+    "OS file dragging and reduced-motion preference emulation not performed; no animations/transitions/smooth scrolling exist.",
+    "30.32 s bounded stress processing remains a performance limitation.",
     "Screenshots are supplemental visual evidence, never independent geometry truth."
   ],
-  "previous_source_fingerprint": "aa348323134eb9c353026e890aca0a2e0fade2873ecf0ca8a894c3ab97bda06a",
-  "milestone": "M05",
-  "review_scope": "M05 extends only DXF serialization and toolbar/download controls. M04 unchanged camera, measurement, Worker, import and layer handlers retain their recorded evidence and passing DOM tests. Actual M05 multiple picker, grouped/per-layer downloads, visibility, mode/units and minimum desktop screenshot rechecked."
+  "previous_source_fingerprint": "a4bfa4659069ee952fe3402304d18cd4188a8fa45abe9fdab44d7e936f38b4ee",
+  "milestone": "M06",
+  "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed."
 }

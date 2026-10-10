@@ -12,13 +12,13 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | G01 linear interpolation | V | V | V | V | V | Approved F003; circular apertures only |
 | G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
 | G36/G37 regions | Y | V | V | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
-| AD circle/rectangle/obround/polygon | Y | P | P | P | P | Approved C/R geometry; O/P/hole modifier syntax tested, geometry blocked |
-| AM macro primitives/variables | P | X | X | X | X | Statements/expressions parsed; signatures/evaluation/geometry remain M06 |
+| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; non-zero apertures, strictly contained circular holes; D01 only solid standard C |
+| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/20/21/4/5/7, arithmetic, local exposure; deprecated primitives explicitly rejected |
 | LP dark/clear polarity | Y | V | V | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
-| AB aperture blocks | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
-| SR step-and-repeat | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
-| LM/LR/LS transforms | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
-| X2/X3 attributes | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
+| AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
+| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; nested SR/SR within AB rejected |
+| LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
+| X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
 | Image polarity/negative image | N | N | N | N | N | Not started |
 | Legacy/deprecated input handling | N | N | N | N | N | Not started |
 | Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |
@@ -34,3 +34,7 @@ M02 package 0.1.0 passes packed Node ESM/strict declarations and browser-platfor
 M04 SVG artwork and closed outlines, mm/in physical dimensions, separate layer groups/colour/opacity and holes pass four independently constructed A001 XML/raster references. Camera invariants, exact coordinate entry and zoom-independent distance are tested. M03 canonical boundaries remain the geometry authority; screenshots are supplemental visual evidence. Advanced apertures still have partial preview support and unsupported geometry fails explicitly.
 
 M05: DXF R2013 outlines and normal solid HATCH pass 24 independent boundary/area/topology/unit/audit cases plus grouped A001. Independent OpenSCAD 2021.01 imports nested outline holes/islands and dimensions; that importer rejects HATCH, which is independently read/audited by ezdxf. No GUI filled-mode claim.
+
+M06 independent references: 22 authored source programmes F020–F041, mathematically derived SVG/DXF and second ezdxf area/bounds calculations, plus gerbv 2.13.0 flat-equivalent renders. Original-source gerbv matches 16 cases; six block/transform/ordered-repeat outputs reject or disagree and are quarantined. Verified scope relies on primary-specification derivations and independently reviewed expansions for those six cases, not a false original-renderer claim. Thermal clipping records bounded approximation; enlarging an already approximated block fails rather than exceeding tolerance. Zero-size C apertures, deprecated macro primitives and unsupported legacy/image instructions remain diagnosed limitations.
+
+Every .gbr in the local hash-verified official Ucamco archive was audited: 11 syntax passes and 11 supported interpretations, with per-file features and diagnostics recorded in tests/compatibility/m06-official-audit.json. This acceptance audit does not independently establish corpus numerical truth or broad compliance.

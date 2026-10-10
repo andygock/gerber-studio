@@ -123,6 +123,14 @@
 }
 .inspector dt {
   color: var(--colour-muted);
+  overflow-wrap: anywhere;
+}
+.inspector dl > div {
+  display: contents;
+}
+.inspector h3 {
+  font-size: 1em;
+  margin: var(--spacing-2) 0 0;
 }
 .inspector dd {
   margin: 0;

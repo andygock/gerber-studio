@@ -1,6 +1,6 @@
 # Gerber parser
 
-Dependency-free Gerber syntax library for Node and browsers. This local 0.1.0 package is not published to a registry. Install its pnpm tarball or use the workspace package. No runtime I/O, telemetry, DOM/Node APIs or converter dependencies.
+Dependency-free Gerber syntax library for Node and browsers. This local 0.2.0 package is not published to a registry. Install its pnpm tarball or use the workspace package. No runtime I/O, telemetry, DOM/Node APIs or converter dependencies.
 
 ```ts
 import { parseGerber } from '@gerber-studio/gerber-parser';
@@ -12,7 +12,7 @@ for (const diagnostic of result.diagnostics) console.log(diagnostic.code);
 
 ## Syntax scope
 
-FS/MO/AD/LP, comments, D01/D02/D03/aperture selection, G01/G02/G03/G36/G37/G74/G75 and X/Y/I/J integer lexemes are recognised. Standard C/R/O/P modifier syntax is validated. Macro names, comments, assignments and primitive expression lists retain spans; expression syntax is validated without evaluation. Primitive signatures/exposure and advanced semantics remain M06. AB/SR/LM/LR/LS/TF/TA/TO/TD retain raw bodies with basic syntax/block validation. Recognising a command does not imply support by the converter.
+FS/MO/AD/LP, comments, D01/D02/D03/aperture selection, G01/G02/G03/G36/G37/G74/G75 and X/Y/I/J integer lexemes are recognised. Standard C/R/O/P modifier syntax is validated. Macro names, comments, assignments and primitive expression lists retain spans; expression syntax is validated without evaluation. Primitive signatures/exposure and geometry semantics belong to the interpreter. AB/SR/LM/LR/LS/TF/TA/TO/TD retain raw bodies plus typed fields with bounded block validation. Recognising a command does not imply support by the converter.
 
 The current 2026.05 format is leading-zero absolute with six decimal places. Other widths (including zero decimal places), trailing suppression and incremental notation are compatibility inputs and emit `LEGACY_FORMAT` warnings. Combined G/coordinate/D commands and modal omitted D/axis fields are retained. Unknown/legacy commands outside this documented subset remain unknown. No full official-corpus compliance is claimed.
 
