@@ -1992,6 +1992,11 @@
       "path": "m06/viewer-evidence.json",
       "sha256": "d5c4150e0f879853c1791a91db59d9ed3cdade590d2659bad7faffee04034882",
       "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/large-variable-identifiers.gbr",
+      "sha256": "e9e9aa52822af6e3c6da33cac3b68044470e6a6b42d3d9c2da164c4b78c53c42",
+      "origin": "Codex independently reviewed regression 2026-10-11: distinct positive integer identifiers, undefined variable equals zero; image exactly matches approved F001 circle at (5,4), radius 1. Expected truth uses existing F001 mathematics/ezdxf/viewer, never production."
     }
   ]
 }

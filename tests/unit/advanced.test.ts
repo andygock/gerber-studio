@@ -84,9 +84,18 @@ describe('independently approved advanced geometry', () => {
     expect(geometry.areaMm2).toBeCloseTo(10, 10);
   });
   it('evaluates arithmetic precedence, unary signs and undefined variables without JS eval', () => {
-    expect(evaluateExpression('-($1+2)x3/2+$9', new Map([[1, 4]]))).toBe(-9);
+    expect(evaluateExpression('-($1+2)x3/2+$9', new Map([['1', 4]]))).toBe(-9);
     expect(() => evaluateExpression('1/0', new Map())).toThrow();
     expect(() => evaluateExpression('process.exit()', new Map())).toThrow();
+  });
+  it('retains exact macro variable identities above the safe integer range', () => {
+    const source = readFileSync('tests/fixtures/m06/large-variable-identifiers.gbr', 'utf8');
+    const result = interpretGerber(source);
+    const expected = JSON.parse(readFileSync('tests/fixtures/expected/f001.json', 'utf8'));
+    expect(result.diagnostics).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(expected.area_mm2, 10);
+    expect(result.geometry?.boundsMm).toEqual({ min: { x: 4, y: 3 }, max: { x: 6, y: 5 } });
+    expect(evaluateExpression('$0001+2', new Map([['1', 4]]))).toBe(6);
   });
   it('supports specification whitespace and wrapped macro expressions without losing raw spans', () => {
     const source = `${header}%AMWrapped*\n$3 = $1 x 2 +\n $2 / 2*\n1, 1, $3,\n 0, 0*%\n%ADD10Wrapped,2X4*%D10*X0Y0D03*M02*`;

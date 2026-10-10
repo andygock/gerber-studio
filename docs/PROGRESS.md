@@ -34,3 +34,7 @@ Zero-size apertures, deprecated macro primitives, unsupported legacy/image comma
 ## Next exact action
 
 Save the final evidence checkpoint and run pnpm milestone:complete M06, which must pass all twelve mandatory gates and retain separate commits on main with annotated milestone/M06. If status is M06_COMPLETED, the requested scope is finished; stop. M07 requires a new instruction.
+
+## Final identifier follow-up
+
+M06 completion succeeded at 3c876d9 with twelve passing gates and 167 tests. A final numeric-boundary probe discovered aliasing of distinct macro variable IDs above 2^53. The separate follow-up uses exact decimal string identity, adds a regression tied to approved F001 truth and passes real Worker/browser verification. The tag and earlier commits remain unchanged. All twelve follow-up gates pass, including 168 unit tests, unchanged tested sources, independent references and final fingerprinted browser evidence. The verified correction is committed separately and main advances by fast-forward. Existing tags and prior checkpoints remain unchanged. Authorised M05/M06 work is complete; stop.

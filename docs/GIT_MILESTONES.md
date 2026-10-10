@@ -21,3 +21,5 @@ M00 is a bootstrap special case: make a clean initial `main` commit, create `mil
 Commits should be scoped: `feat(m03): precision geometry ...`, `feat(m05): DXF R2013 ...`. Checkpoint commits are local history on a milestone branch; the final main branch has one commit per verified milestone. Tag the resulting main-branch commit.
 
 Do not use `git worktree` anywhere in milestone scripts, documentation or agent operations except this explicit prohibition.
+
+A correction discovered after local milestone completion stays on the matching milestone branch and preserves the existing annotated tag and commits. Run `pnpm exec tsx scripts/verify-milestone-follow-up.ts Mxx` to rerun the same mandatory gates with source/main stability and scope checks. Commit the verified correction separately and advance main by fast-forward; never rewrite prior history to conceal it.

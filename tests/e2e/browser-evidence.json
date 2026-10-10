@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "e95a4d4755965bd3bccf28270dff9c48956b53a2d20cc211257931fa09577180",
+  "source_fingerprint": "2d256c06104f5a481fbb43d72852c7e173fed458acf177a436711f32a63b02b8",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -89,6 +89,11 @@
       "name": "thermal-preview",
       "status": "PASS",
       "evidence": "Actual isolated F026 thermal sampled at independent physical points (2,2) material, (0,2.5) gap, (1,1) inner cutout; observed DOM camera and JPEG colour tolerance recorded in check-advanced-browser-pixels.ts."
+    },
+    {
+      "name": "large-macro-identifiers",
+      "status": "PASS",
+      "evidence": "Actual Worker distinguishes 9007199254740992 and 9007199254740993; undefined latter equals zero, 2 mm circle matches independent approved F001 geometry. No console errors."
     }
   ],
   "screenshots": [
@@ -117,6 +122,10 @@
       "sha256": "bad2948e7f089a1d3a759c64bc3718d16e90c3f846efad1084919e129417a6e4"
     },
     {
+      "path": "tests/e2e/screenshots/m06-variable-identifiers.jpg",
+      "sha256": "4709662f2e41b97ef995905d1832ef97b9610095afa1559ac93b8147b2a5f703"
+    },
+    {
       "path": "tests/e2e/screenshots/stress-profile.jpg",
       "sha256": "0ae6bbfe11e6c06e23b7546d2ee9d43acc8cbe1c23bc69dca71b2d2f9e78b260"
     },
@@ -137,7 +146,8 @@
     "30.32 s bounded stress processing remains a performance limitation.",
     "Screenshots are supplemental visual evidence, never independent geometry truth."
   ],
-  "previous_source_fingerprint": "a4bfa4659069ee952fe3402304d18cd4188a8fa45abe9fdab44d7e936f38b4ee",
+  "previous_source_fingerprint": "e95a4d4755965bd3bccf28270dff9c48956b53a2d20cc211257931fa09577180",
   "milestone": "M06",
-  "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed."
+  "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed.",
+  "follow_up_review": "Macro identifiers now use exact normalised decimal strings rather than Number keys. Real final production Worker regression matches approved F001: 2 x 2 mm, area pi, (4,3)-(6,5), one component/no holes. Prior valid source/camera/Worker profile evidence is unchanged by identifier-key representation; all authored macro cases rerun."
 }

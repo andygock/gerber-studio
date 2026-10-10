@@ -233,7 +233,7 @@ export function standardAperture(
 /** Recursive descent keeps Gerber arithmetic isolated from JavaScript evaluation. */
 export function evaluateExpression(
   expression: string,
-  variables: ReadonlyMap<number, number>,
+  variables: ReadonlyMap<string, number>,
 ): number {
   const tokens = expression.match(/\$\d+|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
   if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || tokens.length > 10000)
@@ -249,7 +249,7 @@ export function evaluateExpression(
       return value;
     }
     if (!token) throw new Error('Missing macro operand.');
-    if (token.startsWith('$')) return variables.get(Number(token.slice(1))) ?? 0;
+    if (token.startsWith('$')) return variables.get(token.slice(1).replace(/^0+/, '')) ?? 0;
     const value = Number(token);
     if (!Number.isFinite(value)) throw new Error('Invalid macro number.');
     return value;
@@ -284,12 +284,12 @@ export function macroAperture(
   scale: number,
   attributes: Attributes,
 ): Aperture {
-  const variables = new Map(modifiers.map((v, i) => [i + 1, v]));
+  const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
   for (const statement of statements) {
     if (statement.kind === 'comment') continue;
     if (statement.kind === 'assignment') {
-      const key = Number(statement.variable);
+      const key = statement.variable.replace(/^0+/, '');
       if (variables.has(key)) throw new Error('Macro variables cannot be redefined.');
       variables.set(key, evaluateExpression(statement.expression, variables));
       continue;
