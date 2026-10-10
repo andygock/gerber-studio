@@ -48,7 +48,7 @@ Review [the M00 packet](docs/reference-fixtures/M00-REVIEW.md), [fixture policy]
 
 ## Milestones
 
-Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on the matching `milestone/Mxx` branch. Completion reruns gates, checks scoped changes and unchanged main, squashes to one milestone commit and creates an annotated tag. It never pushes remotely. M00–M02 have explicit gate lists; later milestones must add theirs. The CLI rejects unimplemented gate lists.
+Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on the matching `milestone/Mxx` branch. Completion reruns gates, checks scoped changes and unchanged main, preserves separate buildable checkpoint commits through a fast-forward and creates an annotated tag. It never pushes remotely. M00–M02 have explicit gate lists; later milestones must add theirs. The CLI rejects unimplemented gate lists.
 
 See [progress](docs/PROGRESS.md), [M04 ExecPlan](docs/milestones/M04.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Stop after the authorised milestone scope; prerequisites must pass before a later milestone starts.
 

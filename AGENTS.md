@@ -38,7 +38,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 
 - Complete via `pnpm milestone:complete Mxx` once the script exists; for M00 follow documented bootstrap instructions.
 - Verification, report update and scoped staging must precede completion.
-- Squash the completed milestone branch onto `main` into **one standalone milestone commit**, then create an annotated `milestone/Mxx` tag.
+- Preserve every separate buildable checkpoint and advance `main` with `git merge --ff-only`; never squash or rewrite prior commits. Then create an annotated `milestone/Mxx` tag.
 - Stop safely on conflicts, dirty unrelated changes or failed checks. Never force reset/checkout, amend published commits, bypass hooks, force push or push remotely without explicit approval.
 - Keep milestone changes in scope. Never use parallel coding agents on the same checkout.
 

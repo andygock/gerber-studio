@@ -164,7 +164,7 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    if (!['M00', 'M01', 'M02', 'M03', 'M04'].includes(id))
+    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06'].includes(id))
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
@@ -173,7 +173,7 @@ export class MilestoneWorkflow {
     const names = ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'];
     if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
-    if (id === 'M04') names.push('test:e2e');
+    if (Number(id.slice(1)) >= 4) names.push('test:e2e');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -284,23 +284,22 @@ export class MilestoneWorkflow {
         .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`),
     );
     try {
-      this.checkpoint(id, `chore(${id.toLowerCase()}): verified milestone checkpoint`);
-      const targetTree = this.git('rev-parse', 'HEAD^{tree}');
-      this.guard(id);
-      this.clean();
-      this.git('switch', 'main');
-      this.git('merge', '--squash', `milestone/${id}`);
-      if (this.git('write-tree') !== targetTree)
-        throw new Error('Squash tree differs; preserve staged merge for inspection.');
       const message = {
         M00: 'chore(m00): initialise project and trusted fixture workflow',
         M01: 'feat(m01): basic Gerber preview and DXF SVG conversion',
         M02: 'feat(m02): core Gerber syntax and interpreter',
         M03: 'feat(m03): precision geometry, arcs, regions and polarity',
         M04: 'feat(m04): production SVG and interactive viewer',
+        M05: 'feat(m05): complete verified DXF R2013 export',
+        M06: 'feat(m06): complete verified advanced Gerber coverage',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
-      this.git('commit', '-m', message);
+      this.checkpoint(id, message);
+      const targetTree = this.git('rev-parse', 'HEAD^{tree}');
+      this.guard(id);
+      this.clean();
+      this.git('switch', 'main');
+      this.git('merge', '--ff-only', `refs/heads/milestone/${id}`);
       if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
         throw new Error('Commit hook changed verified tree; no tag created.');
       this.git(

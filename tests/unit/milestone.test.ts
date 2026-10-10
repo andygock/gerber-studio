@@ -131,15 +131,17 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     }
     expect(git('status', '--porcelain')).toBe('');
   });
-  it('checkpoints, squashes once onto main and creates an annotated tag', () => {
+  it('preserves separate checkpoints on main and creates an annotated tag', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);
     workflow.checkpoint('M00');
+    const checkpoint = git('rev-parse', 'HEAD');
     writeFileSync(resolve(root, 'README.md'), 'M00 synthetic implementation\n');
     const baseline = git('rev-parse', 'main');
     workflow.complete('M00');
     expect(git('branch', '--show-current')).toBe('main');
-    expect(git('rev-list', '--count', `${baseline}..main`)).toBe('1');
+    expect(git('rev-list', '--count', `${baseline}..main`)).toBe('2');
+    expect(git('merge-base', '--is-ancestor', checkpoint, 'main')).toBe('');
     expect(git('cat-file', '-t', 'refs/tags/milestone/M00')).toBe('tag');
     expect(git('status', '--porcelain')).toBe('');
     expect(readFileSync(resolve(root, 'docs/milestones/M00.md'), 'utf8')).toContain('COMPLETED');

@@ -862,6 +862,131 @@
       "path": "m04/review.json",
       "sha256": "233c1536a4d63798b69dc6c425ffd28378ed039a5080e28976da8b9aaf4c9cf6",
       "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
+    },
+    {
+      "path": "m05/f008-filled-in.dxf",
+      "sha256": "1b8ec3b9fada2baab833b2dba7ff0a6902dcce022d7d362de3660b7a8a9a8e9a",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f008-filled-mm.dxf",
+      "sha256": "820e9c949a2512a76b894acf2095eaf2197b1f202ea64627c759c00cdef2fbaf",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f008-outlines-in.dxf",
+      "sha256": "027d751258bbaa6103a19c13c3f38eb8056753a52c7a76ed6439f153949706f4",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f008-outlines-mm.dxf",
+      "sha256": "cfffc2f4b2c3f75e15c11391b53275024e8f0299424ca09a94608de241334c6d",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f010-filled-in.dxf",
+      "sha256": "c88c78826d81c454088f5a9f37f58961c80f0b8e0c49f0c20ab95ce63207ad23",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f010-filled-mm.dxf",
+      "sha256": "01c2b4715e6407df5b56e9de242687c8e7088bd0c0ac5f186addf6399ec02566",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f010-outlines-in.dxf",
+      "sha256": "d6081efeef7f0c2a02455c171779e2544bc29bee1200d6cd372ccf066381aed3",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f010-outlines-mm.dxf",
+      "sha256": "c79ad296a57216fc4cec364e60ae942d614450b3ddbe187993671ae19e315113",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f011-filled-in.dxf",
+      "sha256": "9fe993525ce1c7126da1e53f627a972e2cd9a4c6f27c591fea40f754ac6eac30",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f011-filled-mm.dxf",
+      "sha256": "f2f2bac38fbb4f2c12f8647e4b44b6c08ea1228d29528acde4bf6fba69a2fa1d",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f011-outlines-in.dxf",
+      "sha256": "b42ec2860d5239e75da8bc6e0d87de406ce1f79f924e44d16dee9aa79baeecb7",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f011-outlines-mm.dxf",
+      "sha256": "e01ed4402bb804e4458b3543008d4e40d4bb7aa90c902f41c2f4636fc872fa61",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f013-filled-in.dxf",
+      "sha256": "ed3d3db8fff7975a6c138e93c364de10a5d8f96361b67ba5fa917765be6e2961",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f013-filled-mm.dxf",
+      "sha256": "312daab78470af1848eb18d97c2bb4a4a3f0d367f1d6358d10403eac3f5bcfac",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f013-outlines-in.dxf",
+      "sha256": "422137ba79ddba4bf81fdc4776c970dd2f2e7a1d2dca6d9900a350029f540d0d",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f013-outlines-mm.dxf",
+      "sha256": "e04d4c2f259ab59bdda2021ff270ff20d995ac480110ac61c4284ac1d259d240",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f014-filled-in.dxf",
+      "sha256": "aba7dc209a12acfe8823097d2c4123d9ce99e285a5f239d7853503224bd08950",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f014-filled-mm.dxf",
+      "sha256": "c7efaacc294737d34a3f93341b5bc22d74fe11791f66391d577096957eae60b2",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f014-outlines-in.dxf",
+      "sha256": "260a334533f1845967dfa8bb4c1d8a24ecd7813d659758b04a2c58e1f06bfb80",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f014-outlines-mm.dxf",
+      "sha256": "7e90d7a6f53c2ad3bde56fe45c02a2d7740fa2b6b0371849a07efae3b05d7e4b",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f019-filled-in.dxf",
+      "sha256": "d6d9c6a7811f88ac4807bf08bba41ae39dbb79689bc97690a1fce1bc6e939568",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f019-filled-mm.dxf",
+      "sha256": "2bc6c187a46c0f3cba0186481bb5e8f22f32a5b0ca9d752021d068c6b5015d18",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f019-outlines-in.dxf",
+      "sha256": "50eb85b35ea25ec841b5b90c43c29bfe8849a8fd51b6f32f6d2371350f825056",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/f019-outlines-mm.dxf",
+      "sha256": "62b8677225fe764d65f0da47da0427206ab3f0d686d89faf3aa0446f668d829a",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m05/review.json",
+      "sha256": "a38df2624d6cdcb608f2e04d06329b4cb3a825750a5eb3b198a7b688b037dbf4",
+      "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     }
   ]
 }

@@ -12,7 +12,7 @@ The M00 bootstrap branch was created manually from main e6a955e; `git config mil
 2. `pnpm milestone:start M03` checks prerequisites, creates/checks out `milestone/M03` in the same checkout, updates progress and confirms expected branch.
 3. During implementation, `pnpm milestone:checkpoint M03` stages **only milestone paths**, writes progress, and commits to the milestone branch (even if known tests fail, with accurate report).
 4. `pnpm milestone:verify M03` executes mandatory milestone checks, captures logs and exit codes and validates fixture approvals.
-5. `pnpm milestone:complete M03` refuses any missing/failed checks. It records the final report, stages allowed milestone files, creates a final branch commit, ensures working tree clean and unchanged `main`, then checks out `main`, runs `git merge --squash milestone/M03`, verifies staged tree, commits **once**, and creates an annotated tag `milestone/M03`.
+5. `pnpm milestone:complete M03` refuses any missing/failed checks. It records the final report, stages allowed milestone files, creates a final branch commit, ensures working tree clean and unchanged `main`, then checks out `main`, runs `git merge --ff-only refs/heads/milestone/M03`, verifies the unchanged tested tree and preserved checkpoint history, and creates an annotated tag `milestone/M03`.
 6. If a gate, merge or final check fails, stop safely; preserve branch commits and progress. Do not reset, discard, amend or force-push.
 7. Do not automatically push remote Git or create releases.
 

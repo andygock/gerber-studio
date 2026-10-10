@@ -1,6 +1,6 @@
 'use client';
 
-import { exportDxf } from '@gerber-studio/exporter-dxf';
+import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
@@ -33,6 +33,8 @@ export default function Home() {
   const [status, setStatus] = useState('Choose or drop Gerber files.');
   const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>('artwork');
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
+  const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>('outlines');
+  const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>('mm');
   const input = useRef<HTMLInputElement>(null);
   const queue = useRef(Promise.resolve());
   const layerCount = useRef(0),
@@ -138,6 +140,7 @@ export default function Home() {
       return withLayers(layers);
     });
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
+  const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   const save = (id: string, type: 'svg' | 'dxf') => {
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
@@ -145,7 +148,7 @@ export default function Home() {
       const data =
         type === 'svg'
           ? exportSvgLayers([{ ...layer, visible: true }], settings)
-          : exportDxf(layer.geometry);
+          : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
       const name =
         (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
         `.${type}`;
@@ -154,9 +157,16 @@ export default function Home() {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveBoard = () => {
+  const saveBoard = (type: 'svg' | 'dxf') => {
     try {
-      download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
+      if (type === 'svg')
+        download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
+      else
+        download(
+          exportDxfLayers(board.layers, dxfSettings),
+          `board-${dxfMode}.dxf`,
+          'application/dxf',
+        );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
@@ -209,9 +219,38 @@ export default function Home() {
         <button
           type="button"
           disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-          onClick={saveBoard}
+          onClick={() => saveBoard('svg')}
         >
           Export visible SVG
+        </button>
+        <label>
+          DXF{' '}
+          <select
+            aria-label="DXF mode"
+            value={dxfMode}
+            onChange={(e) => setDxfMode(e.target.value as 'outlines' | 'filled')}
+          >
+            <option value="outlines">Outlines</option>
+            <option value="filled">Filled HATCH</option>
+          </select>
+        </label>
+        <label>
+          Units{' '}
+          <select
+            aria-label="DXF units"
+            value={dxfUnits}
+            onChange={(e) => setDxfUnits(e.target.value as 'mm' | 'in')}
+          >
+            <option value="mm">mm</option>
+            <option value="in">in</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
+          onClick={() => saveBoard('dxf')}
+        >
+          Export visible DXF
         </button>
       </header>
       <aside className={styles.sidebar} aria-label="Layers and inspector">
@@ -305,7 +344,7 @@ export default function Home() {
                   disabled={!layer.geometry?.boundsMm}
                   onClick={() => save(layer.id, 'dxf')}
                 >
-                  DXF outlines
+                  DXF {dxfMode}
                 </button>
               </div>
             </section>
