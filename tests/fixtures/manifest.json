@@ -865,127 +865,127 @@
     },
     {
       "path": "m05/f008-filled-in.dxf",
-      "sha256": "1b8ec3b9fada2baab833b2dba7ff0a6902dcce022d7d362de3660b7a8a9a8e9a",
+      "sha256": "ab3fef49e85bb01eeaa5778cda51014915b82ebc652927e09c5fdd2c43c89d29",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f008-filled-mm.dxf",
-      "sha256": "820e9c949a2512a76b894acf2095eaf2197b1f202ea64627c759c00cdef2fbaf",
+      "sha256": "f9e6a685d01fad143fcb5cd4d84ea68724c5276b512c2d63d7556dffa6431a09",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f008-outlines-in.dxf",
-      "sha256": "027d751258bbaa6103a19c13c3f38eb8056753a52c7a76ed6439f153949706f4",
+      "sha256": "43fc84a6e996a7f39e82f6bffac1096b9b944523b5cb1ef8cdc2c4ca43cdaab0",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f008-outlines-mm.dxf",
-      "sha256": "cfffc2f4b2c3f75e15c11391b53275024e8f0299424ca09a94608de241334c6d",
+      "sha256": "48ccecdc4d55bcbe4b9173bdd520635d8ee01d5f47929d70300bc1b503295253",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f010-filled-in.dxf",
-      "sha256": "c88c78826d81c454088f5a9f37f58961c80f0b8e0c49f0c20ab95ce63207ad23",
+      "sha256": "23f1a2d0899ee14372ddc9881a3fd416de7a3e4da5e7fb150923aba7d0ec5343",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f010-filled-mm.dxf",
-      "sha256": "01c2b4715e6407df5b56e9de242687c8e7088bd0c0ac5f186addf6399ec02566",
+      "sha256": "c11ad0d8a94631d6ab6461bdb2372122d478746fb9735bf566e81f41e50bbf9e",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f010-outlines-in.dxf",
-      "sha256": "d6081efeef7f0c2a02455c171779e2544bc29bee1200d6cd372ccf066381aed3",
+      "sha256": "30d9373e85f83e815e6e9d5398a3734284191a6329f227eca2ef33ff25195f8f",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f010-outlines-mm.dxf",
-      "sha256": "c79ad296a57216fc4cec364e60ae942d614450b3ddbe187993671ae19e315113",
+      "sha256": "22508cfb4b5f5d17616bb6638d7ab90272e74efac9954be0e4ba0580a21a4f1e",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f011-filled-in.dxf",
-      "sha256": "9fe993525ce1c7126da1e53f627a972e2cd9a4c6f27c591fea40f754ac6eac30",
+      "sha256": "f6fcf68914210e3910631c1ffca60a7782f1c701d8708dd66b5a6614976750f6",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f011-filled-mm.dxf",
-      "sha256": "f2f2bac38fbb4f2c12f8647e4b44b6c08ea1228d29528acde4bf6fba69a2fa1d",
+      "sha256": "8205756739aae8b39d8fb14d58f6434d4130dcce5db55ed1b12638cdd302b027",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f011-outlines-in.dxf",
-      "sha256": "b42ec2860d5239e75da8bc6e0d87de406ce1f79f924e44d16dee9aa79baeecb7",
+      "sha256": "cde932101404c370ca611c0b99e7f466aaa8f0a829880e29a34b4f9bb6d1e075",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f011-outlines-mm.dxf",
-      "sha256": "e01ed4402bb804e4458b3543008d4e40d4bb7aa90c902f41c2f4636fc872fa61",
+      "sha256": "e52a65bd53a63efc6dc73cc87b9f243db8736e4d092671ceb88cfc64d7b4a628",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f013-filled-in.dxf",
-      "sha256": "ed3d3db8fff7975a6c138e93c364de10a5d8f96361b67ba5fa917765be6e2961",
+      "sha256": "803a99541dfb4de7ab5388b7e24bf5abf8515ddfd3aa995de6f1128937862142",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f013-filled-mm.dxf",
-      "sha256": "312daab78470af1848eb18d97c2bb4a4a3f0d367f1d6358d10403eac3f5bcfac",
+      "sha256": "e632fee537678b6b69c12303ab647cda7e7f43c3bef7f8dd13d4bff9abca17de",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f013-outlines-in.dxf",
-      "sha256": "422137ba79ddba4bf81fdc4776c970dd2f2e7a1d2dca6d9900a350029f540d0d",
+      "sha256": "ab4e2f4b33919621b86557fca3706cbaa34502cd75a0d9d31eb0c9a6a07798f1",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f013-outlines-mm.dxf",
-      "sha256": "e04d4c2f259ab59bdda2021ff270ff20d995ac480110ac61c4284ac1d259d240",
+      "sha256": "b8c55dbae0ea2af1564a13327b0274c3372953bc668d1a148133abdbf35b6d4b",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f014-filled-in.dxf",
-      "sha256": "aba7dc209a12acfe8823097d2c4123d9ce99e285a5f239d7853503224bd08950",
+      "sha256": "97685cc28b839b3472d75b10d658c8d95f838a316e04446844fd2e93177c82a2",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f014-filled-mm.dxf",
-      "sha256": "c7efaacc294737d34a3f93341b5bc22d74fe11791f66391d577096957eae60b2",
+      "sha256": "81a29413d505582d167b3d66e1d239c129b1bc6022752e45c67522822058c46c",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f014-outlines-in.dxf",
-      "sha256": "260a334533f1845967dfa8bb4c1d8a24ecd7813d659758b04a2c58e1f06bfb80",
+      "sha256": "36d8eb1b576640983faeed07d8826607507e25a88519c33a5aae68f48a140dcc",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f014-outlines-mm.dxf",
-      "sha256": "7e90d7a6f53c2ad3bde56fe45c02a2d7740fa2b6b0371849a07efae3b05d7e4b",
+      "sha256": "bdfa14772a2fb6c1e107d40d82fd1f101be79a1fc5899c48d1895f008c02eab8",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f019-filled-in.dxf",
-      "sha256": "d6d9c6a7811f88ac4807bf08bba41ae39dbb79689bc97690a1fce1bc6e939568",
+      "sha256": "168bd49944e6b1443d6abf18f62ee51a754cb70a396e1a894b83642f98b0f432",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f019-filled-mm.dxf",
-      "sha256": "2bc6c187a46c0f3cba0186481bb5e8f22f32a5b0ca9d752021d068c6b5015d18",
+      "sha256": "6245c616f050909cf6f62a43e1ed2f27754827170d971b926bfff0ea422ce839",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f019-outlines-in.dxf",
-      "sha256": "50eb85b35ea25ec841b5b90c43c29bfe8849a8fd51b6f32f6d2371350f825056",
+      "sha256": "8ab80c9245e0dbd1d1b031b6660322fd44d5a44d1d59f352a4d8d742cd52981e",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/f019-outlines-mm.dxf",
-      "sha256": "62b8677225fe764d65f0da47da0427206ab3f0d686d89faf3aa0446f668d829a",
+      "sha256": "f01b1c33cb44cefa6a3b2613a79f3deaa747a7456ad47e5d3be2f16262ce28a1",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     },
     {
       "path": "m05/review.json",
-      "sha256": "a38df2624d6cdcb608f2e04d06329b4cb3a825750a5eb3b198a7b688b037dbf4",
+      "sha256": "6f05a86a01f117c7dfb414c54946997efa212848c0a24d6e7c868604bda5532c",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
     }
   ]

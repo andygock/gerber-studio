@@ -1,0 +1,14 @@
+{
+  "tool": "OpenSCAD version 2021.01",
+  "mode": "OpenSCAD command-line independent DXF import and SVG export",
+  "date": "2026-10-11",
+  "status": "PASS",
+  "source": "artifacts/dxf-production/f014-outlines-mm.dxf",
+  "expected": "Approved F014 mathematical nesting: 10 x 10 mm, area 68 mm2, exterior/hole/island (3 closed loops)",
+  "observed": "10 x 10 mm and three closed exterior/hole/island loops",
+  "output_sha256": "98035346f69d75b943d1e96fdd63c1adb478d9dfbed5d8325403486602ed70e5",
+  "limitations": [
+    "OpenSCAD explicitly rejects HATCH; filled paths audited/read back via independent ezdxf, no GUI HATCH interoperability claim.",
+    "LibreCAD stopped per user instruction; QCAD/FreeCAD unavailable."
+  ]
+}

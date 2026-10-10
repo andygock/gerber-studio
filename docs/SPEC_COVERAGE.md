@@ -21,7 +21,7 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | X2/X3 attributes | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
 | Image polarity/negative image | N | N | N | N | N | Not started |
 | Legacy/deprecated input handling | N | N | N | N | N | Not started |
-| Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG, per-layer DXF |
+| Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |
 | Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Actual DOM drop handlers tested; real in-app multiple picker, controls and Workers verified |
 | ZIP archive input (M07) | N | N | N | N | N | Approved A001 |
 
@@ -32,3 +32,5 @@ Reference revision: Ucamco Gerber 2026.05. Make a full command and state-transit
 M02 package 0.1.0 passes packed Node ESM/strict declarations and browser-platform bundling plus isolated VM execution. Four hash-verified official Ucamco corpus files pass syntax parsing locally (A_drill_file, sample_macro, SMD_prim_20/21); no broad corpus or geometry claim follows. Syntax draft table is independently specified before implementation and hashed in the manifest. M04 adds recorded authorised in-app browser checks and screenshots; OS file dragging and preference emulation are not claimed.
 
 M04 SVG artwork and closed outlines, mm/in physical dimensions, separate layer groups/colour/opacity and holes pass four independently constructed A001 XML/raster references. Camera invariants, exact coordinate entry and zoom-independent distance are tested. M03 canonical boundaries remain the geometry authority; screenshots are supplemental visual evidence. Advanced apertures still have partial preview support and unsupported geometry fails explicitly.
+
+M05: DXF R2013 outlines and normal solid HATCH pass 24 independent boundary/area/topology/unit/audit cases plus grouped A001. Independent OpenSCAD 2021.01 imports nested outline holes/islands and dimensions; that importer rejects HATCH, which is independently read/audited by ezdxf. No GUI filled-mode claim.

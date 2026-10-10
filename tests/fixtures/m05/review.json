@@ -364,5 +364,6 @@
       "contours": 2,
       "holes": 0
     }
-  ]
+  ],
+  "serialisation_review": "Codex 2026-10-11: LF normalisation matches Git eol policy; no physical or semantic reference changes. Re-read/audit passed after normalisation."
 }
