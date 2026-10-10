@@ -1,0 +1,32 @@
+{
+  "reviewer": "Codex",
+  "date": "2026-10-11",
+  "status": "approved",
+  "fixtures": [
+    "F020",
+    "F021",
+    "F022",
+    "F023",
+    "F024",
+    "F025",
+    "F026",
+    "F027",
+    "F028",
+    "F029",
+    "F030",
+    "F031",
+    "F032",
+    "F033",
+    "F034",
+    "F035",
+    "F036",
+    "F037",
+    "F038",
+    "F039",
+    "F040",
+    "F041"
+  ],
+  "basis": "Independent mathematical/specification source review before production implementation; all 22 analytical SVG/DXF areas and bounds verified by ezdxf and flat-equivalent gerbv rendering. Six original gerbv cases are unsupported or incorrect; expected truth is resolved through Ucamco 2026.05 block/transform/repeat rules, explicit derivations and independent expansions, never production. Attributes reviewed against specification dictionaries and lifetime rules; renderers only validate unaffected geometry.",
+  "limitations": "Original-source cross-renderer agreement is partial; nested AB, block polarity, loaded transforms and overlapping SR lack a agreeing original renderer. These six cases are independently mathematically verified with audited/rendered exact expansions, not falsely reported as original-source renderer passes.",
+  "serialisation_review": "Codex: normalised only new M06 reference text to UTF-8/LF before first commit; physical source syntax and numerical truth unchanged. Original conflicting viewer logs remain quarantined."
+}

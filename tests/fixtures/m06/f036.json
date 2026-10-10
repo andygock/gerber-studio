@@ -1,0 +1,102 @@
+{
+  "fixture_id": "F036",
+  "name": "repeat-polarity-order",
+  "bounds_mm": [
+    -2,
+    -2,
+    4,
+    2
+  ],
+  "area_mm2": 22.5,
+  "holes": 2,
+  "components": 1,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          -2,
+          -2,
+          0
+        ],
+        [
+          4,
+          -2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ],
+        [
+          -2,
+          2,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          -0.5,
+          -0.5,
+          0
+        ],
+        [
+          0,
+          -0.5,
+          0
+        ],
+        [
+          0,
+          0.5,
+          0
+        ],
+        [
+          -0.5,
+          0.5,
+          0
+        ]
+      ],
+      true
+    ],
+    [
+      "path",
+      [
+        [
+          1.5,
+          -0.5,
+          0
+        ],
+        [
+          2.5,
+          -0.5,
+          0
+        ],
+        [
+          2.5,
+          0.5,
+          0
+        ],
+        [
+          1.5,
+          0.5,
+          0
+        ]
+      ],
+      true
+    ]
+  ],
+  "derivation": "replicate ordered dark/clear objects, 24 - 0.5 - 1; not all dark then all clear",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 3,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

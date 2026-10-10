@@ -15,7 +15,7 @@ const aperturePattern = new RegExp(
 );
 const knownG = new Set([1, 2, 3, 36, 37, 74, 75]);
 
-/** Bounded expression syntax validation only; macro evaluation belongs to M06. */
+/** Bounded syntax validation; expression evaluation remains in the interpreter. */
 function expressionValid(expression: string): boolean {
   const tokens = expression.match(/\$0*[1-9]\d*|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
   if (tokens.join('') !== expression || !tokens.length) return false;
@@ -138,7 +138,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   let offset = 0;
   let ended = false;
   let region = false;
-  let block = false;
+  let block = 0;
   let repeat = false;
   let truncated = false;
   for (let n = 0; n < text.length; n++) {
@@ -207,9 +207,13 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       else if (code === 'AB') {
         valid =
           body === ''
-            ? block
-            : /^D\d+$/.test(body) && Number(body.slice(1)) >= 10 && !block && !region;
-        block = body !== '';
+            ? block > 0
+            : /^D\d+$/.test(body) &&
+              Number(body.slice(1)) >= 10 &&
+              Number(body.slice(1)) <= 2147483647 &&
+              block < 16 &&
+              !region;
+        if (valid) block += body === '' ? -1 : 1;
       } else if (code === 'SR') {
         const sr = body.match(new RegExp(`^X([1-9]\\d*)Y([1-9]\\d*)I(${decimal})J(${decimal})$`));
         valid =
@@ -217,14 +221,49 @@ export const parseGerber: GerberParser = (source, options = {}) => {
             ? repeat
             : !!sr &&
               !repeat &&
+              block === 0 &&
               !region &&
               Number.isFinite(Number(sr[3])) &&
-              Number.isFinite(Number(sr[4]));
+              Number.isFinite(Number(sr[4])) &&
+              Number(sr[3]) >= 0 &&
+              Number(sr[4]) >= 0 &&
+              Number.isSafeInteger(Number(sr[1])) &&
+              Number.isSafeInteger(Number(sr[2]));
         repeat = body !== '';
       } else valid = (code === 'TD' && body === '') || /^[.A-Za-z_$][^*%]*$/.test(body);
       if (!valid) report('INVALID_PARAMETER', `Invalid ${code} syntax/state.`, location);
-      parameter = { code, body };
+      const fields = body.split(',');
+      if (code === 'AB')
+        parameter = {
+          code,
+          body,
+          action: body === '' ? 'close' : 'open',
+          aperture: body === '' ? null : body.slice(1),
+        };
+      else if (code === 'SR') {
+        const match = body.match(
+          new RegExp(`^X([1-9]\\d*)Y([1-9]\\d*)I(${decimal})J(${decimal})$`),
+        );
+        parameter = {
+          code,
+          body,
+          repeat: match
+            ? {
+                xCount: Number(match[1]),
+                yCount: Number(match[2]),
+                xStep: match[3] ?? '',
+                yStep: match[4] ?? '',
+              }
+            : null,
+        };
+      } else if (code === 'LM') parameter = { code, body, mirror: body as 'N' | 'X' | 'Y' | 'XY' };
+      else if (code === 'LR' || code === 'LS') parameter = { code, body, value: Number(body) };
+      else parameter = { code, body, name: fields[0] ?? '', fields: fields.slice(1) };
     }
+    if (region)
+      report('INVALID_REGION', 'Parameter commands are forbidden inside a region.', location);
+    if ((block || repeat) && (parameter?.code === 'FS' || parameter?.code === 'MO'))
+      report('INVALID_PARAMETER', 'FS/MO cannot change within blocks.', location);
     if (parameter) commands.push({ kind: 'parameter', raw, span: location, blockSpan, parameter });
     else unknown(raw, location);
   };

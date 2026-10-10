@@ -1,0 +1,42 @@
+{
+  "fixture_id": "F020",
+  "name": "macro-ring",
+  "bounds_mm": [
+    3,
+    3,
+    7,
+    7
+  ],
+  "area_mm2": 9.42477796076938,
+  "holes": 1,
+  "components": 1,
+  "reference_contours": [
+    [
+      "circle",
+      [
+        5,
+        5,
+        2
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        5,
+        5,
+        1
+      ],
+      true
+    ]
+  ],
+  "derivation": "pi*(2^2-1^2); clear primitive local to aperture",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

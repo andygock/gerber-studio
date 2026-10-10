@@ -29,3 +29,7 @@ Options `maxSourceLength`, `maxCommands` and `maxDiagnostics` default to 16,000,
 Build with `pnpm --filter @gerber-studio/gerber-parser build`; ESM and strict declarations are shipped through the public export map. `pnpm test:parser-package` packs, installs offline in a separate temporary project, compiles declarations, executes Node ESM, bundles for browsers and runs that bundle in a VM without Node/DOM globals. The consumer uses only package imports. No browser automation is required for this portability test. See `examples/parser-consumer`.
 
 The 0.x API remains provisional. Stable releases will follow SemVer; incompatible AST/export changes require a major version after 1.0. Publication name/licence/release review remain release tasks; this milestone does not publish the package.
+
+## Advanced typed AST (0.2.0)
+
+AB exposes action and optional aperture ID; SR exposes counts and source-unit decimal step lexemes or null on close. LM exposes mirror, LR/LS expose numeric values, and TF/TA/TO/TD expose name and fields including empty values. Existing raw/body/span values remain available. Nested AB is bounded to 16 levels; SR cannot nest or occur within AB. Expressions remain lossless strings; macro evaluation and geometry belong to the interpreter. This pre-1.0 minor release changes construction types for advanced parameter objects; standalone consumers must compile against its declarations.

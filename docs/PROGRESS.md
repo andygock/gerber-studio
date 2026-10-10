@@ -1,14 +1,16 @@
 # Project progress
 
-**Status:** M05_COMPLETED
-**Active milestone:** M05
+**Status:** IN_PROGRESS
+**Active milestone:** M06
 **Last completed milestone:** M05
-**Current branch:** main
+**Current branch:** milestone/M06
 **Last verified tag:** milestone/M05
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
-M05 production exporter and UI are buildable. Separate checkpoint history is preserved by guarded fast-forward completion, per Andy�s latest instruction. Prior commits are unchanged. Twenty-four independently constructed DXF references were audited and frozen before production changes; actual outputs pass all 24 physical-boundary/area/topology/audit comparisons plus four grouped mixed-unit exports. HATCH uses normal odd parity with exterior/hole/island paths; closed CIRCLE/LWPOLYLINE outlines retain exact bulges. Units rescale coordinates, layers have deterministic case-insensitive unique sanitised names and preserve absolute alignment.
+M05 completed through eleven passing gates, retaining separate buildable commits 927b168, ebe18c9 and ed67780; annotated milestone/M05. No history was squashed or rewritten. CAD outline import passed in OpenSCAD; that importer does not support HATCH. LibreCAD remains stopped and must not be launched.
 
-Executed: package build PASS; production build PASS; workflow regression suite nine tests PASS; focused DXF tests PASS after replacing a float string assertion with a physical numeric comparison. A CAD command-line import through available OpenSCAD preserved the nested-island outline�s three contours and 10 x 10 mm dimensions. OpenSCAD explicitly does not support HATCH; filled mode is validated through ezdxf. LibreCAD attempts stopped immediately on Andy�s instruction and will not resume. No GUI CAD check claimed.
+M06 independent truth was built and reviewed before production changes: 22 authored cases F020–F041, analytical SVG/DXF, source-specific mathematical derivations, second ezdxf area/bounds/audit calculations and gerbv reference renders. Six original advanced gerbv renders reject or disagree with official block/transform/repeat rules; those outputs are quarantined. All 22 specification-derived flat equivalents cross-render correctly. None of the converter outputs establishes truth. Original-source renderer agreement is partial and explicitly distinguished from independent mathematical approval.
 
-Checkpoint 927b168 is saved. Real browser nested-island inch HATCH and grouped/per-layer downloads pass independent ezdxf read-back. Minimum desktop controls and unchanged F013 holes were rechecked; prior unaffected M04 evidence is explicitly inherited with its old fingerprint. Next: save evidence checkpoint, run all M05 gates via completion, preserve separate history, then begin authorised M06. No unrelated changes or remote activity.
+Typed advanced parser 0.2.0 retains raw bodies plus discriminated AB/SR/LM/LR/LS and X2/X3 fields, nested block grammar and exact spans. Geometry accepts resolved compound boundaries while preserving analytical curves. Advanced interpreter and UI implementation is currently in the working tree: macro primitives and arithmetic, holes, blocks, repeat order, loaded transforms, metadata snapshots and inspector. Package and production builds pass. Ninety-six parser/advanced tests, six portable advanced AST tests, four DOM flows and 22 SVG plus 88 DXF read-backs pass. Full official corpus audit is running; final browser, packaging and completion gates remain pending.
+
+Next: preserve a buildable parser/reference checkpoint separately, then commit the tested advanced interpreter/UI section. Finish the official audit and final authorised in-app checks, run twelve M06 completion gates, preserve checkpoints with fast-forward main and tag. Stop after M06.

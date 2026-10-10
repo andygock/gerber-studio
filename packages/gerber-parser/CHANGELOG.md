@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Add discriminated fields for AB, SR, loaded transforms and X2/X3 attribute names/fields while retaining raw bodies and spans.
+- Permit bounded nested aperture blocks; diagnose illegal repeat nesting, negative steps and parameters inside regions.
+- Pre-1.0 AST compatibility boundary: reader code using code/body continues to work; constructors of advanced parameter objects must supply the new typed fields.
+- Parser stays syntax-only and independent of geometry, interpreter and exporters.
+
 ## 0.1.0 — M01/M02
 
 - Stateless ASCII string/byte parsing with lossless lexemes, complete source spans, typed standard parameters and structured diagnostics.

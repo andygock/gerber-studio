@@ -2,6 +2,7 @@ import type {
   GerberDiagnostic,
   GerberParseResult,
   GerberSource,
+  SourceSpan,
 } from '@gerber-studio/gerber-parser';
 
 export interface PointMm {
@@ -11,6 +12,14 @@ export interface PointMm {
 export interface BoundsMm {
   readonly min: PointMm;
   readonly max: PointMm;
+}
+export interface ObjectAttributeSnapshot {
+  readonly span: SourceSpan;
+  readonly polarity: 'dark' | 'clear';
+  readonly aperture: number | null;
+  readonly apertureAttributes: Readonly<Record<string, readonly string[]>>;
+  readonly objectAttributes: Readonly<Record<string, readonly string[]>>;
+  readonly contained?: readonly ObjectAttributeSnapshot[];
 }
 
 /** Geometry stays generic so document/layer contracts do not couple the parser to a renderer. */
@@ -30,6 +39,7 @@ export interface BoardLayer<Geometry> {
   readonly colour: string;
   readonly opacity: number;
   readonly processingMs?: number;
+  readonly objectMetadata?: readonly ObjectAttributeSnapshot[];
 }
 
 /** Layers retain absolute millimetre coordinates; ordering only changes visual stacking. */

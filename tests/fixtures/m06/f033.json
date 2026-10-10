@@ -1,0 +1,76 @@
+{
+  "fixture_id": "F033",
+  "name": "loaded-transforms",
+  "bounds_mm": [
+    5,
+    6,
+    22,
+    12.5
+  ],
+  "area_mm2": 10,
+  "holes": 0,
+  "components": 2,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          5,
+          6,
+          0
+        ],
+        [
+          7,
+          6,
+          0
+        ],
+        [
+          7,
+          10,
+          0
+        ],
+        [
+          5,
+          10,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "path",
+      [
+        [
+          20,
+          11.5,
+          0
+        ],
+        [
+          22,
+          11.5,
+          0
+        ],
+        [
+          22,
+          12.5,
+          0
+        ],
+        [
+          20,
+          12.5,
+          0
+        ]
+      ],
+      false
+    ]
+  ],
+  "derivation": "mirror X, rotate 90, scale 2; transforms absolute and centred on aperture origin",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

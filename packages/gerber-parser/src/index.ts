@@ -47,8 +47,28 @@ export type GerberParameter =
   | { readonly code: 'LP'; readonly polarity: 'dark' | 'clear' }
   | { readonly code: 'AM'; readonly name: string; readonly statements: readonly MacroStatement[] }
   | {
-      readonly code: 'AB' | 'SR' | 'LM' | 'LR' | 'LS' | 'TF' | 'TA' | 'TO' | 'TD';
+      readonly code: 'AB';
       readonly body: string;
+      readonly action: 'open' | 'close';
+      readonly aperture: string | null;
+    }
+  | {
+      readonly code: 'SR';
+      readonly body: string;
+      readonly repeat: {
+        readonly xCount: number;
+        readonly yCount: number;
+        readonly xStep: string;
+        readonly yStep: string;
+      } | null;
+    }
+  | { readonly code: 'LM'; readonly body: string; readonly mirror: 'N' | 'X' | 'Y' | 'XY' }
+  | { readonly code: 'LR' | 'LS'; readonly body: string; readonly value: number }
+  | {
+      readonly code: 'TF' | 'TA' | 'TO' | 'TD';
+      readonly body: string;
+      readonly name: string;
+      readonly fields: readonly string[];
     };
 
 /** Macro expressions stay lossless; evaluation belongs to the interpreter. */

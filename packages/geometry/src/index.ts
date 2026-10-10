@@ -32,7 +32,12 @@ export type Shape =
       readonly trackRadius: number;
       readonly radius: number;
     }
-  | { readonly kind: 'region'; readonly contours: readonly (readonly Vertex[])[] };
+  | { readonly kind: 'region'; readonly contours: readonly (readonly Vertex[])[] }
+  | {
+      readonly kind: 'compound';
+      readonly contours: readonly Contour[];
+      readonly approximated?: boolean;
+    };
 export interface GeometryDocument {
   /** Source primitives are provenance only; resolved contours are the artwork authority. */
   readonly shapes: readonly Shape[];
@@ -179,7 +184,7 @@ export function contourBounds(contour: Contour): BoundsMm {
 }
 /** CCW boundary; bulge 1 preserves exact semicircular ends in DXF. */
 export function boundary(
-  shape: Exclude<Shape, { kind: 'circle' } | { kind: 'region' }>,
+  shape: Exclude<Shape, { kind: 'circle' } | { kind: 'region' } | { kind: 'compound' }>,
 ): readonly Vertex[] {
   if (shape.kind === 'rectangle') {
     const x = shape.centre.x - shape.width / 2,
@@ -225,7 +230,8 @@ export function boundary(
     [shape.start.x - dy, shape.start.y + dx, 1],
   ];
 }
-function shapeContours(shape: Shape): Contour[] {
+export function shapeContours(shape: Shape): Contour[] {
+  if (shape.kind === 'compound') return [...shape.contours];
   if (shape.kind === 'rectangle' && (!(shape.width > 0) || !(shape.height > 0)))
     throw new Error('Invalid aperture dimensions.');
   if (shape.kind !== 'rectangle' && shape.kind !== 'region' && !(shape.radius > 0))
@@ -334,7 +340,7 @@ export function resolveExposures(exposures: readonly Exposure[]): GeometryDocume
     if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
       throw new Error('Resolved artwork exceeds 200000 vertices.');
   }
-  let approximated = false;
+  let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
   const contours: Contour[] = [];
   const visit = (node: Clipper.PolyNode, depth: number) => {
     const path = node.Contour();

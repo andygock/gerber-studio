@@ -1,0 +1,59 @@
+{
+  "fixture_id": "F034",
+  "name": "region-transform-exclusion",
+  "bounds_mm": [
+    0,
+    0,
+    14,
+    14
+  ],
+  "area_mm2": 52.26548245743669,
+  "holes": 0,
+  "components": 2,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        10,
+        10,
+        4
+      ],
+      false
+    ]
+  ],
+  "derivation": "loaded aperture transforms leave region coordinates unchanged",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

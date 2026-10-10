@@ -985,8 +985,1013 @@
     },
     {
       "path": "m05/review.json",
-      "sha256": "6f05a86a01f117c7dfb414c54946997efa212848c0a24d6e7c868604bda5532c",
+      "sha256": "e5ab256f86b6601cfe50678948e37b59e3ff6dd6f399665c92343134fe06db54",
       "origin": "M05 independent ezdxf construction from approved analytical contours; Codex 2026-10-11"
+    },
+    {
+      "path": "m06/f020-analytical.dxf",
+      "sha256": "33f7008f3e08e2511e2a04deeacc236d363d4fc8105032d753fc05239659a56e",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-analytical.svg",
+      "sha256": "3e1ffbc71724b14c3773e18f262a62cf459d0ccd1ca443da1ce9de6eb7b49f94",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-expanded-gerbv.png",
+      "sha256": "e72d33b7ff79b5764b512c06d3d890d3474d19d50327a178a7ee961e29132aca",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-expanded.gbr",
+      "sha256": "8e7667985f086339adadcacbe89f3275736d6609e059dc2ea6514d49ee039d78",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-gerbv.png",
+      "sha256": "e72d33b7ff79b5764b512c06d3d890d3474d19d50327a178a7ee961e29132aca",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020-gerbv.svg",
+      "sha256": "fa9347f167cf405ca11910daec94cd7baaa9703f7814fdf6869fa099eb70b3c1",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020.gbr",
+      "sha256": "0ad60c373a089c698e861152d922e574e84f6905ec8fe7e702bcf87db80af376",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f020.json",
+      "sha256": "23d7ac7c6c7e242af22e00bdce76220ee3cf2cbec0f77687aa6b6e0e8233684b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-analytical.dxf",
+      "sha256": "fb33d29e0e80256d2b9ee9712f3bb6522277bb3a5f57f1d66215cf2f01a9b760",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-analytical.svg",
+      "sha256": "01185de5c8d2c0837f4a091b77c1ff10370898d9bd1e6fd3ae741bd76a1f375b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-expanded-gerbv.png",
+      "sha256": "4029a7162520df77fcceedb7e0fd1555707bb55a7b9521196c51b9a59157a31a",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-expanded.gbr",
+      "sha256": "eef0b1768834073b9923773828ded89dda3a6909bf8c52685533ca660ea6a649",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021-gerbv.png",
+      "sha256": "4029a7162520df77fcceedb7e0fd1555707bb55a7b9521196c51b9a59157a31a",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021.gbr",
+      "sha256": "acc4b58a3215762d831d8f7de98c1480c419aaed23ca420ed602f018fa9a36b5",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f021.json",
+      "sha256": "e2ea137d31ac523e5ccaabfc78f7401ff9c26e8ede8becac364e27aaa31f7ed7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-analytical.dxf",
+      "sha256": "17e95d203688a1d47e94f8790adfea9315d2b0d6dc04b075e332153ed0b018f3",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-analytical.svg",
+      "sha256": "d1c0375cd6bc05330dead6443cf31be453023dee225cd32451eea2e85c7b8db8",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-expanded-gerbv.png",
+      "sha256": "e18c06988a8a4bfd269a9b013e678379748f821820feb393af47eeeb65e29806",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-expanded.gbr",
+      "sha256": "dd94c33b5d7a323696f9f26672ed80805e0b63ed4b20dfca3f4ecd96b1c1324d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022-gerbv.png",
+      "sha256": "5338b4cce7cc7e414337b3ef1f50ba4eb887109774f9d9239cdc3106424202ae",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022.gbr",
+      "sha256": "1bf9a6dd76d9636316aa019cafff420818f26b1eeccebdbaf692004bf5b791ee",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f022.json",
+      "sha256": "9efdd67af23e9a64a27e36f7cbdd527e0101864f56a07350f626c7ca925b134b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-analytical.dxf",
+      "sha256": "4e344659de108383de478265c507462b635efbbd369980742adc08b5f7b003ea",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-analytical.svg",
+      "sha256": "c0f5902c9c1beca307a2cf6fd1482a381f0cb836e16ee1471b0e26032ec33f7b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-expanded-gerbv.png",
+      "sha256": "45ea3e76e3ce2de4ccf3c8326bf7368da6d06382d8d62f682d91c38ccba77efe",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-expanded.gbr",
+      "sha256": "56a63d9b4c2dd8dbc9532a1180db60e67d2c255d54441800f844642744a6c917",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023-gerbv.png",
+      "sha256": "45ea3e76e3ce2de4ccf3c8326bf7368da6d06382d8d62f682d91c38ccba77efe",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023.gbr",
+      "sha256": "2284bb0a961dc81eec05f7a7593d25e1cb073ca66ddac0555d2fec10d3ebdd3c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f023.json",
+      "sha256": "6acfc150bebf68859572c9f75cedc6ff2aa1f8d3108274abbdba825432f45293",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-analytical.dxf",
+      "sha256": "60943b244ea5001028e6a478072b11822a2e3635c0023688da2a78c130e95e07",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-analytical.svg",
+      "sha256": "a7246e14f516c0591021ea44b3b75447f149d616cfa879985b482abe6cbe697f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-expanded-gerbv.png",
+      "sha256": "940093fac1ac0afecc78102c65ce633ec1d3aa403c9b8c75e08769db98c4fe60",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-expanded.gbr",
+      "sha256": "0cc6cffe302b2c914f4e975b80dea249c960bcff83ddfbfced13cad04c2bfae1",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024-gerbv.png",
+      "sha256": "90d7d434493c754e521eecbc7a7ebd25e322d0e33a6e6f794c1031265ebee744",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024.gbr",
+      "sha256": "e4d370d7681901351d764318b6febe5c5d3981407b27f1d578789ec2349fc35a",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f024.json",
+      "sha256": "dd3ed70112eb2800913e02b07b56b2a4b4a3b1571cf99c7c85329392045998cd",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-analytical.dxf",
+      "sha256": "f45f848812294bd248fafcac7c78b234bda4bb63f3ac680a020ae7d1cdae265b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-analytical.svg",
+      "sha256": "191829981e5f98265aa19409c845a50b9597577d75c7a728b07ac9afd1d7e85b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-expanded-gerbv.png",
+      "sha256": "678614dca14af58d35f324bfee359383126f0887f0d54b584667b04412c11dbc",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-expanded.gbr",
+      "sha256": "6609ad0604b51eb23ae3b58e39e74d828019b6b8858f738827a364e8dcab0421",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025-gerbv.png",
+      "sha256": "115cfbbec814c7c36290c87bf3c0f9dcd93c1eaa3c012c6c8bd217710e22402f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025.gbr",
+      "sha256": "cde482e5cff66a957dbe99e44d48d13ce8d6b3fafd6d012f0c3a2e1ed6877c8b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f025.json",
+      "sha256": "74ac9d89ae37e1c7b62190250fe29b285d51b85d9112ff81a3e492dba019f37c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-analytical.dxf",
+      "sha256": "5486edda4efa6b8dc95c97c91f90d8985228d6f791f52294076b493bb27771ef",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-analytical.svg",
+      "sha256": "a6ebff6431870e7c2422462dbc89e8cea61068b366c903cfdd976f49b9a9f8d9",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-expanded-gerbv.png",
+      "sha256": "5bd5708d3f01384cd6b74374a0c71002a381cf5b6c5c07a8eaf0b409c0879e63",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-expanded.gbr",
+      "sha256": "b30463680035ef5cb3f41896eda97360fe25f6263c591553f61acc2a7bfb60f2",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026-gerbv.png",
+      "sha256": "3a78799ba05b7ccfb1e58b256d1b18ac212c4d0deaaa5b63609c366e717a1064",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026.gbr",
+      "sha256": "5c5744b1663e9043d535df51107d02b1f92978fc04314275e0335a97d602af0d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f026.json",
+      "sha256": "af9e5b8849b6a6298917d9838a744598f7b9dd4234c3e9eada644b75343e2682",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-analytical.dxf",
+      "sha256": "fc207ed4b0fdf97c27c76f0cceba6c9c4f29b66350214401be620673b6105053",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-analytical.svg",
+      "sha256": "10654299a9877ddfeb38a4209d5b035e837c6f3cccbb212c4e561530a4688c74",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-expanded-gerbv.png",
+      "sha256": "ed58149361c9d91ec3dde51b0901b914cb3f2c634f28ef44d4c1d334c828419d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-expanded.gbr",
+      "sha256": "a3728957c6e7a31269ed5aa7718e2d8aabaeaed9fa3872da42ba66a13f7fb018",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027-gerbv.png",
+      "sha256": "ab6d48d8222e63792e16702daebcce48a69f6922e06914b28e87e724a585d196",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027.gbr",
+      "sha256": "a1801aebb930bcc97099337a6ed240e08e8aec2be924ee931ccb573b17e6a1ef",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f027.json",
+      "sha256": "379348ba7c5078710e123efe696204f71ba9c5b18439f2c340052d025cdde2e7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-analytical.dxf",
+      "sha256": "29d5a6cbee1332a5542c837c914752787ce60af4126506f809e80b845f7e87cf",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-analytical.svg",
+      "sha256": "fcec60da303fc2d56db54b6c7f7f96b598e4106976c8b803d66c8e9aa6dd76c2",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-expanded-gerbv.png",
+      "sha256": "eb828785c69c9e151f7ff0cc5374dab120c406980721f1e14fa43f47cfe41df8",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-expanded.gbr",
+      "sha256": "44e33f4edfa9a755df92ab743e389be996516482bf8bfac27a4336129539d462",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028-gerbv.png",
+      "sha256": "e9da0e7004595babb6314ef6ab792645597d200dfd696502a94c4a038691db0a",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028.gbr",
+      "sha256": "b6a725b7ebdd5f768fb15e5b0a84bb4b450fef15212955345bd45c8cafaf0b51",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f028.json",
+      "sha256": "a07291f051471336a6dd47da0b333a2d6e5a82c899d216784564811130cf6a21",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-analytical.dxf",
+      "sha256": "a133f3642108bb846e62c336aaa7ba2141824b5ecfb8bab805e9aa139334020f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-analytical.svg",
+      "sha256": "bd903dc26c9e5ea1c580402e1a9068829b25bc8d560852b87b81b698dd58395f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-expanded-gerbv.png",
+      "sha256": "e72d33b7ff79b5764b512c06d3d890d3474d19d50327a178a7ee961e29132aca",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-expanded.gbr",
+      "sha256": "f27be7ddf4651be2a7e57c026e06c261ad022bf8c2267221aa57884f05598027",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029-gerbv.png",
+      "sha256": "3bc128fdda2e5facdf18a90237f1a5ad786c51b296b68d0a88433911f58bea55",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029.gbr",
+      "sha256": "4e7667d18df5c8813f0686390a5162afb2158db478ec1178311cc43775cff8e7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f029.json",
+      "sha256": "a7a2d4227d370403e94a148d0987752b256b9ad934c77233b40cb82303662d90",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-analytical.dxf",
+      "sha256": "679e09fa0e9751b7f96e93c1610dee064794f0c497d9fdf8ad1c683c721ab3ad",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-analytical.svg",
+      "sha256": "70f7662acbe78825f8487dac82b688f8be1e6b79bb0dbaa96f436d0b878fa87d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-expanded-gerbv.png",
+      "sha256": "6eddc37a154f88b01caf944da055d52f38abea1c3cc74adf5b473a6fb5fc2b83",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-expanded.gbr",
+      "sha256": "8c1002c9a1c170d957ccbf92638e864d579211953b5a00c796a29c599aca07ae",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030-gerbv.png",
+      "sha256": "1a61a9755e0c2037974e3060df7b4b952dddb7adb5015a603cd6a00111d030af",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030.gbr",
+      "sha256": "421accaa8d1c0c1fa21a7a122b272de4c07ce4ad3ecc6b3da433979e65f11518",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f030.json",
+      "sha256": "8da558320491e5369ff2e83003ffba019bc548e161b69701e9a5eb8610d26c54",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-analytical.dxf",
+      "sha256": "81b9a10209234896943b311c13a1ef66a5084523fa16ff6832a93353fdaf465d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-analytical.svg",
+      "sha256": "931950f147a4fbcbde2efa9e2d5f806a287e9fc1d06e6af37b7ea1412d1f57a4",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-expanded-gerbv.png",
+      "sha256": "8c38e627c1ca0b1f57c15da7f2cfda6af3644a0253ae1f33f7e79bc7a6cf9fd5",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-expanded.gbr",
+      "sha256": "df41365bdbb4e413714e93a8d11b31bfbf0de633fbbc7e496ace16168358aa12",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031-gerbv.png",
+      "sha256": "e2bc6f7cee31196738235d29b4adb9e7e1ce2515a70ecacf4a5d4a573482bcf7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031.gbr",
+      "sha256": "ebec3c8a5186d3165fd87874562d5c733afae11ca8d153d6f955cea1a6b69756",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f031.json",
+      "sha256": "f4cc0f9608178e5e0f045f56b5f078b97e0b14efd1d70c97bc8a77710c4d6c9c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-analytical.dxf",
+      "sha256": "c7d31145654e8d0edec972cb5f196d53857c17da0a6edc575f2b8f5f14b4aeca",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-analytical.svg",
+      "sha256": "80648585661ba2dd31ead46fc4b2b60380d362cb70d1c7eb50ce24349c092ea7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-expanded-gerbv.png",
+      "sha256": "dd49262603e5cfe435a4da6afc118ea527caf26ac38a266245367d305f6d5532",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-expanded.gbr",
+      "sha256": "60fd5f4ea7808f1de9506548d2bebfdc575ffef7551523636342c3fdf8932420",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-gerbv.log",
+      "sha256": "a71c1c59ce792edcb32d89af877896f7f8e86aa60096db7c76f234a8e5f4ff6d",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032-gerbv.png",
+      "sha256": "4e0df56bc596a64e974d81a98e053995ba76ca0d504e24d874714e06dbb046ea",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032.gbr",
+      "sha256": "f549aa1007d353cc6196893432b286f1d84da4b59e5e7e13785b7be3146fc971",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f032.json",
+      "sha256": "e0791e9d91c8b06e12527994f937d5cb8c70c87b389a928927e7bbe61f6f54b5",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-analytical.dxf",
+      "sha256": "a2dbb01dc4175d5e47484f8bcaca831c6e7a3e87716d512f91cf649c1c875a3e",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-analytical.svg",
+      "sha256": "33acdff01dbbb4d24eecb05226ff385b85b454d448b7bad1e8b5a29d1d198062",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-expanded-gerbv.png",
+      "sha256": "74b9cbcd1fc02cfd5bf591826666867ac05dce27e642537b7d863c0621e06a6e",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-expanded.gbr",
+      "sha256": "a431772f8a511fd9ffc9ece502bf100b1cc2b5d21f7167305950d823c6f8ca1c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033-gerbv.png",
+      "sha256": "02d50970253085c4156e814db93d5e63d2128630f784cc4e20e895987732fdb4",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033.gbr",
+      "sha256": "6d2ebcddc038d6d8f3950d7dd9811aed8ee3cc9d3348142be8573f573f80ee28",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f033.json",
+      "sha256": "53085cc24ca8a6ad8a839f844d2aca3397afce91e05ace13ae3196a292243eb4",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-analytical.dxf",
+      "sha256": "1473e176447c9a1a6964d2e095d23e040ce21339dad17a51c75d77239672bd57",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-analytical.svg",
+      "sha256": "4a34088f8ee88340f9658764a02a1d4fb26486b2408df3c25d937b51d43bd6d3",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-expanded-gerbv.png",
+      "sha256": "de16d57fef41d607ada50793ecc1495ea554887c3b324e33d82cf8930c03bd49",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-expanded.gbr",
+      "sha256": "f170d2aad2e18bed79b756b987c800bca9cd99eb7fefcbd2ee379b5f3b4c9882",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034-gerbv.png",
+      "sha256": "a4230cf371c9996f1e4e1a94b0ae0538f5f2391f2356cd6084c20ca6ea22bff3",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034.gbr",
+      "sha256": "fc06803cea33091880581ba4cc65d50c922b4bb89133ad3508d54dfbbc42c004",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f034.json",
+      "sha256": "0c0268cfc357cb01cecae70edd769c9f741a8dc20535d5b2eea8d3047a8001c7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-analytical.dxf",
+      "sha256": "70d57c6445e15f086dbf700551132b4e18d9d68932c18f4c67c1299b2381271f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-analytical.svg",
+      "sha256": "e9c2f3047d9218deb22c697d4782a74b4a14547a8156374235236951ab10ef32",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-expanded-gerbv.png",
+      "sha256": "ec35db192316a9197368395a2017ce1e40dad331073185f88388ce0df0f4c436",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-expanded.gbr",
+      "sha256": "2f9a2f3f26a0fb14420b762cdd42e1a983db5c4d8c1b3e44ac2ac5ae6c397880",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035-gerbv.png",
+      "sha256": "ec35db192316a9197368395a2017ce1e40dad331073185f88388ce0df0f4c436",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035.gbr",
+      "sha256": "8072b3458c724dabd26ab4e45e5acb68d1d8e27166855a3d12adbe8aaf46fff8",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f035.json",
+      "sha256": "6c6792aee5810953b6d6f95fa07ab4341321ab2db6f876e859ec86308667b61f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-analytical.dxf",
+      "sha256": "a5c5ed1296648e36877de525d87d7b43b0e97c5d925bcd33c263a7db79383130",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-analytical.svg",
+      "sha256": "eb55cfc79aa9a5faf5f35322b78a13b74a538d7ab35736c44d205a7f5da91cfc",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-expanded-gerbv.png",
+      "sha256": "316918b57bb80dfcc07b1eb9a523d5310a282abb2aeaa0ff1acc523582cb1a6c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-expanded.gbr",
+      "sha256": "840bda2c1a37b9e7423387df1f30c8a574e99a36403e4262ba3ec6647bb4519c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036-gerbv.png",
+      "sha256": "e8ad0967e0887457726b74e903cf6a328953562e47ee28ac273a24f9a0bf0169",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036.gbr",
+      "sha256": "1f9a54e499fd9841b2b707f0e5db18c740a64882219b9bdc323ecafbd2463b3c",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f036.json",
+      "sha256": "1592fd58f79df394041af20dc4a041282f30bd1d384af429e9cfad3ac8b24257",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-analytical.dxf",
+      "sha256": "28d8509fa5c10ae35e943ae347ba601f9ccab9421da8976f0b0a99d16152dfbf",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-analytical.svg",
+      "sha256": "514c4964235c4836cdff53ea610d0527ab7f73adb9f95c7cc185656112c6277e",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-expanded-gerbv.png",
+      "sha256": "f06e5bf734a7a4db106e934cd2be64f1fe1daf286394591c9b64c82c269d72b7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-expanded.gbr",
+      "sha256": "2715122ce61229953b2ba4385bb15f3ee9a7577fc291fb14f6574b8cf857d7d7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-gerbv.log",
+      "sha256": "c79ea732da145b2150410cefeacc6026d68b7864027acb72ceea2a609c1251f9",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037-gerbv.png",
+      "sha256": "f06e5bf734a7a4db106e934cd2be64f1fe1daf286394591c9b64c82c269d72b7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037.gbr",
+      "sha256": "b7d5b456047466c23c2ff7ce49bcb22d9e69d148d6f8f204608bd0e1e6f4b369",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f037.json",
+      "sha256": "a36f338cb45c07ac5cc0e7872901a514346b44b39353169a836ac29fa493670f",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-analytical.dxf",
+      "sha256": "e3ad495a3ab0240bee2a8368d58fbc934c2d2878cbd19eb4e1a488c81d2f2ec7",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-analytical.svg",
+      "sha256": "3802484d925e8c8958f44e136f9ac907dd56030b10957959ef80e34473c92f32",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-expanded-gerbv.png",
+      "sha256": "7799fa807013d0f1395d0a6d04ae0907178491e6a9ec720955a2e99692f894ed",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-expanded.gbr",
+      "sha256": "e28c161d2c9121cc331b2f714534f9617252e852c525337366d83b83e4c11176",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038-gerbv.png",
+      "sha256": "7799fa807013d0f1395d0a6d04ae0907178491e6a9ec720955a2e99692f894ed",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038.gbr",
+      "sha256": "24bb6849d1362297c8f9ea9378394be1a54e5ffde8173766ee92d1a5197f5762",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f038.json",
+      "sha256": "29e4402f59ae75d93fe8cac3c8009665bcac9a338b3b516c5992d870be6708d6",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-analytical.dxf",
+      "sha256": "3da3694011d7c68e9249bda6d3d9a35bcbdc5600c6c1bed1ef0b91015b9f0c60",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-analytical.svg",
+      "sha256": "53afdecac168c284fc3653fc6a06d86cddbc53300554632cbb117ecaf29bdd07",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-expanded-gerbv.png",
+      "sha256": "cd2ec1b461a1eed11a965ba9f71c767d0d554c0d1e1bb118920fa02f24e4a6f8",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-expanded.gbr",
+      "sha256": "c64766260d7404e53f079925a4b7110af372efdf0b86fecd24fc485e9e0ceac9",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039-gerbv.png",
+      "sha256": "198bcc644b2f64825a93da49037927404d4b758bac051cafe438451fe69b178b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039.gbr",
+      "sha256": "3ab05cbe458c6c33e7ee29929f4dab6dd1ca3a4f80adc849d9f891acb3526ce5",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f039.json",
+      "sha256": "e1f828643fc4101656237f1a3c15fb31ec016c048c3482cb0f1a014cddaaa5af",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-analytical.dxf",
+      "sha256": "808eafb75831f50613d389d80ee910e543a4c1c214a57fed9bef236f04209592",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-analytical.svg",
+      "sha256": "8c8a982e5dec93ff62c8f25a6252445af46f8b3a956d42d2b2e24a19d154b0a3",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-expanded-gerbv.png",
+      "sha256": "3538c527d0b7a8628bcce4e7ecd48e02f8f3fc45f8cbcc761cf1ca435fbe835b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-expanded.gbr",
+      "sha256": "75cdd52cdaaf5e9f73a50f34471e78156d37e4ab87cde21711b526b6a4387ec1",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040-gerbv.png",
+      "sha256": "373ece447930e3801f6f34b00289aa7a131c60d3350eb4fa86ac7af7a878e642",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040.gbr",
+      "sha256": "873eb133ef1a01e9059e7f73b050c3ff9c46a443f55bffbc36366a6f2e1d154b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f040.json",
+      "sha256": "afc15adbd6e0beb7dc6dc972133b2b43617cf48a2223a00109444fb5c8cd7e06",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-analytical.dxf",
+      "sha256": "94630f1f1d9744ca6d6c04427c25fef2dc9944a86704c33a3bff836a81910095",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-analytical.svg",
+      "sha256": "2306831390a23a902725959d7359591cc7bf97ca4605d46a7323a74b21339797",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-expanded-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-expanded-gerbv.png",
+      "sha256": "b10750e7e18bf4ed6c499cce583a89c129fab576b0b214b705ec2fcc28a9bc0b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-expanded.gbr",
+      "sha256": "0afef0158dc78b2a1ced273c6f59c2191a2c83178386de5242f0ebf50648e354",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041-gerbv.png",
+      "sha256": "a49a68879673e072620f89ed02970b82920ec2d9027b91b521ada8cf9fb555b0",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041.gbr",
+      "sha256": "5e5dbb155ff1e932e509bce318450eebf27b592bb1cc2e9046c885f1fa560d63",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/f041.json",
+      "sha256": "47bebc7467bf6375be31fc0dfb768d4e0345084fcd1f8e3f7bffe8fb2a9aec9b",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/review.json",
+      "sha256": "bfb6117c3e7354681b31d186a08792667aa91f8f4e0544faefa402903e3fe9bf",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
+    },
+    {
+      "path": "m06/viewer-evidence.json",
+      "sha256": "d5c4150e0f879853c1791a91db59d9ed3cdade590d2659bad7faffee04034882",
+      "origin": "M06 independent analytical/specification and unrelated ezdxf/gerbv review; Codex 2026-10-11, advanced viewer disagreements explicitly quarantined"
     }
   ]
 }
