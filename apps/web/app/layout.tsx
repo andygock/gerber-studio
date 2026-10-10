@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Gerber Studio',
-  description: 'A local-first Gerber workspace for physically accurate artwork.',
+  description: 'Gerber import, preview and SVG/DXF export workspace.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
