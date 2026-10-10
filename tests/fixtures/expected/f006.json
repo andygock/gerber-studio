@@ -1,0 +1,20 @@
+{
+  "fixture_id": "F006",
+  "units": "in",
+  "bounds_mm": [
+    22.86,
+    10.16,
+    27.94,
+    15.24
+  ],
+  "centre_mm": [
+    25.4,
+    12.7
+  ],
+  "area_mm2": 20.268299163899908,
+  "holes": 0,
+  "derivation": "circle diameter 0.200 in = 5.08 mm; centre (1.0,0.5) in = (25.4,12.7) mm",
+  "review_status": "approved",
+  "independent_viewer_review": "Approved by Andy on 2026-10-11; Tracespace 4.2.8 and independent analytical references",
+  "tolerance_mm": 0.001
+}

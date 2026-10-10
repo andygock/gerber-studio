@@ -1,0 +1,137 @@
+{
+  "source": "https://www.ucamco.com/en/guest/downloads/gerber-format",
+  "revision": "2026.05",
+  "files": [
+    {
+      "name": "gerber-layer-format-peg-parsing-expression-grammar_en.ebnf",
+      "url": "https://www.ucamco.com/files/downloads/file_en/457/gerber-layer-format-peg-parsing-expression-grammar_en.ebnf?b998de78d4a6b87cd69d06cff46118e5",
+      "sha256": "f5819f707fbc57fda132e6b0f8dea71d5b862872b4fb8188baf397d11f6e2e47",
+      "bytes": 4858,
+      "retrieved_at": "2026-10-11",
+      "redistribution": "Not granted/assessed; download ignored by Git"
+    },
+    {
+      "name": "gerber-layer-format-test-files_en.zip",
+      "url": "https://www.ucamco.com/files/downloads/file_en/423/gerber-layer-format-test-files_en.zip?0e5549929d5e7279bd7b7ac5c11b2008",
+      "sha256": "7e1e6bacdc24deb92fbf08940d37ccd26cff25fc9e5ca608b919d4d542d2698f",
+      "bytes": 55413,
+      "retrieved_at": "2026-10-11",
+      "redistribution": "Not granted/assessed; download ignored by Git",
+      "entries": [
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/",
+          "bytes": 0,
+          "crc32": "00000000"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/A_drill_file.gbr",
+          "bytes": 934,
+          "crc32": "484a2e03"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/A_drill_file.png",
+          "bytes": 3940,
+          "crc32": "91c51a2b"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Block_with_different_orientations.gbr",
+          "bytes": 637,
+          "crc32": "f60bcffa"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Block_with_different_orientations.png",
+          "bytes": 6603,
+          "crc32": "f7acd236"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Nested_blocks.gbr",
+          "bytes": 1126,
+          "crc32": "77a4661c"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Nested_blocks.png",
+          "bytes": 24218,
+          "crc32": "894e25b9"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Polarities_and_Apertures.gbr",
+          "bytes": 1218,
+          "crc32": "78d91f7b"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Polarities_and_Apertures.png",
+          "bytes": 5934,
+          "crc32": "2293eb36"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Readme.txt",
+          "bytes": 100,
+          "crc32": "60250ed6"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/sample_macro.gbr",
+          "bytes": 5363,
+          "crc32": "be811116"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/sample_macro.png",
+          "bytes": 25412,
+          "crc32": "69f7e71a"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/sample_macro_X1.gbr",
+          "bytes": 5154,
+          "crc32": "a515cf2e"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_20.gbr",
+          "bytes": 1443,
+          "crc32": "28c813fd"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_20.png",
+          "bytes": 9331,
+          "crc32": "f2443b0c"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_20_X1.gbr",
+          "bytes": 1232,
+          "crc32": "504f92fc"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_21.gbr",
+          "bytes": 1424,
+          "crc32": "280aafc5"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_21.png",
+          "bytes": 9247,
+          "crc32": "0bfca406"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/SMD_prim_21_X1.gbr",
+          "bytes": 1213,
+          "crc32": "ce857ef8"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Two_square_boxes.gbr",
+          "bytes": 251,
+          "crc32": "c1e709d5"
+        },
+        {
+          "name": "2026_03_24_Gerber_Layer_Format_Test_Files/Two_square_boxes.png",
+          "bytes": 2539,
+          "crc32": "550a74a6"
+        }
+      ]
+    },
+    {
+      "name": "gerber-layer-format-specification-revision-2026-05_en.pdf",
+      "url": "https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf?b998de78d4a6b87cd69d06cff46118e5",
+      "sha256": "ac9e9899f573d69e472b2112f1ae879c70f6cd13e17db41a1c885caf69961662",
+      "bytes": 4070415,
+      "retrieved_at": "2026-10-11",
+      "redistribution": "Not granted/assessed; download ignored by Git"
+    }
+  ]
+}

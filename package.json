@@ -1,0 +1,48 @@
+{
+  "name": "gerber-studio",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @gerber-studio/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r --filter \"./packages/**\" build && pnpm -r typecheck && tsc -p tsconfig.json --noEmit",
+    "lint": "biome check . --error-on-warnings && pnpm check:styles",
+    "format": "biome format . --write",
+    "format:check": "biome format .",
+    "check:styles": "tsx scripts/check-styles.ts",
+    "test:unit": "vitest run",
+    "test:parser-package": "tsx scripts/check-parser-package.ts",
+    "start": "pnpm --filter @gerber-studio/web start",
+    "test": "pnpm test:unit",
+    "test:reference": "tsx scripts/reference/verify.ts",
+    "test:svg": "pnpm build:packages && tsx scripts/check-exports.ts svg"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@gerber-studio/exporter-dxf": "workspace:*",
+    "@gerber-studio/exporter-svg": "workspace:*",
+    "@gerber-studio/geometry": "workspace:*",
+    "@gerber-studio/gerber-interpreter": "workspace:*",
+    "@gerber-studio/gerber-parser": "workspace:*",
+    "@gerber-studio/renderer": "workspace:*",
+    "@gerber-studio/shared": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/node": "26.6.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "fast-check": "4.10.2",
+    "gerber-parser": "4.2.7",
+    "gerber-to-svg": "4.2.8",
+    "sharp": "0.35.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.0.3"
+  }
+}

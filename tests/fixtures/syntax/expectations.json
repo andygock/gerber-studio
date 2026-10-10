@@ -1,0 +1,11 @@
+{
+  "review_status": "draft",
+  "basis": "Manually tabulated against Ucamco 2026.05 sections 4.2.1, 4.2.2 and 4.9; no production parser involved",
+  "cases": [
+    { "source": "invalid-missing-eof.gbr", "commands": ["G04", "FS", "MO"], "expected_error": "missing mandatory M02" },
+    { "source": "invalid-unknown-parameter.gbr", "commands": ["G04", "FS", "MO", "unknown", "M02"], "expected_error": "unknown parameter must be preserved and diagnosed" },
+    { "source": "legacy-format-24.gbr", "commands": ["G04", "FS", "MO", "AD", "D10", "D03", "M02"], "format": [2, 4], "units": "mm", "flash_mm": [5, 4], "policy": "Legacy compatibility case, not current-spec syntax" },
+    { "source": "../gerber/f001-circle-flash.gbr", "commands": ["G04", "FS", "MO", "AD", "D10", "D03", "M02"], "format": [2, 6], "units": "mm", "coordinate_lexemes": { "x": "05000000", "y": "04000000" }, "flash_mm": [5, 4] },
+    { "source": "../gerber/f006-layer-inch-circle.gbr", "commands": ["G04", "FS", "MO", "AD", "D10", "D03", "M02"], "format": [2, 6], "units": "in", "coordinate_lexemes": { "x": "01000000", "y": "00500000" }, "flash_mm": [25.4, 12.7] }
+  ]
+}

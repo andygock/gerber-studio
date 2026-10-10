@@ -1,0 +1,38 @@
+:root {
+  --colour-background: #0c1417;
+  --colour-surface: #121f24;
+  --colour-foreground: #edf4f1;
+  --colour-muted: #adc0bd;
+  --colour-border: #304348;
+  --colour-accent: #8ee1bf;
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --radius-sm: 0.1875rem;
+  --font-ui: Arial, Helvetica, sans-serif;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--colour-background);
+  color: var(--colour-foreground);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}

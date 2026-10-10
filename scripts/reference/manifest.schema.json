@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "description", "fixtures", "assemblies"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "fixtures": { "type": "array", "minItems": 6, "items": { "$ref": "#/definitions/fixture" } },
+    "assemblies": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/assembly" } },
+    "reference_files": { "type": "array", "items": { "$ref": "#/definitions/file" } }
+  },
+  "definitions": {
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\.\\.)(?!.*\\\\)(?!.*:).+$"
+    },
+    "status": { "enum": ["draft", "analytically_checked", "approved", "disputed", "retired"] },
+    "nullableString": { "type": ["string", "null"] },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "origin"],
+      "properties": {
+        "path": { "$ref": "#/definitions/path" },
+        "sha256": { "$ref": "#/definitions/hash" },
+        "origin": { "type": "string", "minLength": 1 }
+      }
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source_file",
+        "source_sha256",
+        "expected_file",
+        "expected_sha256",
+        "status",
+        "analytical_basis",
+        "independent_renderer",
+        "reviewer",
+        "reviewed_at",
+        "spec_revision"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^F[0-9]{3}$" },
+        "source_file": { "$ref": "#/definitions/path" },
+        "source_sha256": { "$ref": "#/definitions/hash" },
+        "expected_file": { "$ref": "#/definitions/path" },
+        "expected_sha256": { "$ref": "#/definitions/hash" },
+        "status": { "$ref": "#/definitions/status" },
+        "analytical_basis": { "type": "string", "minLength": 1 },
+        "independent_renderer": { "$ref": "#/definitions/nullableString" },
+        "reviewer": { "$ref": "#/definitions/nullableString" },
+        "reviewed_at": { "$ref": "#/definitions/nullableString" },
+        "spec_revision": { "const": "2026.05" },
+        "review_file": { "$ref": "#/definitions/path" },
+        "review_sha256": { "$ref": "#/definitions/hash" },
+        "licence": { "type": "string" },
+        "provenance": { "type": "string" }
+      }
+    },
+    "assembly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description",
+        "archive_file",
+        "archive_sha256",
+        "sources",
+        "expected_file",
+        "expected_sha256",
+        "status",
+        "independent_renderer",
+        "reviewer",
+        "reviewed_at",
+        "spec_revision"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^A[0-9]{3}$" },
+        "description": { "type": "string" },
+        "archive_file": { "$ref": "#/definitions/path" },
+        "archive_sha256": { "$ref": "#/definitions/hash" },
+        "sources": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "expected_file": { "$ref": "#/definitions/path" },
+        "expected_sha256": { "$ref": "#/definitions/hash" },
+        "status": { "$ref": "#/definitions/status" },
+        "independent_renderer": { "$ref": "#/definitions/nullableString" },
+        "reviewer": { "$ref": "#/definitions/nullableString" },
+        "reviewed_at": { "$ref": "#/definitions/nullableString" },
+        "spec_revision": { "const": "2026.05" },
+        "review_file": { "$ref": "#/definitions/path" },
+        "review_sha256": { "$ref": "#/definitions/hash" }
+      }
+    }
+  }
+}
