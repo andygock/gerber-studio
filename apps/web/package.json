@@ -12,6 +12,12 @@
     "@gerber-studio/gerber-parser": "workspace:*",
     "next": "16.3.8",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@gerber-studio/gerber-interpreter": "workspace:*",
+    "@gerber-studio/geometry": "workspace:*",
+    "@gerber-studio/shared": "workspace:*",
+    "@gerber-studio/renderer": "workspace:*",
+    "@gerber-studio/exporter-svg": "workspace:*",
+    "@gerber-studio/exporter-dxf": "workspace:*"
   }
 }

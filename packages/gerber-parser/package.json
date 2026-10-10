@@ -2,7 +2,7 @@
   "name": "@gerber-studio/gerber-parser",
   "version": "0.0.0",
   "type": "module",
-  "description": "Portable Gerber syntax contracts (M00 scaffold)",
+  "description": "Portable loss-aware Gerber syntax parser",
   "sideEffects": false,
   "files": [
     "dist",

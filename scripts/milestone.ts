@@ -164,19 +164,25 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    // Later milestones must explicitly extend their gate list rather than inherit an incomplete M00 gate.
-    if (id !== 'M00') throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
+    if (!['M00', 'M01', 'M02'].includes(id))
+      throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
         ? { name, executable: 'cmd.exe', args: ['/d', '/s', '/c', `pnpm ${name}`] }
         : { name, executable: 'pnpm', args: [name] };
-    return ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'].map(pnpm).concat([
-      {
-        name: 'test:dxf',
-        executable: pythonExecutable(this.root),
-        args: ['scripts/reference/validate_dxf.py'],
-      },
-    ]);
+    const names = ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'];
+    if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
+    return names.map(pnpm).concat(
+      id === 'M00'
+        ? [
+            {
+              name: 'test:dxf',
+              executable: pythonExecutable(this.root),
+              args: ['scripts/reference/validate_dxf.py'],
+            },
+          ]
+        : [],
+    );
   }
   verify(id: string): void {
     this.guard(id);
@@ -259,7 +265,7 @@ export class MilestoneWorkflow {
     writeFileSync(
       progressPath,
       readFileSync(progressPath, 'utf8')
-        .replace(/\*\*Status:\*\* .*/, '**Status:** M00_COMPLETED')
+        .replace(/\*\*Status:\*\* .*/, `**Status:** ${id}_COMPLETED`)
         .replace(/\*\*Last completed milestone:\*\* .*/, `**Last completed milestone:** ${id}`)
         .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** main')
         .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`),
@@ -273,7 +279,13 @@ export class MilestoneWorkflow {
       this.git('merge', '--squash', `milestone/${id}`);
       if (this.git('write-tree') !== targetTree)
         throw new Error('Squash tree differs; preserve staged merge for inspection.');
-      this.git('commit', '-m', 'chore(m00): initialise project and trusted fixture workflow');
+      const message = {
+        M00: 'chore(m00): initialise project and trusted fixture workflow',
+        M01: 'feat(m01): basic Gerber preview and DXF SVG conversion',
+        M02: 'feat(m02): core Gerber syntax and interpreter',
+      }[id];
+      if (!message) throw new Error(`Missing completion message for ${id}.`);
+      this.git('commit', '-m', message);
       if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
         throw new Error('Commit hook changed verified tree; no tag created.');
       this.git(
@@ -314,7 +326,7 @@ if (process.argv[1]?.endsWith('milestone.ts')) {
     const action = process.argv[2];
     const id = process.argv[3] ?? '';
     if (action === 'start') workflow.start(id);
-    else if (action === 'checkpoint') workflow.checkpoint(id);
+    else if (action === 'checkpoint') workflow.checkpoint(id, process.argv[4]);
     else if (action === 'verify') workflow.verify(id);
     else if (action === 'complete') workflow.complete(id);
     else throw new Error('Use start/checkpoint/verify/complete Mxx.');

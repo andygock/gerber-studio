@@ -112,6 +112,27 @@ importers:
       '@biomejs/biome':
         specifier: 2.5.15
         version: 2.5.15
+      '@gerber-studio/exporter-dxf':
+        specifier: workspace:*
+        version: link:packages/exporter-dxf
+      '@gerber-studio/exporter-svg':
+        specifier: workspace:*
+        version: link:packages/exporter-svg
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:packages/geometry
+      '@gerber-studio/gerber-interpreter':
+        specifier: workspace:*
+        version: link:packages/gerber-interpreter
+      '@gerber-studio/gerber-parser':
+        specifier: workspace:*
+        version: link:packages/gerber-parser
+      '@gerber-studio/renderer':
+        specifier: workspace:*
+        version: link:packages/renderer
+      '@gerber-studio/shared':
+        specifier: workspace:*
+        version: link:packages/shared
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -127,6 +148,9 @@ importers:
       ajv:
         specifier: 8.20.0
         version: 8.20.0
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
@@ -151,9 +175,27 @@ importers:
 
   apps/web:
     dependencies:
+      '@gerber-studio/exporter-dxf':
+        specifier: workspace:*
+        version: link:../../packages/exporter-dxf
+      '@gerber-studio/exporter-svg':
+        specifier: workspace:*
+        version: link:../../packages/exporter-svg
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@gerber-studio/gerber-interpreter':
+        specifier: workspace:*
+        version: link:../../packages/gerber-interpreter
       '@gerber-studio/gerber-parser':
         specifier: workspace:*
         version: link:../../packages/gerber-parser
+      '@gerber-studio/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@gerber-studio/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       next:
         specifier: 16.3.8
         version: 16.3.8(@babel/core@7.29.7(supports-color@7.2.0))(@playwright/test@1.63.0)(@types/node@26.6.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -164,7 +206,43 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/exporter-dxf:
+    dependencies:
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+
+  packages/exporter-svg:
+    dependencies:
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+
+  packages/geometry:
+    dependencies:
+      '@gerber-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/gerber-interpreter:
+    dependencies:
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@gerber-studio/gerber-parser':
+        specifier: workspace:*
+        version: link:../gerber-parser
+      '@gerber-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/gerber-parser: {}
+
+  packages/renderer:
+    dependencies:
+      '@gerber-studio/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/shared:
     dependencies:

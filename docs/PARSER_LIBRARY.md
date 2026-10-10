@@ -1,6 +1,6 @@
 # Standalone reusable Gerber parser library contract
 
-**Status:** M00 package/types scaffold implemented. No parsing runtime yet. M01 delivers a basic working version; M02 stabilises the public contract; M06 adds advanced command coverage. See `packages/gerber-parser/README.md` for exact implemented unions, span and encoding policies. `test:parser-package` currently reports NOT_IMPLEMENTED (exit 2).
+**Status:** M01 runtime and packed Node/TypeScript/browser-bundle consumer implemented. Syntax scope and limits are documented in the package README. M02 extends the grammar and contract tests.
 
 ## Purpose and ownership
 

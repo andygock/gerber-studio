@@ -1,6 +1,6 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
-**Status:** M00 readonly `BoardDocument<Geometry>`/`BoardLayer<Geometry>` contracts implemented in `packages/shared/src/index.ts`; web-only adapter contract in `apps/web/import/contracts.ts`. No runtime import or viewer yet. Mandatory basic multi-file flow in **M01**, polished in **M04** and extended to ZIP/batch exports in **M07**. `test:layers` reports NOT_IMPLEMENTED (exit 2).
+**Status:** M01 runtime multi-file drop/picker path, aligned Canvas layers, visibility, per-file diagnostics and per-layer SVG/DXF exports implemented. ZIP remains explicitly unsupported until M07. Browser interaction automation remains opt-in and has not run.
 
 ## User-visible behaviour
 

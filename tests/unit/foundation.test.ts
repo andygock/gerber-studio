@@ -79,12 +79,12 @@ describe('style policy', () => {
 });
 
 describe('parser boundary', () => {
-  it('has no runtime dependencies or production implementation in M00', () => {
+  it('has no runtime dependencies or platform/geometry coupling', () => {
     const manifest = JSON.parse(readFileSync('packages/gerber-parser/package.json', 'utf8'));
     expect(manifest.dependencies).toBeUndefined();
     const code = readFileSync('packages/gerber-parser/src/index.ts', 'utf8');
     expect(code).not.toMatch(/from\s+['"](?:node:|react|next|.*geometry|.*exporter|.*interpreter)/);
     expect(code).not.toMatch(/\b(?:window|document|Buffer|File|Blob)\b/);
-    expect(code).toContain("parserImplementationStatus = 'NOT_IMPLEMENTED'");
+    expect(code).toContain("parserImplementationStatus = 'IMPLEMENTED'");
   });
 });

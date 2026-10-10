@@ -1,5 +1,3 @@
-# Standalone consumer — planned M01/M02
+# Independent parser consumer
 
-This directory reserves the independently installed parser consumer. M00 has types only; there is no usable syntax parser to demonstrate yet. `pnpm test:parser-package` exits 2 with NOT_IMPLEMENTED.
-
-M01 adds a Node ESM consumer importing `parseGerber` by package name from a packed tarball. M02 verifies declarations and browser bundling in a temporary project without workspace source imports. Do not substitute a workspace import for this acceptance check.
+`index.ts` imports only the public parser package. Run `pnpm test:parser-package` from the workspace to build, pack, install into an isolated temporary project with pnpm (offline), compile strict TypeScript, execute Node ESM and bundle for browsers. This checks source spans, unknown preservation and state isolation. No browser automation is used.
