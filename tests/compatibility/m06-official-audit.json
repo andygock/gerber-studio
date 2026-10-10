@@ -7,16 +7,7 @@
     {
       "file": "A_drill_file.gbr",
       "source_sha256": "00c0b5b5dcd6f8733a3a10f98bcca7feafd00cc21add722d9b74d65e501e1e3f",
-      "features": [
-        "AD",
-        "FS",
-        "G01",
-        "LP",
-        "MO",
-        "TA",
-        "TD",
-        "TF"
-      ],
+      "features": ["AD", "FS", "G01", "LP", "MO", "TA", "TD", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -25,20 +16,7 @@
     {
       "file": "Block_with_different_orientations.gbr",
       "source_sha256": "192b7e2198e895bd17ad75b6bd163a5929d05f0a627287f942b98e7e2f61a7d0",
-      "features": [
-        "AB",
-        "AD",
-        "FS",
-        "G01",
-        "G03",
-        "G75",
-        "LM",
-        "LP",
-        "LR",
-        "LS",
-        "MO",
-        "TF"
-      ],
+      "features": ["AB", "AD", "FS", "G01", "G03", "G75", "LM", "LP", "LR", "LS", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -47,14 +25,7 @@
     {
       "file": "Nested_blocks.gbr",
       "source_sha256": "b1ab58d8edd8189a9e69fbd4a57ab27d5bd06edde21a6141465c816731efea41",
-      "features": [
-        "AB",
-        "AD",
-        "FS",
-        "G01",
-        "MO",
-        "TF"
-      ],
+      "features": ["AB", "AD", "FS", "G01", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -63,20 +34,7 @@
     {
       "file": "Polarities_and_Apertures.gbr",
       "source_sha256": "b4d51700e0e173632fe91b3d5ba40511631b33757d38e13b48f276b173ca4969",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "G02",
-        "G03",
-        "G36",
-        "G37",
-        "G75",
-        "LP",
-        "MO",
-        "TF"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "G02", "G03", "G36", "G37", "G75", "LP", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -85,18 +43,7 @@
     {
       "file": "sample_macro.gbr",
       "source_sha256": "151368a4d9861a1acde840564906be7c7e34020809ec7c51f271b8e022efe51c",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "G36",
-        "G37",
-        "LP",
-        "MO",
-        "SR",
-        "TF"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "G36", "G37", "LP", "MO", "SR", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -105,16 +52,7 @@
     {
       "file": "sample_macro_X1.gbr",
       "source_sha256": "3e993f5f415ddc923d2289a7bd36fc226e01361fcdf8e6cc5eb045a31787cde5",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G36",
-        "G37",
-        "LP",
-        "MO",
-        "SR"
-      ],
+      "features": ["AD", "AM", "FS", "G36", "G37", "LP", "MO", "SR"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -123,14 +61,7 @@
     {
       "file": "SMD_prim_20.gbr",
       "source_sha256": "8c8a5e37f1f9652bd0cb497238b24a41ab459fe96f8459183231b66868359eed",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "MO",
-        "TF"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -139,13 +70,7 @@
     {
       "file": "SMD_prim_20_X1.gbr",
       "source_sha256": "081ebbad99fd00edc512ee5a2aaac1396c83afb470c45989c65a53448958fedc",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "MO"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "MO"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -154,14 +79,7 @@
     {
       "file": "SMD_prim_21.gbr",
       "source_sha256": "81651e4635976d8434d66597833abd31a929a454b7daf05ae49d3c0b6db434c6",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "MO",
-        "TF"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -170,13 +88,7 @@
     {
       "file": "SMD_prim_21_X1.gbr",
       "source_sha256": "d3f4d6b8e41e6a2cea238dfd9892095927cd054d4953093e438c7f46af710802",
-      "features": [
-        "AD",
-        "AM",
-        "FS",
-        "G01",
-        "MO"
-      ],
+      "features": ["AD", "AM", "FS", "G01", "MO"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
@@ -185,14 +97,7 @@
     {
       "file": "Two_square_boxes.gbr",
       "source_sha256": "72597187a35f695f4ef41742688f4e9abb21187702c3188568f2f34299c896ba",
-      "features": [
-        "AD",
-        "FS",
-        "G01",
-        "LP",
-        "MO",
-        "TF"
-      ],
+      "features": ["AD", "FS", "G01", "LP", "MO", "TF"],
       "syntax": "PASS",
       "geometry": "SUPPORTED",
       "diagnostics": [],
