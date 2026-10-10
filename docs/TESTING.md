@@ -2,7 +2,7 @@
 
 **M01/M02 tooling implemented:** lint/styles, strict types, unit/property suites, packed parser/isolated browser-bundle execution, aligned import adapters, independent SVG XML/raster checks, reference integrity and production/reference ezdxf read-back. M04 adds authorised in-app browser interaction/screenshot evidence, DOM handler tests and a production fingerprint gate.
 
-**Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Andy’s standing authorisation permits necessary milestone browser checks without repeated approval; use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
+**Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Andyâ€™s standing authorisation permits necessary milestone browser checks without repeated approval; use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
 
 ## Tiers
 

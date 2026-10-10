@@ -49,7 +49,7 @@ apps/web/
 
 ## Change management
 
-A new global token needs a descriptive name, rationale, initial value and verification under representative themes. Use 13 px base typography, 4/8/12/16 px spacing tokens and a 3 px small-radius token for compact controls. Review lint/styles, typecheck and production output after layout/token changes; necessary local milestone screenshot/interaction checks have Andy’s standing authorisation and use the in-app browser.
+A new global token needs a descriptive name, rationale, initial value and verification under representative themes. Use 13 px base typography, 4/8/12/16 px spacing tokens and a 3 px small-radius token for compact controls. Review lint/styles, typecheck and production output after layout/token changes; necessary local milestone screenshot/interaction checks have Andyâ€™s standing authorisation and use the in-app browser.
 
 ## UI/UX Design Requirements
 

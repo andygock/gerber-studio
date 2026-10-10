@@ -9,16 +9,31 @@ import {
   type GerberDiagnostic,
   type GerberParseResult,
   type GerberSource,
+  type MacroStatement,
   parseGerber,
   type SourceSpan,
 } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
+
+import {
+  type Aperture,
+  type Attributes,
+  flashAperture,
+  identity,
+  macroAperture,
+  type ObjectMetadata,
+  standardAperture,
+  type Transform,
+  transformShape,
+} from './apertures.js';
 
 export interface Interpretation {
   readonly parseResult: GerberParseResult;
   readonly diagnostics: readonly GerberDiagnostic[];
   readonly sourceUnits: 'mm' | 'in' | null;
   readonly geometry: GeometryDocument | null;
+  readonly fileAttributes: Attributes;
+  readonly objects: readonly ObjectMetadata[];
 }
 export function interpretGerber(source: GerberSource): Interpretation {
   const parseResult = parseGerber(source, { maxSourceLength: 1_000_000, maxCommands: 20_000 });
@@ -32,7 +47,32 @@ export function interpretGerber(source: GerberSource): Interpretation {
     zeroSuppression: 'leading' | 'trailing';
     notation: 'absolute' | 'incremental';
   } | null = null;
-  const apertures = new Map<number, { kind: 'C' | 'R'; width: number; height: number }>();
+  const apertures = new Map<number, Aperture>();
+  const macros = new Map<string, readonly MacroStatement[]>();
+  const fileAttributes = new Map<string, readonly string[]>(),
+    apertureAttributes = new Map<string, readonly string[]>(),
+    objectAttributes = new Map<string, readonly string[]>();
+  const snapshot = (map: ReadonlyMap<string, readonly string[]>): Attributes =>
+    Object.freeze(
+      Object.fromEntries([...map].map(([name, fields]) => [name, Object.freeze([...fields])])),
+    );
+  const objects: ObjectMetadata[] = [];
+  const frames: {
+    kind: 'AB' | 'SR';
+    operations: Exposure[];
+    objects: ObjectMetadata[];
+    aperture?: number;
+    repeat?: { xCount: number; yCount: number; xStep: number; yStep: number };
+  }[] = [];
+  let transform: Transform = identity;
+  const append = (operations: readonly Exposure[], records: readonly ObjectMetadata[]) => {
+    const frame = frames.at(-1),
+      target = frame?.operations ?? exposures;
+    if (target.length + operations.length > 1000)
+      throw new Error('Expanded exposure limit exceeded (1000).');
+    target.push(...operations);
+    (frame?.objects ?? objects).push(...records);
+  };
   let selected = 0;
   let operation = 0;
   let point: PointMm | null = null;
@@ -63,43 +103,164 @@ export function interpretGerber(source: GerberSource): Interpretation {
       error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
       continue;
     }
+    const metadata = (aperture: number | null): ObjectMetadata => {
+      const definition = aperture === null ? undefined : apertures.get(aperture);
+      return Object.freeze({
+        span: command.span,
+        polarity,
+        aperture,
+        apertureAttributes:
+          aperture === null
+            ? snapshot(apertureAttributes)
+            : (apertures.get(aperture)?.attributes ?? {}),
+        objectAttributes: snapshot(objectAttributes),
+        ...(definition?.blockMetadata ? { contained: definition.blockMetadata } : {}),
+      });
+    };
     if (command.kind === 'parameter') {
       const p = command.parameter;
-      if (p.code === 'FS') {
-        if (format) error('FORMAT_REDEFINED', 'Coordinate format cannot change within a file.');
-        format = p;
-      } else if (p.code === 'MO') {
-        if (units) error('UNITS_REDEFINED', 'Units cannot change within a file.');
-        units = p.units;
-      } else if (p.code === 'AD') {
-        const values = p.modifiers.map(Number);
-        if (
-          !units ||
-          !['C', 'R'].includes(p.template) ||
-          values.length !== (p.template === 'C' ? 1 : 2) ||
-          values.some((v) => !Number.isFinite(v) || v <= 0) ||
-          Number(p.aperture) < 10 ||
-          apertures.has(Number(p.aperture))
-        ) {
-          error(
-            'UNSUPPORTED_APERTURE',
-            'Require unique D10+ circle/rectangle aperture without a hole, after MO.',
+      try {
+        if (p.code === 'FS') {
+          if (format) error('FORMAT_REDEFINED', 'Coordinate format cannot change within a file.');
+          format = p;
+        } else if (p.code === 'MO') {
+          if (units) error('UNITS_REDEFINED', 'Units cannot change within a file.');
+          units = p.units;
+        } else if (p.code === 'AM') {
+          if (macros.has(p.name)) throw new Error('Macro name already defined.');
+          macros.set(p.name, p.statements);
+        } else if (p.code === 'AD') {
+          const number = Number(p.aperture),
+            values = p.modifiers.map(Number);
+          if (
+            !units ||
+            number < 10 ||
+            apertures.has(number) ||
+            values.some((v) => !Number.isFinite(v))
+          )
+            throw new Error('Require unique aperture D10+ after MO.');
+          const scale = units === 'in' ? 25.4 : 1,
+            attributes = snapshot(apertureAttributes),
+            macro = macros.get(p.template);
+          apertures.set(
+            number,
+            macro
+              ? macroAperture(macro, values, scale, attributes)
+              : standardAperture(p.template, values, scale, attributes),
           );
-          continue;
+        } else if (p.code === 'LP') {
+          if (region) throw new Error('Polarity cannot change within a region.');
+          polarity = p.polarity;
+        } else if (p.code === 'LM') transform = { ...transform, mirror: p.mirror };
+        else if (p.code === 'LR') transform = { ...transform, rotation: p.value % 360 };
+        else if (p.code === 'LS') {
+          if (!(p.value > 0) || p.value > 10000)
+            throw new Error('Scale must be positive and at most 10000.');
+          transform = { ...transform, scale: p.value };
+        } else if (p.code === 'AB') {
+          if (p.action === 'open') {
+            const number = Number(p.aperture);
+            if (
+              frames.length >= 16 ||
+              apertures.has(number) ||
+              frames.some((f) => f.kind === 'AB' && f.aperture === number)
+            )
+              throw new Error('Invalid duplicate or deeply nested aperture block.');
+            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [] });
+            point = null;
+          } else {
+            const frame = frames.at(-1);
+            if (frame?.kind !== 'AB' || frame.aperture === undefined)
+              throw new Error('AB closing without matching opening.');
+            frames.pop();
+            apertures.set(frame.aperture, {
+              block: frame.operations,
+              blockMetadata: Object.freeze(frame.objects),
+              attributes: snapshot(apertureAttributes),
+              cache: new Map(),
+            });
+            point = null;
+          }
+        } else if (p.code === 'SR') {
+          if (p.repeat) {
+            if (
+              !units ||
+              frames.some((f) => f.kind === 'SR' || f.kind === 'AB') ||
+              p.repeat.xCount * p.repeat.yCount > 1000
+            )
+              throw new Error('Invalid or excessive repeat block.');
+            const scale = units === 'in' ? 25.4 : 1;
+            frames.push({
+              kind: 'SR',
+              operations: [],
+              objects: [],
+              repeat: {
+                xCount: p.repeat.xCount,
+                yCount: p.repeat.yCount,
+                xStep: Number(p.repeat.xStep) * scale,
+                yStep: Number(p.repeat.yStep) * scale,
+              },
+            });
+          } else {
+            const frame = frames.at(-1);
+            if (frame?.kind !== 'SR' || !frame.repeat)
+              throw new Error('SR closing without opening.');
+            frames.pop();
+            const repeat = frame.repeat;
+            if (repeat.xCount * repeat.yCount * frame.operations.length > 1000)
+              throw new Error('Expanded repeat exceeds 1000 exposures.');
+            // Preserve each block's drawing order; Y copies precede X copies.
+            for (let x = 0; x < repeat.xCount; x++)
+              for (let y = 0; y < repeat.yCount; y++)
+                append(
+                  frame.operations.map((e) => ({
+                    ...e,
+                    shape: transformShape(e.shape, identity, {
+                      x: x * repeat.xStep,
+                      y: y * repeat.yStep,
+                    }),
+                  })),
+                  frame.objects,
+                );
+            point = null;
+          }
+        } else if (p.code === 'TF' || p.code === 'TA' || p.code === 'TO' || p.code === 'TD') {
+          if (region) throw new Error('Attribute commands cannot occur inside a region.');
+          if (p.code === 'TD') {
+            if (p.fields.length) throw new Error('TD accepts a name or an empty body.');
+            if (p.name) {
+              apertureAttributes.delete(p.name);
+              objectAttributes.delete(p.name);
+            } else {
+              apertureAttributes.clear();
+              objectAttributes.clear();
+            }
+          } else {
+            const map =
+              p.code === 'TF'
+                ? fileAttributes
+                : p.code === 'TA'
+                  ? apertureAttributes
+                  : objectAttributes;
+            if (
+              [fileAttributes, apertureAttributes, objectAttributes].some(
+                (domain) => domain !== map && domain.has(p.name),
+              )
+            )
+              throw new Error('Attribute names must be unique across TF, TA and TO domains.');
+            if (p.code === 'TF' && map.has(p.name))
+              throw new Error('File attributes are immutable.');
+            if (map.size >= 1000 && !map.has(p.name))
+              throw new Error('Attribute dictionary limit exceeded.');
+            map.set(p.name, Object.freeze([...p.fields]));
+          }
         }
-        const scale = units === 'in' ? 25.4 : 1;
-        const width = (values[0] ?? 0) * scale;
-        const height = (values[1] ?? values[0] ?? 0) * scale;
-        if (Math.max(width, height) > 100000) {
-          error('RESOURCE_LIMIT', 'Aperture exceeds 100000 mm.');
-          continue;
-        }
-        apertures.set(Number(p.aperture), { kind: p.template as 'C' | 'R', width, height });
-      } else if (p.code === 'LP') {
-        if (region) error('INVALID_REGION', 'Polarity cannot change within a region.');
-        polarity = p.polarity;
-      } else
-        error('UNSUPPORTED_GEOMETRY', `${p.code} geometry is not supported in this milestone.`);
+      } catch (cause) {
+        error(
+          p.code === 'AD' ? 'UNSUPPORTED_APERTURE' : 'INVALID_ADVANCED_STATE',
+          cause instanceof Error ? cause.message : 'Invalid advanced state.',
+        );
+      }
       continue;
     }
     if (command.kind !== 'operation') continue;
@@ -117,7 +278,16 @@ export function interpretGerber(source: GerberSource): Interpretation {
           finishContour();
           if (!region.length || region.some((c) => c.length < 2))
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
-          else exposures.push({ shape: { kind: 'region', contours: region }, polarity });
+          else {
+            try {
+              append([{ shape: { kind: 'region', contours: region }, polarity }], [metadata(null)]);
+            } catch (cause) {
+              error(
+                'RESOURCE_LIMIT',
+                cause instanceof Error ? cause.message : 'Exposure limit exceeded.',
+              );
+            }
+          }
           region = null;
         }
       } else error('UNSUPPORTED_INTERPOLATION', `G${raw} is not supported.`);
@@ -251,14 +421,23 @@ export function interpretGerber(source: GerberSource): Interpretation {
       if (!aperture) error('MISSING_APERTURE', 'Select a defined aperture before drawing.');
       else {
         let shape: Shape | undefined;
-        if (d === 3)
-          shape =
-            aperture.kind === 'C'
-              ? { kind: 'circle', centre: next, radius: aperture.width / 2 }
-              : { kind: 'rectangle', centre: next, width: aperture.width, height: aperture.height };
-        else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
-        else if (aperture.kind !== 'C')
-          error('UNSUPPORTED_STROKE', 'Only circular-aperture strokes are supported.');
+        if (d === 3) {
+          try {
+            append(flashAperture(aperture, transform, next, polarity), [metadata(selected)]);
+          } catch (cause) {
+            error(
+              cause instanceof Error && /limit|exceed/i.test(cause.message)
+                ? 'RESOURCE_LIMIT'
+                : 'APERTURE_FAILURE',
+              cause instanceof Error ? cause.message : 'Flash failed.',
+            );
+          }
+        } else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
+        else if (aperture.strokeRadius === undefined)
+          error(
+            'UNSUPPORTED_STROKE',
+            'Ucamco 2026.05 permits only solid standard circular apertures for D01.',
+          );
         else if (interpolation !== 1) {
           if (arc)
             shape = {
@@ -267,19 +446,28 @@ export function interpretGerber(source: GerberSource): Interpretation {
               trackRadius: arc.radius,
               startAngle: arc.startAngle,
               sweep: arc.sweep,
-              radius: aperture.width / 2,
+              radius: aperture.strokeRadius * transform.scale,
             };
         } else
           shape =
             point.x === x && point.y === y
-              ? { kind: 'circle', centre: next, radius: aperture.width / 2 }
-              : { kind: 'capsule', start: point, end: next, radius: aperture.width / 2 };
+              ? { kind: 'circle', centre: next, radius: aperture.strokeRadius * transform.scale }
+              : {
+                  kind: 'capsule',
+                  start: point,
+                  end: next,
+                  radius: aperture.strokeRadius * transform.scale,
+                };
         if (shape) {
-          if (exposures.length >= 1000) {
-            error('RESOURCE_LIMIT', 'At most 1000 exposures are supported per layer.');
+          try {
+            append([{ shape, polarity }], [metadata(selected)]);
+          } catch (cause) {
+            error(
+              'RESOURCE_LIMIT',
+              cause instanceof Error ? cause.message : 'Exposure limit exceeded.',
+            );
             break;
           }
-          exposures.push({ shape, polarity });
         }
       }
     }
@@ -311,5 +499,7 @@ export function interpretGerber(source: GerberSource): Interpretation {
     diagnostics,
     sourceUnits: units,
     geometry,
+    fileAttributes: snapshot(fileAttributes),
+    objects: Object.freeze(objects),
   };
 }

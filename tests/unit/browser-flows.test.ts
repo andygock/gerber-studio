@@ -66,6 +66,15 @@ const picker = (files: ReturnType<typeof mm>[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('shows preserved file and object attributes from the interpreted Worker result', async () => {
+    render(createElement(Home));
+    picker([file('attributes.gbr', 'tests/fixtures/m06/f037.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    const inspector = screen.getByRole('region', { name: 'Layer inspector' });
+    expect(within(inspector).getByText('Copper, L1, Top')).toBeTruthy();
+    expect(within(inspector).getByText('.N: N1 · .P: U1, 1')).toBeTruthy();
+    expect(within(inspector).getByText('.N: N2 · .P: U1, 1')).toBeTruthy();
+  });
   it('multiple picker, repeated drop, duplicate names and errors preserve physical alignment', async () => {
     render(createElement(Home));
     picker([mm(), inch()]);

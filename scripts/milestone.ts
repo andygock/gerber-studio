@@ -174,6 +174,7 @@ export class MilestoneWorkflow {
     if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
     if (Number(id.slice(1)) >= 4) names.push('test:e2e');
+    if (id === 'M06') names.push('test:advanced');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -214,6 +215,24 @@ export class MilestoneWorkflow {
       }
     }
     const after = this.fingerprint();
+    if (id === 'M06') {
+      const review = JSON.parse(
+        readFileSync(resolve(this.root, 'tests/fixtures/m06/review.json'), 'utf8'),
+      ) as { status: string; reviewer: string; fixtures: string[] };
+      if (review.status !== 'approved' || !review.reviewer || review.fixtures.length !== 22)
+        approvals.push('M06 independent reference approval is incomplete.');
+      for (let n = 20; n <= 41; n++) {
+        const fixture = `F${String(n).padStart(3, '0')}`;
+        const facts = JSON.parse(
+          readFileSync(
+            resolve(this.root, `tests/fixtures/m06/${fixture.toLowerCase()}.json`),
+            'utf8',
+          ),
+        ) as { review_status: string };
+        if (facts.review_status !== 'approved' || !review.fixtures.includes(fixture))
+          approvals.push(`Independent approval pending: ${fixture}`);
+      }
+    }
     const audit = {
       id,
       branch: this.git('branch', '--show-current'),

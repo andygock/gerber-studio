@@ -18,7 +18,7 @@ const knownG = new Set([1, 2, 3, 36, 37, 74, 75]);
 /** Bounded syntax validation; expression evaluation remains in the interpreter. */
 function expressionValid(expression: string): boolean {
   const tokens = expression.match(/\$0*[1-9]\d*|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
-  if (tokens.join('') !== expression || !tokens.length) return false;
+  if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || !tokens.length) return false;
   let operand = true;
   let depth = 0;
   for (const token of tokens) {
@@ -269,7 +269,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   };
   const parseMacro = (body: string, start: number, raw: string, location: SourceSpan) => {
     const first = body.indexOf('*');
-    const name = body.slice(2, first);
+    const name = body.slice(2, first).trim();
     const statements: MacroStatement[] = [];
     if (!/^[A-Za-z_.$][A-Za-z0-9_.$]*$/.test(name))
       report('INVALID_MACRO', 'Invalid macro name.', location);
@@ -289,8 +289,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       const value = body.slice(cursor, end);
       const rawStatement = body.slice(cursor, end + 1);
       const statementSpan = span(start + 1 + cursor, start + 1 + end + 1);
-      const assignment = value.match(/^\$(0*[1-9]\d*)=(.*)$/);
-      const primitive = value.match(/^(\d+),(.*)$/);
+      const assignment = value.match(/^\$(0*[1-9]\d*)\s*=([\s\S]*)$/);
+      const primitive = value.match(/^(\d+)\s*,([\s\S]*)$/);
       if (/^0/.test(value))
         statements.push({
           kind: 'comment',

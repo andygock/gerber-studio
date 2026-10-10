@@ -173,6 +173,19 @@ export default function Home() {
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
+  const attributeObjects = [
+    ...new Map(
+      (inspected?.objectMetadata ?? [])
+        .filter((object) => Object.keys(object.objectAttributes).length > 0)
+        .map(
+          (object) =>
+            [
+              JSON.stringify([object.span.startOffset, object.aperture, object.objectAttributes]),
+              object,
+            ] as const,
+        ),
+    ).entries(),
+  ];
   return (
     <main className={styles.workspace}>
       <header className={styles.header}>
@@ -382,6 +395,41 @@ export default function Home() {
                   <dt>Processing</dt>
                   <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
                 </dl>
+              )}
+              {Object.keys(inspected.attributes).length > 0 && (
+                <>
+                  <h3>File attributes</h3>
+                  <dl>
+                    {Object.entries(inspected.attributes).map(([name, fields]) => (
+                      <div key={name}>
+                        <dt>{name}</dt>
+                        <dd>{fields.join(', ') || '(empty)'}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
+              {attributeObjects.length > 0 && (
+                <>
+                  <h3>Object attributes</h3>
+                  {attributeObjects.length > 20 && (
+                    <p>20 of {attributeObjects.length} source records</p>
+                  )}
+                  <dl>
+                    {attributeObjects.slice(0, 20).map(([key, object]) => (
+                      <div key={key}>
+                        <dt>
+                          Line {object.span.startLine} · D{object.aperture ?? 'region'}
+                        </dt>
+                        <dd>
+                          {Object.entries(object.objectAttributes)
+                            .map(([name, fields]) => `${name}: ${fields.join(', ')}`)
+                            .join(' · ')}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
               )}
             </>
           ) : (

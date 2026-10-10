@@ -80,10 +80,7 @@ describe('AD standard syntax, grammar and source locations', () => {
         template: test.template,
         modifiers: test.modifiers,
       });
-      if (
-        ['O', 'P', 'Custom'].includes(test.template) ||
-        test.modifiers.length > (test.template === 'C' ? 1 : 2)
-      )
+      if (!['C', 'R', 'O', 'P'].includes(test.template))
         expect(interpretGerber(`%FSLAX26Y26*%%MOMM*%%${test.input}*%M02*`).geometry).toBeNull();
     });
   for (const input of states.invalid_apertures)
@@ -159,11 +156,11 @@ describe('AD standard syntax, grammar and source locations', () => {
   ])('malformed command reports %s -> %s', (source, code) => {
     expect(errors(source)).toContain(code);
   });
-  it('recognises advanced parameter syntax without implying conversion support', () => {
+  it('recognises typed advanced syntax and permits an empty interpreted image', () => {
     const source =
       '%LMXY*%%LR-90*%%LS2*%%TF.FileFunction,Copper,L1,Top*%%TA.AperFunction,Conductor*%%TO.N,net*%%TD*%%ABD10*%%AB*%%SRX2Y3I1.5J2*%%SR*%M02*';
     expect(errors(source)).toEqual([]);
-    expect(interpretGerber(`%FSLAX26Y26*%%MOMM*%${source}`).geometry).toBeNull();
+    expect(interpretGerber(`%FSLAX26Y26*%%MOMM*%${source}`).geometry?.boundsMm).toBeNull();
   });
 });
 
@@ -189,7 +186,7 @@ describe('macro tokenisation and parser robustness', () => {
       expect(source.slice(statement.span.startOffset, statement.span.endOffset)).toBe(
         statement.raw,
       );
-    expect(interpretGerber(`%FSLAX26Y26*%%MOMM*%${source}`).geometry).toBeNull();
+    expect(interpretGerber(`%FSLAX26Y26*%%MOMM*%${source}`).geometry?.boundsMm).toBeNull();
   });
   it.each([
     '%AMbad*$1=(2+)*%M02*',

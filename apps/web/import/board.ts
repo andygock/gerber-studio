@@ -86,6 +86,15 @@ export async function importFiles(
           sourceUnits,
           parseResult,
           diagnostics,
+          attributes: Object.freeze(
+            Object.fromEntries(
+              Object.entries(interpreted.fileAttributes).map(([name, fields]) => [
+                name,
+                Object.freeze([...fields]),
+              ]),
+            ),
+          ),
+          objectMetadata: interpreted.objects,
           geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,
           state: geometry ? 'ready' : 'error',
