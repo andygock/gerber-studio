@@ -1,0 +1,26 @@
+{
+  "assembly_id": "A001",
+  "sources": [
+    "F005",
+    "F006"
+  ],
+  "layer_count": 2,
+  "alignment_point_mm": [
+    25.4,
+    12.7
+  ],
+  "shared_world_bounds_mm": [
+    22.4,
+    10.16,
+    28.4,
+    15.24
+  ],
+  "layer_areas_mm2": {
+    "F005": 24.0,
+    "F006": 20.268299163899908
+  },
+  "area_policy": "Do not sum/union/subtract layers into one geometry; retain two independent layer regions",
+  "review_status": "draft",
+  "independent_viewer_review": "pending",
+  "tolerance_mm": 0.001
+}

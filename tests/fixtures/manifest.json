@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "description": "Draft analytical seed fixtures. Must be independently reviewed before they become approved CI goldens.",
+  "fixtures": [
+    {
+      "id": "F001",
+      "source_file": "gerber/f001-circle-flash.gbr",
+      "source_sha256": "628e3e1ba73460d44f164e54a592c3b5a18990afdfdc7591ad70252305ac4dc7",
+      "expected_file": "expected/f001.json",
+      "expected_sha256": "917c1a7d2fc95cd006321d78e71fd984ba933c223cac596ef18db207ce89f223",
+      "status": "draft",
+      "analytical_basis": "pi * 1^2; centre (5,4), radius 1",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    },
+    {
+      "id": "F002",
+      "source_file": "gerber/f002-rect-flash.gbr",
+      "source_sha256": "d166cfb44aa8ab68b95ce5dd9ae6c820a2376ad6f22525674f47b26e58279e8e",
+      "expected_file": "expected/f002.json",
+      "expected_sha256": "940506145a8f2207be9b5d82eed8051957129c1b6598defe27bff10d372be395",
+      "status": "draft",
+      "analytical_basis": "4 * 2; centre (5,5)",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    },
+    {
+      "id": "F003",
+      "source_file": "gerber/f003-round-track.gbr",
+      "source_sha256": "2f6a27f2ec1cfdf8d66f0ba2b58100ae9552abbdbf598465690fe26a8cde29dd",
+      "expected_file": "expected/f003.json",
+      "expected_sha256": "8b9469521ab8801fa0c9911cdaf45367256e33c9b1fdaf7af29d2579528b4970",
+      "status": "draft",
+      "analytical_basis": "length 2 * width 1 + pi * (0.5)^2",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    },
+    {
+      "id": "F004",
+      "source_file": "gerber/f004-clear-hole.gbr",
+      "source_sha256": "a1208a9228cf7a65afc8d7e2d02693acce4bb01347ffee68720e3f8388485914",
+      "expected_file": "expected/f004.json",
+      "expected_sha256": "a743123f9b085208ac5c22182a208e3863197f54363d678411a3457ccc9accaa",
+      "status": "draft",
+      "analytical_basis": "(8 * 8) - (4 * 4)",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    },
+    {
+      "id": "F005",
+      "source_file": "gerber/f005-layer-mm-rectangle.gbr",
+      "source_sha256": "29484af29207c9102f4e73a783c4ef6f799057a7cc0b00fb1c24944efb7fee0d",
+      "expected_file": "expected/f005.json",
+      "expected_sha256": "fa7892a8adacba81df24802c44906af01b581bc623d7bfa82685fbd2d7516ee0",
+      "status": "draft",
+      "analytical_basis": "6 mm * 4 mm rectangle, centre (25.4,12.7) mm",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    },
+    {
+      "id": "F006",
+      "source_file": "gerber/f006-layer-inch-circle.gbr",
+      "source_sha256": "dcea9824699e05009b1d77344ae814b331756f06990f31c6b7d0e6299bd718af",
+      "expected_file": "expected/f006.json",
+      "expected_sha256": "fe90ca22c49d5c625918d017590ab264850df6a9457ac3e869070267d48b11c2",
+      "status": "draft",
+      "analytical_basis": "pi * (0.100 inch * 25.4 mm/inch)^2; same physical centre as F005",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "A001",
+      "description": "Two independently parsed aligned Gerber layers, one mm and one inch",
+      "archive_file": "archives/a001-aligned-mixed-units.zip",
+      "archive_sha256": "245c139a5060a72c63dd292e90ce31142ea2abbe375fa7c3c9310256124c95b5",
+      "sources": [
+        "F005",
+        "F006"
+      ],
+      "expected_file": "expected/a001.json",
+      "expected_sha256": "648ac08ac99d1f49dd311f3f8a083c77b68c8728bb1d63bea66fd8266ed4d8d6",
+      "status": "draft",
+      "independent_renderer": null,
+      "reviewer": null,
+      "reviewed_at": null,
+      "spec_revision": "2026.05"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+# Gerber Studio test and verification policy
+
+**Styling checks:** `pnpm check:styles` should reject Tailwind dependency/config/directives. Playwright must check drag/drop states, keyboard focus, responsive layers/viewer and any shared-token/theme changes. Use CSS Modules for all UI styling; see `docs/STYLING.md`.
+
+## Tiers
+
+**Fast per-edit:** affected Vitest unit tests and fixture tests; TypeScript build/lint in relevant package.
+
+**Per milestone completion:** workspace lint, typecheck, relevant parser/geometry/fixture test suites, SVG and/or DXF independent checks as applicable, browser smoke tests, production build, final git diff checks and milestone report.
+
+**Nightly/release:** full official Gerber corpus, differential reference renderers, property-based randomized geometry with recorded seeds, parser fuzzing, large-file/browser resource tests, multi-browser screenshots, representative CAD interoperability. Nightly failures affecting accuracy block release.
+
+## Core suites
+
+| Group | Required tests |
+| --- | --- |
+| Parser | grammar, format/units, zero suppression, modal state, malformed commands, complete consumption, source spans, no leaked state across files |
+| Parser library portability | `pnpm pack`, independent consumer import, Node ESM, browser bundling, declaration files, package export map, dependency boundary |
+| Multi-file import | drag-and-drop multiple sources, file picker fallback, repeated drops, one file per aligned layer, mixed mm/in, duplicate names, per-file errors |
+| Layer management | layer visibility/reorder/opacity, combined bounds, no cross-layer Boolean operations, SVG groups, DXF layers, selected/per-layer exports |
+| Interpreter | apertures, arcs, region mode, macros, polarity, transforms, step/repeat, source diagnostics |
+| Geometry | exact bounds, area, contour closure, holes, winding, union/difference, overflow and error budgets |
+| Properties | union(A,A)=A, subtract(A,A)=empty, area/distance under transforms, round-trip units, invariant topology |
+| SVG | valid self-contained XML, mm/in physical dimensions, viewBox/axis policy, compound path holes, rasterisation |
+| DXF | AC1027, `$INSUNITS`, document tables/handles, model space, ezdxf audit, re-import geometry, HATCH hole behaviour |
+| Preview | viewport transform, zoom/pan, measurement scale, layer controls, worker cancel, warnings |
+| Security | corrupt Gerber, unsafe metadata, ZIP bomb/decompression ratio, excessive repeats/macros, memory limits |
+| Differential | compare interpretation against approved independent reference fixtures/renderers |
+| Interoperability | independent CAD import for DXF; browsers/Inkscape for SVG; record app/version and results |
+
+## Test oracle independence
+
+Never generate a release-blocking expected file from the converter being tested. Reference fixtures must derive from independent mathematics/specification, external viewers and independent DXF/SVG builders. Store provenance and hashes. Read `docs/REFERENCE_FIXTURES.md` before approving or changing any golden.
+
+## Objective checks
+
+- Straight-coordinate error proposal: ≤0.001 mm for representable coordinates.
+- Tessellated boundary error: ≤ configured value, initially 0.005 mm, where algorithm can meet it.
+- Exactly matching expected contour/hole topology, with documented cases for approximate curves.
+- Multi-layer alignment: each file retains its own units/modal state, with shared millimetre world coordinates; fiducials coincide within input resolution, no layer auto-recentering.
+- Parser-only consumers can import and typecheck the packed library without web, geometry or DXF/SVG dependencies.
+- Zero DXF auditor structural errors for claimed supported exports.
+- No normal export when unsupported geometry-affecting commands would produce incomplete artwork.
+- No unsanctioned reference baseline changes and no skipped tests represented as passed.
+- Same source/settings produce semantically equivalent output, with deterministic output bytes where practical.
+
+Tolerance thresholds are **design targets**, not measured results. Validate them on representative fixtures and record violations and resolution decisions.
+
+## Reference fixture baseline change procedure
+
+1. Log issue ID, failing fixture, tool versions and output comparison.
+2. Identify whether production implementation or reference expectation is wrong.
+3. Demonstrate corrected expectation through independent source and written mathematical/spec evidence.
+4. Obtain independent reviewer approval, update manifest and SHA-256.
+5. Run full affected tests and record change in milestone ExecPlan/ADR.
+6. Do not silently update snapshots or approve reference data inside the failing CI job.
+
+## Example required commands once built
+
+    pnpm lint
+    pnpm typecheck
+    pnpm test:unit
+    pnpm test:parser-package
+    pnpm test:layers
+    pnpm test:geometry
+    pnpm test:reference
+    pnpm test:svg
+    pnpm test:dxf
+    pnpm test:e2e
+    pnpm build
+    pnpm milestone:verify M05
+
+All commands above are **planned** scripts to be implemented in M00 and extended incrementally. The planning bundle does not falsely claim they run now.
+
+## Test evidence in reports
+
+For each suite capture `PASS`, `FAIL`, `SKIPPED` or `NOT_IMPLEMENTED`, command, exit code, environment, tool version, fixture count and relevant artifact/log path. Git milestone completion must reject any failed or skipped **mandatory** check. Avoid exposing proprietary file contents in published CI logs.
