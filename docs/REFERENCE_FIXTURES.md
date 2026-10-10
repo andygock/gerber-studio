@@ -37,17 +37,17 @@ Every generated file gets a hash. If source/test file and manifest hashes disagr
 
 ## Seed fixtures included in this planning kit
 
-Files under `tests/fixtures/gerber/` and mathematical expectations under `tests/fixtures/expected/` are **draft**. Their expected values were constructed analytically but the Gerber files have not yet been verified in an independent viewer in the recipient's environment.
+F001–F006/A001 are **approved by Andy on 2026-10-11**, with independent Tracespace, analytical SVG/DXF, Decimal arithmetic and hashed review evidence. This supersedes their initial planning-kit draft state. New M02 syntax tables remain explicitly draft specification-derived regression cases.
 
 | ID | Gerber source | Shape and expected properties | Review state |
 | --- | --- | --- | --- |
-| `F001` | `f001-circle-flash.gbr` | Circle centred (5, 4), radius 1 mm; bounds (4,3)-(6,5); area π mm²; 0 holes | Draft |
-| `F002` | `f002-rect-flash.gbr` | 4×2 mm rectangular flash centred (5,5); bounds (3,4)-(7,6); area 8 mm²; 0 holes | Draft |
-| `F003` | `f003-round-track.gbr` | Diameter-1 mm circular-aperture stroke from (1,1) to (3,1); bounds (0.5,0.5)-(3.5,1.5); area 2+π/4 mm²; 0 holes | Draft |
-| `F004` | `f004-clear-hole.gbr` | Dark rectangle x/y 1..9 with clear square x/y 3..7; area 48 mm²; bounds (1,1)-(9,9); 1 hole | Draft |
-| `F005` | `f005-layer-mm-rectangle.gbr` | Layer A, mm rectangle 6×4 centred (25.4,12.7) mm, area 24 mm² | Draft |
-| `F006` | `f006-layer-inch-circle.gbr` | Layer B, inch circle 0.2 inch diameter centred (1.0,0.5) inch = (25.4,12.7) mm | Draft |
-| `A001` | `a001-aligned-mixed-units.zip` | Two Gerber sources F005/F006; expected **two distinct aligned layers**, combined bounds `(22.4,10.16)-(28.4,15.24)` mm; no merging | Draft |
+| `F001` | `f001-circle-flash.gbr` | Circle centred (5, 4), radius 1 mm; bounds (4,3)-(6,5); area π mm²; 0 holes | Approved 2026-10-11 |
+| `F002` | `f002-rect-flash.gbr` | 4×2 mm rectangular flash centred (5,5); bounds (3,4)-(7,6); area 8 mm²; 0 holes | Approved 2026-10-11 |
+| `F003` | `f003-round-track.gbr` | Diameter-1 mm circular-aperture stroke from (1,1) to (3,1); bounds (0.5,0.5)-(3.5,1.5); area 2+π/4 mm²; 0 holes | Approved 2026-10-11 |
+| `F004` | `f004-clear-hole.gbr` | Dark rectangle x/y 1..9 with clear square x/y 3..7; area 48 mm²; bounds (1,1)-(9,9); 1 hole | Approved 2026-10-11 |
+| `F005` | `f005-layer-mm-rectangle.gbr` | Layer A, mm rectangle 6×4 centred (25.4,12.7) mm, area 24 mm² | Approved 2026-10-11 |
+| `F006` | `f006-layer-inch-circle.gbr` | Layer B, inch circle 0.2 inch diameter centred (1.0,0.5) inch = (25.4,12.7) mm | Approved 2026-10-11 |
+| `A001` | `a001-aligned-mixed-units.zip` | Two Gerber sources F005/F006; expected **two distinct aligned layers**, combined bounds `(22.4,10.16)-(28.4,15.24)` mm; no merging | Approved 2026-10-11 |
 
 This is a minimum smoke-test seed set, **not** sufficient evidence of broad Gerber compliance. Build the full reference suite as described below.
 
@@ -81,4 +81,4 @@ This is a minimum smoke-test seed set, **not** sufficient evidence of broad Gerb
 
 ## Suggested manifest shape
 
-The included `tests/fixtures/manifest.json` is a proposal. Draft A001 is a multi-file fixture collection; its sources and archive have hashes, and it must receive independent cross-viewer approval before becoming a CI golden. Implement JSON Schema validation in M00, then extend it for analytical arcs, holes, rendering evidence and approval signatures. The initial manifest contains no `approved` entries.
+The included `tests/fixtures/manifest.json` is a proposal. Draft A001 is a multi-file fixture collection; its sources and archive have hashes, and it must receive independent cross-viewer approval before becoming a CI golden. Implement JSON Schema validation in M00, then extend it for analytical arcs, holes, rendering evidence and approval signatures. The current manifest contains the seven approved M00 seed/assembly entries. New syntax reference-file hashes record draft provenance and do not imply independent physical approval.

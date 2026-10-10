@@ -331,6 +331,11 @@
       "path": "reference/approval-m00.json",
       "sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e",
       "origin": "Named human reviewer approval: Andy, 2026-10-11"
+    },
+    {
+      "path": "syntax/m02-states.json",
+      "sha256": "7bcccf4232ac6b800711ee2a831c46cd984c0d2ceb77eb9d5c38941baca4acae",
+      "origin": "M02 manually specified draft syntax/arithmetic regressions; no new physical fixture approval"
     }
   ]
 }

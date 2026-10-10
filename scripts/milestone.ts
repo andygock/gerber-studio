@@ -128,7 +128,7 @@ export class MilestoneWorkflow {
         this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag'
       )
         throw new Error(`Missing annotated prerequisite: ${previous}`);
-      this.git('merge-base', '--is-ancestor', `${previous}^{commit}`, 'main');
+      this.git('merge-base', '--is-ancestor', `refs/tags/${previous}^{commit}`, 'main');
     }
     const base = this.git('rev-parse', 'main');
     this.git('switch', '-c', `milestone/${id}`);
@@ -262,6 +262,7 @@ export class MilestoneWorkflow {
         .replace('- [ ] Actual M00 completion', '- [x] Actual M00 completion'),
     );
     const progressPath = resolve(this.root, 'docs/PROGRESS.md');
+    const previousProgress = readFileSync(progressPath, 'utf8');
     writeFileSync(
       progressPath,
       readFileSync(progressPath, 'utf8')
@@ -306,14 +307,12 @@ export class MilestoneWorkflow {
       );
       writeFileSync(
         progressPath,
-        readFileSync(progressPath, 'utf8')
+        previousProgress
           .replace(/\*\*Status:\*\* .*/, '**Status:** VERIFIED_GIT_FAILED')
-          .replace(/\*\*Last completed milestone:\*\* .*/, '**Last completed milestone:** None')
           .replace(
             /\*\*Current branch:\*\* .*/,
             `**Current branch:** ${this.git('branch', '--show-current')}`,
-          )
-          .replace(/\*\*Last verified tag:\*\* .*/, '**Last verified tag:** None'),
+          ),
       );
       throw error;
     }

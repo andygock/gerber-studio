@@ -1,24 +1,24 @@
 # Gerber specification coverage
 
-The table records actual stage coverage. M01 supports disjoint circle/rectangle flashes and circular-aperture G01 strokes, independently checked against approved F001–F003/F005/F006/A001. Touching/overlapping shapes are conservatively blocked until M03.
+The table records actual stage coverage. M01/M02 support disjoint circle/rectangle flashes and circular-aperture G01 strokes, independently checked against approved F001–F003/F005/F006/A001. Touching/overlapping shapes are conservatively blocked until M03.
 
 Status codes: `N` not implemented; `P` partial; `Y` fully implemented for documented scope; `V` independently verified; `X` deliberately unsupported. `V` requires approved reference fixtures and passing tests.
 
 | Feature | Parse | Interpret | Preview | SVG | DXF | Independent fixtures |
 | --- | --- | --- | --- | --- | --- | --- |
-| FS format and zero suppression | P | P | P | P | P | Approved F001–F006 (FS26 leading absolute) |
+| FS format and zero suppression | Y | Y | P | P | P | Approved FS26 seeds; other widths/trailing/incremental have draft syntax regressions |
 | MO mm/in | V | V | P | V | V | Approved F001–F006 |
 | D01/D02/D03 | V | V | P | V | V | Approved F001–F003 |
 | G01 linear interpolation | V | V | P | V | V | Approved F003; circular apertures only |
-| G02/G03 arcs and I/J | N | N | N | N | N | Not started |
-| G36/G37 regions | N | N | N | N | N | Approved F004 |
-| AD circle/rectangle/obround/polygon | P | P | P | P | P | Circle/rectangle verified; O/P geometry blocked |
-| AM macro primitives/variables | N | N | N | N | N | Not started |
+| G02/G03 arcs and I/J | Y | X | X | X | X | Syntax/lexeme tests; geometry blocked until M03 |
+| G36/G37 regions | P | X | X | X | X | Syntax/block validation; approved F004 remains blocked until M03 |
+| AD circle/rectangle/obround/polygon | Y | P | P | P | P | Approved C/R geometry; O/P/hole modifier syntax tested, geometry blocked |
+| AM macro primitives/variables | P | X | X | X | X | Statements/expressions parsed; signatures/evaluation/geometry remain M06 |
 | LP dark/clear polarity | Y | P | P | P | P | Dark only; clear blocked until M03 |
-| AB aperture blocks | N | N | N | N | N | Not started |
-| SR step-and-repeat | N | N | N | N | N | Not started |
-| LM/LR/LS transforms | N | N | N | N | N | Not started |
-| X2/X3 attributes | N | N | N | N | N | Not started |
+| AB aperture blocks | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
+| SR step-and-repeat | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
+| LM/LR/LS transforms | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
+| X2/X3 attributes | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
 | Image polarity/negative image | N | N | N | N | N | Not started |
 | Legacy/deprecated input handling | N | N | N | N | N | Not started |
 | Multi-file aligned Gerber layer import (M01) | V | V | P | P | P | Approved A001; per-layer exports |
@@ -28,3 +28,5 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 Parser library packaging is independently tracked in `docs/PARSER_LIBRARY.md` and must pass the `test:parser-package` suite before M02 completion. Drag/drop controls, independent source state and alignment are tracked in `docs/IMPORT_AND_LAYERS.md`.
 
 Reference revision: Ucamco Gerber 2026.05. Make a full command and state-transition checklist as part of M02/M06 using the official specification.
+
+M02 package 0.1.0 passes packed Node ESM/strict declarations and browser-platform bundling plus isolated VM execution. Four hash-verified official Ucamco corpus files pass syntax parsing locally (A_drill_file, sample_macro, SMD_prim_20/21); no broad corpus or geometry claim follows. Syntax draft table is independently specified before implementation and hashed in the manifest. Browser interaction automation has not run.

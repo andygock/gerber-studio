@@ -1,6 +1,6 @@
 # Standalone reusable Gerber parser library contract
 
-**Status:** M01 runtime and packed Node/TypeScript/browser-bundle consumer implemented. Syntax scope and limits are documented in the package README. M02 extends the grammar and contract tests.
+**Status:** M02 implements the portable 0.1.0 public parser, lossless syntax/spans, standard AD validation, compatibility FS formats, extended/macro statements, limits and structured diagnostics. Packed Node ESM, strict types and browser bundle/isolated VM tests pass. See the package README for scope and limits; advanced geometry is not parser support.
 
 ## Purpose and ownership
 

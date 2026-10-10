@@ -1,4 +1,4 @@
-name: Foundation verification
+name: Workspace verification
 on: [push, pull_request]
 jobs:
   foundation:
@@ -21,6 +21,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:unit
+      - run: pnpm test:parser-package
+      - run: pnpm test:layers
+      - run: pnpm test:svg
       - run: pnpm test:reference
       - run: pnpm test:dxf
       - name: Approved milestone release gate

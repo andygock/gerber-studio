@@ -20,7 +20,7 @@ export interface Interpretation {
   readonly geometry: GeometryDocument | null;
 }
 export function interpretGerber(source: GerberSource): Interpretation {
-  const parseResult = parseGerber(source);
+  const parseResult = parseGerber(source, { maxSourceLength: 1_000_000, maxCommands: 20_000 });
   const diagnostics = [...parseResult.diagnostics];
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
@@ -110,7 +110,8 @@ export function interpretGerber(source: GerberSource): Interpretation {
     }
     const activeFormat = format;
     const decode = (raw: string | undefined, axis: 'x' | 'y'): number | null => {
-      if (raw === undefined) return point?.[axis] ?? null;
+      if (raw === undefined)
+        return point?.[axis] ?? (activeFormat.notation === 'incremental' ? 0 : null);
       const [integer, decimal] = activeFormat[axis];
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
@@ -156,6 +157,13 @@ export function interpretGerber(source: GerberSource): Interpretation {
               ? { kind: 'circle', centre: next, radius: aperture.width / 2 }
               : { kind: 'capsule', start: point, end: next, radius: aperture.width / 2 };
         if (shape) {
+          if (shapes.length >= 1000) {
+            error(
+              'RESOURCE_LIMIT',
+              'At most 1000 disjoint shapes are supported per layer before worker processing.',
+            );
+            break;
+          }
           if (shapes.some((existing) => overlaps(existing, shape)))
             error(
               'UNRESOLVED_OVERLAP',
@@ -166,6 +174,15 @@ export function interpretGerber(source: GerberSource): Interpretation {
       }
     }
     point = next;
+  }
+  if (!format || !units) {
+    const location = parseResult.commands.at(-1)?.span;
+    diagnostics.push({
+      severity: 'error',
+      code: 'MISSING_STATE',
+      message: 'Gerber input requires FS and MO.',
+      ...(location ? { span: location } : {}),
+    });
   }
   return {
     parseResult,

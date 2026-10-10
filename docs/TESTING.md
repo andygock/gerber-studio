@@ -1,6 +1,6 @@
 # Gerber Studio test and verification policy
 
-**M00 tooling implemented:** lint/styles, strict typecheck, Vitest, production build, manifest schema/checksums, reproducible independent references and ezdxf audit. Parser-package/layer/browser suites explicitly return NOT_IMPLEMENTED. See M00 report for executed results.
+**M01/M02 tooling implemented:** lint/styles, strict types, unit/property suites, packed parser/isolated browser-bundle execution, aligned import adapters, independent SVG XML/raster checks, reference integrity and production/reference ezdxf read-back. Browser interaction automation remains opt-in and has not run.
 
 **Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Browser testing is opt-in under the user-supplied agent rules: when explicitly requested, use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
 
@@ -76,8 +76,12 @@ Tolerance thresholds are **design targets**, not measured results. Validate them
     pnpm build
     pnpm milestone:verify M05
 
-Only the M00 scripts listed above are implemented. Geometry/SVG/e2e/runtime parser/layer suites will be delivered by their milestones. The configured Playwright dependency is not invoked by CI or the milestone CLI; browser automation requires an explicit request and the in-app browser.
+M01/M02 scripts for parser packaging, layers, SVG and DXF are implemented; precision geometry and browser e2e remain later/conditional suites. The configured Playwright dependency is not invoked by CI or the milestone CLI; browser automation requires an explicit request and the in-app browser.
 
 ## Test evidence in reports
 
 For each suite capture `PASS`, `FAIL`, `SKIPPED` or `NOT_IMPLEMENTED`, command, exit code, environment, tool version, fixture count and relevant artifact/log path. Git milestone completion must reject any failed or skipped **mandatory** check. Avoid exposing proprietary file contents in published CI logs.
+
+## Optional local official-syntax audit
+
+`pnpm exec tsx scripts/check-official-syntax.ts` checks the inventory hash of the ignored local Ucamco archive, then parses four selected official files and validates their source spans. Missing downloads fail explicitly. It does not redistribute official source bytes, run remote commands, infer geometry support or claim entire-corpus compliance. M02 unit/property tables and package gates do not require the ignored archive in CI.

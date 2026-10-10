@@ -55,3 +55,5 @@ Avoid parsing on the main thread for large inputs. Set max-file count, max compr
 - One valid + one malformed Gerber; report per-file failures, preserve the valid layer, and prevent silently exporting the malformed file as if successful.
 - Playwright `setInputFiles` and simulated drag-and-drop must exercise the **same** import pathway. Cover keyboard access, hover state and multiple input handling.
 - ZIP tests in M07 include path traversal, nested folders, duplicate entry names, oversized decompression and malformed contents. Accepted sources within ZIP become distinct layers just like ordinary drops.
+
+M02 local processing limits: 1 MB per source, 20,000 commands and 1,000 disjoint shapes per layer; excess input returns errors. Coordinates are decoded from bounded integers, scaled once to mm using IEEE-754 numbers without quantisation, and checked against 1e-10 mm fixture comparisons. Scaled-integer clipping is M03. Layer rows, including rejected inputs, count towards the current 32-layer session limit.

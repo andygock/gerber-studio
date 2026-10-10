@@ -1,6 +1,6 @@
 # Gerber Studio
 
-A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. **M00 foundation and fixture review are verified.** This build has a styled Next.js workspace shell, portable parser types and independent reference tooling. Gerber import, parsing, preview and conversion are not yet available; they begin in M01.
+A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. See the milestone reports for completed gates and scope.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ python -m venv .venv
 pnpm dev
 ```
 
-On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files stay local; the foundation has no upload/import endpoint.
+On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files are read in browser memory; no upload endpoint is used. Choose or drop multiple Gerbers, toggle individual layers and export SVG artwork or DXF outlines per layer. ZIP is explicitly unsupported until M07.
 
 ## Verification
 
@@ -26,12 +26,15 @@ pnpm test:unit
 pnpm build
 pnpm test:reference
 pnpm test:dxf
-pnpm milestone:verify M00
+pnpm test:parser-package
+pnpm test:layers
+pnpm test:svg
+pnpm milestone:verify M02
 ```
 
-The milestone command runs on the matching active milestone branch. F001–F006/A001 were approved by Andy on 2026-10-11; missing approval causes a refusal. `test:parser-package`, `test:layers` and `test:e2e` explicitly return NOT_IMPLEMENTED (exit 2), rather than pretending to pass. Browser checks are configured but run only when explicitly requested, using the in-app browser under this repository's agent policy.
+The milestone command runs on the matching active milestone branch. F001–F006/A001 were approved by Andy on 2026-10-11; missing approval causes a refusal. `test:parser-package` installs a packed parser in isolation, checks Node ESM/strict declarations and executes a browser-platform bundle without Node/DOM globals. Layer and SVG/DXF tests compare against approved physical expectations. `test:e2e` remains NOT_IMPLEMENTED (exit 2). Browser checks are configured but run only when explicitly requested, using the in-app browser under this repository's agent policy.
 
-The app uses CSS Modules and shared CSS custom properties; `pnpm check:styles` enforces the styling boundary. The parser package has ESM/declarations with no runtime dependencies or DOM/Node types. Its implementation is not available in M00. BoardDocument/BoardLayer contracts preserve per-file state and absolute millimetre alignment; the File adapter contract lives only in the web app.
+The app uses CSS Modules and shared CSS custom properties; `pnpm check:styles` enforces the styling boundary. The parser package has ESM/declarations with no runtime dependencies or DOM/Node types. The public parser 0.1.0 has syntax-only command/diagnostic output; it does not compute geometry. BoardDocument/BoardLayer contracts preserve per-file state and absolute millimetre alignment; the File adapter contract lives only in the web app.
 
 The interface targets desktop workstations only (minimum 1200 × 640 CSS pixels), with compact panels, restrained typography and functional copy. No mobile layout is planned. The binding [UI/UX requirements](docs/STYLING.md#uiux-design-requirements) apply to all future work.
 
@@ -43,6 +46,10 @@ Review [the M00 packet](docs/reference-fixtures/M00-REVIEW.md), [fixture policy]
 
 ## Milestones
 
-Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on `milestone/M00`. Completion reruns gates, checks scoped changes and unchanged main, squashes to one milestone commit and creates an annotated tag. It never pushes remotely. Later milestones must add their own verification gates; the CLI rejects unimplemented gate lists.
+Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on the matching `milestone/Mxx` branch. Completion reruns gates, checks scoped changes and unchanged main, squashes to one milestone commit and creates an annotated tag. It never pushes remotely. M00–M02 have explicit gate lists; later milestones must add theirs. The CLI rejects unimplemented gate lists.
 
-See [progress](docs/PROGRESS.md), [M00 ExecPlan](docs/milestones/M00.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Do not begin M01 until M00's approval/completion gates pass.
+See [progress](docs/PROGRESS.md), [M02 ExecPlan](docs/milestones/M02.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Stop after the authorised milestone scope; prerequisites must pass before a later milestone starts.
+
+## Current conversion limits
+
+Only disjoint circle/rectangle flashes and circular-aperture linear strokes convert. Potentially touching/overlapping artwork, clear polarity, regions, arcs, macros, O/P/hole apertures and geometry-changing attributes/transforms are explicitly blocked until their geometry milestones and approved fixtures. Coordinates remain absolute mm across files. The preview uses a shared fit transform; interactive zoom/pan/workers are M04. Current limits are 32 layer rows/session (including rejected inputs), 1 MB/source, 8 MB/batch, 20,000 commands and 1,000 shapes/layer. No CAD GUI or browser interaction validation is claimed yet.

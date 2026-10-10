@@ -13,7 +13,7 @@ export interface BoundsMm {
   readonly max: PointMm;
 }
 
-/** The generic is replaced by immutable resolved geometry in M01, without coupling the parser. */
+/** Geometry stays generic so document/layer contracts do not couple the parser to a renderer. */
 export interface BoardLayer<Geometry> {
   readonly id: string;
   readonly sourceName: string;

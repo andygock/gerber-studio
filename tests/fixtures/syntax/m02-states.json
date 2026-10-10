@@ -1,0 +1,21 @@
+{
+  "review_status": "draft",
+  "basis": "Manually specified before M02 changes, using local Ucamco 2026.05 coordinate rules and archived 2022.02 PEG. Legacy trailing/incremental/FS24 cases are explicit compatibility tests, not new approved geometry goldens. Decimal expectations are arithmetic on source integers; no production parser was used.",
+  "cases": [
+    { "name": "leading sign and padding", "format": "FSLAX24Y24", "units": "MM", "operations": "X+1234Y-10000D03*", "centres_mm": [[0.1234, -1]] },
+    { "name": "trailing zeros", "format": "FSTAX24Y24", "units": "MM", "operations": "X12Y-34D03*", "centres_mm": [[12, -34]] },
+    { "name": "independent axis widths", "format": "FSLAX24Y35", "units": "MM", "operations": "X50000Y750000D03*", "centres_mm": [[5, 7.5]] },
+    { "name": "inch conversion", "format": "FSLAX26Y26", "units": "IN", "operations": "X01000000Y00500000D03*", "centres_mm": [[25.4, 12.7]] },
+    { "name": "omitted axis and modal flash", "format": "FSLAX24Y24", "units": "MM", "operations": "X10000Y20000D02*Y40000D03*X60000*", "centres_mm": [[1, 4], [6, 4]] },
+    { "name": "incremental omitted axis means zero displacement", "format": "FSLIX24Y24", "units": "MM", "operations": "X10000Y20000D02*X20000D03*Y30000*", "centres_mm": [[3, 2], [3, 5]] },
+    { "name": "zero decimal legacy format", "format": "FSLAX30Y30", "units": "MM", "operations": "X+12Y-34D03*", "centres_mm": [[12, -34]] }
+  ],
+  "apertures": [
+    { "input": "ADD10C,2X0.5", "template": "C", "modifiers": ["2", "0.5"] },
+    { "input": "ADD11R,4X2", "template": "R", "modifiers": ["4", "2"] },
+    { "input": "ADD12O,4X2X.5", "template": "O", "modifiers": ["4", "2", ".5"] },
+    { "input": "ADD13P,4X6X-30X.5", "template": "P", "modifiers": ["4", "6", "-30", ".5"] },
+    { "input": "ADD14Custom,1X-2", "template": "Custom", "modifiers": ["1", "-2"] }
+  ],
+  "invalid_apertures": ["ADD9C,2", "ADD10C,", "ADD10C,1..2", "ADD10C,-2", "ADD10R,4", "ADD10O,4X0", "ADD10P,4X2", "ADD10P,4X3.5", "ADD10P,4X13", "ADD10C,2X-1", "ADD10R,2X2X1X1"]
+}

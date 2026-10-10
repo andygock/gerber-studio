@@ -1,7 +1,31 @@
 # Gerber parser
 
-Portable, dependency-free syntax parser. Import `parseGerber` from `@gerber-studio/gerber-parser`; it accepts an ASCII string or Uint8Array and returns readonly commands, diagnostics and source information. Coordinate lexemes stay unscaled; interpretation belongs to the separate interpreter.
+Dependency-free Gerber syntax library for Node and browsers. This local 0.1.0 package is not published to a registry. Install its pnpm tarball or use the workspace package. No runtime I/O, telemetry, DOM/Node APIs or converter dependencies.
 
-M01 recognises FS, MO, AD, LP, comments, coordinate operations and M02. Unknown commands are retained; strict mode (default) reports errors, while `{ strict: false }` reports warnings. Unsupported commands always prevent conversion in the interpreter. Source spans use zero-based UTF-16 offsets, one-based lines/columns and exclusive ends.
+```ts
+import { parseGerber } from '@gerber-studio/gerber-parser';
+const result = parseGerber('%FSLAX26Y26*%%MOMM*%M02*');
+for (const diagnostic of result.diagnostics) console.log(diagnostic.code);
+```
 
-Build with `pnpm --filter @gerber-studio/gerber-parser build`. ESM and declarations ship through the public export map. `pnpm test:parser-package` packs and installs in an isolated offline consumer, checks strict declarations and Node ESM, and bundles for browsers. No Node/DOM/React/geometry runtime dependencies. Version 0.0.x is provisional; incompatible stable API changes will require a SemVer major version.
+`parseGerber(source, options?)` accepts an ASCII string or Uint8Array. It returns readonly typed commands, diagnostics and source information. It has no mutable cross-call state. Coordinates, aperture modifiers and macro expressions preserve original lexemes; units/modal interpretation and geometry belong to a separate interpreter. Invalid ASCII is diagnosed without replacement decoding.
+
+## Syntax scope
+
+FS/MO/AD/LP, comments, D01/D02/D03/aperture selection, G01/G02/G03/G36/G37/G74/G75 and X/Y/I/J integer lexemes are recognised. Standard C/R/O/P modifier syntax is validated. Macro names, comments, assignments and primitive expression lists retain spans; expression syntax is validated without evaluation. Primitive signatures/exposure and advanced semantics remain M06. AB/SR/LM/LR/LS/TF/TA/TO/TD retain raw bodies with basic syntax/block validation. Recognising a command does not imply support by the converter.
+
+The current 2026.05 format is leading-zero absolute with six decimal places. Other widths (including zero decimal places), trailing suppression and incremental notation are compatibility inputs and emit `LEGACY_FORMAT` warnings. Combined G/coordinate/D commands and modal omitted D/axis fields are retained. Unknown/legacy commands outside this documented subset remain unknown. No full official-corpus compliance is claimed.
+
+## Spans and diagnostics
+
+Spans use zero-based UTF-16 offsets, one-based lines/columns and exclusive ends. CR, LF and CRLF advance lines, with CRLF counted once; byte offsets agree for accepted ASCII. `source.slice(startOffset, endOffset) === command.raw`. A single extended parameter spans its whole block. In a grouped extended block each parameter spans its own terminated statement; `blockSpan` identifies the containing block. AM owns the full block plus individually spanned statements. Unknown commands retain their raw source and unknown geometry impact.
+
+Strict mode defaults to true: unknown syntax reports `UNKNOWN_COMMAND` errors. `{ strict: false }` downgrades unknowns to warnings; malformed known syntax remains an error. The interpreter rejects all unknown geometry, regardless of parser strictness. Stable error codes include `INVALID_ENCODING`, `UNTERMINATED_COMMAND`, `MISSING_EOF`, `AFTER_EOF`, `INVALID_PARAMETER`, `INVALID_APERTURE`, `INVALID_MACRO`, `INVALID_EXPRESSION`, `INVALID_REGION`, `UNCLOSED_BLOCK`, `FIELD_ORDER`, `DUPLICATE_FIELD`, `INVALID_D_CODE`, `UNSUPPORTED_G_CODE`, `INVALID_ARC_OFFSETS`, `INVALID_SELECTION` and `RESOURCE_LIMIT`.
+
+## Limits and packaging
+
+Options `maxSourceLength`, `maxCommands` and `maxDiagnostics` default to 16,000,000 characters/bytes, 250,000 commands (also bounding statements within an AM block), and 1,000 diagnostics. Limits must be positive safe integers; invalid options throw RangeError. Malformed source returns diagnostics. Expression nesting is bounded at 64. Truncation always produces an error; no incomplete successful parse is returned. Readonly contracts are TypeScript constraints; consumers should not mutate parser results.
+
+Build with `pnpm --filter @gerber-studio/gerber-parser build`; ESM and strict declarations are shipped through the public export map. `pnpm test:parser-package` packs, installs offline in a separate temporary project, compiles declarations, executes Node ESM, bundles for browsers and runs that bundle in a VM without Node/DOM globals. The consumer uses only package imports. No browser automation is required for this portability test. See `examples/parser-consumer`.
+
+The 0.x API remains provisional. Stable releases will follow SemVer; incompatible AST/export changes require a major version after 1.0. Publication name/licence/release review remain release tasks; this milestone does not publish the package.

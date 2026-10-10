@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -79,6 +79,58 @@ function syntheticApprovals(root: string) {
 }
 
 describe('single-checkout milestone workflow in disposable repositories', () => {
+  it('completes M01/M02 with distinct gates, commit titles and preserved prerequisite tags', () => {
+    const checks: string[] = [];
+    const { root, git, workflow } = repository((check) => {
+      checks.push(check.name);
+      return pass(check, root);
+    });
+    syntheticApprovals(root);
+    workflow.complete('M00');
+    for (const id of ['M01', 'M02'])
+      writeFileSync(
+        resolve(root, `docs/milestones/${id}.md`),
+        '**State:** NOT_STARTED\n## Acceptance criteria\n- [x] Synthetic gate\n## Test evidence\nSynthetic workflow only.\n',
+      );
+    git('add', 'docs');
+    git('commit', '-m', 'synthetic plans');
+    for (const id of ['M01', 'M02']) {
+      const base = git('rev-parse', 'main');
+      workflow.start(id);
+      if (id === 'M02') {
+        const hook = resolve(root, '.git/hooks/pre-commit');
+        writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        expect(() => workflow.complete(id)).toThrow();
+        const progress = readFileSync(resolve(root, 'docs/PROGRESS.md'), 'utf8');
+        expect(progress).toContain('**Last completed milestone:** M01');
+        expect(progress).toContain('**Last verified tag:** milestone/M01');
+        expect(git('tag', '--list', 'milestone/M02')).toBe('');
+        unlinkSync(hook);
+      }
+      checks.length = 0;
+      workflow.complete(id);
+      expect(git('rev-list', '--count', `${base}..main`)).toBe('1');
+      expect(git('log', '-1', '--format=%s')).toMatch(
+        new RegExp(`^feat\\(${id.toLowerCase()}\\):`),
+      );
+      expect(checks).toEqual([
+        'lint',
+        'typecheck',
+        'test:unit',
+        'build',
+        'test:reference',
+        'test:parser-package',
+        'test:layers',
+        'test:svg',
+        'test:dxf',
+      ]);
+      expect(readFileSync(resolve(root, 'docs/PROGRESS.md'), 'utf8')).toContain(
+        `**Status:** ${id}_COMPLETED`,
+      );
+      expect(git('cat-file', '-t', `refs/tags/milestone/${id}`)).toBe('tag');
+    }
+    expect(git('status', '--porcelain')).toBe('');
+  });
   it('checkpoints, squashes once onto main and creates an annotated tag', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);
