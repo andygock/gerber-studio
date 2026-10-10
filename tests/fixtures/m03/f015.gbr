@@ -1,0 +1,12 @@
+G04 Independent M03 fixture F015 clear-before-dark*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10C,2*%
+%ADD11R,4X4*%
+%LPC*%
+D10*
+X5000000Y5000000D03*
+%LPD*%
+D11*
+X5000000Y5000000D03*
+M02*

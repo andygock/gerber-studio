@@ -1,0 +1,9 @@
+G04 Independent M03 fixture F007 diagonal-capsule*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10C,1*%
+D10*
+G01*
+X1000000Y1000000D02*
+X4000000Y5000000D01*
+M02*

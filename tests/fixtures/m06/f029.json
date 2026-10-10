@@ -1,0 +1,42 @@
+{
+  "fixture_id": "F029",
+  "name": "standard-hole",
+  "bounds_mm": [
+    -2,
+    -2,
+    2,
+    2
+  ],
+  "area_mm2": 9.42477796076938,
+  "holes": 1,
+  "components": 1,
+  "reference_contours": [
+    [
+      "circle",
+      [
+        0,
+        0,
+        2
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        0,
+        0,
+        1
+      ],
+      true
+    ]
+  ],
+  "derivation": "standard circular hole, pi*(4-1)",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

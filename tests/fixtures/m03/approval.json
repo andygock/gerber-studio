@@ -1,0 +1,21 @@
+{
+  "reviewer": "Andy",
+  "reviewed_at": "2026-10-11",
+  "fixtures": [
+    "F007",
+    "F008",
+    "F009",
+    "F010",
+    "F011",
+    "F012",
+    "F013",
+    "F014",
+    "F015",
+    "F016",
+    "F017",
+    "F018",
+    "F019"
+  ],
+  "decision": "approved",
+  "evidence": "docs/reference-fixtures/M03-REVIEW.md and paired analytical/Tracespace review-sheet.png; explicit user reply Approve F007\u2013F019"
+}

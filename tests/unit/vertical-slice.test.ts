@@ -10,6 +10,7 @@ const names = [
   'f001-circle-flash',
   'f002-rect-flash',
   'f003-round-track',
+  'f004-clear-hole',
   'f005-layer-mm-rectangle',
   'f006-layer-inch-circle',
 ];
@@ -39,12 +40,10 @@ describe('approved geometry vertical slice', () => {
       expect(exportSvg(geometry)).toBe(exportSvg(geometry));
       expect(exportDxf(geometry)).toBe(exportDxf(geometry));
     });
-  it('blocks clear/regions, unknown, missing EOF, overlap and malformed coordinates', () => {
+  it('blocks unknown commands, missing EOF and malformed coordinates', () => {
     for (const text of [
-      source('f004-clear-hole'),
       source(names[0] ?? '').replace('M02*', ''),
       source(names[0] ?? '').replace('M02*', '%ZZbad*%M02*'),
-      source(names[0] ?? '').replace('M02*', 'X05000000Y04000000D03*M02*'),
       source(names[0] ?? '').replace('05000000', '999999999'),
     ]) {
       const result = interpretGerber(text);

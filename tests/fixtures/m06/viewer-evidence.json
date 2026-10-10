@@ -1,0 +1,222 @@
+[
+  {
+    "fixture": "f020",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0.00000789760348583878,
+      "-expanded": 0.00000789760348583878
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f021",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f022",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.0018391316819308706
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f023",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f024",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.000980392156862745
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f025",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.002875136165577342
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f026",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0.003643672636884068,
+      "-expanded": 0.0033155126334186613
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f027",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.0014923406862745099
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f028",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0.0051709981473724576,
+      "-expanded": 0.0008246172313116978
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f029",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.00000789760348583878
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f030",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.12121212121212122,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f031",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.015151515151515152,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f032",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.08715659041394336,
+      "-expanded": 0
+    },
+    "sourceLog": "error: Nested %AB% aperture block (D12 inside D11) is not supported at line 5 in file \"artifacts\\m06-candidate\\f032.gbr\" — inner block dropped\r\nerror: Undefined aperture number called out in D code\r\nerror: Found undefined D code D12 at line 10 in file \"artifacts\\m06-candidate\\f032.gbr\"\r\n"
+  },
+  {
+    "fixture": "f033",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.04953560371517028,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f034",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.20804770795036764,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f035",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f036",
+    "expanded_render": "PASS",
+    "original_render": "UNSUPPORTED_OR_DISAGREES",
+    "comparison": {
+      "original": 0.010416666666666666,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f037",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0
+    },
+    "sourceLog": "note: Ignoring Gerber X2 attribute %TF% at line 3 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TA% at line 4 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TA% at line 6 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TO% at line 8 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TO% at line 9 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TO% at line 12 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TD% at line 15 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\nnote: Ignoring Gerber X2 attribute %TD% at line 18 in file \"artifacts\\m06-candidate\\f037.gbr\"\r\n"
+  },
+  {
+    "fixture": "f038",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f039",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 1.0212418300653594e-7
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f040",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0.006478257154705861,
+      "-expanded": 0.00210770247093417
+    },
+    "sourceLog": ""
+  },
+  {
+    "fixture": "f041",
+    "expanded_render": "PASS",
+    "original_render": "PASS",
+    "comparison": {
+      "original": 0,
+      "-expanded": 0.001493361928104575
+    },
+    "sourceLog": ""
+  }
+]

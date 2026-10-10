@@ -1,0 +1,59 @@
+{
+  "fixture_id": "F041",
+  "name": "obround-hole",
+  "bounds_mm": [
+    3,
+    4,
+    7,
+    6
+  ],
+  "area_mm2": 6.356194490192345,
+  "holes": 1,
+  "components": 1,
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          1
+        ],
+        [
+          6,
+          6,
+          0
+        ],
+        [
+          4,
+          6,
+          1
+        ]
+      ],
+      false
+    ],
+    [
+      "circle",
+      [
+        5,
+        5,
+        0.5
+      ],
+      true
+    ]
+  ],
+  "derivation": "capsule 4+pi minus pi/4",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.08,
+  "review_status": "approved",
+  "units": "mm",
+  "contours": 2,
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "provenance": "Authored Ucamco 2026.05 cases, analytical derivation, ezdxf area/bounds/audit and gerbv mathematical expansion. Original advanced gerbv disagreement recorded and quarantined; no production output exists."
+}

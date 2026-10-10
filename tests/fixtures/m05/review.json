@@ -1,0 +1,369 @@
+{
+  "reviewer": "Codex",
+  "date": "2026-10-11",
+  "status": "approved",
+  "basis": "Prior approved independent analytical contours; unrelated ezdxf 1.4.3 construction/read-back before production changes. Six cases x two modes x two units. Normal odd-parity solid HATCH preserves nested islands; separate CAD reader follows production implementation.",
+  "cases": [
+    {
+      "file": "f008-outlines-mm.dxf",
+      "fixture": "f008",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        -0.5,
+        -0.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 7.0685834705770345,
+      "contours": 1,
+      "holes": 0
+    },
+    {
+      "file": "f008-filled-mm.dxf",
+      "fixture": "f008",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        -0.5,
+        -0.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 7.0685834705770345,
+      "contours": 1,
+      "holes": 0
+    },
+    {
+      "file": "f008-outlines-in.dxf",
+      "fixture": "f008",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        -0.5,
+        -0.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 7.0685834705770345,
+      "contours": 1,
+      "holes": 0
+    },
+    {
+      "file": "f008-filled-in.dxf",
+      "fixture": "f008",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        -0.5,
+        -0.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 7.0685834705770345,
+      "contours": 1,
+      "holes": 0
+    },
+    {
+      "file": "f010-outlines-mm.dxf",
+      "fixture": "f010",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        -4.5,
+        -4.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f010-filled-mm.dxf",
+      "fixture": "f010",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        -4.5,
+        -4.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f010-outlines-in.dxf",
+      "fixture": "f010",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        -4.5,
+        -4.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f010-filled-in.dxf",
+      "fixture": "f010",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        -4.5,
+        -4.5,
+        4.5,
+        4.5
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f011-outlines-mm.dxf",
+      "fixture": "f011",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        2,
+        2,
+        8,
+        8
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f011-filled-mm.dxf",
+      "fixture": "f011",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        2,
+        2,
+        8,
+        8
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f011-outlines-in.dxf",
+      "fixture": "f011",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        2,
+        2,
+        8,
+        8
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f011-filled-in.dxf",
+      "fixture": "f011",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        2,
+        2,
+        8,
+        8
+      ],
+      "area_mm2": 25.132741228718345,
+      "contours": 2,
+      "holes": 1
+    },
+    {
+      "file": "f013-outlines-mm.dxf",
+      "fixture": "f013",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        8
+      ],
+      "area_mm2": 64,
+      "contours": 3,
+      "holes": 2
+    },
+    {
+      "file": "f013-filled-mm.dxf",
+      "fixture": "f013",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        8
+      ],
+      "area_mm2": 64,
+      "contours": 3,
+      "holes": 2
+    },
+    {
+      "file": "f013-outlines-in.dxf",
+      "fixture": "f013",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        8
+      ],
+      "area_mm2": 64,
+      "contours": 3,
+      "holes": 2
+    },
+    {
+      "file": "f013-filled-in.dxf",
+      "fixture": "f013",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        8
+      ],
+      "area_mm2": 64,
+      "contours": 3,
+      "holes": 2
+    },
+    {
+      "file": "f014-outlines-mm.dxf",
+      "fixture": "f014",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "area_mm2": 68,
+      "contours": 3,
+      "holes": 1
+    },
+    {
+      "file": "f014-filled-mm.dxf",
+      "fixture": "f014",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "area_mm2": 68,
+      "contours": 3,
+      "holes": 1
+    },
+    {
+      "file": "f014-outlines-in.dxf",
+      "fixture": "f014",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "area_mm2": 68,
+      "contours": 3,
+      "holes": 1
+    },
+    {
+      "file": "f014-filled-in.dxf",
+      "fixture": "f014",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "area_mm2": 68,
+      "contours": 3,
+      "holes": 1
+    },
+    {
+      "file": "f019-outlines-mm.dxf",
+      "fixture": "f019",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        4.001,
+        2
+      ],
+      "area_mm2": 8,
+      "contours": 2,
+      "holes": 0
+    },
+    {
+      "file": "f019-filled-mm.dxf",
+      "fixture": "f019",
+      "mode": "filled",
+      "units": "mm",
+      "bounds_mm": [
+        0,
+        0,
+        4.001,
+        2
+      ],
+      "area_mm2": 8,
+      "contours": 2,
+      "holes": 0
+    },
+    {
+      "file": "f019-outlines-in.dxf",
+      "fixture": "f019",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        4.001,
+        2
+      ],
+      "area_mm2": 8,
+      "contours": 2,
+      "holes": 0
+    },
+    {
+      "file": "f019-filled-in.dxf",
+      "fixture": "f019",
+      "mode": "filled",
+      "units": "in",
+      "bounds_mm": [
+        0,
+        0,
+        4.001,
+        2
+      ],
+      "area_mm2": 8,
+      "contours": 2,
+      "holes": 0
+    }
+  ],
+  "serialisation_review": "Codex 2026-10-11: LF normalisation matches Git eol policy; no physical or semantic reference changes. Re-read/audit passed after normalisation."
+}

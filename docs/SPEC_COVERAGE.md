@@ -1,30 +1,40 @@
 # Gerber specification coverage
 
-The table records actual stage coverage. M01 supports disjoint circle/rectangle flashes and circular-aperture G01 strokes, independently checked against approved F001–F003/F005/F006/A001. Touching/overlapping shapes are conservatively blocked until M03.
+The table records actual stage coverage. M01/M02 support disjoint circle/rectangle flashes and circular-aperture G01 strokes, independently checked against approved F001–F003/F005/F006/A001. M03 adds bounded arcs, regions and ordered Boolean resolution; M04 verifies their shared contour-based preview plus interactive controls. Non-manifold point tangencies fail explicitly.
 
 Status codes: `N` not implemented; `P` partial; `Y` fully implemented for documented scope; `V` independently verified; `X` deliberately unsupported. `V` requires approved reference fixtures and passing tests.
 
 | Feature | Parse | Interpret | Preview | SVG | DXF | Independent fixtures |
 | --- | --- | --- | --- | --- | --- | --- |
-| FS format and zero suppression | P | P | P | P | P | Approved F001–F006 (FS26 leading absolute) |
-| MO mm/in | V | V | P | V | V | Approved F001–F006 |
-| D01/D02/D03 | V | V | P | V | V | Approved F001–F003 |
-| G01 linear interpolation | V | V | P | V | V | Approved F003; circular apertures only |
-| G02/G03 arcs and I/J | N | N | N | N | N | Not started |
-| G36/G37 regions | N | N | N | N | N | Approved F004 |
-| AD circle/rectangle/obround/polygon | P | P | P | P | P | Circle/rectangle verified; O/P geometry blocked |
-| AM macro primitives/variables | N | N | N | N | N | Not started |
-| LP dark/clear polarity | Y | P | P | P | P | Dark only; clear blocked until M03 |
-| AB aperture blocks | N | N | N | N | N | Not started |
-| SR step-and-repeat | N | N | N | N | N | Not started |
-| LM/LR/LS transforms | N | N | N | N | N | Not started |
-| X2/X3 attributes | N | N | N | N | N | Not started |
+| FS format and zero suppression | Y | Y | P | P | P | Approved FS26 seeds; other widths/trailing/incremental have draft syntax regressions |
+| MO mm/in | V | V | V | V | V | Approved F001–F006 |
+| D01/D02/D03 | V | V | V | V | V | Approved F001–F003 |
+| G01 linear interpolation | V | V | V | V | V | Approved F003; circular apertures only |
+| G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
+| G36/G37 regions | Y | V | V | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
+| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; non-zero apertures, strictly contained circular holes; D01 only solid standard C |
+| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/20/21/4/5/7, arithmetic, local exposure; deprecated primitives explicitly rejected |
+| LP dark/clear polarity | Y | V | V | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
+| AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
+| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; nested SR/SR within AB rejected |
+| LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
+| X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
 | Image polarity/negative image | N | N | N | N | N | Not started |
 | Legacy/deprecated input handling | N | N | N | N | N | Not started |
-| Multi-file aligned Gerber layer import (M01) | V | V | P | P | P | Approved A001; per-layer exports |
-| Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Shared adapter tested; browser automation opt-in, not run |
+| Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |
+| Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Actual DOM drop handlers tested; real in-app multiple picker, controls and Workers verified |
 | ZIP archive input (M07) | N | N | N | N | N | Approved A001 |
 
 Parser library packaging is independently tracked in `docs/PARSER_LIBRARY.md` and must pass the `test:parser-package` suite before M02 completion. Drag/drop controls, independent source state and alignment are tracked in `docs/IMPORT_AND_LAYERS.md`.
 
 Reference revision: Ucamco Gerber 2026.05. Make a full command and state-transition checklist as part of M02/M06 using the official specification.
+
+M02 package 0.1.0 passes packed Node ESM/strict declarations and browser-platform bundling plus isolated VM execution. Four hash-verified official Ucamco corpus files pass syntax parsing locally (A_drill_file, sample_macro, SMD_prim_20/21); no broad corpus or geometry claim follows. Syntax draft table is independently specified before implementation and hashed in the manifest. M04 adds recorded authorised in-app browser checks and screenshots; OS file dragging and preference emulation are not claimed.
+
+M04 SVG artwork and closed outlines, mm/in physical dimensions, separate layer groups/colour/opacity and holes pass four independently constructed A001 XML/raster references. Camera invariants, exact coordinate entry and zoom-independent distance are tested. M03 canonical boundaries remain the geometry authority; screenshots are supplemental visual evidence. Advanced apertures still have partial preview support and unsupported geometry fails explicitly.
+
+M05: DXF R2013 outlines and normal solid HATCH pass 24 independent boundary/area/topology/unit/audit cases plus grouped A001. Independent OpenSCAD 2021.01 imports nested outline holes/islands and dimensions; that importer rejects HATCH, which is independently read/audited by ezdxf. No GUI filled-mode claim.
+
+M06 independent references: 22 authored source programmes F020–F041, mathematically derived SVG/DXF and second ezdxf area/bounds calculations, plus gerbv 2.13.0 flat-equivalent renders. Original-source gerbv matches 16 cases; six block/transform/ordered-repeat outputs reject or disagree and are quarantined. Verified scope relies on primary-specification derivations and independently reviewed expansions for those six cases, not a false original-renderer claim. Thermal clipping records bounded approximation; enlarging an already approximated block fails rather than exceeding tolerance. Zero-size C apertures, deprecated macro primitives and unsupported legacy/image instructions remain diagnosed limitations.
+
+The historical acceptance audit used a hash-verified Ucamco archive and recorded 11 syntax passes and 11 supported interpretations. See the [independent review](reference-fixtures/M06-REVIEW.md) for the scope of this evidence.

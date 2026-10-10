@@ -1,5 +1,15 @@
 import type { BoundsMm, PointMm } from '@gerber-studio/shared';
+import Clipper from 'clipper-lib';
 
+export type Vertex = readonly [number, number, number];
+export type Contour =
+  | {
+      readonly kind: 'circle';
+      readonly centre: PointMm;
+      readonly radius: number;
+      readonly depth: number;
+    }
+  | { readonly kind: 'path'; readonly vertices: readonly Vertex[]; readonly depth: number };
 export type Shape =
   | { readonly kind: 'circle'; readonly centre: PointMm; readonly radius: number }
   | {
@@ -13,28 +23,50 @@ export type Shape =
       readonly start: PointMm;
       readonly end: PointMm;
       readonly radius: number;
+    }
+  | {
+      readonly kind: 'arcStroke';
+      readonly centre: PointMm;
+      readonly startAngle: number;
+      readonly sweep: number;
+      readonly trackRadius: number;
+      readonly radius: number;
+    }
+  | { readonly kind: 'region'; readonly contours: readonly (readonly Vertex[])[] }
+  | {
+      readonly kind: 'compound';
+      readonly contours: readonly Contour[];
+      readonly approximated?: boolean;
     };
 export interface GeometryDocument {
+  /** Source primitives are provenance only; resolved contours are the artwork authority. */
   readonly shapes: readonly Shape[];
+  readonly contours: readonly Contour[];
   readonly boundsMm: BoundsMm | null;
   readonly areaMm2: number;
-  readonly holes: 0;
+  readonly holes: number;
+  readonly components: number;
+  readonly toleranceMm: number;
+  readonly approximated: boolean;
 }
+export interface Exposure {
+  readonly shape: Shape;
+  readonly polarity: 'dark' | 'clear';
+}
+export const DEFAULT_TOLERANCE_MM = 0.005;
+export const INTEGER_SCALE = 1_000_000;
+export const MAX_SCALED_COORDINATE = 2 ** 51 - 1;
+const TAU = 2 * Math.PI;
 
-export function shapeBounds(shape: Shape): BoundsMm {
-  const points = shape.kind === 'capsule' ? [shape.start, shape.end] : [shape.centre];
-  const dx = shape.kind === 'rectangle' ? shape.width / 2 : shape.radius;
-  const dy = shape.kind === 'rectangle' ? shape.height / 2 : shape.radius;
-  return {
-    min: {
-      x: Math.min(...points.map((p) => p.x)) - dx,
-      y: Math.min(...points.map((p) => p.y)) - dy,
-    },
-    max: {
-      x: Math.max(...points.map((p) => p.x)) + dx,
-      y: Math.max(...points.map((p) => p.y)) + dy,
-    },
-  };
+export function scaledCoordinate(mm: number): number {
+  const result = Math.round(mm * INTEGER_SCALE);
+  if (
+    !Number.isFinite(mm) ||
+    !Number.isSafeInteger(result) ||
+    Math.abs(result) > MAX_SCALED_COORDINATE
+  )
+    throw new Error('Geometry coordinate exceeds the safe clipping range.');
+  return result;
 }
 export function unionBounds(bounds: readonly (BoundsMm | null)[]): BoundsMm | null {
   const present = bounds.filter((b): b is BoundsMm => b !== null);
@@ -50,60 +82,334 @@ export function unionBounds(bounds: readonly (BoundsMm | null)[]): BoundsMm | nu
     },
   };
 }
-export function shapeArea(shape: Shape): number {
-  if (shape.kind === 'rectangle') return shape.width * shape.height;
-  const disk = Math.PI * shape.radius ** 2;
-  return shape.kind === 'circle'
-    ? disk
-    : disk +
-        2 * shape.radius * Math.hypot(shape.end.x - shape.start.x, shape.end.y - shape.start.y);
+/** A bulge is tan(signed sweep/4), measured in the physical Y-up plane. */
+export function bulgeArc(a: Vertex, b: Vertex) {
+  const bulge = a[2];
+  if (!bulge) throw new Error('A line has no arc centre.');
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const centre = {
+    x: (a[0] + b[0]) / 2 - (dy * (1 - bulge * bulge)) / (4 * bulge),
+    y: (a[1] + b[1]) / 2 + (dx * (1 - bulge * bulge)) / (4 * bulge),
+  };
+  return {
+    centre,
+    radius: (Math.hypot(dx, dy) * (1 + bulge * bulge)) / (4 * Math.abs(bulge)),
+    startAngle: Math.atan2(a[1] - centre.y, a[0] - centre.x),
+    sweep: 4 * Math.atan(bulge),
+  };
 }
-/** Reject potential overlap until M03 can resolve a single physical boundary. */
-export function overlaps(a: Shape, b: Shape): boolean {
-  const x = shapeBounds(a);
-  const y = shapeBounds(b);
-  return x.min.x <= y.max.x && x.max.x >= y.min.x && x.min.y <= y.max.y && x.max.y >= y.min.y;
+export function reverseVertices(vertices: readonly Vertex[]): Vertex[] {
+  return vertices
+    .map(
+      (v, i) =>
+        [v[0], v[1], -(vertices[(i + vertices.length - 1) % vertices.length]?.[2] ?? 0)] as Vertex,
+    )
+    .reverse();
 }
-export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {
-  const frozen = shapes.map((shape) => {
-    if (shape.kind === 'capsule')
-      return Object.freeze({
-        ...shape,
-        start: Object.freeze({ ...shape.start }),
-        end: Object.freeze({ ...shape.end }),
+export function contourArea(contour: Contour): number {
+  if (contour.kind === 'circle') return Math.PI * contour.radius ** 2;
+  let area = 0;
+  const origin = contour.vertices[0] ?? [0, 0, 0];
+  for (const [i, a] of contour.vertices.entries()) {
+    const b = contour.vertices[(i + 1) % contour.vertices.length];
+    if (!b) continue;
+    area += ((a[0] - origin[0]) * (b[1] - origin[1]) - (b[0] - origin[0]) * (a[1] - origin[1])) / 2;
+    if (a[2]) {
+      const arc = bulgeArc(a, b);
+      area += (arc.radius ** 2 * (arc.sweep - Math.sin(arc.sweep))) / 2;
+    }
+  }
+  return Math.abs(area);
+}
+export function tessellate(contour: Contour, tolerance = DEFAULT_TOLERANCE_MM): PointMm[] {
+  if (!(tolerance > 0) || !Number.isFinite(tolerance))
+    throw new Error('Invalid tessellation tolerance.');
+  const points: PointMm[] = [];
+  const arcPoints = (centre: PointMm, radius: number, start: number, sweep: number) => {
+    if (!(radius > 0) || !Number.isFinite(radius)) throw new Error('Invalid curve radius.');
+    const step = 2 * Math.acos(Math.max(-1, 1 - Math.min(tolerance / radius, 1)));
+    const required = Math.max(1, Math.ceil(Math.abs(sweep) / step));
+    const n = Math.abs(sweep) >= TAU - 1e-12 ? Math.max(4, Math.ceil(required / 4) * 4) : required;
+    if (!Number.isFinite(n) || n > 200_000 || points.length + n > 200_000)
+      throw new Error('Tessellation exceeds 200000 vertices.');
+    for (let i = 0; i < n; i++) {
+      const angle = start + (sweep * i) / n;
+      points.push({
+        x: centre.x + radius * Math.cos(angle),
+        y: centre.y + radius * Math.sin(angle),
       });
-    return Object.freeze({ ...shape, centre: Object.freeze({ ...shape.centre }) });
-  });
-  const bounds = unionBounds(frozen.map(shapeBounds));
-  return Object.freeze({
-    shapes: Object.freeze(frozen),
-    boundsMm: bounds
-      ? Object.freeze({ min: Object.freeze(bounds.min), max: Object.freeze(bounds.max) })
-      : null,
-    areaMm2: frozen.reduce((sum, shape) => sum + shapeArea(shape), 0),
-    holes: 0,
-  });
+    }
+  };
+  if (contour.kind === 'circle') arcPoints(contour.centre, contour.radius, 0, TAU);
+  else
+    for (const [i, a] of contour.vertices.entries()) {
+      const b = contour.vertices[(i + 1) % contour.vertices.length];
+      if (a[2] && b) {
+        const arc = bulgeArc(a, b);
+        arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep);
+      } else points.push({ x: a[0], y: a[1] });
+    }
+  return points;
+}
+export function contourBounds(contour: Contour): BoundsMm {
+  if (contour.kind === 'circle')
+    return {
+      min: { x: contour.centre.x - contour.radius, y: contour.centre.y - contour.radius },
+      max: { x: contour.centre.x + contour.radius, y: contour.centre.y + contour.radius },
+    };
+  const points: PointMm[] = contour.vertices.map((v) => ({ x: v[0], y: v[1] }));
+  for (const [i, a] of contour.vertices.entries()) {
+    const b = contour.vertices[(i + 1) % contour.vertices.length];
+    if (!a[2] || !b) continue;
+    const arc = bulgeArc(a, b);
+    for (let j = 0; j < 4; j++) {
+      const angle = (j * Math.PI) / 2;
+      const distance =
+        (((arc.sweep > 0 ? angle - arc.startAngle : arc.startAngle - angle) % TAU) + TAU) % TAU;
+      if (distance <= Math.abs(arc.sweep) + 1e-12)
+        points.push({
+          x: arc.centre.x + arc.radius * Math.cos(angle),
+          y: arc.centre.y + arc.radius * Math.sin(angle),
+        });
+    }
+  }
+  return points.reduce(
+    (b, p) => ({
+      min: { x: Math.min(b.min.x, p.x), y: Math.min(b.min.y, p.y) },
+      max: { x: Math.max(b.max.x, p.x), y: Math.max(b.max.y, p.y) },
+    }),
+    { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } },
+  );
 }
 /** CCW boundary; bulge 1 preserves exact semicircular ends in DXF. */
 export function boundary(
-  shape: Exclude<Shape, { kind: 'circle' }>,
-): readonly (readonly [number, number, number])[] {
+  shape: Exclude<Shape, { kind: 'circle' } | { kind: 'region' } | { kind: 'compound' }>,
+): readonly Vertex[] {
   if (shape.kind === 'rectangle') {
-    const b = shapeBounds(shape);
+    const x = shape.centre.x - shape.width / 2,
+      y = shape.centre.y - shape.height / 2;
     return [
-      [b.min.x, b.min.y, 0],
-      [b.max.x, b.min.y, 0],
-      [b.max.x, b.max.y, 0],
-      [b.min.x, b.max.y, 0],
+      [x, y, 0],
+      [x + shape.width, y, 0],
+      [x + shape.width, y + shape.height, 0],
+      [x, y + shape.height, 0],
+    ];
+  }
+  if (shape.kind === 'arcStroke') {
+    const start = shape.sweep > 0 ? shape.startAngle : shape.startAngle + shape.sweep;
+    const end = start + Math.abs(shape.sweep),
+      outer = shape.trackRadius + shape.radius,
+      inner = shape.trackRadius - shape.radius;
+    if (
+      inner <= 0 ||
+      (Math.abs(shape.sweep) > Math.PI &&
+        2 * shape.trackRadius * Math.sin((TAU - Math.abs(shape.sweep)) / 2) <= 2 * shape.radius)
+    )
+      throw new Error('Partial circular stroke with overlapping caps requires a supported sweep.');
+    const v = (r: number, a: number, b: number): Vertex => [
+      shape.centre.x + r * Math.cos(a),
+      shape.centre.y + r * Math.sin(a),
+      b,
+    ];
+    return [
+      v(outer, start, Math.tan(Math.abs(shape.sweep) / 4)),
+      v(outer, end, 1),
+      v(inner, end, -Math.tan(Math.abs(shape.sweep) / 4)),
+      v(inner, start, 1),
     ];
   }
   const length = Math.hypot(shape.end.x - shape.start.x, shape.end.y - shape.start.y);
-  const dx = ((shape.end.x - shape.start.x) / length) * shape.radius;
-  const dy = ((shape.end.y - shape.start.y) / length) * shape.radius;
+  if (!length) throw new Error('Zero length capsule must be a circle.');
+  const dx = ((shape.end.x - shape.start.x) / length) * shape.radius,
+    dy = ((shape.end.y - shape.start.y) / length) * shape.radius;
   return [
     [shape.start.x + dy, shape.start.y - dx, 0],
     [shape.end.x + dy, shape.end.y - dx, 1],
     [shape.end.x - dy, shape.end.y + dx, 0],
     [shape.start.x - dy, shape.start.y + dx, 1],
   ];
+}
+export function shapeContours(shape: Shape): Contour[] {
+  if (shape.kind === 'compound') return [...shape.contours];
+  if (shape.kind === 'rectangle' && (!(shape.width > 0) || !(shape.height > 0)))
+    throw new Error('Invalid aperture dimensions.');
+  if (shape.kind !== 'rectangle' && shape.kind !== 'region' && !(shape.radius > 0))
+    throw new Error('Invalid aperture radius.');
+  if (shape.kind === 'circle') return [{ ...shape, depth: 0 }];
+  if (shape.kind === 'region')
+    return shape.contours.map((vertices) => ({ kind: 'path', vertices, depth: 0 }));
+  if (shape.kind === 'arcStroke' && Math.abs(Math.abs(shape.sweep) - TAU) < 1e-10) {
+    const outer: Contour = {
+      kind: 'circle',
+      centre: shape.centre,
+      radius: shape.trackRadius + shape.radius,
+      depth: 0,
+    };
+    return shape.trackRadius > shape.radius
+      ? [
+          outer,
+          {
+            kind: 'circle',
+            centre: shape.centre,
+            radius: shape.trackRadius - shape.radius,
+            depth: 1,
+          },
+        ]
+      : [outer];
+  }
+  return [{ kind: 'path', vertices: boundary(shape), depth: 0 }];
+}
+export function shapeBounds(shape: Shape): BoundsMm {
+  const b = unionBounds(shapeContours(shape).map(contourBounds));
+  if (!b) throw new Error('Empty shape.');
+  return b;
+}
+export function shapeArea(shape: Shape): number {
+  return shapeContours(shape).reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0);
+}
+export function overlaps(a: Shape, b: Shape): boolean {
+  const x = shapeBounds(a),
+    y = shapeBounds(b);
+  return x.min.x <= y.max.x && x.max.x >= y.min.x && x.min.y <= y.max.y && x.max.y >= y.min.y;
+}
+function integerPath(contour: Contour): Clipper.Path {
+  const path = tessellate(contour).map((p) => ({
+    X: scaledCoordinate(p.x),
+    Y: scaledCoordinate(p.y),
+  }));
+  if (path.length < 3 || Math.abs(Clipper.Clipper.Area(path)) < 1)
+    throw new Error('Degenerate contour or artwork below the clipping grid.');
+  if (Clipper.Clipper.Orientation(path) !== (contour.depth % 2 === 0)) path.reverse();
+  return path;
+}
+function samePath(a: Clipper.Path, b: Clipper.Path): boolean {
+  if (a.length !== b.length || !a.length) return false;
+  const offset = b.findIndex((p) => p.X === a[0]?.X && p.Y === a[0]?.Y);
+  return (
+    offset >= 0 &&
+    [1, -1].some((direction) =>
+      a.every((p, i) => {
+        const q = b[(offset + direction * i + b.length) % b.length];
+        return p.X === q?.X && p.Y === q?.Y;
+      }),
+    )
+  );
+}
+function clip(
+  subject: Clipper.Paths,
+  operand: Clipper.Paths,
+  type: Clipper.ClipType,
+  fill = Clipper.PolyFillType.pftNonZero,
+): Clipper.PolyTree {
+  const engine = new Clipper.Clipper();
+  engine.StrictlySimple = true;
+  engine.AddPaths(subject, Clipper.PolyType.ptSubject, true);
+  engine.AddPaths(operand, Clipper.PolyType.ptClip, true);
+  const tree = new Clipper.PolyTree();
+  if (!engine.Execute(type, tree, Clipper.PolyFillType.pftNonZero, fill))
+    throw new Error('Polygon clipping failed.');
+  return tree;
+}
+function immutable<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) immutable(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+export function resolveExposures(exposures: readonly Exposure[]): GeometryDocument {
+  if (exposures.length > 1000) throw new Error('At most 1000 exposures are supported per layer.');
+  let paths: Clipper.Paths = [];
+  const originals: { contour: Contour; path: Clipper.Path }[] = [];
+  let tree = new Clipper.PolyTree();
+  for (const exposure of exposures) {
+    const contours = shapeContours(exposure.shape);
+    const operand = contours.map(integerPath);
+    originals.push(...contours.map((contour, i) => ({ contour, path: operand[i] ?? [] })));
+    if (!paths.length && exposure.polarity === 'clear') continue;
+    tree = clip(
+      paths,
+      operand,
+      exposure.polarity === 'dark' ? Clipper.ClipType.ctUnion : Clipper.ClipType.ctDifference,
+      exposure.shape.kind === 'region'
+        ? Clipper.PolyFillType.pftEvenOdd
+        : Clipper.PolyFillType.pftNonZero,
+    );
+    paths = Clipper.Clipper.ClosedPathsFromPolyTree(tree);
+    if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
+      throw new Error('Resolved artwork exceeds 200000 vertices.');
+  }
+  let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
+  const contours: Contour[] = [];
+  const visit = (node: Clipper.PolyNode, depth: number) => {
+    const path = node.Contour();
+    const original = originals.find((o) => samePath(path, o.path))?.contour;
+    if (original) {
+      if (original.kind === 'circle') contours.push({ ...original, depth });
+      else {
+        const raw = tessellate(original).map((p) => ({
+          X: scaledCoordinate(p.x),
+          Y: scaledCoordinate(p.y),
+        }));
+        const vertices =
+          Clipper.Clipper.Orientation(raw) === (depth % 2 === 0)
+            ? original.vertices
+            : reverseVertices(original.vertices);
+        contours.push({ ...original, vertices, depth });
+      }
+    } else {
+      approximated ||= originals.some(
+        (o) =>
+          o.contour.kind === 'circle' ||
+          (o.contour.kind === 'path' && o.contour.vertices.some((v) => v[2] !== 0)),
+      );
+      contours.push({
+        kind: 'path',
+        vertices: path.map((p) => [p.X / INTEGER_SCALE, p.Y / INTEGER_SCALE, 0]),
+        depth,
+      });
+    }
+    for (const child of node.Childs()) visit(child, depth + 1);
+  };
+  for (const child of tree.Childs()) visit(child, 0);
+  const owners = new Map<string, number>();
+  for (const [i, path] of paths.entries())
+    for (const p of path) {
+      const key = `${p.X},${p.Y}`;
+      if (owners.has(key) && owners.get(key) !== i)
+        throw new Error('Non-manifold point tangency cannot produce safe closed outlines.');
+      owners.set(key, i);
+    }
+  return immutable({
+    shapes: JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[],
+    contours,
+    boundsMm: unionBounds(contours.map(contourBounds)),
+    areaMm2: contours.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
+    holes: contours.filter((c) => c.depth % 2 === 1).length,
+    components: contours.filter((c) => c.depth % 2 === 0).length,
+    toleranceMm: DEFAULT_TOLERANCE_MM,
+    approximated,
+  });
+}
+export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {
+  return resolveExposures(shapes.map((shape) => ({ shape, polarity: 'dark' })));
+}
+/** Worker transfer creates new mutable objects; freeze the shared authority again on receipt. */
+export function freezeGeometry(geometry: GeometryDocument): GeometryDocument {
+  return immutable(geometry);
+}
+export function containsPoint(geometry: GeometryDocument, point: PointMm): boolean {
+  let inside = false;
+  for (const contour of geometry.contours) {
+    const contains =
+      contour.kind === 'circle'
+        ? Math.hypot(point.x - contour.centre.x, point.y - contour.centre.y) <= contour.radius
+        : Clipper.Clipper.PointInPolygon(
+            { X: scaledCoordinate(point.x), Y: scaledCoordinate(point.y) },
+            integerPath(contour),
+          ) !== 0;
+    if (contains) inside = !inside;
+  }
+  return inside;
 }

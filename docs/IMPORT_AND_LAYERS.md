@@ -1,6 +1,6 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
-**Status:** M01 runtime multi-file drop/picker path, aligned Canvas layers, visibility, per-file diagnostics and per-layer SVG/DXF exports implemented. ZIP remains explicitly unsupported until M07. Browser interaction automation remains opt-in and has not run.
+**Status:** M04 implements aligned multi-file drop/picker paths, editable ordered layers, visibility/colour/opacity, physical measurement, grouped SVG and per-layer SVG/DXF. Workers report progress and terminate on cancellation. Authorised in-app browser and DOM handler evidence are recorded; ZIP remains unsupported until M07.
 
 ## User-visible behaviour
 
@@ -45,8 +45,8 @@ Avoid parsing on the main thread for large inputs. Set max-file count, max compr
 
 ## Independent alignment reference cases and testing
 
-- **A001:** two draft source Gerbers (`F005` mm rectangle and `F006` inch circle) share physical centre **(25.4 mm, 12.7 mm)**. The rectangle has area 24 mm² and bounds `(22.4,10.7)-(28.4,14.7)`; the circle has radius 2.54 mm, area `π × 2.54²` mm² and bounds `(22.86,10.16)-(27.94,15.24)`. Combined viewport bounds = `(22.4,10.16)-(28.4,15.24)`. The document has **two independently resolved layers**, not one merged or subtracted artwork region.
-- Approve source syntax and displayed alignment using an unrelated Gerber viewer and record tool versions, reviewer and hashes before using A001 as release-blocking truth. A001 is a **draft**, not independently approved.
+- **A001:** two approved source Gerbers (`F005` mm rectangle and `F006` inch circle) share physical centre **(25.4 mm, 12.7 mm)**. The rectangle has area 24 mm² and bounds `(22.4,10.7)-(28.4,14.7)`; the circle has radius 2.54 mm, area `π × 2.54²` mm² and bounds `(22.86,10.16)-(27.94,15.24)`. Combined viewport bounds = `(22.4,10.16)-(28.4,15.24)`. The document has **two independently resolved layers**, not one merged or subtracted artwork region.
+- Approve source syntax and displayed alignment using an unrelated Gerber viewer and record tool versions, reviewer and hashes before using A001 as release-blocking truth. A001 was independently approved by Andy on 2026-10-11; source/reference hashes are frozen in the manifest.
 - Drag two files simultaneously; assert two unique IDs, separate names and parse results, same world-origin, correct bounds and centre.
 - Drop a third file later; ensure existing layers and visibility state persist, no parser state leaks, and ordering is deterministic.
 - Import exact duplicate name/data; assert neither layer is silently discarded; explicit replace/remove works.
@@ -55,3 +55,5 @@ Avoid parsing on the main thread for large inputs. Set max-file count, max compr
 - One valid + one malformed Gerber; report per-file failures, preserve the valid layer, and prevent silently exporting the malformed file as if successful.
 - Playwright `setInputFiles` and simulated drag-and-drop must exercise the **same** import pathway. Cover keyboard access, hover state and multiple input handling.
 - ZIP tests in M07 include path traversal, nested folders, duplicate entry names, oversized decompression and malformed contents. Accepted sources within ZIP become distinct layers just like ordinary drops.
+
+M02 local processing limits: 1 MB per source, 20,000 commands and 1,000 exposures per layer; excess input returns errors. Coordinates are decoded from bounded integers, scaled once to mm using IEEE-754 numbers without quantisation, and checked against 1e-10 mm fixture comparisons. M03 uses a 1 nm integer clipping grid and bounded curve tessellation. M04 dispatches each file to a dedicated Worker and discards cancelled batches while preserving existing layers. The UI bounds batches to available row capacity; rejected inputs consume rows. Layer rows, including rejected inputs, count towards the current 32-layer session limit.

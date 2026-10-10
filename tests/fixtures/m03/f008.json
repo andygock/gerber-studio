@@ -1,0 +1,47 @@
+{
+  "fixture_id": "F008",
+  "name": "quarter-ccw",
+  "units": "mm",
+  "bounds_mm": [
+    -0.5,
+    -0.5,
+    4.5,
+    4.5
+  ],
+  "area_mm2": 7.0685834705770345,
+  "holes": 0,
+  "components": 1,
+  "contours": 1,
+  "derivation": "4*(pi/2)*1 + pi/4",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.05,
+  "review_status": "approved",
+  "reference_contours": [
+    [
+      "path",
+      [
+        [
+          4.5,
+          0.0,
+          0.41421356237309503
+        ],
+        [
+          2.755455298081545e-16,
+          4.5,
+          1
+        ],
+        [
+          2.143131898507868e-16,
+          3.5,
+          -0.41421356237309503
+        ],
+        [
+          3.5,
+          0.0,
+          1
+        ]
+      ],
+      false
+    ]
+  ]
+}

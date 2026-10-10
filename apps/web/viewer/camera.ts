@@ -1,0 +1,63 @@
+import type { BoundsMm, PointMm } from '@gerber-studio/shared';
+
+export interface Viewport {
+  readonly width: number;
+  readonly height: number;
+}
+export interface Camera {
+  readonly centre: PointMm;
+  readonly pixelsPerMm: number;
+}
+export const initialCamera: Camera = { centre: { x: 0, y: 0 }, pixelsPerMm: 1 };
+export function fitCamera(bounds: BoundsMm | null, viewport: Viewport): Camera {
+  if (!bounds) return initialCamera;
+  const width = Math.max(bounds.max.x - bounds.min.x, 0.000001),
+    height = Math.max(bounds.max.y - bounds.min.y, 0.000001);
+  return {
+    centre: { x: (bounds.min.x + bounds.max.x) / 2, y: (bounds.min.y + bounds.max.y) / 2 },
+    pixelsPerMm: Math.max(
+      1e-6,
+      Math.min(1e6, (viewport.width - 48) / width, (viewport.height - 48) / height),
+    ),
+  };
+}
+export function worldToScreen(point: PointMm, camera: Camera, viewport: Viewport): PointMm {
+  return {
+    x: viewport.width / 2 + (point.x - camera.centre.x) * camera.pixelsPerMm,
+    y: viewport.height / 2 - (point.y - camera.centre.y) * camera.pixelsPerMm,
+  };
+}
+export function screenToWorld(point: PointMm, camera: Camera, viewport: Viewport): PointMm {
+  return {
+    x: camera.centre.x + (point.x - viewport.width / 2) / camera.pixelsPerMm,
+    y: camera.centre.y - (point.y - viewport.height / 2) / camera.pixelsPerMm,
+  };
+}
+export function zoomCamera(
+  camera: Camera,
+  viewport: Viewport,
+  anchor: PointMm,
+  factor: number,
+): Camera {
+  const world = screenToWorld(anchor, camera, viewport);
+  const pixelsPerMm = Math.max(1e-6, Math.min(1e6, camera.pixelsPerMm * factor));
+  return {
+    pixelsPerMm,
+    centre: {
+      x: world.x - (anchor.x - viewport.width / 2) / pixelsPerMm,
+      y: world.y + (anchor.y - viewport.height / 2) / pixelsPerMm,
+    },
+  };
+}
+export function panCamera(camera: Camera, dx: number, dy: number): Camera {
+  return {
+    ...camera,
+    centre: {
+      x: camera.centre.x - dx / camera.pixelsPerMm,
+      y: camera.centre.y + dy / camera.pixelsPerMm,
+    },
+  };
+}
+export function measurement(a: PointMm, b: PointMm) {
+  return { dx: b.x - a.x, dy: b.y - a.y, distance: Math.hypot(b.x - a.x, b.y - a.y) };
+}
