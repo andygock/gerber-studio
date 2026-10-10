@@ -33,6 +33,8 @@ The milestone command runs on the matching active milestone branch. F001–F006/
 
 The app uses CSS Modules and shared CSS custom properties; `pnpm check:styles` enforces the styling boundary. The parser package has ESM/declarations with no runtime dependencies or DOM/Node types. Its implementation is not available in M00. BoardDocument/BoardLayer contracts preserve per-file state and absolute millimetre alignment; the File adapter contract lives only in the web app.
 
+The interface targets desktop workstations only (minimum 1200 × 640 CSS pixels), with compact panels, restrained typography and functional copy. No mobile layout is planned. The binding [UI/UX requirements](docs/STYLING.md#uiux-design-requirements) apply to all future work.
+
 ## Reference workflow
 
 `pnpm reference:generate` independently reconstructs seed command programmes and builds mathematical SVG/DXF candidates under ignored `artifacts/reference-candidate`. `pnpm reference:render` runs unrelated Tracespace rendering. Neither command writes approved truth. Explicit draft recording uses `scripts/reference/record-candidates.py`, which refuses approved manifests. `pnpm reference:acquire` downloads the official Ucamco resources locally and records an inventory; downloads are ignored pending rights review.

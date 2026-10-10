@@ -34,6 +34,10 @@ Acceptance at release: supported inputs have no silently discarded geometry; DXF
 
 ## 4. Stack and layout
 
+**UI/UX Design Requirements:** Follow the binding requirements in `docs/STYLING.md` and `AGENTS.md`. Build a serious desktop-only tool, minimum 1200 × 640 CSS pixels, with compact data-dense operational panels and efficient use of the full viewport. Every element must improve usability, readability, accessibility or efficiency. No mobile layouts, marketing copy, taglines, hero sections, decorative cards/gradients, excessive whitespace, exaggerated typography, gratuitous animations or invented features/data/placeholder sections. Use concise meaningful labels and established interaction patterns. Remove anything without practical value. The agent runs and reviews tests without a routine user-review stop; independent fixture approval remains separate.
+
+**Code tooling:** Biome provides linting, import organisation and formatting; strict TypeScript provides type checks.
+
 **Frontend styling policy:** CSS Modules for all components, pages and layouts, with shared design tokens declared as CSS custom properties in `apps/web/app/globals.css`. No Tailwind, utility-CSS framework or CSS-in-JS. See `docs/STYLING.md`.
 
 - Next.js, strict TypeScript, pnpm workspaces, CSS Modules exclusively for component/page styling, with shared CSS custom properties for design tokens. No Tailwind CSS or utility-class framework.

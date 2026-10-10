@@ -1,96 +1,64 @@
 .workspace {
-  max-width: 1200px;
-  margin: auto;
-  padding: var(--spacing-4);
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: 36px minmax(0, 1fr) 28px;
+  gap: var(--spacing-2);
+  min-width: 1200px;
+  min-height: 640px;
+  height: 100dvh;
+  padding: var(--spacing-2);
 }
 .header,
 .footer {
+  grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--spacing-2);
 }
 .header {
-  padding-bottom: var(--spacing-3);
   border-bottom: 1px solid var(--colour-border);
 }
 .brand {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 700;
   text-decoration: none;
-  letter-spacing: -0.03em;
-  font-size: 1.3rem;
 }
-.badge {
-  color: var(--colour-accent);
-  background: var(--colour-surface);
-  padding: var(--spacing-1) var(--spacing-2);
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+.badge,
+.footer {
+  color: var(--colour-muted);
+  font-variant-numeric: tabular-nums;
 }
 .introduction {
-  max-width: 700px;
-  padding: 4rem 0 var(--spacing-4);
+  overflow: auto;
+  padding: var(--spacing-2);
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
 }
-.eyebrow {
-  color: var(--colour-accent);
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.introduction h1,
+.introduction h2,
+.canvas h2 {
+  margin: 0 0 var(--spacing-2);
+  font-size: 1rem;
 }
-.introduction h1 {
-  font-size: clamp(2rem, 5vw, 3.6rem);
-  margin: var(--spacing-2) 0;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-}
-.description {
+.eyebrow,
+.description,
+.canvas p {
+  margin: 0 0 var(--spacing-2);
   color: var(--colour-muted);
-  line-height: 1.7;
 }
 .canvas {
-  min-height: 320px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  text-align: center;
-  padding: var(--spacing-4);
+  min-width: 0;
+  overflow: auto;
+  padding: var(--spacing-3);
   border: 1px solid var(--colour-border);
-  border-radius: var(--radius-sm);
-  background:
-    radial-gradient(var(--colour-border) 1px, transparent 1px) 0 0 / 24px 24px,
-    var(--colour-surface);
-}
-.canvas h2 {
-  font-size: 1.2rem;
-  margin: var(--spacing-3) 0 var(--spacing-1);
-}
-.canvas p,
-.footer {
-  color: var(--colour-muted);
-  font-size: 0.9rem;
-  line-height: 1.6;
-}
-.crosshair {
-  width: 40px;
-  height: 40px;
-  background:
-    linear-gradient(var(--colour-accent), var(--colour-accent)) center / 1px 100% no-repeat,
-    linear-gradient(var(--colour-accent), var(--colour-accent)) center / 100% 1px no-repeat;
+  background: var(--colour-surface);
 }
 .footer {
-  padding-top: var(--spacing-3);
-}
-@media (max-width: 600px) {
-  .workspace {
-    padding: var(--spacing-2);
-  }
-  .header,
-  .footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .introduction {
-    padding-top: var(--spacing-4);
-  }
+  border-top: 1px solid var(--colour-border);
 }
