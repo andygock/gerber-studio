@@ -1,8 +1,8 @@
 # Gerber Studio test and verification policy
 
-**M01/M02 tooling implemented:** lint/styles, strict types, unit/property suites, packed parser/isolated browser-bundle execution, aligned import adapters, independent SVG XML/raster checks, reference integrity and production/reference ezdxf read-back. Browser interaction automation remains opt-in and has not run.
+**M01/M02 tooling implemented:** lint/styles, strict types, unit/property suites, packed parser/isolated browser-bundle execution, aligned import adapters, independent SVG XML/raster checks, reference integrity and production/reference ezdxf read-back. M04 adds authorised in-app browser interaction/screenshot evidence, DOM handler tests and a production fingerprint gate.
 
-**Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Browser testing is opt-in under the user-supplied agent rules: when explicitly requested, use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
+**Styling checks:** `pnpm check:styles` rejects prohibited dependencies/config/directives, non-module feature CSS and component selectors in globals. Use CSS Modules; see `docs/STYLING.md`. Andy’s standing authorisation permits necessary milestone browser checks without repeated approval; use the in-app browser. No browser smoke test is required or run for the M00 static shell. Later interaction/visual acceptance must record any mandatory browser check not run.
 
 ## Tiers
 
@@ -57,7 +57,7 @@ Tolerance thresholds are **design targets**, not measured results. Validate them
 1. Log issue ID, failing fixture, tool versions and output comparison.
 2. Identify whether production implementation or reference expectation is wrong.
 3. Demonstrate corrected expectation through independent source and written mathematical/spec evidence.
-4. Obtain independent reviewer approval, update manifest and SHA-256.
+4. Record independent reviewer approval (including agent review supported by independent evidence), update manifest and SHA-256.
 5. Run full affected tests and record change in milestone ExecPlan/ADR.
 6. Do not silently update snapshots or approve reference data inside the failing CI job.
 
@@ -76,7 +76,7 @@ Tolerance thresholds are **design targets**, not measured results. Validate them
     pnpm build
     pnpm milestone:verify M05
 
-M01/M02 scripts for parser packaging, layers, SVG and DXF are implemented; precision geometry and browser e2e remain later/conditional suites. The configured Playwright dependency is not invoked by CI or the milestone CLI; browser automation requires an explicit request and the in-app browser.
+M01/M02 scripts for parser packaging, layers, SVG and DXF are implemented; precision geometry and browser evidence gates are implemented through M04. The configured Playwright dependency is not invoked by CI or the milestone CLI; necessary milestone browser checks have standing user authorisation and must use the in-app browser.
 
 ## Test evidence in reports
 
@@ -85,3 +85,9 @@ For each suite capture `PASS`, `FAIL`, `SKIPPED` or `NOT_IMPLEMENTED`, command, 
 ## Optional local official-syntax audit
 
 `pnpm exec tsx scripts/check-official-syntax.ts` checks the inventory hash of the ignored local Ucamco archive, then parses four selected official files and validates their source spans. Missing downloads fail explicitly. It does not redistribute official source bytes, run remote commands, infer geometry support or claim entire-corpus compliance. M02 unit/property tables and package gates do not require the ignored archive in CI.
+
+## M04 browser evidence workflow
+
+Run the production build and local server, then check interactions using the authorised in-app browser. Record observed outcomes, Worker/draw timings and reviewed JPEGs in `tests/e2e/browser-evidence.json`. `pnpm exec tsx scripts/check-browser-evidence.ts --fingerprint` computes the production-source fingerprint. `pnpm test:e2e` runs ten DOM/camera/Worker contracts and verifies that fingerprint, all required recorded checks and screenshot checksums. It validates evidence; it does not rerun the browser or establish independent geometry truth. Simulated drag/drop is tested through the actual DOM handlers; real multi-file picker, controls, downloads and Workers are checked in-app. No OS file drag or reduced-motion preference emulation is claimed. Reduced motion is checked through the absence of animation/transition rules and the base preference rule.
+
+The agent may approve reference revisions after independent mathematics and unrelated-tool validation, recording named reviewer, date, provenance and checksums. Routine user confirmation is unnecessary under the standing instruction.

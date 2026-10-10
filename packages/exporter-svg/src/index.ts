@@ -1,4 +1,49 @@
-import { bulgeArc, type Contour, type GeometryDocument } from '@gerber-studio/geometry';
+import {
+  bulgeArc,
+  type Contour,
+  type GeometryDocument,
+  unionBounds,
+} from '@gerber-studio/geometry';
+
+export interface SvgOptions {
+  readonly mode?: 'artwork' | 'outlines';
+  readonly units?: 'mm' | 'in';
+  readonly marginMm?: number;
+  readonly strokeWidthMm?: number;
+}
+export interface SvgLayer {
+  readonly id: string;
+  readonly displayName: string;
+  readonly geometry: GeometryDocument | null;
+  readonly visible: boolean;
+  readonly colour: string;
+  readonly opacity: number;
+}
+const escapeXml = (value: string) =>
+  Array.from(value)
+    .filter((c) => {
+      const code = c.codePointAt(0) ?? 0;
+      return (
+        code === 9 ||
+        code === 10 ||
+        code === 13 ||
+        (code >= 32 && code <= 0xd7ff) ||
+        (code >= 0xe000 && code <= 0xfffd) ||
+        (code >= 0x10000 && code <= 0x10ffff)
+      );
+    })
+    .join('')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+    .split('\t')
+    .join('&#9;')
+    .split('\n')
+    .join('&#10;')
+    .split('\r')
+    .join('&#13;');
 
 export function contourPath(contour: Contour): string {
   if (contour.kind === 'circle') {
@@ -19,10 +64,67 @@ export function contourPath(contour: Contour): string {
   }
   return `${result} Z`;
 }
-export function exportSvg(geometry: GeometryDocument): string {
-  const b = geometry.boundsMm;
+export function exportSvgLayers(layers: readonly SvgLayer[], options: SvgOptions = {}): string {
+  const mode = options.mode ?? 'artwork',
+    units = options.units ?? 'mm',
+    stroke = options.strokeWidthMm ?? 0.05;
+  const margin = options.marginMm ?? 0;
+  if (
+    !['artwork', 'outlines'].includes(mode) ||
+    !['mm', 'in'].includes(units) ||
+    !(stroke > 0) ||
+    !Number.isFinite(stroke) ||
+    margin < 0 ||
+    !Number.isFinite(margin)
+  )
+    throw new Error('Invalid SVG settings.');
+  const visible = layers.filter((l) => l.visible && l.geometry?.boundsMm);
+  const b = unionBounds(visible.map((l) => l.geometry?.boundsMm ?? null));
   if (!b) throw new Error('No artwork to export.');
-  const width = b.max.x - b.min.x,
-    height = b.max.y - b.min.y;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="${b.min.x} ${-b.max.y} ${width} ${height}"><g transform="scale(1,-1)" fill="black" fill-rule="evenodd"><path d="${geometry.contours.map(contourPath).join(' ')}"/></g></svg>\n`;
+  const pad = margin + (mode === 'outlines' ? stroke / 2 : 0),
+    width = b.max.x - b.min.x + 2 * pad,
+    height = b.max.y - b.min.y + 2 * pad;
+  const divisor = units === 'in' ? 25.4 : 1;
+  if (![width, height, b.min.x - pad, -b.max.y - pad].every(Number.isFinite))
+    throw new Error('SVG dimensions exceed the finite coordinate range.');
+  const groups = visible
+    .map((layer, index) => {
+      if (
+        !/^#[0-9a-f]{6}$/i.test(layer.colour) ||
+        !Number.isFinite(layer.opacity) ||
+        layer.opacity < 0 ||
+        layer.opacity > 1
+      )
+        throw new Error('Invalid SVG layer colour or opacity.');
+      const geometry = layer.geometry;
+      if (!geometry) throw new Error('Missing layer geometry.');
+      const style =
+        mode === 'artwork'
+          ? `fill="${layer.colour}" fill-rule="evenodd"`
+          : `fill="none" stroke="${layer.colour}" stroke-width="${stroke}" stroke-linejoin="round"`;
+      const paths =
+        mode === 'artwork'
+          ? `<path d="${geometry.contours.map(contourPath).join(' ')}"/>`
+          : geometry.contours
+              .map((c) => `<path data-depth="${c.depth}" d="${contourPath(c)}"/>`)
+              .join('');
+      return `<g id="layer-${index}" data-source-id="${escapeXml(layer.id)}" opacity="${layer.opacity}" ${style}><title>${escapeXml(layer.displayName)}</title>${paths}</g>`;
+    })
+    .join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width / divisor}${units}" height="${height / divisor}${units}" viewBox="${b.min.x - pad} ${-b.max.y - pad} ${width} ${height}"><g transform="scale(1,-1)" fill-rule="evenodd">${groups}</g></svg>\n`;
+}
+export function exportSvg(geometry: GeometryDocument, options: SvgOptions = {}): string {
+  return exportSvgLayers(
+    [
+      {
+        id: 'artwork',
+        displayName: 'Artwork',
+        geometry,
+        visible: true,
+        colour: '#000000',
+        opacity: 1,
+      },
+    ],
+    options,
+  );
 }

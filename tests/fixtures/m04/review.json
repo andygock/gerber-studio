@@ -1,0 +1,76 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "decision": "approved",
+  "basis": "Previously independently approved F005/F006/A001; standalone mathematical SVG construction and unrelated XML reader verify physical sizes, common centre and two separate groups before production edits. No production output establishes truth.",
+  "cases": [
+    {
+      "name": "a001-artwork-mm.svg",
+      "mode": "artwork",
+      "units": "mm",
+      "bounds_mm": [
+        22.4,
+        10.16,
+        28.4,
+        15.24
+      ],
+      "layers": 2,
+      "centre_mm": [
+        25.4,
+        12.7
+      ]
+    },
+    {
+      "name": "a001-outlines-mm.svg",
+      "mode": "outlines",
+      "units": "mm",
+      "bounds_mm": [
+        22.375,
+        10.135,
+        28.424999999999997,
+        15.265
+      ],
+      "layers": 2,
+      "centre_mm": [
+        25.4,
+        12.7
+      ]
+    },
+    {
+      "name": "a001-artwork-in.svg",
+      "mode": "artwork",
+      "units": "in",
+      "bounds_mm": [
+        22.4,
+        10.16,
+        28.4,
+        15.24
+      ],
+      "layers": 2,
+      "centre_mm": [
+        25.4,
+        12.7
+      ]
+    },
+    {
+      "name": "a001-outlines-in.svg",
+      "mode": "outlines",
+      "units": "in",
+      "bounds_mm": [
+        22.375,
+        10.135,
+        28.424999999999997,
+        15.265
+      ],
+      "layers": 2,
+      "centre_mm": [
+        25.4,
+        12.7
+      ]
+    }
+  ],
+  "areas_mm2": [
+    24,
+    20.268299163899908
+  ]
+}

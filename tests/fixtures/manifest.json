@@ -837,6 +837,31 @@
       "path": "m03/viewer-evidence.json",
       "sha256": "5e10b4c950875864cf64bdb1f3883191fd56ab715602f4a88b00dd7bc4c53fdc",
       "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m04/a001-artwork-in.svg",
+      "sha256": "b8ad213dff3682ce1c69210b1b12ae9edb1df034feb035adcadf89a45f100c74",
+      "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
+    },
+    {
+      "path": "m04/a001-artwork-mm.svg",
+      "sha256": "e91e8d0d37bfc679162acb9858977fd63d6c7c994e6a3056d9544ae3eb7d0023",
+      "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
+    },
+    {
+      "path": "m04/a001-outlines-in.svg",
+      "sha256": "1e2a3ad575ebcb4b695c851c6cfb5710c0a2ebc71c95ab27454a7cd5e9f51997",
+      "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
+    },
+    {
+      "path": "m04/a001-outlines-mm.svg",
+      "sha256": "4dbcb6bb04d0f7268c3650999b6c2ff9ebaa04ee548a12f8a4d256daa91097de",
+      "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
+    },
+    {
+      "path": "m04/review.json",
+      "sha256": "233c1536a4d63798b69dc6c425ffd28378ed039a5080e28976da8b9aaf4c9cf6",
+      "origin": "M04 mathematical grouped SVG reference; independent XML and approved A001 physical truth; Codex review 2026-10-11"
     }
   ]
 }

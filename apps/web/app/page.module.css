@@ -3,20 +3,25 @@
   min-height: 640px;
   height: 100dvh;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 300px 1fr;
   grid-template-rows: 36px 1fr 28px;
 }
 .header {
   grid-column: 1 / -1;
   display: flex;
-  gap: var(--spacing-3);
+  gap: var(--spacing-2);
   align-items: center;
   padding: 0 var(--spacing-2);
   border-bottom: 1px solid var(--colour-border);
 }
 .header h1 {
-  margin: 0;
+  margin: 0 var(--spacing-2) 0 0;
   font-size: 1rem;
+}
+.header label {
+  display: flex;
+  gap: var(--spacing-1);
+  align-items: center;
 }
 .fileInput {
   position: absolute;
@@ -25,14 +30,21 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.layers {
-  padding: var(--spacing-2);
-  overflow: auto;
+.sidebar {
+  display: grid;
+  grid-template-rows: 1fr 200px;
   border-right: 1px solid var(--colour-border);
   min-height: 0;
   background: var(--colour-surface);
 }
-.layers h2 {
+.layers,
+.inspector {
+  padding: var(--spacing-2);
+  overflow: auto;
+  min-height: 0;
+}
+.layers h2,
+.inspector h2 {
   margin: 0 0 var(--spacing-2);
   font-size: 1rem;
 }
@@ -41,46 +53,85 @@
   border-bottom: 1px solid var(--colour-border);
   overflow-wrap: anywhere;
 }
-.layer label {
-  display: flex;
-  gap: var(--spacing-1);
-  align-items: center;
+.layer[data-selected="true"] {
+  border-left: 2px solid var(--colour-accent);
+  padding-left: var(--spacing-2);
 }
 .layer span {
   display: block;
   color: var(--colour-muted);
+  margin: var(--spacing-1) 0;
 }
 .layer p {
   margin: var(--spacing-1) 0;
 }
-.exports {
+.row {
   display: flex;
   gap: var(--spacing-1);
-  margin-top: var(--spacing-2);
+  align-items: center;
+  margin-top: var(--spacing-1);
 }
-.workspace button {
+.row input[type="color"] {
+  padding: 0;
+  width: 28px;
+  height: 24px;
+}
+.row input[type="range"] {
+  min-width: 0;
+  flex: 1;
+}
+.name {
+  width: 100%;
+  min-width: 0;
+}
+.workspace button,
+.workspace select,
+.workspace input:not([type="checkbox"], [type="range"]) {
   font: inherit;
   color: var(--colour-foreground);
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-sm);
   padding: var(--spacing-1) var(--spacing-2);
+}
+.workspace button {
   cursor: pointer;
+}
+.workspace .row input[type="color"] {
+  padding: 0;
+}
+.workspace button:hover {
+  border-color: var(--colour-accent);
 }
 .workspace button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.inspector {
+  border-top: 1px solid var(--colour-border);
+}
+.inspector p {
+  margin: 0;
+  color: var(--colour-muted);
+}
+.inspector dl {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.inspector dt {
+  color: var(--colour-muted);
+}
+.inspector dd {
+  margin: 0;
 }
 .preview {
   position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-}
-.preview canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 .dragActive {
   outline: 2px solid var(--colour-accent);
@@ -101,4 +152,6 @@
   padding: 0 var(--spacing-2);
   border-top: 1px solid var(--colour-border);
   color: var(--colour-muted);
+  white-space: nowrap;
+  overflow-x: auto;
 }

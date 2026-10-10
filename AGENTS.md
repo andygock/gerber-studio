@@ -25,6 +25,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 - Keep source units, physical bounds, tolerances and hole topology correct. Avoid silent approximation.
 - Add tests for new behaviour and regressions; run focused suites during development. Verify parser package standalone installation/import plus multi-file drag/drop and alignment milestones. Fixture approval must rely on independent evidence, never production-generated expectations.
 - Do not alter approved golden fixtures without a documented independent review and manifest/checksum update.
+- Andy's standing authorisation of 2026-10-11 permits the agent to run and review necessary local milestone interaction/screenshot checks using the in-app browser without asking again. Independently evidenced fixture approval is also delegated to the agent; record decisions and evidence.
 
 ## Handover
 

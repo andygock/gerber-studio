@@ -29,6 +29,7 @@ export interface BoardLayer<Geometry> {
   readonly visible: boolean;
   readonly colour: string;
   readonly opacity: number;
+  readonly processingMs?: number;
 }
 
 /** Layers retain absolute millimetre coordinates; ordering only changes visual stacking. */

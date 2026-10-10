@@ -1,6 +1,7 @@
-import { type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
-import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
+import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { abortError } from './worker';
 
 export interface ImportFile {
   readonly name: string;
@@ -20,10 +21,17 @@ export async function importFiles(
   files: readonly ImportFile[],
   makeId: () => string,
   firstIndex = 0,
+  options: {
+    readonly signal?: AbortSignal;
+    readonly process?: (source: string) => Promise<Interpretation & { processingMs?: number }>;
+    readonly onProgress?: (completed: number, total: number, name: string) => void;
+  } = {},
 ): Promise<readonly BoardLayer<GeometryDocument>[]> {
   let total = 0;
   const layers: BoardLayer<GeometryDocument>[] = [];
   for (const file of files) {
+    if (options.signal?.aborted) throw abortError();
+    options.onProgress?.(layers.length, files.length, file.name);
     const id = makeId();
     const base = {
       id,
@@ -63,22 +71,30 @@ export async function importFiles(
     else {
       try {
         const source = await file.text();
+        if (options.signal?.aborted) throw abortError();
         if (source.length > importLimits.bytes || source.startsWith('PK\x03\x04')) {
           layers.push(reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.'));
           continue;
         }
-        const { parseResult, diagnostics, geometry, sourceUnits } = interpretGerber(source);
+        const interpreted = options.process
+          ? await options.process(source)
+          : interpretGerber(source);
+        const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
         layers.push({
           ...base,
           source,
           sourceUnits,
           parseResult,
           diagnostics,
-          geometry,
+          geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,
           state: geometry ? 'ready' : 'error',
+          ...('processingMs' in interpreted && typeof interpreted.processingMs === 'number'
+            ? { processingMs: interpreted.processingMs }
+            : {}),
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') throw error;
         layers.push(reject('READ_FAILED', 'Unable to read this file.'));
       }
     }

@@ -1,0 +1,104 @@
+{
+  "browser": "Codex in-app browser",
+  "date": "2026-10-11",
+  "reviewer": "Codex",
+  "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
+  "source_fingerprint": "aa348323134eb9c353026e890aca0a2e0fade2873ecf0ca8a894c3ab97bda06a",
+  "checks": [
+    {
+      "name": "mixed-unit-picker",
+      "status": "PASS",
+      "evidence": "Actual multiple picker imported approved F005 mm/F006 inch through production Workers; shared centre (25.4,12.7) mm and union (22.4,10.16)-(28.4,15.24) mm."
+    },
+    {
+      "name": "repeat-import-errors",
+      "status": "PASS",
+      "evidence": "Actual second picker retained duplicate F005 and rejected bad.gbr independently: 1 imported, 1 rejected, 1 duplicate retained. DOM tests also exercise repeated drop and drag-active overlay; OS file dragging was not performed."
+    },
+    {
+      "name": "rename-reorder-remove",
+      "status": "PASS",
+      "evidence": "Renamed Metric rectangle, moved down/up, removed malformed and duplicate rows; original metadata and physical bounds retained."
+    },
+    {
+      "name": "colour-opacity-visibility",
+      "status": "PASS",
+      "evidence": "Native colour well changed to #4488cc; keyboard opacity changed to 50%; visibility off/on retained camera and bounds. Reviewed aligned screenshot."
+    },
+    {
+      "name": "zoom-pan-fit",
+      "status": "PASS",
+      "evidence": "Keyboard + zoom 107.0866 to 160.6299 px/mm; ArrowRight pan displaced centre 20/scale mm; pointer drag (50,30) pixels at 58 px/mm produced centre (4.137931,4.517241); Fit restored centre."
+    },
+    {
+      "name": "measurement-invariance",
+      "status": "PASS",
+      "evidence": "Sequential negative entry (-3,-4), second point (0,0): 5.000 mm, delta (3,4), unchanged after zoom; Escape cleared."
+    },
+    {
+      "name": "keyboard-focus",
+      "status": "PASS",
+      "evidence": "Tab from Choose files focused native multiple file input; canvas keyboard zoom/pan/F/Escape worked, visible focus style reviewed."
+    },
+    {
+      "name": "worker-cancel",
+      "status": "PASS",
+      "evidence": "Cancelled during displayed Parsing and resolving geometry; Zoom remained responsive during processing; existing two layers retained and no cancelled layer appended."
+    },
+    {
+      "name": "hole-preview-export",
+      "status": "PASS",
+      "evidence": "F013 actual Canvas screenshot at 1200 x 640: two holes, 64 mm2, three contours. Independent physical pixel samples match background/filled colour. Downloaded f013.svg XML confirms 10 x 8 mm and three closed evenodd subpaths."
+    },
+    {
+      "name": "grouped-download",
+      "status": "PASS",
+      "evidence": "Actual browser board-outlines.svg downloaded. Independent ElementTree validates 6.05 x 5.13 mm after inch conversion, two separate groups, alpha 1/0.5, closed paths and no fill."
+    },
+    {
+      "name": "desktop-minimum",
+      "status": "PASS",
+      "evidence": "Viewport override 1200 x 640; reviewed toolbar, readout, independent layer/inspector scrolling and full useful canvas; override reset afterwards."
+    },
+    {
+      "name": "reduced-motion",
+      "status": "PASS",
+      "evidence": "Static CSS review: no animation/transition or smooth scrolling in app; base prefers-reduced-motion uses scroll-behavior:auto. No browser preference emulation is claimed."
+    },
+    {
+      "name": "performance-profile",
+      "status": "PASS",
+      "evidence": "Actual 1000 independently placed diameter-1 mm flashes: 1000 components, 0 holes, area 785.398163 mm2, bounds (-0.5,-0.5)-(78.5,48.5). Worker 31379.30 ms; cached redraw reported 0.00 ms at available timer precision. UI remained responsive; no frame-time guarantee inferred."
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/aligned-layers.jpg",
+      "sha256": "d2d8970c1aa85b482f00cda045affa5132244afa9c7388409dc482460920da29"
+    },
+    {
+      "path": "tests/e2e/screenshots/desktop-minimum.jpg",
+      "sha256": "b30bced584459df791955af45abd498b2232031e7818fd458db4f27efc1f34ed"
+    },
+    {
+      "path": "tests/e2e/screenshots/stress-profile.jpg",
+      "sha256": "0ae6bbfe11e6c06e23b7546d2ee9d43acc8cbe1c23bc69dca71b2d2f9e78b260"
+    },
+    {
+      "path": "tests/e2e/screenshots/two-hole-preview.jpg",
+      "sha256": "9965e8cd1b83c996435731dc9095f29d08e1f640aa3c27dc37855c1d0719630e"
+    }
+  ],
+  "metrics": {
+    "draw_ms": 0,
+    "worker_ms": 31379.3,
+    "stress_shapes": 1000
+  },
+  "console_errors": [],
+  "limitations": [
+    "Recorded evidence is validated by CLI; CLI does not rerun browser.",
+    "OS file dragging and reduced-motion preference emulation not performed.",
+    "31.38 s worst-case bounded stress processing remains a performance limitation.",
+    "Screenshots are supplemental visual evidence, never independent geometry truth."
+  ]
+}

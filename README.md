@@ -1,6 +1,6 @@
 # Gerber Studio
 
-A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. M03 adds exact arcs, regions, ordered dark/clear Boolean resolution and hole topology. See the milestone reports for completed gates and scope.
+A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. M03 adds exact arcs, regions, ordered dark/clear Boolean resolution and hole topology. M04 adds an interactive desktop viewer, physical measurement, layer controls, grouped SVG artwork/outlines and cancellable Workers. See the milestone reports for completed gates and scope.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ python -m venv .venv
 pnpm dev
 ```
 
-On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files are read in browser memory; no upload endpoint is used. Choose or drop multiple Gerbers, toggle individual layers and export SVG artwork or DXF outlines per layer. ZIP is explicitly unsupported until M07.
+On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files are read in browser memory; no upload endpoint is used. Choose or drop multiple Gerbers, zoom, pan, measure and inspect aligned layers. Export visible layers as grouped SVG artwork or outlines in mm/in, or export each layer as SVG/DXF. ZIP is explicitly unsupported until M07.
 
 ## Verification
 
@@ -29,10 +29,12 @@ pnpm test:dxf
 pnpm test:parser-package
 pnpm test:layers
 pnpm test:svg
-pnpm milestone:verify M02
+pnpm test:geometry
+pnpm test:e2e
+pnpm milestone:verify M04
 ```
 
-The milestone command runs on the matching active milestone branch. F001–F006/A001 were approved by Andy on 2026-10-11; missing approval causes a refusal. `test:parser-package` installs a packed parser in isolation, checks Node ESM/strict declarations and executes a browser-platform bundle without Node/DOM globals. Layer and SVG/DXF tests compare against approved physical expectations. `test:e2e` remains NOT_IMPLEMENTED (exit 2). Browser checks are configured but run only when explicitly requested, using the in-app browser under this repository's agent policy.
+The milestone command runs on the matching active milestone branch. F001–F006/A001 were approved by Andy on 2026-10-11; missing approval causes a refusal. `test:parser-package` installs a packed parser in isolation, checks Node ESM/strict declarations and executes a browser-platform bundle without Node/DOM globals. Layer and SVG/DXF tests compare against approved physical expectations. `test:e2e` runs DOM interaction/camera/Worker contracts and validates the recorded in-app browser evidence against production-source fingerprints and screenshot hashes. It does not launch another browser; changed production sources require refreshed authorised in-app checks. Fixture approval may be performed by the agent with recorded independent mathematics and unrelated-tool evidence.
 
 The app uses CSS Modules and shared CSS custom properties; `pnpm check:styles` enforces the styling boundary. The parser package has ESM/declarations with no runtime dependencies or DOM/Node types. The public parser 0.1.0 has syntax-only command/diagnostic output; it does not compute geometry. BoardDocument/BoardLayer contracts preserve per-file state and absolute millimetre alignment; the File adapter contract lives only in the web app.
 
@@ -48,8 +50,8 @@ Review [the M00 packet](docs/reference-fixtures/M00-REVIEW.md), [fixture policy]
 
 Use one ordinary checkout and one writer. Start, checkpoint, verify and complete with `pnpm milestone:<action> Mxx`. M00 started from a clean `main` baseline; checkpoints stay on the matching `milestone/Mxx` branch. Completion reruns gates, checks scoped changes and unchanged main, squashes to one milestone commit and creates an annotated tag. It never pushes remotely. M00–M02 have explicit gate lists; later milestones must add theirs. The CLI rejects unimplemented gate lists.
 
-See [progress](docs/PROGRESS.md), [M02 ExecPlan](docs/milestones/M02.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Stop after the authorised milestone scope; prerequisites must pass before a later milestone starts.
+See [progress](docs/PROGRESS.md), [M04 ExecPlan](docs/milestones/M04.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Git workflow](docs/GIT_MILESTONES.md). Stop after the authorised milestone scope; prerequisites must pass before a later milestone starts.
 
 ## Current conversion limits
 
-Circle/rectangle flashes, circular-aperture linear and bounded circular strokes, regions and dark/clear polarity convert through shared resolved contours. Intact curves retain exact arcs; Boolean-modified curves record bounded approximation. Wide partial arc strokes, overlapping end caps and non-manifold point tangencies fail explicitly. Macros, O/P/hole apertures and geometry-changing attributes/transforms remain later milestones. Coordinates remain absolute mm across files. The preview uses a shared fit transform; interactive zoom/pan/workers are M04. Current limits are 32 layer rows/session (including rejected inputs), 1 MB/source, 8 MB/batch, 20,000 commands and 1,000 exposures/layer. No CAD GUI or browser interaction validation is claimed yet.
+Circle/rectangle flashes, circular-aperture linear and bounded circular strokes, regions and dark/clear polarity convert through shared resolved contours. Intact curves retain exact arcs; Boolean-modified curves record bounded approximation. Wide partial arc strokes, overlapping end caps and non-manifold point tangencies fail explicitly. Macros, O/P/hole apertures and geometry-changing attributes/transforms remain later milestones. Coordinates remain absolute mm across files. The preview uses a shared millimetre camera with interactive zoom/pan and immutable cached paths; processing runs in Workers. Current limits are 32 layer rows/session (including rejected inputs), 1 MB/source, 8 MB/batch, 20,000 commands and 1,000 exposures/layer. In-app browser interaction and desktop screenshot evidence are recorded in the M04 report. CAD GUI interoperability remains unverified.

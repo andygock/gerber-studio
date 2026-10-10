@@ -389,3 +389,21 @@ export function resolveExposures(exposures: readonly Exposure[]): GeometryDocume
 export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {
   return resolveExposures(shapes.map((shape) => ({ shape, polarity: 'dark' })));
 }
+/** Worker transfer creates new mutable objects; freeze the shared authority again on receipt. */
+export function freezeGeometry(geometry: GeometryDocument): GeometryDocument {
+  return immutable(geometry);
+}
+export function containsPoint(geometry: GeometryDocument, point: PointMm): boolean {
+  let inside = false;
+  for (const contour of geometry.contours) {
+    const contains =
+      contour.kind === 'circle'
+        ? Math.hypot(point.x - contour.centre.x, point.y - contour.centre.y) <= contour.radius
+        : Clipper.Clipper.PointInPolygon(
+            { X: scaledCoordinate(point.x), Y: scaledCoordinate(point.y) },
+            integerPath(contour),
+          ) !== 0;
+    if (contains) inside = !inside;
+  }
+  return inside;
+}
