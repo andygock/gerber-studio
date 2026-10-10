@@ -113,7 +113,7 @@ describe('AD standard syntax, grammar and source locations', () => {
     for (const command of result.commands)
       expect(source.slice(command.span.startOffset, command.span.endOffset)).toBe(command.raw);
   });
-  it('G02/G03 and I/J lexemes parse while geometry remains explicitly blocked', () => {
+  it('G02/G03 and I/J lexemes parse, with unsupported wide partial sweeps diagnosed', () => {
     const source =
       '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*G75*X0Y0D02*G02X1000000Y0I500000J0D01*G03X0Y0I-500000J0D01*M02*';
     expect(errors(source)).toEqual([]);
@@ -124,7 +124,7 @@ describe('AD standard syntax, grammar and source locations', () => {
     ).toMatchObject({ coordinates: { x: '1000000', y: '0', i: '500000', j: '0' }, dCode: '01' });
     const result = interpretGerber(source);
     expect(result.geometry).toBeNull();
-    expect(result.diagnostics.some((d) => d.code === 'UNSUPPORTED_INTERPOLATION')).toBe(true);
+    expect(result.diagnostics.some((d) => d.code === 'GEOMETRY_FAILURE')).toBe(true);
   });
   it('bare CR and LF are both line endings, with a CRLF counted once', () => {
     for (const newline of ['\r', '\n', '\r\n']) {

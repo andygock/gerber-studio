@@ -35,6 +35,9 @@ def build(output: Path) -> None:
     manifest = json.loads((FIXTURES / "manifest.json").read_text())
     for fixture in manifest["fixtures"]:
         fixture_id = fixture["id"]
+        # This builder owns the frozen M00 seeds; later milestones have separate builders.
+        if fixture_id not in programmes:
+            continue
         commands = ["%FSLAX26Y26*%", "%MOIN*%" if fixture_id == "F006" else "%MOMM*%"] + programmes[fixture_id] + ["M02*"]
         source = (FIXTURES / fixture["source_file"]).read_text()
         actual = re.sub(r"G04[^*]*\*", "", source)

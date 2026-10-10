@@ -23,6 +23,7 @@
     "test:dxf": "pnpm build:packages && tsx scripts/reference/run-python.ts validate_dxf && tsx scripts/check-exports.ts dxf",
     "test:parser-package": "tsx scripts/check-parser-package.ts",
     "test:layers": "pnpm build:packages && vitest run tests/unit/vertical-slice.test.ts",
+    "test:geometry": "pnpm build:packages && vitest run tests/unit/geometry.test.ts && tsx scripts/check-geometry.ts",
     "test:e2e": "tsx scripts/not-implemented.ts browser-checks explicit-request",
     "milestone:start": "tsx scripts/milestone.ts start",
     "milestone:checkpoint": "tsx scripts/milestone.ts checkpoint",

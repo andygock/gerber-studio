@@ -1,8 +1,9 @@
 import {
+  type Exposure,
   type GeometryDocument,
-  overlaps,
-  resolveShapes,
+  resolveExposures,
   type Shape,
+  type Vertex,
 } from '@gerber-studio/geometry';
 import {
   type GerberDiagnostic,
@@ -35,9 +36,29 @@ export function interpretGerber(source: GerberSource): Interpretation {
   let selected = 0;
   let operation = 0;
   let point: PointMm | null = null;
-  const shapes: Shape[] = [];
+  const exposures: Exposure[] = [];
+  let polarity: 'dark' | 'clear' = 'dark';
+  let interpolation = 1;
+  let quadrant: 74 | 75 | null = null;
+  let region: Vertex[][] | null = null;
+  let contour: Vertex[] = [];
+  const finishContour = () => {
+    if (!region || !contour.length) return;
+    const first = contour[0],
+      last = contour.at(-1);
+    if (first && last && first[0] === last[0] && first[1] === last[1]) contour.pop();
+    region.push(contour);
+    contour = [];
+  };
   for (const command of parseResult.commands) {
     const error = (code: string, message: string) => fail(code, message, command.span);
+    if (
+      exposures.length > 1000 ||
+      (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > 20000
+    ) {
+      error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
+      break;
+    }
     if (command.kind === 'unknown') {
       error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
       continue;
@@ -74,21 +95,32 @@ export function interpretGerber(source: GerberSource): Interpretation {
           continue;
         }
         apertures.set(Number(p.aperture), { kind: p.template as 'C' | 'R', width, height });
-      } else if (p.code !== 'LP' || p.polarity !== 'dark')
+      } else if (p.code === 'LP') {
+        if (region) error('INVALID_REGION', 'Polarity cannot change within a region.');
+        polarity = p.polarity;
+      } else
         error('UNSUPPORTED_GEOMETRY', `${p.code} geometry is not supported in this milestone.`);
       continue;
     }
     if (command.kind !== 'operation') continue;
-    if (
-      command.gCodes.some((code) => Number(code) !== 1) ||
-      command.coordinates.i !== undefined ||
-      command.coordinates.j !== undefined
-    ) {
-      error(
-        'UNSUPPORTED_INTERPOLATION',
-        'Only G01 linear interpolation is supported; arcs and regions require M03.',
-      );
-      continue;
+    for (const raw of command.gCodes) {
+      const g = Number(raw);
+      if ([1, 2, 3].includes(g)) interpolation = g;
+      else if (g === 74 || g === 75) quadrant = g;
+      else if (g === 36) {
+        if (region) error('INVALID_REGION', 'Nested regions are invalid.');
+        region = [];
+        contour = [];
+      } else if (g === 37) {
+        if (!region) error('INVALID_REGION', 'G37 requires G36.');
+        else {
+          finishContour();
+          if (!region.length || region.some((c) => c.length < 2))
+            error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
+          else exposures.push({ shape: { kind: 'region', contours: region }, polarity });
+          region = null;
+        }
+      } else error('UNSUPPORTED_INTERPOLATION', `G${raw} is not supported.`);
     }
     const d = command.dCode === undefined ? operation : Number(command.dCode);
     if (d >= 10) {
@@ -109,9 +141,9 @@ export function interpretGerber(source: GerberSource): Interpretation {
       continue;
     }
     const activeFormat = format;
-    const decode = (raw: string | undefined, axis: 'x' | 'y'): number | null => {
+    const decode = (raw: string | undefined, axis: 'x' | 'y', offset = false): number | null => {
       if (raw === undefined)
-        return point?.[axis] ?? (activeFormat.notation === 'incremental' ? 0 : null);
+        return offset ? 0 : (point?.[axis] ?? (activeFormat.notation === 'incremental' ? 0 : null));
       const [integer, decimal] = activeFormat[axis];
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
@@ -124,7 +156,8 @@ export function interpretGerber(source: GerberSource): Interpretation {
           ? digits.padStart(integer + decimal, '0')
           : digits.padEnd(integer + decimal, '0');
       const value = ((sign * Number(padded)) / 10 ** decimal) * (units === 'in' ? 25.4 : 1);
-      const result = activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
+      const result =
+        !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
       if (!Number.isFinite(result) || Math.abs(result) > 100000) {
         error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
         return null;
@@ -138,8 +171,83 @@ export function interpretGerber(source: GerberSource): Interpretation {
       continue;
     }
     const next = { x, y };
+    let arc: { centre: PointMm; radius: number; startAngle: number; sweep: number } | null = null;
+    if (d === 1 && interpolation !== 1 && point) {
+      const i = decode(command.coordinates.i, 'x', true),
+        j = decode(command.coordinates.j, 'y', true);
+      if (!quadrant || i === null || j === null || (i === 0 && j === 0))
+        error(
+          'INVALID_ARC',
+          'Circular interpolation requires G74/G75 and a non-zero centre offset.',
+        );
+      else {
+        const start = point;
+        const candidates =
+          quadrant === 75
+            ? [[i, j]]
+            : [
+                [Math.abs(i), Math.abs(j)],
+                [-Math.abs(i), Math.abs(j)],
+                [Math.abs(i), -Math.abs(j)],
+                [-Math.abs(i), -Math.abs(j)],
+              ];
+        for (const [ox = 0, oy = 0] of candidates) {
+          const centre = { x: start.x + ox, y: start.y + oy };
+          const radius = Math.hypot(ox, oy);
+          // Bound source rounding independently of the viewer and clipping tolerances.
+          const resolution =
+            (units === 'in' ? 25.4 : 1) * 10 ** -Math.min(activeFormat.x[1], activeFormat.y[1]);
+          const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
+          if (residual > Math.min(2 * resolution, 0.000005) + 1e-10) continue;
+          const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
+            endAngle = Math.atan2(y - centre.y, x - centre.x);
+          const direction = interpolation === 3 ? 1 : -1;
+          let sweep =
+            (((direction * (endAngle - startAngle)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          if (sweep < 1e-12) sweep = 2 * Math.PI;
+          if (quadrant === 74 && sweep > Math.PI / 2 + 1e-9) continue;
+          arc = { centre, radius, startAngle, sweep: direction * sweep };
+          if (residual > 1e-9)
+            diagnostics.push({
+              severity: 'warning',
+              code: 'ARC_ROUNDING',
+              message: `Arc endpoint radius differs by ${residual} mm; bounded source rounding applied.`,
+              span: command.span,
+            });
+          break;
+        }
+        if (!arc)
+          error('INVALID_ARC', 'Arc endpoints do not agree with the centre/radius or quadrant.');
+      }
+    } else if (
+      d === 1 &&
+      interpolation === 1 &&
+      (command.coordinates.i !== undefined || command.coordinates.j !== undefined)
+    )
+      error('INVALID_ARC', 'G01 cannot contain centre offsets.');
     const aperture = apertures.get(selected);
-    if (d !== 2) {
+    if (region) {
+      if (d === 3) error('INVALID_REGION', 'Flashes are not permitted in a region.');
+      else if (d === 2) {
+        finishContour();
+        contour = [[x, y, 0]];
+      } else if (!point || !contour.length)
+        error('INVALID_REGION', 'Region drawing requires an initial move.');
+      else {
+        const last = contour.at(-1);
+        if (last)
+          contour[contour.length - 1] = [last[0], last[1], arc ? Math.tan(arc.sweep / 4) : 0];
+        if (arc && Math.abs(arc.sweep) > Math.PI * 1.999999) {
+          const mid = {
+            x: arc.centre.x + arc.radius * Math.cos(arc.startAngle + arc.sweep / 2),
+            y: arc.centre.y + arc.radius * Math.sin(arc.startAngle + arc.sweep / 2),
+          };
+          if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 8)];
+          contour.push([mid.x, mid.y, Math.tan(arc.sweep / 8)]);
+        }
+        contour.push([x, y, 0]);
+      }
+    } else if (d !== 2) {
       if (!aperture) error('MISSING_APERTURE', 'Select a defined aperture before drawing.');
       else {
         let shape: Shape | undefined;
@@ -151,25 +259,27 @@ export function interpretGerber(source: GerberSource): Interpretation {
         else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
         else if (aperture.kind !== 'C')
           error('UNSUPPORTED_STROKE', 'Only circular-aperture strokes are supported.');
-        else
+        else if (interpolation !== 1) {
+          if (arc)
+            shape = {
+              kind: 'arcStroke',
+              centre: arc.centre,
+              trackRadius: arc.radius,
+              startAngle: arc.startAngle,
+              sweep: arc.sweep,
+              radius: aperture.width / 2,
+            };
+        } else
           shape =
             point.x === x && point.y === y
               ? { kind: 'circle', centre: next, radius: aperture.width / 2 }
               : { kind: 'capsule', start: point, end: next, radius: aperture.width / 2 };
         if (shape) {
-          if (shapes.length >= 1000) {
-            error(
-              'RESOURCE_LIMIT',
-              'At most 1000 disjoint shapes are supported per layer before worker processing.',
-            );
+          if (exposures.length >= 1000) {
+            error('RESOURCE_LIMIT', 'At most 1000 exposures are supported per layer.');
             break;
           }
-          if (shapes.some((existing) => overlaps(existing, shape)))
-            error(
-              'UNRESOLVED_OVERLAP',
-              'Potentially touching/overlapping artwork requires M03 boundary resolution.',
-            );
-          shapes.push(shape);
+          exposures.push({ shape, polarity });
         }
       }
     }
@@ -184,10 +294,22 @@ export function interpretGerber(source: GerberSource): Interpretation {
       ...(location ? { span: location } : {}),
     });
   }
+  let geometry: GeometryDocument | null = null;
+  if (!diagnostics.some((d) => d.severity === 'error')) {
+    try {
+      geometry = resolveExposures(exposures);
+    } catch (error) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GEOMETRY_FAILURE',
+        message: error instanceof Error ? error.message : 'Geometry resolution failed.',
+      });
+    }
+  }
   return {
     parseResult,
     diagnostics,
     sourceUnits: units,
-    geometry: diagnostics.some((d) => d.severity === 'error') ? null : resolveShapes(shapes),
+    geometry,
   };
 }

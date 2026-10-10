@@ -164,7 +164,7 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    if (!['M00', 'M01', 'M02'].includes(id))
+    if (!['M00', 'M01', 'M02', 'M03'].includes(id))
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
@@ -172,6 +172,7 @@ export class MilestoneWorkflow {
         : { name, executable: 'pnpm', args: [name] };
     const names = ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'];
     if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
+    if (id === 'M03') names.push('test:geometry');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -201,6 +202,16 @@ export class MilestoneWorkflow {
       });
     }
     const approvals = verifyManifest(resolve(this.root, 'tests/fixtures'), true);
+    if (Number(id.slice(1)) >= 3) {
+      const manifest = JSON.parse(
+        readFileSync(resolve(this.root, 'tests/fixtures/manifest.json'), 'utf8'),
+      ) as { fixtures: { id: string; status: string }[] };
+      for (let n = 7; n <= 19; n++) {
+        const fixture = `F${String(n).padStart(3, '0')}`;
+        if (!manifest.fixtures.some((f) => f.id === fixture && f.status === 'approved'))
+          approvals.push(`Independent approval pending: ${fixture}`);
+      }
+    }
     const after = this.fingerprint();
     const audit = {
       id,
@@ -284,6 +295,7 @@ export class MilestoneWorkflow {
         M00: 'chore(m00): initialise project and trusted fixture workflow',
         M01: 'feat(m01): basic Gerber preview and DXF SVG conversion',
         M02: 'feat(m02): core Gerber syntax and interpreter',
+        M03: 'feat(m03): precision geometry, arcs, regions and polarity',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
       this.git('commit', '-m', message);

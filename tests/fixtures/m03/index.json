@@ -1,0 +1,80 @@
+[
+  {
+    "id": "F007",
+    "name": "diagonal-capsule",
+    "source": "f007.gbr",
+    "expected": "f007.json"
+  },
+  {
+    "id": "F008",
+    "name": "quarter-ccw",
+    "source": "f008.gbr",
+    "expected": "f008.json"
+  },
+  {
+    "id": "F009",
+    "name": "half-cw",
+    "source": "f009.gbr",
+    "expected": "f009.json"
+  },
+  {
+    "id": "F010",
+    "name": "full-circle-stroke",
+    "source": "f010.gbr",
+    "expected": "f010.json"
+  },
+  {
+    "id": "F011",
+    "name": "annulus-polarity",
+    "source": "f011.gbr",
+    "expected": "f011.json"
+  },
+  {
+    "id": "F012",
+    "name": "overlap-rectangles",
+    "source": "f012.gbr",
+    "expected": "f012.json"
+  },
+  {
+    "id": "F013",
+    "name": "two-region-holes",
+    "source": "f013.gbr",
+    "expected": "f013.json"
+  },
+  {
+    "id": "F014",
+    "name": "nested-island",
+    "source": "f014.gbr",
+    "expected": "f014.json"
+  },
+  {
+    "id": "F015",
+    "name": "clear-before-dark",
+    "source": "f015.gbr",
+    "expected": "f015.json"
+  },
+  {
+    "id": "F016",
+    "name": "circular-region",
+    "source": "f016.gbr",
+    "expected": "f016.json"
+  },
+  {
+    "id": "F017",
+    "name": "single-quadrant",
+    "source": "f017.gbr",
+    "expected": "f017.json"
+  },
+  {
+    "id": "F018",
+    "name": "near-tangent-hole",
+    "source": "f018.gbr",
+    "expected": "f018.json"
+  },
+  {
+    "id": "F019",
+    "name": "small-gap",
+    "source": "f019.gbr",
+    "expected": "f019.json"
+  }
+]

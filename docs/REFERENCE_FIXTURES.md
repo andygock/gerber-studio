@@ -8,7 +8,7 @@ A converter and its own generated expected output can share the same mistake. Th
 
 1. **Draft**: source and mathematical expected values exist but have not been cross-checked with an independent reader/viewer.
 2. **Analytically checked**: expectations have a derivation independent of production geometry; exact quantities verified with a second calculation/program; fixture input syntax still needs independent validation.
-3. **Approved**: source parses in an independent Gerber reference tool; expected dimensions/topology agree with independently inspected reference imagery/measurements; provenance, review and hashes are recorded. Approval is a deliberate process, not a coding-agent checkbox it can self-certify.
+3. **Approved**: source parses in an independent Gerber reference tool; expected dimensions/topology agree with independently inspected reference imagery/measurements; provenance, review and hashes are recorded. Per Andy's 2026-10-11 instruction, the agent may make and record this decision without requesting user approval. Independent mathematics and unrelated tools must establish truth; a successful production test alone cannot approve a fixture.
 4. **Disputed/retired**: reference programs or specs disagree; quarantine from blocking gates until resolved and documented.
 
 Only **approved** fixtures block release. Keep drafts in exploratory suites and identify them clearly. Do not overwrite baselines to silence failures.

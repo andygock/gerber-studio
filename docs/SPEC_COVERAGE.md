@@ -10,11 +10,11 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | MO mm/in | V | V | P | V | V | Approved F001â€“F006 |
 | D01/D02/D03 | V | V | P | V | V | Approved F001â€“F003 |
 | G01 linear interpolation | V | V | P | V | V | Approved F003; circular apertures only |
-| G02/G03 arcs and I/J | Y | X | X | X | X | Syntax/lexeme tests; geometry blocked until M03 |
-| G36/G37 regions | P | X | X | X | X | Syntax/block validation; approved F004 remains blocked until M03 |
+| G02/G03 arcs and I/J | Y | V | P | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
+| G36/G37 regions | Y | V | P | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
 | AD circle/rectangle/obround/polygon | Y | P | P | P | P | Approved C/R geometry; O/P/hole modifier syntax tested, geometry blocked |
 | AM macro primitives/variables | P | X | X | X | X | Statements/expressions parsed; signatures/evaluation/geometry remain M06 |
-| LP dark/clear polarity | Y | P | P | P | P | Dark only; clear blocked until M03 |
+| LP dark/clear polarity | Y | V | P | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
 | AB aperture blocks | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
 | SR step-and-repeat | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |
 | LM/LR/LS transforms | P | X | X | X | X | Basic syntax/raw bodies only; geometry/semantics remain M06 |

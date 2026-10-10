@@ -1,6 +1,6 @@
 # Gerber Studio
 
-A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. See the milestone reports for completed gates and scope.
+A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. M03 adds exact arcs, regions, ordered dark/clear Boolean resolution and hole topology. See the milestone reports for completed gates and scope.
 
 ## Run locally
 
@@ -52,4 +52,4 @@ See [progress](docs/PROGRESS.md), [M02 ExecPlan](docs/milestones/M02.md), [imple
 
 ## Current conversion limits
 
-Only disjoint circle/rectangle flashes and circular-aperture linear strokes convert. Potentially touching/overlapping artwork, clear polarity, regions, arcs, macros, O/P/hole apertures and geometry-changing attributes/transforms are explicitly blocked until their geometry milestones and approved fixtures. Coordinates remain absolute mm across files. The preview uses a shared fit transform; interactive zoom/pan/workers are M04. Current limits are 32 layer rows/session (including rejected inputs), 1 MB/source, 8 MB/batch, 20,000 commands and 1,000 shapes/layer. No CAD GUI or browser interaction validation is claimed yet.
+Circle/rectangle flashes, circular-aperture linear and bounded circular strokes, regions and dark/clear polarity convert through shared resolved contours. Intact curves retain exact arcs; Boolean-modified curves record bounded approximation. Wide partial arc strokes, overlapping end caps and non-manifold point tangencies fail explicitly. Macros, O/P/hole apertures and geometry-changing attributes/transforms remain later milestones. Coordinates remain absolute mm across files. The preview uses a shared fit transform; interactive zoom/pan/workers are M04. Current limits are 32 layer rows/session (including rejected inputs), 1 MB/source, 8 MB/batch, 20,000 commands and 1,000 exposures/layer. No CAD GUI or browser interaction validation is claimed yet.

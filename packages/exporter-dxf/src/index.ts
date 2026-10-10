@@ -1,4 +1,4 @@
-import { boundary, type GeometryDocument } from '@gerber-studio/geometry';
+import type { GeometryDocument } from '@gerber-studio/geometry';
 
 /** Minimal R2013 drawing with exact circle/polyline outlines, in millimetres. */
 export function exportDxf(geometry: GeometryDocument): string {
@@ -162,7 +162,7 @@ export function exportDxf(geometry: GeometryDocument): string {
     put(0, 'ENDBLK', 5, id(), 330, h ?? '', 100, 'AcDbEntity', 8, '0', 100, 'AcDbBlockEnd');
   }
   put(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-  for (const shape of geometry.shapes) {
+  for (const shape of geometry.contours) {
     put(
       0,
       shape.kind === 'circle' ? 'CIRCLE' : 'LWPOLYLINE',
@@ -178,7 +178,7 @@ export function exportDxf(geometry: GeometryDocument): string {
     if (shape.kind === 'circle')
       put(100, 'AcDbCircle', 10, shape.centre.x, 20, shape.centre.y, 30, 0, 40, shape.radius);
     else {
-      const vertices = boundary(shape);
+      const vertices = shape.vertices;
       put(100, 'AcDbPolyline', 90, vertices.length, 70, 1);
       for (const [x, y, bulge] of vertices) put(10, x, 20, y, 42, bulge);
     }

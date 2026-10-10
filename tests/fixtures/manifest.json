@@ -103,6 +103,227 @@
       "provenance": "Planning-kit source; draft FS26/G01 correction follows Ucamco 2026.05; independent evidence in docs/reference-fixtures/M00-REVIEW.md",
       "review_file": "reference/approval-m00.json",
       "review_sha256": "a417576f1c91f7efbdd03542b8d37c415ae610b7d19cf4fd90453e68891c0c0e"
+    },
+    {
+      "id": "F007",
+      "source_file": "m03/f007.gbr",
+      "source_sha256": "a3d89018c15af9b813dd4e871352cc038e39afc790e473aa415ef0f45b6fab69",
+      "expected_file": "m03/f007.json",
+      "expected_sha256": "96a998472cc66c411cff322acb69cbadb2581b8814f24f32bc5be0c65a50e4ba",
+      "status": "approved",
+      "analytical_basis": "5*1 + pi/4",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F008",
+      "source_file": "m03/f008.gbr",
+      "source_sha256": "861f2f6a89131202b70cea23df7f2f09810a5f59350c3838a552c3fa5154d3e0",
+      "expected_file": "m03/f008.json",
+      "expected_sha256": "b54566dd5347be0a5a3f1ee6881fe9defe236df41f227678a05fffb68c13e71d",
+      "status": "approved",
+      "analytical_basis": "4*(pi/2)*1 + pi/4",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F009",
+      "source_file": "m03/f009.gbr",
+      "source_sha256": "328469131fdf60d04fe37c6d05eb2e179c07692ee0cb81c7d5d1517e4fb8d7d5",
+      "expected_file": "m03/f009.json",
+      "expected_sha256": "36c34228286d87e848e3ea5023ad0b822f0f4fda373d6b3fa399d3cb5a425d05",
+      "status": "approved",
+      "analytical_basis": "4*pi*1 + pi/4",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F010",
+      "source_file": "m03/f010.gbr",
+      "source_sha256": "ffa91dc0f2c6cdcb2fc01745047151baaa28b64f5584e51e3248a75bb402b227",
+      "expected_file": "m03/f010.json",
+      "expected_sha256": "7a21f4e4ef0a93c5763c4a9c0a6d02259571ada38ac693bc97dca0ec15d6ea3d",
+      "status": "approved",
+      "analytical_basis": "pi*(4.5^2-3.5^2)",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F011",
+      "source_file": "m03/f011.gbr",
+      "source_sha256": "768e2ffe8355232d6e7ba080772c99592b087e3f47a43ce0a51b69fab1f36fd3",
+      "expected_file": "m03/f011.json",
+      "expected_sha256": "171f21b5d6b6c603df310915bcaeb0810c8c67c991d0e64f58d1ffe1d3799a25",
+      "status": "approved",
+      "analytical_basis": "pi*(3^2-1^2)",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F012",
+      "source_file": "m03/f012.gbr",
+      "source_sha256": "7da466a9f07b2de4e94501798f76387521287f45c249eeed0d5e8c4011d18cfa",
+      "expected_file": "m03/f012.json",
+      "expected_sha256": "4a68ec46a7605a833982b70c01e594f79cdd1bd8245dee1483039c44f3bc6352",
+      "status": "approved",
+      "analytical_basis": "16+16-8",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F013",
+      "source_file": "m03/f013.gbr",
+      "source_sha256": "22b79c13983144bc78f53e2b997a33d13b874bda94982116ee8fa9406110297e",
+      "expected_file": "m03/f013.json",
+      "expected_sha256": "612fc8cb0fc364d3e3a1f50d961165f03911b7c90bc4037955ad74909f0dcc43",
+      "status": "approved",
+      "analytical_basis": "80-4-12",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F014",
+      "source_file": "m03/f014.gbr",
+      "source_sha256": "bffc1e79d595b27c52f2c89c190a6a2469953bff4394a8306a99318d2ff3208b",
+      "expected_file": "m03/f014.json",
+      "expected_sha256": "61b3fafa91d311b654110acde97afa1023099baf2c325c090d8dd40877c5b0b6",
+      "status": "approved",
+      "analytical_basis": "100-36+4",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F015",
+      "source_file": "m03/f015.gbr",
+      "source_sha256": "f41b18807f7f937efefe9699cfb7584de7bf4e86e117a9162a4ce2476e2dfde6",
+      "expected_file": "m03/f015.json",
+      "expected_sha256": "5933df732d0a3ec7cb3c05bec2050b25be7ab0c1964a1229a55446ffacf0d13a",
+      "status": "approved",
+      "analytical_basis": "clear empty set, then 4*4",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F016",
+      "source_file": "m03/f016.gbr",
+      "source_sha256": "a3e04c6886442561f458a0d968b31c75b06866761615ab582991099b17f0137d",
+      "expected_file": "m03/f016.json",
+      "expected_sha256": "abde91e8dd914072c9e78d0ff1f9faae1845fa630fba3544288c144e9ab5c469",
+      "status": "approved",
+      "analytical_basis": "pi*2^2",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F017",
+      "source_file": "m03/f017.gbr",
+      "source_sha256": "34666fcf544d8b378fd518f08fd21574c833898aa8b4d7c6ac03ac6170463981",
+      "expected_file": "m03/f017.json",
+      "expected_sha256": "91bb2805e725acb61ccaa19a8e6d51ce41c98a821453563778212f37244b9068",
+      "status": "approved",
+      "analytical_basis": "same physical quarter stroke as F008; G74 unsigned offsets",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F018",
+      "source_file": "m03/f018.gbr",
+      "source_sha256": "dfc2ce694f8078f9830c833bf09b8b70835a72ac42b01cd3dc35a525e98bcedf",
+      "expected_file": "m03/f018.json",
+      "expected_sha256": "ec75c823c195851750ba56c0ad9e1098004f31c1c1ea3b5146fda1d1b672b544",
+      "status": "approved",
+      "analytical_basis": "pi*(2^2-1^2); minimum gap 0.01 mm",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "F019",
+      "source_file": "m03/f019.gbr",
+      "source_sha256": "a1004c0e9b4cf6444fb41b439562b8c24a234012ef70ef71a01b0818ef5c7de0",
+      "expected_file": "m03/f019.json",
+      "expected_sha256": "2eefaf26e67444f833f9c5a917dbc7dcc971518601fecd80a9cac39e804d6fe7",
+      "status": "approved",
+      "analytical_basis": "two disjoint 2*2 rectangles; gap 0.001 mm",
+      "independent_renderer": "gerber-to-svg 4.2.8; sharp 0.35.5; m03-render.ts; check_m03.py ezdxf 1.4.3 independent entity area reconstruction",
+      "reviewer": "Andy",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "review_file": "m03/approval.json",
+      "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "licence": "Project-authored analytical fixtures",
+      "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
     }
   ],
   "assemblies": [
@@ -336,6 +557,286 @@
       "path": "syntax/m02-states.json",
       "sha256": "7bcccf4232ac6b800711ee2a831c46cd984c0d2ceb77eb9d5c38941baca4acae",
       "origin": "M02 manually specified draft syntax/arithmetic regressions; no new physical fixture approval"
+    },
+    {
+      "path": "m03/approval.json",
+      "sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f007-analytical.dxf",
+      "sha256": "74ff78b74108baf69bd2e7b4b81c32a757b1beaf6415c3664d1f7b507d6f2f69",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f007-analytical.svg",
+      "sha256": "619ba38383f2ce5f7c7b27bc9d230b5a0bc6bcf74b46b69e2b35273a992310e0",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f007-tracespace.png",
+      "sha256": "bae7aa353f64e295f2bf7020ab8b127419d10332bdecca47a5c68c6a50245103",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f007-tracespace.svg",
+      "sha256": "1fd28f3ade317c9246582ac600789f4c651ce368da4a36ee5c656269ac40b15d",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f008-analytical.dxf",
+      "sha256": "a73cc5c801c4264b86a563dd96ecc62c03a251a51ee0eac79c6645b251d850c0",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f008-analytical.svg",
+      "sha256": "abeecfd874f3128db297b7dd509e76593e919619fd8a2d0a7bc7834dc08a981f",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f008-tracespace.png",
+      "sha256": "7179df56cd49b2efe23bde4d839086422bd628929abc424ba7adcd402275a9bf",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f008-tracespace.svg",
+      "sha256": "5efb57edd50fd590c418d886e3181257fd5a7ff088891100976da7dbd23af031",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f009-analytical.dxf",
+      "sha256": "3d38092e94619faae6b19d292d7eb9166d4ed8386e57773b69b47456d64b4824",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f009-analytical.svg",
+      "sha256": "72bd10dbcadb9791740821fcb77867fdf8fd617e3431ca694baa15b40640c1f0",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f009-tracespace.png",
+      "sha256": "df7b08b91fc45f788dee593dc8b7ff1ef0c24cd11d2d37215ecd0a396d2b568c",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f009-tracespace.svg",
+      "sha256": "6e1a7135f4ed3fbad0cace0371ef39d2124ea0cee6b6d047d9f26435140ca6c2",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f010-analytical.dxf",
+      "sha256": "a336030764cd49c05ec6f490a068d556dd4669845c325bafda1f0d0183cc73cc",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f010-analytical.svg",
+      "sha256": "04d8a0d8c6214aaeb510c2a441d528676e8c37f0bd7b586fafb649bd3f9f67a3",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f010-tracespace.png",
+      "sha256": "059040dd075d493011d456e94d3e981d76a156a28e31b0f463060cfc5ea895d1",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f010-tracespace.svg",
+      "sha256": "acc2f624652eeb359442871b6c1b0cf2329a057ae7f55ae58ef33b474598b0b7",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f011-analytical.dxf",
+      "sha256": "0f5ee12649dc71ebf05755c2051cb716cce736967e6dd512af8ea695d69aeff8",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f011-analytical.svg",
+      "sha256": "7dc9a41f3887d2a032296cd7520323b8f0c5de24bf26a9f4b69adfb99725364b",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f011-tracespace.png",
+      "sha256": "294c90f7928e9252b1208efee1cf442eb2a02a550e0dca6ab4f0a09bcc5c4a3d",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f011-tracespace.svg",
+      "sha256": "1543f1f211c62c5cf74185da7cc8c93c6b05ac614ac1d526412681a745b2d150",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f012-analytical.dxf",
+      "sha256": "19f393d29fdb84971bcb3d2b811cdbf6793919bd5c259801c3b4eb5e8587e2ad",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f012-analytical.svg",
+      "sha256": "f36a250151d90c55fbbf333340360a6948f7c41822f706da01377486cd01a8f8",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f012-tracespace.png",
+      "sha256": "72f69e137a3513d2e38eb4312f82793a9c4e12ed103db7594623716d56f471ef",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f012-tracespace.svg",
+      "sha256": "bb2c4b9ec42c8dac06d4485932aae0f336887886452846c9a69ffbb4bc6e0175",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f013-analytical.dxf",
+      "sha256": "285769143ded981ee1c6642161a0240b987a7755d09dc603a8ef7e6b7d89a05a",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f013-analytical.svg",
+      "sha256": "8bba9cdc80138440b426210ac22bf28836bf346cd03fd8fe1cc15f8ea6d32990",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f013-tracespace.png",
+      "sha256": "2d304468ae1ed050f049d6fe87e8c78a163da97dcff97059e18477b536aa86e1",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f013-tracespace.svg",
+      "sha256": "afb0d6501943f7b822bba7f93c39b082e9ab6df7c941e5166889048980c77e2a",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f014-analytical.dxf",
+      "sha256": "0e24c3a2481141894bbc5289dd44bb352614545c18650f753f7d737684cf0a4a",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f014-analytical.svg",
+      "sha256": "9657d853aa23df6d4369e0a0ea9591a96e547120b9833e464d75b5b656e77ea2",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f014-tracespace.png",
+      "sha256": "c8c88dd0ed2b45588d9dcfc21ff6f1c4ee5167c617fadfcb70c3be5d9c522163",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f014-tracespace.svg",
+      "sha256": "65522f2ee0305939973be151a580e8f6a232c545c40533c8f6528efaacfd0182",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f015-analytical.dxf",
+      "sha256": "673163c3d61083e6700a0458da048bbd36473912af3e39f9439bc7011adbcf92",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f015-analytical.svg",
+      "sha256": "38a2ecb32ee2be8e2061f984ae87ed22db75722615eafe22f04f24b5be4cff5d",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f015-tracespace.png",
+      "sha256": "b1d6d9f59fe977b9673c437328716ae678a0514d393c619b6b7fe1d5357da856",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f015-tracespace.svg",
+      "sha256": "e0e7d581051a3101785dad94090ec87b0a1bf37a40573dc043d26773ff836187",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f016-analytical.dxf",
+      "sha256": "73479ab31ff940daf65de11a84c9848bfe2f28c67fb92904a7a6b24cd97ed1db",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f016-analytical.svg",
+      "sha256": "c6ae63740f7ae6c614e929933a231b6ba5d72240b5e09328858bc3f498e5e5df",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f016-tracespace.png",
+      "sha256": "05585ac5771632d26da19d0cac7c02a4b82b8417f22e770d3322c9c0bb8e2055",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f016-tracespace.svg",
+      "sha256": "34fb746548aac89e7e8599acac52ef7edc9a09ef82053c47f1fd2f5da464cd07",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f017-analytical.dxf",
+      "sha256": "a73cc5c801c4264b86a563dd96ecc62c03a251a51ee0eac79c6645b251d850c0",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f017-analytical.svg",
+      "sha256": "abeecfd874f3128db297b7dd509e76593e919619fd8a2d0a7bc7834dc08a981f",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f017-tracespace.png",
+      "sha256": "7179df56cd49b2efe23bde4d839086422bd628929abc424ba7adcd402275a9bf",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f017-tracespace.svg",
+      "sha256": "5efb57edd50fd590c418d886e3181257fd5a7ff088891100976da7dbd23af031",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f018-analytical.dxf",
+      "sha256": "19e9c81c424becd3017406394c3c01d16df8a19eda84a15ef1a11e07b2bdf5ca",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f018-analytical.svg",
+      "sha256": "911d29294bb0e19393b0502472fae062a6ad4471e954be5b92b8512ce491ac15",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f018-tracespace.png",
+      "sha256": "a10cd5760729789ed184a0b07d8e5cfa51fe08f314b08f78699fad4f31d306ca",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f018-tracespace.svg",
+      "sha256": "dd04dba733d0a8aa49a4fb8dcc6031bb372a084e8d0392c4c412cab01f32fb9f",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f019-analytical.dxf",
+      "sha256": "41aeaa9e222b2dd5577d071f8e802c4069190301b7657a9d29bee06bbb8fb3c3",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f019-analytical.svg",
+      "sha256": "fce079c9a3dffcc180a852cc68cf32abfdc8f6219f9ca92dbcf8f4855a2684ce",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f019-tracespace.png",
+      "sha256": "b65ecafcc398ff99d9a283694764ade442c286d1007e6e3d1346839e92fb5934",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/f019-tracespace.svg",
+      "sha256": "501766e1dfb5660d234e1edb951bd569b622e8d5477f560d68d3989e85b55237",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/index.json",
+      "sha256": "63f0c6ef14ccd125c3211824aca9110b295648b1d26e2f2730d8e2d6444be89d",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/review-sheet.png",
+      "sha256": "3089857741cb3d5acfd3251c8d5a76708c0d53d756f8852ca3652d7c953eb62b",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
+    },
+    {
+      "path": "m03/viewer-evidence.json",
+      "sha256": "5e10b4c950875864cf64bdb1f3883191fd56ab715602f4a88b00dd7bc4c53fdc",
+      "origin": "M03 independent analytical/external reference; approved by Andy 2026-10-11"
     }
   ]
 }

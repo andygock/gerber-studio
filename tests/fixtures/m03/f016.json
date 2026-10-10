@@ -1,0 +1,30 @@
+{
+  "fixture_id": "F016",
+  "name": "circular-region",
+  "units": "mm",
+  "bounds_mm": [
+    -2,
+    -2,
+    2,
+    2
+  ],
+  "area_mm2": 12.566370614359172,
+  "holes": 0,
+  "components": 1,
+  "contours": 1,
+  "derivation": "pi*2^2",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.05,
+  "review_status": "approved",
+  "reference_contours": [
+    [
+      "circle",
+      [
+        0,
+        0,
+        2
+      ],
+      false
+    ]
+  ]
+}

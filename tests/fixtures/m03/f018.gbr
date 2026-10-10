@@ -1,0 +1,11 @@
+G04 Independent M03 fixture F018 near-tangent-hole*
+%FSLAX36Y36*%
+%MOMM*%
+%ADD10C,4*%
+%ADD11C,2*%
+D10*
+X0Y0D03*
+%LPC*%
+D11*
+X990000Y0D03*
+M02*
