@@ -13,8 +13,24 @@
   --font-ui: Arial, Helvetica, sans-serif;
   color-scheme: dark;
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--colour-background); color: var(--colour-foreground); font-family: var(--font-ui); }
-a { color: inherit; }
-:focus-visible { outline: 2px solid var(--colour-accent); outline-offset: 4px; }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--colour-background);
+  color: var(--colour-foreground);
+  font-family: var(--font-ui);
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}

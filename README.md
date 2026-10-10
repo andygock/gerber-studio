@@ -17,6 +17,8 @@ On Linux/macOS use `.venv/bin/python` for the Python installation. Reference com
 
 ## Verification
 
+Biome provides linting, import organisation and formatting. `pnpm lint` checks these plus the CSS Modules policy; `pnpm format` applies formatting and `pnpm format:check` checks it. Generated files and approved reference fixtures are excluded from Biome. Strict TypeScript checks remain separate.
+
 ```powershell
 pnpm lint
 pnpm typecheck

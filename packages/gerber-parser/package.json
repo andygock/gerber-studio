@@ -1,7 +1,22 @@
 {
-  "name": "@gerber-studio/gerber-parser", "version": "0.0.0", "type": "module",
+  "name": "@gerber-studio/gerber-parser",
+  "version": "0.0.0",
+  "type": "module",
   "description": "Portable Gerber syntax contracts (M00 scaffold)",
-  "sideEffects": false, "files": ["dist", "README.md", "CHANGELOG.md"],
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" }
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
 }

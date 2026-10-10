@@ -9,11 +9,11 @@
 
 ## Current objective
 
-M00 is complete on `main` as one standalone milestone commit with the annotated `milestone/M00` tag. Andy approved F001–F006/A001 on 2026-10-11. Stop here; M01 requires a separate user instruction.
+M00 is complete on `main` as one standalone milestone commit with the annotated `milestone/M00` tag. Andy approved F001–F006/A001 on 2026-10-11. Post-M00 tooling and desktop-shell maintenance is authorised separately; M01 requires a separate user instruction.
 
 ## Implemented and verified
 
-- pnpm workspace, eligible pinned Next.js/React versions, strict TypeScript, ESLint, Vitest, opt-in browser configuration and CI foundation checks.
+- pnpm workspace, eligible pinned Next.js/React versions, strict TypeScript, Biome lint/format, Vitest, opt-in browser configuration and CI foundation checks.
 - CSS Modules workspace shell and small global design tokens; no import/preview/conversion UI is claimed in M00.
 - Framework-independent parser package public types, ESM/declarations and documentation; no parser runtime yet.
 - Readonly generic BoardDocument/BoardLayer contracts and web-only File adapter; absolute millimetre alignment policy.
@@ -61,3 +61,10 @@ Six analytical seed sources and A001 now have independent renderer evidence. **F
 ## Next exact action
 
 Stop after completed M00. To view the foundation shell, run `pnpm dev`. Await explicit authorisation before starting M01.
+
+## Post-M00 maintenance — 2026-10-11
+
+Andy requested Biome instead of ESLint/Prettier, a compact desktop-only interface, functional copy and separate commits for each change. These are maintenance commits on the existing `main` checkout, explicitly overriding the milestone squash workflow for this request. M00's tag and fixture approvals remain historical evidence; M01 has not started.
+
+- Biome 2.5.15 replaces ESLint/Next/TypeScript lint plugins and provides lint, import organisation and formatting. No Prettier dependency existed. Source/config files are formatted; approved fixtures and generated outputs are excluded. The milestone path guard recognises `biome.json` with regression assertions. pnpm's seven-day policy remains enforced.
+- Verification: frozen install, peer check, lint/styles, typecheck, build, reference reproducibility/hash checks and six independent DXF audits PASS. Unit/Git-flow verification PASS: 13 tests in 2 files. No browser test run or required for this maintenance; runtime parser/layer/e2e suites remain NOT_IMPLEMENTED. No blockers; next action: commit tooling separately, then update the desktop shell.

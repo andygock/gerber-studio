@@ -2,48 +2,98 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { verifyManifest, sha256 } from './reference/verify.js';
 import { pythonExecutable } from './python.js';
+import { sha256, verifyManifest } from './reference/verify.js';
 
-export interface Check { name: string; executable: string; args: string[] }
-export interface CheckResult { name: string; exitCode: number; logSha256: string }
+export interface Check {
+  name: string;
+  executable: string;
+  args: string[];
+}
+export interface CheckResult {
+  name: string;
+  exitCode: number;
+  logSha256: string;
+}
 export type CheckRunner = (check: Check, root: string) => { exitCode: number; output: string };
 
-const rootFiles = new Set(['AGENTS.md', 'README.md', 'GERBER_STUDIO_IMPLEMENTATION_PLAN.md', 'STYLING.md', '.gitignore', '.gitattributes', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tsconfig.base.json', 'eslint.config.mjs', 'vitest.config.ts', 'playwright.config.ts']);
+const rootFiles = new Set([
+  'AGENTS.md',
+  'README.md',
+  'GERBER_STUDIO_IMPLEMENTATION_PLAN.md',
+  'STYLING.md',
+  '.gitignore',
+  '.gitattributes',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'tsconfig.json',
+  'tsconfig.base.json',
+  'biome.json',
+  'vitest.config.ts',
+  'playwright.config.ts',
+]);
 export function allowedPath(path: string): boolean {
-  if (/(^|\/)(\.env[^/]*|[^/]*\.(pem|key)|credentials[^/]*|secrets?[^/]*)(\/|$)/i.test(path)) return false;
-  return rootFiles.has(path) || /^(apps|packages|examples|scripts|tests|docs|\.github)\//.test(path);
+  if (/(^|\/)(\.env[^/]*|[^/]*\.(pem|key)|credentials[^/]*|secrets?[^/]*)(\/|$)/i.test(path))
+    return false;
+  return (
+    rootFiles.has(path) || /^(apps|packages|examples|scripts|tests|docs|\.github)\//.test(path)
+  );
 }
 
 const runCheck: CheckRunner = (check, root) => {
-  const result = spawnSync(check.executable, check.args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, windowsHide: true });
-  return { exitCode: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}` };
+  const result = spawnSync(check.executable, check.args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+    windowsHide: true,
+  });
+  return {
+    exitCode: result.status ?? 1,
+    output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}`,
+  };
 };
 
 export class MilestoneWorkflow {
-  constructor(readonly root: string, readonly runner: CheckRunner = runCheck) {}
+  constructor(
+    readonly root: string,
+    readonly runner: CheckRunner = runCheck,
+  ) {}
 
   git(...args: string[]): string {
-    return execFileSync('git', args, { cwd: this.root, encoding: 'utf8', windowsHide: true }).trim();
+    return execFileSync('git', args, {
+      cwd: this.root,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
   }
   id(id: string): void {
     if (!/^M\d{2}$/.test(id)) throw new Error('Expected milestone ID Mxx.');
-    if (!existsSync(resolve(this.root, `docs/milestones/${id}.md`))) throw new Error(`Missing ExecPlan: ${id}`);
+    if (!existsSync(resolve(this.root, `docs/milestones/${id}.md`)))
+      throw new Error(`Missing ExecPlan: ${id}`);
   }
   changedFiles(): string[] {
-    return [...new Set([
-      ...this.git('diff', '--name-only', '-z', 'HEAD').split('\0'),
-      ...this.git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
-    ].filter(Boolean))];
+    return [
+      ...new Set(
+        [
+          ...this.git('diff', '--name-only', '-z', 'HEAD').split('\0'),
+          ...this.git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
+        ].filter(Boolean),
+      ),
+    ];
   }
   assertScoped(): string[] {
     const files = this.changedFiles();
-    const unexpected = files.filter(path => !allowedPath(path));
-    if (unexpected.length) throw new Error(`Unrelated/sensitive changes; stage manually only after resolving: ${unexpected.join(', ')}`);
+    const unexpected = files.filter((path) => !allowedPath(path));
+    if (unexpected.length)
+      throw new Error(
+        `Unrelated/sensitive changes; stage manually only after resolving: ${unexpected.join(', ')}`,
+      );
     return files;
   }
   clean(): void {
-    if (this.git('status', '--porcelain')) throw new Error('Working tree must be clean; preserve changes on the milestone branch.');
+    if (this.git('status', '--porcelain'))
+      throw new Error('Working tree must be clean; preserve changes on the milestone branch.');
   }
   base(id: string): string {
     const recorded = this.git('config', '--get', `milestone.${id}.baseMain`);
@@ -51,46 +101,81 @@ export class MilestoneWorkflow {
   }
   guard(id: string): void {
     this.id(id);
-    if (this.git('branch', '--show-current') !== `milestone/${id}`) throw new Error(`Expected milestone/${id} branch.`);
-    if (this.git('tag', '--list', `milestone/${id}`)) throw new Error(`Existing milestone/${id} tag.`);
-    if (this.git('rev-parse', 'main') !== this.base(id)) throw new Error('main moved since milestone start. Stop and reconcile without overwriting work.');
+    if (this.git('branch', '--show-current') !== `milestone/${id}`)
+      throw new Error(`Expected milestone/${id} branch.`);
+    if (this.git('tag', '--list', `milestone/${id}`))
+      throw new Error(`Existing milestone/${id} tag.`);
+    if (this.git('rev-parse', 'main') !== this.base(id))
+      throw new Error(
+        'main moved since milestone start. Stop and reconcile without overwriting work.',
+      );
     this.git('merge-base', '--is-ancestor', 'main', 'HEAD');
     this.assertScoped();
   }
   start(id: string): void {
-    this.id(id); this.clean();
+    this.id(id);
+    this.clean();
     if (this.git('branch', '--show-current') !== 'main') throw new Error('Start from main.');
-    if (this.git('tag', '--list', `milestone/${id}`) || this.git('branch', '--list', `milestone/${id}`)) throw new Error('Milestone branch/tag already exists; resume it explicitly.');
+    if (
+      this.git('tag', '--list', `milestone/${id}`) ||
+      this.git('branch', '--list', `milestone/${id}`)
+    )
+      throw new Error('Milestone branch/tag already exists; resume it explicitly.');
     if (id !== 'M00') {
       const previous = `milestone/M${String(Number(id.slice(1)) - 1).padStart(2, '0')}`;
-      if (!this.git('tag', '--list', previous) || this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag') throw new Error(`Missing annotated prerequisite: ${previous}`);
+      if (
+        !this.git('tag', '--list', previous) ||
+        this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag'
+      )
+        throw new Error(`Missing annotated prerequisite: ${previous}`);
       this.git('merge-base', '--is-ancestor', `${previous}^{commit}`, 'main');
     }
     const base = this.git('rev-parse', 'main');
     this.git('switch', '-c', `milestone/${id}`);
     this.git('config', `milestone.${id}.baseMain`, base);
     const plan = resolve(this.root, `docs/milestones/${id}.md`);
-    writeFileSync(plan, readFileSync(plan, 'utf8').replace(/\*\*State:\*\* .*/, '**State:** IN_PROGRESS'));
+    writeFileSync(
+      plan,
+      readFileSync(plan, 'utf8').replace(/\*\*State:\*\* .*/, '**State:** IN_PROGRESS'),
+    );
     const progress = resolve(this.root, 'docs/PROGRESS.md');
-    writeFileSync(progress, readFileSync(progress, 'utf8').replace(/\*\*Active milestone:\*\* .*/, `**Active milestone:** ${id}`).replace(/\*\*Current branch:\*\* .*/, `**Current branch:** milestone/${id}`));
+    writeFileSync(
+      progress,
+      readFileSync(progress, 'utf8')
+        .replace(/\*\*Active milestone:\*\* .*/, `**Active milestone:** ${id}`)
+        .replace(/\*\*Current branch:\*\* .*/, `**Current branch:** milestone/${id}`),
+    );
   }
   fingerprint(): string {
-    const files = [...new Set(this.git('ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean))].sort();
+    const files = [
+      ...new Set(
+        this.git('ls-files', '--cached', '--others', '--exclude-standard', '-z')
+          .split('\0')
+          .filter(Boolean),
+      ),
+    ].sort();
     const hash = createHash('sha256');
     for (const file of files) {
       hash.update(file + '\0');
-      hash.update(existsSync(resolve(this.root, file)) ? readFileSync(resolve(this.root, file)) : '<deleted>');
+      hash.update(
+        existsSync(resolve(this.root, file)) ? readFileSync(resolve(this.root, file)) : '<deleted>',
+      );
     }
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
     // Later milestones must explicitly extend their gate list rather than inherit an incomplete M00 gate.
     if (id !== 'M00') throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
-    const pnpm = (name: string): Check => process.platform === 'win32'
-      ? { name, executable: 'cmd.exe', args: ['/d', '/s', '/c', `pnpm ${name}`] }
-      : { name, executable: 'pnpm', args: [name] };
+    const pnpm = (name: string): Check =>
+      process.platform === 'win32'
+        ? { name, executable: 'cmd.exe', args: ['/d', '/s', '/c', `pnpm ${name}`] }
+        : { name, executable: 'pnpm', args: [name] };
     return ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'].map(pnpm).concat([
-      { name: 'test:dxf', executable: pythonExecutable(this.root), args: ['scripts/reference/validate_dxf.py'] },
+      {
+        name: 'test:dxf',
+        executable: pythonExecutable(this.root),
+        args: ['scripts/reference/validate_dxf.py'],
+      },
     ]);
   }
   verify(id: string): void {
@@ -103,16 +188,34 @@ export class MilestoneWorkflow {
       console.log(`Verifying ${check.name}…`);
       const result = this.runner(check, this.root);
       writeFileSync(resolve(directory, `${check.name.replaceAll(':', '-')}.log`), result.output);
-      results.push({ name: check.name, exitCode: result.exitCode, logSha256: sha256(result.output) });
+      results.push({
+        name: check.name,
+        exitCode: result.exitCode,
+        logSha256: sha256(result.output),
+      });
     }
     const approvals = verifyManifest(resolve(this.root, 'tests/fixtures'), true);
     const after = this.fingerprint();
-    const audit = { id, branch: this.git('branch', '--show-current'), baseMain: this.base(id), fingerprint: after, verifiedAt: new Date().toISOString(), results, approvals, unchanged: before === after };
+    const audit = {
+      id,
+      branch: this.git('branch', '--show-current'),
+      baseMain: this.base(id),
+      fingerprint: after,
+      verifiedAt: new Date().toISOString(),
+      results,
+      approvals,
+      unchanged: before === after,
+    };
     writeFileSync(resolve(directory, 'verification.json'), JSON.stringify(audit, null, 2) + '\n');
-    if (before !== after) throw new Error('Checks modified source files; inspect changes and verify again.');
-    if (results.some(r => r.exitCode !== 0) || approvals.length) throw new Error(`Milestone gates failed. See ${directory}. ${approvals.join('; ')}`);
+    if (before !== after)
+      throw new Error('Checks modified source files; inspect changes and verify again.');
+    if (results.some((r) => r.exitCode !== 0) || approvals.length)
+      throw new Error(`Milestone gates failed. See ${directory}. ${approvals.join('; ')}`);
   }
-  checkpoint(id: string, message = `chore(${id.toLowerCase()}): checkpoint milestone progress`): void {
+  checkpoint(
+    id: string,
+    message = `chore(${id.toLowerCase()}): checkpoint milestone progress`,
+  ): void {
     this.guard(id);
     const files = this.assertScoped();
     if (!files.length) throw new Error('No milestone changes to checkpoint.');
@@ -125,42 +228,81 @@ export class MilestoneWorkflow {
     this.verify(id);
     this.guard(id);
     const directory = resolve(this.root, `artifacts/milestones/${id}`);
-    const audit = JSON.parse(readFileSync(resolve(directory, 'verification.json'), 'utf8')) as { fingerprint: string; results: CheckResult[] };
-    if (audit.fingerprint !== this.fingerprint()) throw new Error('Verification audit no longer matches source.');
+    const audit = JSON.parse(readFileSync(resolve(directory, 'verification.json'), 'utf8')) as {
+      fingerprint: string;
+      results: CheckResult[];
+    };
+    if (audit.fingerprint !== this.fingerprint())
+      throw new Error('Verification audit no longer matches source.');
     for (const result of audit.results) {
-      if (sha256(readFileSync(resolve(directory, `${result.name.replaceAll(':', '-')}.log`))) !== result.logSha256) throw new Error('Verification log mismatch.');
+      if (
+        sha256(readFileSync(resolve(directory, `${result.name.replaceAll(':', '-')}.log`))) !==
+        result.logSha256
+      )
+        throw new Error('Verification log mismatch.');
     }
     const planPath = resolve(this.root, `docs/milestones/${id}.md`);
     const plan = readFileSync(planPath, 'utf8');
     const acceptance = plan.split('## Acceptance criteria')[1]?.split('\n## ')[0];
-    const pendingCriteria = acceptance?.split('\n').filter(line => line.includes('- [ ]') && !line.startsWith('- [ ] Actual M00 completion'));
-    if (!acceptance || pendingCriteria?.length) throw new Error('ExecPlan acceptance criteria need completed evidence before completion.');
-    writeFileSync(planPath, plan.replace(/\*\*State:\*\* .*/, '**State:** COMPLETED').replace('- [ ] Actual M00 completion', '- [x] Actual M00 completion'));
+    const pendingCriteria = acceptance
+      ?.split('\n')
+      .filter((line) => line.includes('- [ ]') && !line.startsWith('- [ ] Actual M00 completion'));
+    if (!acceptance || pendingCriteria?.length)
+      throw new Error('ExecPlan acceptance criteria need completed evidence before completion.');
+    writeFileSync(
+      planPath,
+      plan
+        .replace(/\*\*State:\*\* .*/, '**State:** COMPLETED')
+        .replace('- [ ] Actual M00 completion', '- [x] Actual M00 completion'),
+    );
     const progressPath = resolve(this.root, 'docs/PROGRESS.md');
-    writeFileSync(progressPath, readFileSync(progressPath, 'utf8')
-      .replace(/\*\*Status:\*\* .*/, '**Status:** M00_COMPLETED')
-      .replace(/\*\*Last completed milestone:\*\* .*/, `**Last completed milestone:** ${id}`)
-      .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** main')
-      .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`));
+    writeFileSync(
+      progressPath,
+      readFileSync(progressPath, 'utf8')
+        .replace(/\*\*Status:\*\* .*/, '**Status:** M00_COMPLETED')
+        .replace(/\*\*Last completed milestone:\*\* .*/, `**Last completed milestone:** ${id}`)
+        .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** main')
+        .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`),
+    );
     try {
       this.checkpoint(id, `chore(${id.toLowerCase()}): verified milestone checkpoint`);
       const targetTree = this.git('rev-parse', 'HEAD^{tree}');
-      this.guard(id); this.clean();
+      this.guard(id);
+      this.clean();
       this.git('switch', 'main');
       this.git('merge', '--squash', `milestone/${id}`);
-      if (this.git('write-tree') !== targetTree) throw new Error('Squash tree differs; preserve staged merge for inspection.');
+      if (this.git('write-tree') !== targetTree)
+        throw new Error('Squash tree differs; preserve staged merge for inspection.');
       this.git('commit', '-m', 'chore(m00): initialise project and trusted fixture workflow');
-      if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree) throw new Error('Commit hook changed verified tree; no tag created.');
-      this.git('tag', '-a', `milestone/${id}`, '-m', `${id}: mandatory checks and independently reviewed fixtures verified`);
+      if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
+        throw new Error('Commit hook changed verified tree; no tag created.');
+      this.git(
+        'tag',
+        '-a',
+        `milestone/${id}`,
+        '-m',
+        `${id}: mandatory checks and independently reviewed fixtures verified`,
+      );
       console.log(`Completed ${id} on main with annotated milestone/${id}; no remote push.`);
     } catch (error) {
       // Preserve all Git state; make the handover truthful when a hook or integration step fails.
-      writeFileSync(planPath, readFileSync(planPath, 'utf8').replace(/\*\*State:\*\* .*/, '**State:** VERIFIED_GIT_FAILED').replace('- [x] Actual M00 completion', '- [ ] Actual M00 completion'));
-      writeFileSync(progressPath, readFileSync(progressPath, 'utf8')
-        .replace(/\*\*Status:\*\* .*/, '**Status:** VERIFIED_GIT_FAILED')
-        .replace(/\*\*Last completed milestone:\*\* .*/, '**Last completed milestone:** None')
-        .replace(/\*\*Current branch:\*\* .*/, `**Current branch:** ${this.git('branch', '--show-current')}`)
-        .replace(/\*\*Last verified tag:\*\* .*/, '**Last verified tag:** None'));
+      writeFileSync(
+        planPath,
+        readFileSync(planPath, 'utf8')
+          .replace(/\*\*State:\*\* .*/, '**State:** VERIFIED_GIT_FAILED')
+          .replace('- [x] Actual M00 completion', '- [ ] Actual M00 completion'),
+      );
+      writeFileSync(
+        progressPath,
+        readFileSync(progressPath, 'utf8')
+          .replace(/\*\*Status:\*\* .*/, '**Status:** VERIFIED_GIT_FAILED')
+          .replace(/\*\*Last completed milestone:\*\* .*/, '**Last completed milestone:** None')
+          .replace(
+            /\*\*Current branch:\*\* .*/,
+            `**Current branch:** ${this.git('branch', '--show-current')}`,
+          )
+          .replace(/\*\*Last verified tag:\*\* .*/, '**Last verified tag:** None'),
+      );
       throw error;
     }
   }
@@ -169,11 +311,15 @@ export class MilestoneWorkflow {
 if (process.argv[1]?.endsWith('milestone.ts')) {
   try {
     const workflow = new MilestoneWorkflow(process.cwd());
-    const action = process.argv[2]; const id = process.argv[3] ?? '';
+    const action = process.argv[2];
+    const id = process.argv[3] ?? '';
     if (action === 'start') workflow.start(id);
     else if (action === 'checkpoint') workflow.checkpoint(id);
     else if (action === 'verify') workflow.verify(id);
     else if (action === 'complete') workflow.complete(id);
     else throw new Error('Use start/checkpoint/verify/complete Mxx.');
-  } catch (error) { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

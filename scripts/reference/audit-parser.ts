@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import gerberParser from 'gerber-parser';
 import type { Readable } from 'node:stream';
+import gerberParser from 'gerber-parser';
 
 const cases = [
   { id: 'F001', input: readFileSync('tests/fixtures/gerber/f001-circle-flash.gbr', 'utf8') },
@@ -19,10 +19,16 @@ for (const test of cases) {
   const commands: unknown[] = [];
   parser.end(test.input);
   let error: string | null = null;
-  try { for await (const command of parser) commands.push(command); }
-  catch (caught) { error = String(caught); }
+  try {
+    for await (const command of parser) commands.push(command);
+  } catch (caught) {
+    error = String(caught);
+  }
   results.push({ id: test.id, commands, warnings, error });
 }
 mkdirSync('artifacts/reference-audit', { recursive: true });
-writeFileSync(resolve('artifacts/reference-audit/parser-audit.json'), JSON.stringify({ candidate: 'gerber-parser 4.2.7', results }, null, 2) + '\n');
+writeFileSync(
+  resolve('artifacts/reference-audit/parser-audit.json'),
+  JSON.stringify({ candidate: 'gerber-parser 4.2.7', results }, null, 2) + '\n',
+);
 console.log('Saved candidate syntax audit; findings are not production-parser support claims.');

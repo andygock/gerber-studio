@@ -1,26 +1,37 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { checkStyles } from '../../scripts/check-styles.js';
 import { pythonExecutable } from '../../scripts/python.js';
 import { verifyManifest } from '../../scripts/reference/verify.js';
-import { checkStyles } from '../../scripts/check-styles.js';
 
 describe('reference integrity', () => {
   it('draft migration restricts scaling to operation coordinates and retains aperture dimensions', () => {
     const directory = mkdtempSync(resolve(tmpdir(), 'gerber-migration-'));
     mkdirSync(resolve(directory, 'scripts/reference'), { recursive: true });
-    cpSync('scripts/reference/prepare-drafts.py', resolve(directory, 'scripts/reference/prepare-drafts.py'));
-    cpSync('tests/fixtures', resolve(directory, 'tests/fixtures'), { recursive: true, filter: path => !path.includes('downloads') });
+    cpSync(
+      'scripts/reference/prepare-drafts.py',
+      resolve(directory, 'scripts/reference/prepare-drafts.py'),
+    );
+    cpSync('tests/fixtures', resolve(directory, 'tests/fixtures'), {
+      recursive: true,
+      filter: (path) => !path.includes('downloads'),
+    });
     const manifestPath = resolve(directory, 'tests/fixtures/manifest.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     for (const fixture of [...manifest.fixtures, ...manifest.assemblies]) fixture.status = 'draft';
     writeFileSync(manifestPath, JSON.stringify(manifest));
-    const source = 'G04 Legacy rectangle*\n%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,4.000X2.000*%\nD10*\nX050000Y050000D03*\nM02*\n';
+    const source =
+      'G04 Legacy rectangle*\n%FSLAX24Y24*%\n%MOMM*%\n%ADD10R,4.000X2.000*%\nD10*\nX050000Y050000D03*\nM02*\n';
     const path = resolve(directory, 'tests/fixtures/gerber/f002-rect-flash.gbr');
     writeFileSync(path, source);
-    execFileSync(pythonExecutable(process.cwd()), [resolve(directory, 'scripts/reference/prepare-drafts.py')], { windowsHide: true });
+    execFileSync(
+      pythonExecutable(process.cwd()),
+      [resolve(directory, 'scripts/reference/prepare-drafts.py')],
+      { windowsHide: true },
+    );
     const migrated = readFileSync(path, 'utf8');
     expect(migrated).toContain('%FSLAX26Y26*%');
     expect(migrated).toContain('%ADD10R,4.000X2.000*%');
@@ -35,10 +46,15 @@ describe('reference integrity', () => {
   });
   it('rejects tampered source, approval without provenance and schema drift', () => {
     const root = mkdtempSync(resolve(tmpdir(), 'gerber-manifest-'));
-    cpSync(resolve('tests/fixtures'), root, { recursive: true, filter: path => !path.includes('downloads') });
+    cpSync(resolve('tests/fixtures'), root, {
+      recursive: true,
+      filter: (path) => !path.includes('downloads'),
+    });
     const manifest = JSON.parse(readFileSync(resolve(root, 'manifest.json'), 'utf8'));
     writeFileSync(resolve(root, manifest.fixtures[0].source_file), 'tampered');
-    expect(verifyManifest(root).some(message => message.includes('Checksum mismatch'))).toBe(true);
+    expect(verifyManifest(root).some((message) => message.includes('Checksum mismatch'))).toBe(
+      true,
+    );
     manifest.fixtures[0].status = 'approved';
     manifest.fixtures[0].reviewer = null;
     writeFileSync(resolve(root, 'manifest.json'), JSON.stringify(manifest));
@@ -53,7 +69,10 @@ describe('style policy', () => {
   it('rejects prohibited frameworks, directives and non-module component styles', () => {
     const root = mkdtempSync(resolve(tmpdir(), 'gerber-styles-'));
     mkdirSync(resolve(root, 'app'));
-    writeFileSync(resolve(root, 'package.json'), JSON.stringify({ dependencies: { tailwindcss: '1.0.0' } }));
+    writeFileSync(
+      resolve(root, 'package.json'),
+      JSON.stringify({ dependencies: { tailwindcss: '1.0.0' } }),
+    );
     writeFileSync(resolve(root, 'app/page.css'), '@apply flex;');
     expect(checkStyles(root)).toHaveLength(3);
   });

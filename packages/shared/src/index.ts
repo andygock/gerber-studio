@@ -1,7 +1,17 @@
-import type { GerberDiagnostic, GerberParseResult, GerberSource } from '@gerber-studio/gerber-parser';
+import type {
+  GerberDiagnostic,
+  GerberParseResult,
+  GerberSource,
+} from '@gerber-studio/gerber-parser';
 
-export interface PointMm { readonly x: number; readonly y: number }
-export interface BoundsMm { readonly min: PointMm; readonly max: PointMm }
+export interface PointMm {
+  readonly x: number;
+  readonly y: number;
+}
+export interface BoundsMm {
+  readonly min: PointMm;
+  readonly max: PointMm;
+}
 
 /** The generic is replaced by immutable resolved geometry in M01, without coupling the parser. */
 export interface BoardLayer<Geometry> {

@@ -6,6 +6,10 @@
 
 ## Tiers
 
+**Code tooling:** Biome is the sole JavaScript/TypeScript/CSS/JSON linter and formatter. `pnpm lint` runs `biome check . --error-on-warnings` and the stylesheet policy gate. Use `pnpm format` to format and `pnpm format:check` to check formatting. Git-ignored outputs, Next declarations, the lockfile and reference fixture tree are excluded; never format approved fixture bytes. Type safety remains the responsibility of `pnpm typecheck`.
+
+The agent runs and reviews verification evidence. Routine test review does not require user approval; independent reference truth still follows the fixture approval policy.
+
 **Fast per-edit:** affected Vitest unit tests and fixture tests; TypeScript build/lint in relevant package.
 
 **Per milestone completion:** workspace lint, typecheck, relevant parser/geometry/fixture test suites, SVG and/or DXF independent checks as applicable, browser smoke tests, production build, final git diff checks and milestone report.
