@@ -192,11 +192,11 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       parameter = { code: 'IP', polarity: value === 'IPNEG' ? 'negative' : 'positive' };
     } else if (/^IR(?:0|90|180|270)$/.test(value)) {
       parameter = { code: 'IR', rotation: Number(value.slice(2)) as 0 | 90 | 180 | 270 };
-    } else if (/^MI(?:A[01])?(?:B[01])?$/.test(value) && value.length > 2) {
+    } else if (/^MI(?:A[01])?(?:B[01])?$/.test(value)) {
       parameter = { code: 'MI', a: /A1/.test(value), b: /B1/.test(value) };
     } else if (/^(?:SF|OF)/.test(value)) {
       const match = value.match(new RegExp(`^(SF|OF)(?:A(${decimal}))?(?:B(${decimal}))?$`));
-      if (match && (match[2] !== undefined || match[3] !== undefined)) {
+      if (match) {
         const code = match[1] as 'SF' | 'OF';
         const a = Number(match[2] ?? (code === 'SF' ? 1 : 0)),
           b = Number(match[3] ?? (code === 'SF' ? 1 : 0));

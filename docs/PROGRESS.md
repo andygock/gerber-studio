@@ -76,3 +76,5 @@ Legacy image/state section implemented:26 approved cases,49 legacy tests,104 ezd
 Legacy final evidence: real default/strict/context Worker variants, originalprivatefile load/export, control/alignment/cancel checks and screenshotphysicalsamples pass; source/evidence fingerprint refreshed. Both shipped defaults and prior commits/tags preserved. All15 guarded follow-up gates are next; implementation is not declared complete until those pass.
 
 Final parser safety correction rejects ambiguous G40/G41/G42 comment-prefix controls, preserving valid aliases.52legacytests/exports/package/build and actualWorkerdelta pass. Firstguardinterrupteddespite261unitpasses; final15gaterestartrequired. Recoveryledgerhasprecisecommands/evidence.
+
+Omitted-axis MI/SF/OF identity grammar correction independently matchesF001/gerbv, passes53legacytests/exports/build andrealWorkercheck. Final15gatererun will verify thislastscopedcheckpoint; currentdetailsremaininrecoveryledger.

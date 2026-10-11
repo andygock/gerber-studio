@@ -42,6 +42,17 @@ describe('explicit historical syntax', () => {
       ),
     ).toBe(true);
   });
+  it('accepts omitted-axis identity image parameters from the deprecated grammar', () => {
+    const result = interpretGerber(`%MI*%%SF*%%OF*%${header}X0Y0D03*M02*`);
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI, 10);
+    expect(result.geometry?.boundsMm).toEqual({ min: { x: -1, y: -1 }, max: { x: 1, y: 1 } });
+    expect(
+      parseGerber('%MI*%%SF*%%OF*%M02*', { allowLegacySyntax: false }).diagnostics.some(
+        (d) => d.severity === 'error',
+      ),
+    ).toBe(true);
+  });
   it('recognises unambiguous comment aliases without swallowing unknown numeric controls', () => {
     for (const comment of ['G4note*', 'G004note*', 'G4 123*', 'G04123*']) {
       const result = interpretGerber(`${header}${comment}X0Y0D03*M02*`);

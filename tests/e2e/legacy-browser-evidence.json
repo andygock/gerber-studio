@@ -2,7 +2,7 @@
   "browser": "Codex in-app browser",
   "date": "2026-10-11",
   "reviewer": "Codex",
-  "source_fingerprint": "1dcf72523d41a50714eddee621ee1a4440f176c9486de38a0d2bb98d1eab4a51",
+  "source_fingerprint": "e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df",
   "configuration_contexts": {
     "strict": {
       "allowMacroVariableReassignment": false,
@@ -110,6 +110,11 @@
       "name": "unknown-control-rejection",
       "status": "PASS",
       "evidence": "Final corrected Worker: valid G4/G004/canonicalnumericcomments and L025load; G40 is an error with disabled per-layer exports. Privateoriginalrerun244components/6holes/760.603252mm\u00b2/46.00ms; no consoleerrors. Earlier config/Canvaschecks unchanged by the isolated comment-boundary fix."
+    },
+    {
+      "name": "omitted-axis-identity",
+      "status": "PASS",
+      "evidence": "FinalWorker MI/SF/OF withoutaxes retainsapprovedF001bounds(4,3)-(6,5),areapi/1component/0holes;7.50ms. Independentgerbvvariant/flatSVGbyteidenticalSHA256d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15. Noearliergeometry/flagpathchanged."
     }
   ],
   "screenshots": [
@@ -132,6 +137,10 @@
     {
       "path": "tests/e2e/screenshots/legacy-rejection.jpg",
       "sha256": "cde93b88195f5bd2a5b015a17e9d3932da480eb7f66c56ca09bddd79e715b01a"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-identity.jpg",
+      "sha256": "af46b5e6060e3c5a9eb8c47c43da8566638197361cb7b2210f4c25e62e953ba0"
     }
   ],
   "camera": {
