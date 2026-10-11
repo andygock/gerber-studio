@@ -52,3 +52,8 @@ Final browser/default/strict/context experiments pass, originalprivatefile loads
 ## Completion evidence
 
 All15guarded gates pass at3a02bb7:263unit tests,53dedicatedlegacy tests,26independentSVG and104DXF comparisons. Source fingerprint unchanged during verification; all log hashes checked. Versioned receipt: tests/compatibility/m08-legacy-verification.json. Final report-only commit advances main by fast-forward; all earlier checkpoints and completed tags remain unchanged. Future limits and recovery actions are in the ledger.
+
+
+## Private paste sample correction — 2026-10-11
+
+Completed file-only correction. User confirmed missing G04 terminators were accidental and requires malformed comments to stay rejected. Both comment lines were already corrected when reread; removed the remaining empty leading `*` line in the private file, preserving all subsequent bytes. No parser/geometry changes. Production build, six focused syntax tests, direct import and actual in-app Worker pass (1 imported/0 rejected;244components/6holes). Diagnostic copy with missing comment terminators still fails. Receipt, backup and screenshot remain ignored; details/hashes are in docs/LEGACY_IMPLEMENTATION_LEDGER.md. No further action required.

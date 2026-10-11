@@ -233,3 +233,13 @@ All15guarded gates pass at3a02bb7, with263unit tests,53legacy tests,26SVG compar
 Checkpoints retained: fc86e5d recovery inventory; f378a97 independent truth; f29d1d4 historical parser;83f3ae4 configuration/reassignment;40071f9 aperture geometry;4efd27d image/state;ad3c7ee Worker/config evidence;a8f7e53 unknown-control safety;3a02bb7 omitted-axis forms. Main advances by fast-forward. Annotated milestone/M08 still points to bd951d3; prior tags/commits are unchanged. No LibreCAD, worktrees, remote shell or push. All owned test processes/tabs closed; shippedtrue/null/null config restored.
 
 Future items remain explicitly separate above. In particular, this is not a numerical pass against every official-package PNG, nor a claim of native CAD GUI HATCH verification. Known unsupported wide circular caps and approximated-block enlargement remain fatal. Recovery ledger was updated and committed throughout this work.
+
+
+## paste-sample.gbr correction (2026-10-11)
+
+User clarified that missing comment terminators were a sample mistake and explicitly requires comments missing `*` to remain invalid. On rereading the private file, both G04 lines already had their corrected `*`. Removed only the remaining empty leading `*` line, preserving every following byte and CRLF. Pre-edit bytes backed up only under ignored artifacts/paste-sample-before-correction.gbr. No customer artwork is committed.
+
+Discarded the uncommitted compatibility experiment and its tests; parser syntax rules remain unchanged. Incomplete comments must not be accepted. Verification is complete below. No geometry implementation or golden changes are needed.
+
+
+Verified final correction: production build PASS; unchanged parser's six historical syntax tests PASS; direct shared import PASS; actual production in-app picker/Worker PASS (1 imported/0 rejected,43.10 ms,no console warnings/errors). Bounds (8.8,4.7)-(312.7,170.1493) mm,area760.6032517377542 mm²,244components/6holes. Removing the two comment terminators in a diagnostic copy still produces fatal errors and null geometry. Corrected file SHA256:3a2ef11fa3de8fd57c2584d628e65b93333a4d9b1ba38971a5b8ea5cd8ae5e44. Private receipt/screenshot/backup remain ignored under artifacts; no proprietary source in Git. Owned production server and tab closed; user servers untouched. COMPLETE; no implementation remains.

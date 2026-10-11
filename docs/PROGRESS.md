@@ -80,3 +80,8 @@ Final parser safety correction rejects ambiguous G40/G41/G42 comment-prefix cont
 Omitted-axis MI/SF/OF identity grammar correction independently matchesF001/gerbv, passes53legacytests/exports/build andrealWorkercheck. Final15gatererun will verify thislastscopedcheckpoint; currentdetailsremaininrecoveryledger.
 
 Final legacy verification: all15gates pass with unchanged tested sources/main and approved reference hashes. Privateoriginal loads in actualWorker; default/strict/context variants and final syntax safety checks pass. Ownedservers/tabs closed; no LibreCAD or remote push.
+
+
+## Private paste sample correction — 2026-10-11
+
+Completed file-only correction. User confirmed missing G04 terminators were accidental and requires malformed comments to stay rejected. Both comment lines were already corrected when reread; removed the remaining empty leading `*` line in the private file, preserving all subsequent bytes. No parser/geometry changes. Production build, six focused syntax tests, direct import and actual in-app Worker pass (1 imported/0 rejected;244components/6holes). Diagnostic copy with missing comment terminators still fails. Receipt, backup and screenshot remain ignored; details/hashes are in docs/LEGACY_IMPLEMENTATION_LEDGER.md. No further action required.
