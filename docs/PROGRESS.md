@@ -1,10 +1,10 @@
 # Project progress
 
-**Status:** M07_VERIFIED_PENDING_COMPLETION
+**Status:** M07_COMPLETED
 **Active milestone:** M07
-**Last completed milestone:** M06
-**Current branch:** milestone/M07
-**Last verified tag:** milestone/M06
+**Last completed milestone:** M07
+**Current branch:** main
+**Last verified tag:** milestone/M07
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
