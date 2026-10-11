@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Gerber Studio</title>
   <rect width="64" height="64" rx="12" fill="#172b35" />
   <path d="M46 19H29L18 30v16h15l11-11" fill="none" stroke="#69d5be" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
   <path d="M44 35H33" fill="none" stroke="#69d5be" stroke-width="7" stroke-linecap="round" />
