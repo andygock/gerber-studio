@@ -1,0 +1,92 @@
+import { createRequire } from 'node:module';
+import { resolveExposures, type Shape } from '@gerber-studio/geometry';
+import { describe, expect, it, vi } from 'vitest';
+
+const Clipper = createRequire(new URL('../../packages/geometry/package.json', import.meta.url))(
+  'clipper-lib',
+) as { Clipper: { prototype: { Execute: (...args: unknown[]) => boolean } } };
+
+const rectangle = (x: number, y: number, width: number, height: number): Shape => ({
+  kind: 'rectangle',
+  centre: { x, y },
+  width,
+  height,
+});
+describe('analytical clipping optimisation regressions', () => {
+  it('cuts 600 disjoint circular holes with bounded clipping calls and exact circle recovery', () => {
+    const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
+    try {
+      const geometry = resolveExposures([
+        { polarity: 'dark', shape: rectangle(40, 15, 80, 30) },
+        ...Array.from({ length: 600 }, (_, index) => ({
+          polarity: 'clear' as const,
+          shape: {
+            kind: 'circle' as const,
+            centre: { x: (index % 40) * 2 + 1, y: Math.floor(index / 40) * 2 + 1 },
+            radius: 0.3,
+          },
+        })),
+      ]);
+      expect(geometry.areaMm2).toBeCloseTo(2400 - 600 * Math.PI * 0.3 ** 2, 7);
+      expect(geometry.holes).toBe(600);
+      expect(geometry.components).toBe(1);
+      expect(geometry.contours.filter((contour) => contour.kind === 'circle')).toHaveLength(600);
+      expect(geometry.approximated).toBe(false);
+      expect(execute.mock.calls.length).toBeLessThan(10);
+    } finally {
+      execute.mockRestore();
+    }
+  });
+
+  it('unions overlapping clear cuts, preserves restoration and signed compound holes', () => {
+    const geometry = resolveExposures([
+      { polarity: 'dark', shape: rectangle(0, 0, 10, 10) },
+      { polarity: 'clear', shape: rectangle(-1, 0, 4, 4) },
+      { polarity: 'clear', shape: rectangle(1, 0, 4, 4) },
+      { polarity: 'dark', shape: rectangle(0, 0, 1, 1) },
+      {
+        polarity: 'dark',
+        shape: {
+          kind: 'compound',
+          contours: [
+            { kind: 'circle', centre: { x: 20, y: 0 }, radius: 2, depth: 0 },
+            { kind: 'circle', centre: { x: 20, y: 0 }, radius: 1, depth: 1 },
+          ],
+          approximated: false,
+        },
+      },
+    ]);
+    expect(geometry.areaMm2).toBeCloseTo(100 - 24 + 1 + 3 * Math.PI, 9);
+    expect(geometry.holes).toBe(2);
+    expect(geometry.components).toBe(3);
+  });
+
+  it('keeps overlapping EvenOdd regions independent of neighbouring simple operands', () => {
+    const region = (x: number): Shape => ({
+      kind: 'region',
+      contours: [
+        [
+          [x, 0, 0],
+          [x + 4, 0, 0],
+          [x + 4, 4, 0],
+          [x, 4, 0],
+        ],
+        [
+          [x + 1, 1, 0],
+          [x + 3, 1, 0],
+          [x + 3, 3, 0],
+          [x + 1, 3, 0],
+        ],
+      ],
+    });
+    const geometry = resolveExposures([
+      { polarity: 'dark', shape: region(0) },
+      { polarity: 'dark', shape: region(2) },
+      { polarity: 'dark', shape: rectangle(8, 2, 1, 1) },
+    ]);
+    // Two 12 mm² frames overlap in two 2×1 strips; their union has two 1×2 holes.
+    expect(geometry.areaMm2).toBe(21);
+    expect(geometry.holes).toBe(2);
+    expect(geometry.components).toBe(2);
+  });
+});

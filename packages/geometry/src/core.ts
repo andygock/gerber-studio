@@ -341,28 +341,64 @@ function resolveInteraction(
   let paths: Clipper.Paths = [];
   const originals: { contour: Contour; path: Clipper.Path }[] = [];
   let tree = new Clipper.PolyTree();
-  for (const [index, exposure] of exposures.entries()) {
+  let pending: Clipper.Paths = [],
+    pendingPolarity: Exposure['polarity'] = 'dark',
+    completed = 0;
+  const apply = (
+    operand: Clipper.Paths,
+    polarity: Exposure['polarity'],
+    fill: Clipper.PolyFillType,
+  ) => {
+    onProgress?.({ stage: 'Combining geometry operations', completed, total: exposures.length });
+    tree = clip(
+      paths,
+      operand,
+      polarity === 'dark' ? Clipper.ClipType.ctUnion : Clipper.ClipType.ctDifference,
+      fill,
+    );
+    paths = Clipper.Clipper.ClosedPathsFromPolyTree(tree);
+    if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
+      throw new Error('Resolved artwork exceeds 200000 vertices.');
+  };
+  const flush = () => {
+    if (!pending.length) return;
+    apply(pending, pendingPolarity, Clipper.PolyFillType.pftNonZero);
+    completed += pending.length;
+    pending = [];
+  };
+  for (const exposure of exposures) {
     onProgress?.({
       stage: 'Combining geometry operations',
-      completed: index,
+      completed,
       total: exposures.length,
     });
     const contours = shapeContours(exposure.shape);
     const operand = contours.map(integerPath);
     originals.push(...contours.map((contour, i) => ({ contour, path: operand[i] ?? [] })));
-    if (!paths.length && exposure.polarity === 'clear') continue;
-    tree = clip(
-      paths,
-      operand,
-      exposure.polarity === 'dark' ? Clipper.ClipType.ctUnion : Clipper.ClipType.ctDifference,
-      exposure.shape.kind === 'region'
-        ? Clipper.PolyFillType.pftEvenOdd
-        : Clipper.PolyFillType.pftNonZero,
-    );
-    paths = Clipper.Clipper.ClosedPathsFromPolyTree(tree);
-    if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
-      throw new Error('Resolved artwork exceeds 200000 vertices.');
+    // Positive single-contour operands can share a NonZero union. Regions and signed
+    // compounds retain their own fill evaluation; polarity transitions remain ordered.
+    const compatible =
+      exposure.shape.kind !== 'region' && contours.length === 1 && contours[0]?.depth === 0;
+    if (!compatible || pendingPolarity !== exposure.polarity || pending.length >= 2048) flush();
+    if (!paths.length && !pending.length && exposure.polarity === 'clear') {
+      completed++;
+      continue;
+    }
+    if (compatible) {
+      pendingPolarity = exposure.polarity;
+      pending.push(...operand);
+    } else {
+      apply(
+        operand,
+        exposure.polarity,
+        exposure.shape.kind === 'region'
+          ? Clipper.PolyFillType.pftEvenOdd
+          : Clipper.PolyFillType.pftNonZero,
+      );
+      completed++;
+    }
   }
+  flush();
   onProgress?.({
     stage: 'Combining geometry operations',
     completed: exposures.length,

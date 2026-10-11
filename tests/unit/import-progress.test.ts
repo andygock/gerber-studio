@@ -80,7 +80,7 @@ describe('real import progress', () => {
     expect(geometry.areaMm2).toBe(2.5);
     expect(updates).toContainEqual({
       stage: 'Geometry group 1/2 · Combining geometry operations',
-      completed: 1,
+      completed: 2,
       total: 2,
     });
     expect(updates.at(-1)).toEqual({ stage: 'Resolving geometry groups', completed: 2, total: 2 });
