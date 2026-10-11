@@ -3687,7 +3687,7 @@
     },
     {
       "path": "selection/f045-analytical.dxf",
-      "sha256": "e2bd067c8548e69b673ffaf1614eba43159b240cb88d3bbc9bdf8c8e81b1ad56",
+      "sha256": "972139c18b4d60ea7f1d4245f0e67cb0b1b259a0153423eeef1c7ba21b99d882",
       "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
     },
     {
@@ -3722,7 +3722,7 @@
     },
     {
       "path": "selection/f046-analytical.dxf",
-      "sha256": "e6910cbc03eadc7d01e907ed6fbc508fc21ae45064b25f622d770e4324f6ef43",
+      "sha256": "15fce36fb24420989ffc3fbc7524b87eeef942389a56762677bd832265d17a9d",
       "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
     },
     {
@@ -3752,7 +3752,7 @@
     },
     {
       "path": "selection/review.json",
-      "sha256": "74a8b8d4c8419b954b417f1c9e3960b707db0547116cf0f54319432e6332c656",
+      "sha256": "8f947f822530bb38ae9ac4a752175e63a5c2641b97f065905ba05f38e282c140",
       "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
     }
   ]

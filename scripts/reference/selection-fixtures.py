@@ -150,6 +150,8 @@ def write_case(name, contours, groups, source):
                     signed += math.pi * radius**2 / 2
             total += sign * signed
     doc.saveas(OUT / f"{name}-analytical.dxf")
+    dxf_path = OUT / f"{name}-analytical.dxf"
+    dxf_path.write_text(dxf_path.read_text(), newline="\n")
     assert not ezdxf.readfile(OUT / f"{name}-analytical.dxf").audit().has_errors
     facts = {
         "id": name.upper(),

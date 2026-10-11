@@ -1,5 +1,9 @@
 # Project progress
 
+## M10 geometry checkpoint — 2026-10-11
+
+Core component selection and arbitrary-angle geometry matching implemented.73focused tests and package builds PASS;9workflow regressions PASS. Independent F045/F046 actual imports verify rotations, shape families, holes and compound pieces. Symmetry/overlap, mirroring and uncertainty/limits have regressions.1000-circle search exhaustively returns1934other adjacent pairs in111.57ms locally. Node ESM barrel cycle was corrected by preserving the old geometry implementation/comments in core.ts. DXF reference hashes now match canonical Git LF; unrelated ezdxf audit repeated, no physical truth changed. Next: viewer controls/Worker/results; no modifications.
+
 ## M10 reference checkpoint — 2026-10-11
 
 Selection/matching implementation is authorised, with useful progress commits. Active branch milestone/M10 preserves M08 follow-ups; M09 release scope remains deferred. F045/F046 independent mathematical/DXF/flat-render review completed and approved before production geometry changes. Frozen hashes include the1µm coordinate allowance and quarantined original Gerbv LR disagreement. PASS: generator, analytical area checks, reference hashes/manifest, `pnpm test:reference`, lint and both formatters. Workflow regression suite is in progress. Next: fixture checkpoint, then geometry selection/matching. No modification features.
@@ -22,10 +26,10 @@ Committed the requested AGENTS.md formatting rule first. Root `pnpm format` chec
 
 PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
 
-**Status:** M08_LEGACY_COMPLETED
-**Active milestone:** M08
+**Status:** M10_IN_PROGRESS
+**Active milestone:** M10
 **Last completed milestone:** M08
-**Current branch:** main
+**Current branch:** milestone/M10
 **Last verified tag:** milestone/M08
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
