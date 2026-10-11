@@ -4,12 +4,15 @@ Edit `gerber.config.json` at the repository root, then rebuild/restart the app. 
 
 ```json
 {
+  "maxExpandedExposures": 10000,
   "hideDeprecationWarnings": true,
   "allowMacroVariableReassignment": true,
   "negativeImageBoundsMm": null,
   "standardGerber": null
 }
 ```
+
+`maxExpandedExposures` limits expanded geometry operations per layer and per aperture/repeat frame. It defaults to 10,000 when omitted and must be a positive safe integer. Flashes and strokes count as operations; aperture blocks and step-and-repeat can multiply the count. Both import paths pass this setting through interpretation and final geometry resolution. Standalone interpreter callers can supply the same option. Other resource limits, including the 200,000 tessellated-vertex budget and source/command limits, still apply; increasing this setting can increase processing time and memory use.
 
 Macro-variable reassignment is allowed by default. Each assignment evaluates its right-hand side using the previous values, then replaces the variable. Reassignment produces a warning with the source span. Set `allowMacroVariableReassignment` to `false` to reject it. This includes modifier variables and local variables previously assigned in the macro.
 

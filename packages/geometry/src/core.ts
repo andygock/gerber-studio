@@ -326,7 +326,6 @@ function immutable<T>(value: T): T {
   return value;
 }
 function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
-  if (exposures.length > 1000) throw new Error('At most 1000 exposures are supported per layer.');
   let paths: Clipper.Paths = [];
   const originals: { contour: Contour; path: Clipper.Path }[] = [];
   let tree = new Clipper.PolyTree();
@@ -399,11 +398,19 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
     approximated,
   });
 }
+export const DEFAULT_MAX_EXPANDED_EXPOSURES = 10_000;
+
 /** Partition the complete exposure sequence, including clear operands and later bridges.
  * A clipping-grid margin keeps bounds that can quantise to the same point in one group.
  */
-export function resolveExposures(exposures: readonly Exposure[]): GeometryDocument {
-  if (exposures.length > 1000) throw new Error('At most 1000 exposures are supported per layer.');
+export function resolveExposures(
+  exposures: readonly Exposure[],
+  maxExposures = DEFAULT_MAX_EXPANDED_EXPOSURES,
+): GeometryDocument {
+  if (!Number.isSafeInteger(maxExposures) || maxExposures < 1)
+    throw new Error('Exposure limit must be a positive safe integer.');
+  if (exposures.length > maxExposures)
+    throw new Error(`At most ${maxExposures} exposures are supported per layer.`);
   let inputVertices = 0;
   for (const exposure of exposures)
     for (const contour of shapeContours(exposure.shape)) {

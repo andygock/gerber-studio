@@ -103,7 +103,7 @@ Standalone parser/interpreter must not import app config or file-system APIs. In
 6. **Moire:** each ring's clear centre is local to the primitive, so it must not erase earlier macro material; union crosshairs with rings; a final ring with no inner room becomes a disc.
 7. **Rectangular holes:** centred unrotated hole in a rotated standard polygon; independently test C/R/O/P containment and transforms. Zero optional holes and zero-size legacy apertures need explicit no-artwork semantics, not degenerate successful contours.
 8. **Modal state:** change interpretation state before plotting; avoid synthesising an unintended draw when processing state-only words. Preserve coordinate increments/source units independently from global image transforms.
-9. **Resource bounds:** 1000 exposures, 200000 input/output vertices, source/command limits and cancellation stay enforced; added sampled sweeps must remain bounded.
+9. **Resource bounds:** 10000 expanded exposures by default (configurable with `maxExpandedExposures`), 200000 input/output vertices, source/command limits and cancellation stay enforced; added sampled sweeps must remain bounded.
 
 ## Approved reference cases (truth authored before geometry changes)
 

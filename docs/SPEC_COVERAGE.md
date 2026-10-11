@@ -1,5 +1,7 @@
 # Gerber specification coverage
 
+Expanded exposure limits default to 10,000 and can be adjusted through `maxExpandedExposures` in `gerber.config.json` or standalone interpreter options. Layer totals, aperture frames, repeat expansion and final geometry resolution enforce this setting. Other source/command, macro and vertex budgets remain separate; this change does not expand syntax or geometry-family support.
+
 ## Geometry selection and matching
 
 M10 implements geometry-based selection of connected resolved material, retaining holes/islands and treating disconnected aperture pieces as separate items. Click/marquee, Shift-add, Ctrl-toggle and keyboard selection search the active layer at arbitrary rotations, without aperture-ID/type/metadata matching. Complete boundary/hole verification, symmetry deduplication, shared-item occurrences and cancellation are independently exercised by approved F045/F046, focused regressions and actual production in-app Worker evidence. All14M10verification gates pass; Git completion is tracked in the M10 report. This changes no Gerber interpretation or SVG/DXF geometry coverage and adds no modification/export mode.

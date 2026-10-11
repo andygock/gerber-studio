@@ -7,6 +7,7 @@ export interface CoordinateFormat {
   readonly y: readonly [number, number];
 }
 export interface InterpretationOptions {
+  readonly maxExpandedExposures?: number;
   readonly allowLegacySyntax?: boolean;
   readonly allowMacroVariableReassignment?: boolean;
   readonly negativeImageBoundsMm?: BoundsMm | null;
@@ -33,6 +34,7 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
   for (const key of Object.keys(options))
     if (
       ![
+        'maxExpandedExposures',
         'allowLegacySyntax',
         'allowMacroVariableReassignment',
         'negativeImageBoundsMm',
@@ -40,6 +42,11 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
       ].includes(key)
     )
       throw new Error(`Unknown Gerber configuration option: ${key}.`);
+  if (
+    options.maxExpandedExposures !== undefined &&
+    (!Number.isSafeInteger(options.maxExpandedExposures) || options.maxExpandedExposures < 1)
+  )
+    throw new Error('maxExpandedExposures must be a positive safe integer.');
   for (const value of [options.allowLegacySyntax, options.allowMacroVariableReassignment])
     if (value !== undefined && typeof value !== 'boolean')
       throw new Error('Compatibility flags must be booleans.');

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MAX_EXPANDED_EXPOSURES,
   type Exposure,
   freezeGeometry,
   type GeometryDocument,
@@ -67,6 +68,7 @@ export function interpretGerber(
   }
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
+  const maxExpandedExposures = options.maxExpandedExposures ?? DEFAULT_MAX_EXPANDED_EXPOSURES;
   let units: 'mm' | 'in' | null = options.standardGerber?.units ?? null;
   let formatDeclared = false,
     unitsDeclared = false;
@@ -156,8 +158,8 @@ export function interpretGerber(
   ) => {
     const frame = frames.at(-1),
       target = frame?.operations ?? exposures;
-    if (target.length + operations.length > 1000)
-      throw new Error('Expanded exposure limit exceeded (1000).');
+    if (target.length + operations.length > maxExpandedExposures)
+      throw new Error(`Expanded exposure limit exceeded (${maxExpandedExposures}).`);
     if (!frames.some((f) => f.kind === 'AB') && records.length) {
       if (negativeImage && !graphicStarted && records[0]?.polarity !== 'dark')
         throw new Error('IPNEG requires the first graphical object to be dark.');
@@ -192,8 +194,8 @@ export function interpretGerber(
     if (frame?.kind !== 'SR' || !frame.repeat) throw new Error('SR closing without opening.');
     frames.pop();
     const repeat = frame.repeat;
-    if (repeat.xCount * repeat.yCount * frame.operations.length > 1000)
-      throw new Error('Expanded repeat exceeds 1000 exposures.');
+    if (repeat.xCount * repeat.yCount * frame.operations.length > maxExpandedExposures)
+      throw new Error(`Expanded repeat exceeds ${maxExpandedExposures} exposures.`);
     // Coordinate-only MI/SF was applied when plotting; I/J copy distances remain physical.
     for (let x = 0; x < repeat.xCount; x++)
       for (let y = 0; y < repeat.yCount; y++)
@@ -210,7 +212,7 @@ export function interpretGerber(
   for (const command of parseResult.commands) {
     const error = (code: string, message: string) => fail(code, message, command.span);
     if (
-      exposures.length > 1000 ||
+      exposures.length > maxExpandedExposures ||
       (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > 20000
     ) {
       error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
@@ -369,7 +371,7 @@ export function interpretGerber(
           if (frames.at(-1)?.kind === 'SR') closeRepeat();
           const repeat = p.repeat;
           if (repeat && (repeat.xCount !== 1 || repeat.yCount !== 1)) {
-            if (!units || frames.length || repeat.xCount * repeat.yCount > 1000)
+            if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
             const scale = units === 'in' ? 25.4 : 1;
             frames.push({
@@ -714,7 +716,7 @@ export function interpretGerber(
               shape: transformShape(transformShape(e.shape, identity, imageOffset), postTransform),
             }))
           : exposures;
-      geometry = resolveExposures(transformed);
+      geometry = resolveExposures(transformed, maxExpandedExposures);
       if (negativeImage) {
         const frame = options.negativeImageBoundsMm;
         if (!frame) {

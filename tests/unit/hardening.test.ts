@@ -112,10 +112,13 @@ describe('deterministic property/resource regression seeds', () => {
     expect(g.holes).toBe(facts.holes * 2);
   });
   it('exposure, command, macro/repeat and source limits explicitly fail', () => {
-    expect(() => resolveShapes(Array.from({ length: 1001 }, () => rectangle(0, 0, 1, 1)))).toThrow(
-      /1000/,
+    expect(() => resolveShapes(Array.from({ length: 10001 }, () => rectangle(0, 0, 1, 1)))).toThrow(
+      /10000/,
     );
-    for (const source of ['x'.repeat(1_000_001), '%FSLAX36Y36*%%MOMM*%%SRX1001Y1I1J0*%%SR*%M02*']) {
+    for (const source of [
+      'x'.repeat(1_000_001),
+      '%FSLAX36Y36*%%MOMM*%%SRX10001Y1I1J0*%%SR*%M02*',
+    ]) {
       const result = interpretGerber(source);
       expect(result.geometry).toBeNull();
       expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);
