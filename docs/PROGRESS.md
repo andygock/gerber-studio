@@ -1,5 +1,9 @@
 # Project progress
 
+## SVG favicon — 2026-10-12
+
+Added `apps/web/app/icon.svg`: a compact circuit-trace G with copper-coloured pads on a dark background, discovered through the existing Next.js app icon convention. No SEO changes. Checks, tests and browser review skipped at Andy's explicit request. Next: save the scoped favicon change on master.
+
 ## Master-only milestone helpers and branch cleanup — 2026-10-12
 
 Updated scripts/milestone.ts and scripts/verify-milestone-follow-up.ts: start/checkpoint/verify/complete and completed-tag follow-ups require master, refuse detached HEAD/other branches and never create/switch branches or perform integration merges. Starting-commit ancestry and prerequisite tags remain guarded; historical integrationBranch settings are ignored. Verification rejects source or HEAD changes during checks; checkpoint commits detect hook changes to the staged tree. Existing approvals, scoped staging, logs and completion failure reports remain enforced. Updated the hook-failure comment to refer to tagging and removed the obsolete integration-branch fallback comment with that deleted method.
