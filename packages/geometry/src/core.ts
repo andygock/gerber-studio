@@ -408,24 +408,32 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
       outers.every(
         (i) => boundaries[i]?.depth === outer.depth && boundaries[i]?.parent === outer.parent,
       );
-    // A complete contact group can include a parent/hole and a sibling outer at
-    // the same corner. Retain the simple loops and tree ownership without a bridge.
-    const parentHole =
-      holes.length === 1 &&
+    // Evaluate the complete vertex group: several holes can meet each other,
+    // or their sibling outer parents, without merging loops or changing ownership.
+    const siblingHoles =
+      outers.length === 0 &&
       hole !== undefined &&
-      outer !== undefined &&
-      hole.depth === outer.depth + 1 &&
       hole.parent !== null &&
-      outers.includes(hole.parent);
-    if (
-      new Set(indices).size !== indices.length ||
-      !siblings ||
-      !(holes.length === 0 || parentHole)
-    ) {
+      holes.every(
+        (i) => boundaries[i]?.depth === hole.depth && boundaries[i]?.parent === hole.parent,
+      );
+    const ownedContact =
+      siblings &&
+      holes.every((i) => {
+        const candidate = boundaries[i];
+        return (
+          candidate !== undefined &&
+          outer !== undefined &&
+          candidate.depth === outer.depth + 1 &&
+          candidate.parent !== null &&
+          outers.includes(candidate.parent)
+        );
+      });
+    if (new Set(indices).size !== indices.length || !(siblingHoles || ownedContact)) {
       const [x = 0, y = 0] = key.split(',').map(Number);
       const identities = indices.map((i) => `${i + 1} (depth ${boundaries[i]?.depth})`).join(', ');
       throw new Error(
-        `Non-manifold point tangency at (${x / INTEGER_SCALE}, ${y / INTEGER_SCALE}) mm involving resolved contours ${identities} cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm). Supported contacts are sibling outer contours or one hole contacting its parent outer boundary.`,
+        `Non-manifold point tangency at (${x / INTEGER_SCALE}, ${y / INTEGER_SCALE}) mm involving resolved contours ${identities} cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm). Supported contacts are same-parent hole contours, sibling outer contours, or holes meeting their sibling outer parents.`,
       );
     }
   }
@@ -540,9 +548,26 @@ export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {
 export function freezeGeometry(geometry: GeometryDocument): GeometryDocument {
   return immutable(geometry);
 }
+export function validateContourParents(document: GeometryDocument): void {
+  if (
+    document.contourParents &&
+    (document.contourParents.length !== document.contours.length ||
+      document.contourParents.some((parent, index) =>
+        parent === null
+          ? document.contours[index]?.depth !== 0
+          : !Number.isSafeInteger(parent) ||
+            parent < 0 ||
+            parent >= index ||
+            document.contours[parent]?.depth !== (document.contours[index]?.depth ?? 0) - 1,
+      ))
+  )
+    throw new Error('Invalid resolved contour parent topology.');
+}
 export function containsPoint(geometry: GeometryDocument, point: PointMm): boolean {
+  validateContourParents(geometry);
   let inside = false;
-  for (const contour of geometry.contours) {
+  const material = new Set<number>();
+  for (const [index, contour] of geometry.contours.entries()) {
     const contains =
       contour.kind === 'circle'
         ? Math.hypot(point.x - contour.centre.x, point.y - contour.centre.y) <= contour.radius
@@ -550,7 +575,15 @@ export function containsPoint(geometry: GeometryDocument, point: PointMm): boole
             { X: scaledCoordinate(point.x), Y: scaledCoordinate(point.y) },
             integerPath(contour),
           ) !== 0;
-    if (contains) inside = !inside;
+    if (!contains) continue;
+    if (geometry.contourParents) {
+      // Shared hole vertices must exclude their owner, not toggle it back to material.
+      if (contour.depth % 2 === 0) material.add(index);
+      else {
+        const parent = geometry.contourParents[index];
+        if (parent !== null && parent !== undefined) material.delete(parent);
+      }
+    } else inside = !inside;
   }
-  return inside;
+  return geometry.contourParents ? material.size > 0 : inside;
 }

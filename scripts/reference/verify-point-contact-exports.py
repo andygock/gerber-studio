@@ -29,9 +29,15 @@ def shape(points):
     return min(canonical(points), canonical(list(reversed(points))))
 
 
-for n in range(53, 63):
+for n in range(53, 69):
     stem = f"f0{n}"
-    folder = "touching-holes" if n >= 58 else "point-contacts"
+    folder = (
+        "hole-contacts"
+        if n >= 63
+        else "touching-holes"
+        if n >= 58
+        else "point-contacts"
+    )
     expected = json.loads((ROOT / f"tests/fixtures/{folder}/{stem}.json").read_text())
     boundaries = sorted(shape(p) for p, _ in expected["boundaries"])
     for units in ["mm", "in"]:
@@ -86,5 +92,5 @@ for n in range(53, 63):
             )
             assert abs(signed_area - expected["area_mm2"]) < 1e-7, (path, signed_area)
 print(
-    "PASS: 40 point-contact/touching-hole DXF mm/in outline/HATCH readbacks, closed exact boundaries, signed areas, units and zero-error/fix AUDITs"
+    "PASS: 64 contact DXF mm/in outline/HATCH readbacks, closed exact boundaries, signed areas, units and zero-error/fix AUDITs"
 )

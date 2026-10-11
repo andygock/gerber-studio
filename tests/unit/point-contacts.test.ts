@@ -92,6 +92,7 @@ describe('independently approved point-contact artwork', () => {
     expect(items.map((item) => item.geometry.areaMm2)).toEqual([12, 12]);
     expect(items.every((item) => item.geometry.holes === 1)).toBe(true);
     expect(items.filter((item) => itemContains(item, { x: 4, y: 4 }))).toHaveLength(2);
+    expect(containsPoint(rings, { x: 4, y: 4 })).toBe(true);
     expect(
       selectionItems(nested)
         .map((item) => item.geometry.areaMm2)
@@ -106,14 +107,18 @@ describe('independently approved point-contact artwork', () => {
     expect(result.geometry?.contourParents).toEqual([null, 0]);
   });
 
-  it('rejects contacts between holes rather than admitting every sibling loop', () => {
-    expect(() =>
-      resolveExposures([
-        { shape: square(3, 3, 6), polarity: 'dark' },
-        { shape: square(2, 2, 2), polarity: 'clear' },
-        { shape: square(4, 4, 2), polarity: 'clear' },
-      ]),
-    ).toThrow(/point tangency at \(3, 3\).*depth 1/);
+  it('retains corner-touching holes as separate loops belonging to one outer', () => {
+    const geometry = resolveExposures([
+      { shape: square(3, 3, 6), polarity: 'dark' },
+      { shape: square(2, 2, 2), polarity: 'clear' },
+      { shape: square(4, 4, 2), polarity: 'clear' },
+    ]);
+    expect(geometry.areaMm2).toBe(28);
+    expect(geometry.holes).toBe(2);
+    const items = selectionItems(geometry);
+    expect(items).toHaveLength(1);
+    expect(items[0]?.geometry.holes).toBe(2);
+    expect(containsPoint(geometry, { x: 3, y: 3 })).toBe(false);
   });
 
   it('resolves later bridges and clear cuts before classifying contacts', () => {

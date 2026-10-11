@@ -9,9 +9,9 @@ import { pythonExecutable } from './python.js';
 
 const output = resolve('artifacts/point-contacts');
 mkdirSync(output, { recursive: true });
-for (const n of [53, 54, 55, 56, 57, 58, 59, 60, 61, 62]) {
+for (let n = 53; n <= 68; n++) {
   const stem = `f0${n}`;
-  const folder = n >= 58 ? 'touching-holes' : 'point-contacts';
+  const folder = n >= 63 ? 'hole-contacts' : n >= 58 ? 'touching-holes' : 'point-contacts';
   const geometry = interpretGerber(
     readFileSync(`tests/fixtures/${folder}/${stem}.gbr`, 'utf8'),
   ).geometry;
@@ -48,5 +48,5 @@ execFileSync(
   { stdio: 'inherit', windowsHide: true },
 );
 console.log(
-  'PASS: ten approved point-contact/touching-hole SVGs in mm/in exactly match independent artwork rasters',
+  'PASS: sixteen approved contact SVGs in mm/in exactly match independent artwork rasters',
 );

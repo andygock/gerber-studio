@@ -7,6 +7,7 @@ import {
   type GeometryDocument,
   INTEGER_SCALE,
   unionBounds,
+  validateContourParents,
 } from './core.js';
 
 export interface BoundaryEdge {
@@ -162,19 +163,7 @@ export function contourCentroid(contour: Contour): PointMm {
 }
 
 export function selectionItems(document: GeometryDocument): readonly SelectionItem[] {
-  if (
-    document.contourParents &&
-    (document.contourParents.length !== document.contours.length ||
-      document.contourParents.some((parent, index) =>
-        parent === null
-          ? document.contours[index]?.depth !== 0
-          : !Number.isSafeInteger(parent) ||
-            parent < 0 ||
-            parent >= index ||
-            document.contours[parent]?.depth !== (document.contours[index]?.depth ?? 0) - 1,
-      ))
-  )
-    throw new Error('Invalid resolved contour parent topology.');
+  validateContourParents(document);
   const outers = document.contours
     .map((contour, index) => ({ contour, index }))
     .filter(({ contour }) => contour.depth % 2 === 0);

@@ -35,6 +35,9 @@ describe('authoritative resolved contour parents', () => {
     expect(items.map((item) => itemContains(item, { x: 3, y: 3 }))).toEqual([false, false]);
     expect(items.map((item) => itemContains(item, { x: 6, y: 6 }))).toEqual([false, true]);
     expect(items[0]?.geometry.contourParents).toEqual([null, 0]);
+    expect(() => containsPoint({ ...reference, contourParents: [null] }, { x: 1, y: 1 })).toThrow(
+      /parent topology/,
+    );
     expect(() => selectionItems({ ...reference, contourParents: [null] })).toThrow(
       /parent topology/,
     );
