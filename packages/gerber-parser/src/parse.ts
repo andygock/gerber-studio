@@ -493,8 +493,19 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           const key = field[1] ?? '';
           const number = field[2] ?? '';
           const nextRank = key === 'G' ? 0 : 'XYIJD'.indexOf(key) + 1;
-          if (nextRank < rank)
-            report('FIELD_ORDER', 'Expected G, X, Y, I, J, D field order.', location);
+          if (nextRank < rank) {
+            // Named coordinates can be permuted without changing their meaning;
+            // keep controls first and the operation last to avoid ambiguous recovery.
+            const compatibleOrder = legacy && 'XYIJ'.includes(key) && !seen.has('D');
+            report(
+              'FIELD_ORDER',
+              compatibleOrder
+                ? 'Non-canonical coordinate field order accepted by name; expected X, Y, I, J.'
+                : 'Expected G, X, Y, I, J, D field order.',
+              location,
+              compatibleOrder ? 'warning' : 'error',
+            );
+          }
           rank = nextRank;
           if (seen.has(key) && key !== 'G')
             report('DUPLICATE_FIELD', `Duplicate ${key} field.`, location);

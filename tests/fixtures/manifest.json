@@ -4011,6 +4011,56 @@
       "path": "arc-compatibility/quadrant-review.png",
       "sha256": "a889865b3b38e7f28bacfac0c69f01272a1b4253e98e4d41bcb2e31e6d8e0fc9",
       "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-compatibility.json",
+      "sha256": "11a455aa47692df593168b5e3c8a03fcc66d1fb1ecda832d948808a6eb4a2722",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-canonical.gbr",
+      "sha256": "c1fcd1f8c6051a011b37ef5234ddedfbe6c004faa52b565326e097bd0826fb0a",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-canonical.svg",
+      "sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-permuted.gbr",
+      "sha256": "6dee31fa2dbf986f9c7d2d3fa90648609e911a51365d7ff7bf48c4b8f270b35f",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-permuted.svg",
+      "sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-canonical.gbr",
+      "sha256": "861f2f6a89131202b70cea23df7f2f09810a5f59350c3838a552c3fa5154d3e0",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-canonical.svg",
+      "sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-permuted.gbr",
+      "sha256": "14fa9e9b0fde93406c228c83d33175ecfc7f1c1219e536189d5231e997f26b1b",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-permuted.svg",
+      "sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/review.json",
+      "sha256": "782d79c568e636d4f6b8a42fdfeae3b3b19657ede504cf53885452ef3889284f",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
     }
   ]
 }

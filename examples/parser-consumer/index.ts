@@ -21,4 +21,15 @@ if (
   throw new Error('Leading empty-command compatibility failed.');
 if (JSON.stringify(parseGerber(source)) !== JSON.stringify(result))
   throw new Error('Parser state leakage.');
+const reordered = parseGerber('Y04000000X05000000D03*M02*');
+const reorderedOperation = reordered.commands[0];
+if (
+  reorderedOperation?.kind !== 'operation' ||
+  reorderedOperation.coordinates.x !== '05000000' ||
+  reorderedOperation.coordinates.y !== '04000000' ||
+  reordered.diagnostics[0]?.severity !== 'warning' ||
+  parseGerber('Y04000000X05000000D03*M02*', { allowLegacySyntax: false }).diagnostics[0]
+    ?.severity !== 'error'
+)
+  throw new Error('Coordinate field-order compatibility failed.');
 console.log(`PASS: independent parser consumer, ${commands.length} commands.`);

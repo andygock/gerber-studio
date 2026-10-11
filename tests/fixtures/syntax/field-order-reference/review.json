@@ -1,0 +1,42 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "tool": "gerbv v2.13.0-88-gb941a4a5",
+  "decision": "approved unambiguous coordinate-word compatibility, not canonical Gerber syntax",
+  "evidence": [
+    {
+      "fixture_id": "F001",
+      "variant": "canonical",
+      "source_sha256": "c1fcd1f8c6051a011b37ef5234ddedfbe6c004faa52b565326e097bd0826fb0a",
+      "svg_sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "exit": 0,
+      "log": ""
+    },
+    {
+      "fixture_id": "F001",
+      "variant": "permuted",
+      "source_sha256": "6dee31fa2dbf986f9c7d2d3fa90648609e911a51365d7ff7bf48c4b8f270b35f",
+      "svg_sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "exit": 0,
+      "log": ""
+    },
+    {
+      "fixture_id": "F008",
+      "variant": "canonical",
+      "source_sha256": "861f2f6a89131202b70cea23df7f2f09810a5f59350c3838a552c3fa5154d3e0",
+      "svg_sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "exit": 0,
+      "log": ""
+    },
+    {
+      "fixture_id": "F008",
+      "variant": "permuted",
+      "source_sha256": "14fa9e9b0fde93406c228c83d33175ecfc7f1c1219e536189d5231e997f26b1b",
+      "svg_sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "exit": 0,
+      "log": ""
+    }
+  ],
+  "canonical_and_permuted_geometry_elements_identical": true,
+  "syntax_table_sha256": "11a455aa47692df593168b5e3c8a03fcc66d1fb1ecda832d948808a6eb4a2722"
+}
