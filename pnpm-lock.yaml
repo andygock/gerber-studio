@@ -160,6 +160,9 @@ importers:
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       gerber-parser:
         specifier: 4.2.7
         version: 4.2.7
@@ -211,6 +214,9 @@ importers:
       '@gerber-studio/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       next:
         specifier: 16.3.8
         version: 16.3.8(@babel/core@7.29.7(supports-color@7.2.0))(@playwright/test@1.63.0)(@types/node@26.6.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1160,6 +1166,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
@@ -2392,6 +2401,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.3: {}
 
   fsevents@2.3.3:
     optional: true

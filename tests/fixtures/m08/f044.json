@@ -1,0 +1,18 @@
+{
+  "id": "F044",
+  "area_mm2": 294.5243112740431,
+  "bounds_mm": [
+    -0.5,
+    -0.5,
+    48.5,
+    38.5
+  ],
+  "components": 500,
+  "holes": 500,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "derivation": "500 separated radius-0.5 circles minus concentric radius-0.25 circles",
+  "ezdxf_readback_area_mm2": 294.5243112740431,
+  "licence": "Authored CC0; no production imports"
+}

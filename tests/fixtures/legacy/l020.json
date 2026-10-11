@@ -1,0 +1,61 @@
+{
+  "id": "L020",
+  "name": "historical-repeat-conventions",
+  "area_mm2": 3.141592653589793,
+  "bounds_mm": [
+    -0.5,
+    -0.5,
+    15.5,
+    0.5
+  ],
+  "components": 4,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 0.5,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        3,
+        0
+      ],
+      "radius": 0.5,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        10,
+        0
+      ],
+      "radius": 0.5,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        15,
+        0
+      ],
+      "radius": 0.5,
+      "depth": 0
+    }
+  ],
+  "derivation": "Header1x1 ignored; subsequentSR terminates/restarts previous; M00 closes final; copies at0,3,10,15",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 3.141592653589793,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L020"
+}

@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
+import type { ImportFile } from '../../apps/web/import/board.js';
+import * as config from '../../apps/web/import/config.js';
 
 const workerMode = vi.hoisted(() => ({ delay: false }));
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
@@ -62,10 +64,46 @@ const file = (name: string, fixture: string) => {
 };
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
-const picker = (files: ReturnType<typeof mm>[]) =>
+const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('hides G54 deprecation warnings by default while retaining source diagnostics', async () => {
+    const source = readFileSync(
+      'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr',
+      'utf8',
+    ).replace('D10*', 'G54D10*');
+    expect(interpretGerber(source).diagnostics.some((d) => d.code === 'LEGACY_SYNTAX')).toBe(true);
+    render(createElement(Home));
+    picker([{ name: 'legacy.gbr', size: source.length, text: async () => source }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    expect(screen.queryByText(/LEGACY_SYNTAX:/)).toBeNull();
+  });
+  it('renders repeated macro warnings without duplicate keys through layer updates', async () => {
+    const originalVisibility = config.isDiagnosticVisible;
+    const visibility = vi
+      .spyOn(config, 'isDiagnosticVisible')
+      .mockImplementation((d) => originalVisibility(d, false));
+    const source = readFileSync('tests/fixtures/legacy/l001.gbr', 'utf8').replace(
+      '%ADD10Mutable,2*%',
+      '%ADD10Mutable,2*%%ADD11Mutable,3*%',
+    );
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(createElement(Home));
+      picker([{ name: 'reassigned.gbr', size: source.length, text: async () => source }]);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+      const layer = screen.getByRole('region', { name: 'Layer 1' });
+      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      fireEvent.change(screen.getByLabelText('Name of layer 1'), { target: { value: 'Paste' } });
+      fireEvent.click(within(layer).getByRole('checkbox'));
+      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+      visibility.mockRestore();
+    }
+  });
   it('shows preserved file and object attributes from the interpreted Worker result', async () => {
     render(createElement(Home));
     picker([file('attributes.gbr', 'tests/fixtures/m06/f037.gbr')]);
@@ -149,6 +187,41 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     fireEvent.keyDown(canvas, { key: 'Escape' });
     expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
+  });
+  it('skips input roots beyond retained capacity and never reads when full', async () => {
+    render(createElement(Home));
+    let reads = 0;
+    const files = Array.from({ length: 40 }, (_, i) => ({
+      name: `${i}.gbr`,
+      size: 0,
+      text: async () => {
+        reads++;
+        return 'M02*';
+      },
+    }));
+    picker(files);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (32)' })).toBeTruthy());
+    expect(reads).toBe(32);
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+      '8 inputs/entries exceed the layer limit',
+    );
+    picker([
+      {
+        name: 'full.zip',
+        size: 22,
+        text: async () => '',
+        arrayBuffer: async () => {
+          reads++;
+          return new ArrayBuffer(22);
+        },
+      },
+    ]);
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+        '32 layer limit reached',
+      ),
+    );
+    expect(reads).toBe(32);
   });
   it('cancel kills the pending batch and retains existing ready layers', async () => {
     render(createElement(Home));

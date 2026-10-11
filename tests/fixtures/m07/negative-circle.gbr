@@ -1,0 +1,7 @@
+%FSLAX36Y36*%
+%MOMM*%
+%TF.FileFunction,Soldermask,Bot*%
+%ADD10C,2*%
+D10*
+X-3000000Y-2000000D03*
+M02*

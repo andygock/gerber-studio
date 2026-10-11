@@ -9,21 +9,21 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | FS format and zero suppression | Y | Y | P | P | P | Approved FS26 seeds; other widths/trailing/incremental have draft syntax regressions |
 | MO mm/in | V | V | V | V | V | Approved F001–F006 |
 | D01/D02/D03 | V | V | V | V | V | Approved F001–F003 |
-| G01 linear interpolation | V | V | V | V | V | Approved F003; circular apertures only |
+| G01 linear interpolation | V | V | V | V | V | Approved F003/L011; solid C and deprecated solid R sweeps |
 | G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
 | G36/G37 regions | Y | V | V | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
-| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; non-zero apertures, strictly contained circular holes; D01 only solid standard C |
-| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/20/21/4/5/7, arithmetic, local exposure; deprecated primitives explicitly rejected |
+| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; zero C/no-artwork and contained circular/rectangular holes; D01 solid C/R |
+| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/2/20/21/22/4/5/6/7, arithmetic, local exposure; configurable reassignment; L001/L015–L019 |
 | LP dark/clear polarity | Y | V | V | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
 | AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
-| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; nested SR/SR within AB rejected |
+| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; historical identity/transition/EOF forms verified by L020; SR within AB rejected |
 | LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
 | X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
-| Image polarity/negative image | N | N | N | N | N | Not started |
-| Legacy/deprecated input handling | N | N | N | N | N | Not started |
+| Image polarity/negative image | Y | V | V | V | V | L022/L023; explicit configured frame required for unbounded IPNEG |
+| Legacy/deprecated input handling | Y | V | V | V | V | L001–L026; Chapter8 inventory, context/config limits below; real Worker/configuration checks recorded |
 | Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |
 | Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Actual DOM drop handlers tested; real in-app multiple picker, controls and Workers verified |
-| ZIP archive input (M07) | N | N | N | N | N | Approved A001 |
+| ZIP archive input (M07) | V | V | V | V | V | Approved A001/M07; bounded ZIP32 |
 
 Parser library packaging is independently tracked in `docs/PARSER_LIBRARY.md` and must pass the `test:parser-package` suite before M02 completion. Drag/drop controls, independent source state and alignment are tracked in `docs/IMPORT_AND_LAYERS.md`.
 
@@ -38,3 +38,16 @@ M05: DXF R2013 outlines and normal solid HATCH pass 24 independent boundary/area
 M06 independent references: 22 authored source programmes F020–F041, mathematically derived SVG/DXF and second ezdxf area/bounds calculations, plus gerbv 2.13.0 flat-equivalent renders. Original-source gerbv matches 16 cases; six block/transform/ordered-repeat outputs reject or disagree and are quarantined. Verified scope relies on primary-specification derivations and independently reviewed expansions for those six cases, not a false original-renderer claim. Thermal clipping records bounded approximation; enlarging an already approximated block fails rather than exceeding tolerance. Zero-size C apertures, deprecated macro primitives and unsupported legacy/image instructions remain diagnosed limitations.
 
 The historical acceptance audit used a hash-verified Ucamco archive and recorded 11 syntax passes and 11 supported interpretations. See the [independent review](reference-fixtures/M06-REVIEW.md) for the scope of this evidence.
+
+M07 adds bounded ZIP32 stored/DEFLATE transport, not Excellon or extra Gerber geometry. Attribute classification takes precedence over filename extensions and supports manual override. Approved A001 negative/mixed-unit/duplicate-path archive extension passes; grouped/individual SVG/DXF ZIPs preserve the same resolved geometry and report per-file failures. Malformed or unsupported archives receive explicit diagnostics.
+
+M08 preserves Gerber feature scope while partitioning conservative complete-sequence interactions and adding global tessellation budgets. F042–F044 independently verify sparse circles, concentric holes and ordered bridging. Fresh official local audit explicitly classifies 11 supported programmes without treating support as numerical approval. SVG mm/in hole/island/thermal comparisons pass Chromium, Firefox and Inkscape; DXF passes unrelated ezdxf plus OpenSCAD outline imports. Native GUI filled-HATCH remains unclaimed, OpenSCAD inch inputs need manual scale, and six original gerbv disagreements remain quarantined. See docs/COMPATIBILITY.md for measured limits and exact scope.
+
+M08 legacy follow-up supports the complete Chapter8 command inventory: old G/M controls, image/device/name parameters, coordinate-only MI/SF versus whole-image OF/IR, rectangular holes/fixed rectangle sweeps, macro2/22/6, historical spelling/FS/SR conventions, modalD01, old attributes and future-only aperture replacement. L001–L026 were independently approved before geometry changes, with original-tool disagreements quarantined;49 dedicated tests,26 SVG comparisons and104 unrelated DXF reads pass. IPNEG requires an explicit finite world-mm frame; RS-274-D needs explicitly configured units/format/aperture wheel. Macro reassignment defaults allowed and can be disabled in gerber.config.json. Exact ICAS/sequence/explicit-decimal aliases are compatibility warnings, not valid modern syntax. Unknown geometry-changing commands stay fatal. No broad official corpus numerical conformance claim follows.
+
+Curved rectangle and anisotropic SF sweeps/regions are bounded approximations (centreline1µm plus beam1µm, grid1nm, <=998 sample segments); source/expanded/vertex limits still fail explicitly. Circular wide/overlapping-cap sweeps and enlargement of already approximated aperture blocks remain diagnosed limits. Actual in-app defaults/strict/context Worker and Canvas checks are recorded with hashed screenshots and independent negative-image pixel samples.
+
+Final follow-up: all15gates pass,263unit tests and53dedicatedlegacy tests. Existing completed tags and checkpoints retained; no official-PNG numerical or native-GUI HATCH claim.
+
+
+Leading empty `*`: supported only as a compatibility exception before the first command, with LEGACY_SYNTAX warning and lossless inert AST entry. It is not valid current syntax (Ucamco2026.05 §3.3 requires non-empty words). Modern-only mode rejects it. Missing comment terminators and empty commands elsewhere remain errors; approved F001 verifies unchanged geometry.

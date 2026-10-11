@@ -1,0 +1,23 @@
+{
+  "id": "L013",
+  "name": "coordinate-scaled-elliptical-circular-stroke",
+  "area_mm2": 5.629622273671286,
+  "bounds_mm": [
+    -0.5,
+    -0.5,
+    4.5,
+    2.5
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [],
+  "derivation": "Area of radius-.5 offset tube: 2r*elliptic arc length+pi*r^2; independent doubled Simpson quadrature",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.03,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L013"
+}

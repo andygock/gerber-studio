@@ -1,0 +1,80 @@
+{
+  "id": "L023",
+  "name": "negative-image-nested-island",
+  "area_mm2": 90.57522203923062,
+  "bounds_mm": [
+    -5,
+    -5,
+    5,
+    5
+  ],
+  "components": 2,
+  "holes": 1,
+  "reference_contours": [
+    {
+      "kind": "path",
+      "vertices": [
+        [
+          -5,
+          -5,
+          0
+        ],
+        [
+          5,
+          -5,
+          0
+        ],
+        [
+          5,
+          5,
+          0
+        ],
+        [
+          -5,
+          5,
+          0
+        ]
+      ],
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 2,
+      "depth": 1
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 1,
+      "depth": 2
+    }
+  ],
+  "derivation": "Complement of annulus radius2/radius1: frame minus4pi pluspi",
+  "options": {
+    "negativeImageBoundsMm": {
+      "min": {
+        "x": -5,
+        "y": -5
+      },
+      "max": {
+        "x": 5,
+        "y": 5
+      }
+    }
+  },
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 90.57522203923062,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L023"
+}

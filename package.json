@@ -42,6 +42,7 @@
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
     "fast-check": "4.10.2",
+    "fflate": "0.8.3",
     "gerber-parser": "4.2.7",
     "gerber-to-svg": "4.2.8",
     "jsdom": "27.0.1",

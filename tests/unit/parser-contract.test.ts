@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import states from '../fixtures/syntax/m02-states.json' with { type: 'json' };
 
 const errors = (source: string) =>
-  parseGerber(source)
+  parseGerber(source, { allowLegacySyntax: false })
     .diagnostics.filter((d) => d.severity === 'error')
     .map((d) => d.code);
 describe('independently specified numeric/modal state', () => {

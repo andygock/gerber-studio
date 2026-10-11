@@ -1,0 +1,11 @@
+{
+  "status": "approved",
+  "reviewer": "Codex",
+  "date": "2026-10-11",
+  "fixtures": [
+    "F042",
+    "F043",
+    "F044"
+  ],
+  "evidence": "Analytical circles/annuli and independent polygon Boolean derivation; unrelated ezdxf entity area read-back. gerbv 2.13 CLI renders all sources, grid 1000 circle count checked. Ordered bridge and annulus render inspections supplementary; production never establishes truth. Existing approved F007-F041 also protect curves, nesting, tangencies and polarity."
+}

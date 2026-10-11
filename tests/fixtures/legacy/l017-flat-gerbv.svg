@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="22" height="22" viewBox="0 0 22 22">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(14.173,16.331) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <circle class="c0" cx="-0.039" cy="0.079" r="0.118"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c1" cx="-0.039" cy="0.079" r="0.098"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c0" cx="-0.039" cy="0.079" r="0.079"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c1" cx="-0.039" cy="0.079" r="0.059"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <rect class="c0" x="-0.197" y="0.075" width="0.315" height="0.008"/>
+        <rect class="c0" x="-0.043" y="-0.079" width="0.008" height="0.315"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

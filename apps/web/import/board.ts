@@ -1,12 +1,17 @@
 import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { classifyLayer } from './classification';
+import { gerberOptions } from './config';
 import { abortError } from './worker';
 
 export interface ImportFile {
   readonly name: string;
   readonly size: number;
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
+  readonly archivePath?: string;
+  readonly failure?: string;
 }
 export const emptyBoard: BoardDocument<GeometryDocument> = {
   id: 'board',
@@ -36,11 +41,13 @@ export async function importFiles(
     const base = {
       id,
       sourceName: file.name,
+      ...(file.archivePath ? { archivePath: file.archivePath } : {}),
       displayName: file.name,
       visible: true,
       opacity: 1,
       colour: colours[(firstIndex + layers.length) % colours.length] ?? '#8ee1bf',
       attributes: {},
+      ...classifyLayer(file.name, {}),
       source: '',
       sourceUnits: null,
       parseResult: null,
@@ -53,19 +60,20 @@ export async function importFiles(
       state: 'error',
       diagnostics: [{ severity: 'error', code, message }],
     });
-    if (
+    if (file.failure) layers.push(reject('ARCHIVE_FAILED', file.failure));
+    else if (
       firstIndex + layers.length >= importLimits.files ||
       file.size > importLimits.bytes ||
       total > importLimits.totalBytes
     )
       layers.push(reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.'));
-    else if (/\.(zip|drl|xln)$/i.test(file.name))
+    else if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
       layers.push(
         reject(
           'UNSUPPORTED_FILE',
           /\.zip$/i.test(file.name)
-            ? 'ZIP import requires M07.'
-            : 'Excellon import is not supported.',
+            ? 'Expand ZIP archives before Gerber interpretation.'
+            : 'This file type is not supported.',
         ),
       );
     else {
@@ -78,7 +86,7 @@ export async function importFiles(
         }
         const interpreted = options.process
           ? await options.process(source)
-          : interpretGerber(source);
+          : interpretGerber(source, gerberOptions);
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
         layers.push({
           ...base,
@@ -94,6 +102,7 @@ export async function importFiles(
               ]),
             ),
           ),
+          ...classifyLayer(file.name, interpreted.fileAttributes),
           objectMetadata: interpreted.objects,
           geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,

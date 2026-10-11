@@ -163,3 +163,12 @@
   white-space: nowrap;
   overflow-x: auto;
 }
+
+.batch {
+  padding-bottom: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+  border-bottom: 1px solid var(--colour-border);
+}
+.batch select {
+  min-width: 0;
+}

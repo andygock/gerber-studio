@@ -318,7 +318,7 @@ function immutable<T>(value: T): T {
   }
   return value;
 }
-export function resolveExposures(exposures: readonly Exposure[]): GeometryDocument {
+function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   if (exposures.length > 1000) throw new Error('At most 1000 exposures are supported per layer.');
   let paths: Clipper.Paths = [];
   const originals: { contour: Contour; path: Clipper.Path }[] = [];
@@ -390,6 +390,82 @@ export function resolveExposures(exposures: readonly Exposure[]): GeometryDocume
     components: contours.filter((c) => c.depth % 2 === 0).length,
     toleranceMm: DEFAULT_TOLERANCE_MM,
     approximated,
+  });
+}
+/** Partition the complete exposure sequence, including clear operands and later bridges.
+ * A clipping-grid margin keeps bounds that can quantise to the same point in one group.
+ */
+export function resolveExposures(exposures: readonly Exposure[]): GeometryDocument {
+  if (exposures.length > 1000) throw new Error('At most 1000 exposures are supported per layer.');
+  let inputVertices = 0;
+  for (const exposure of exposures)
+    for (const contour of shapeContours(exposure.shape)) {
+      inputVertices += tessellate(contour).length;
+      if (inputVertices > 200_000)
+        throw new Error('Input artwork exceeds 200000 tessellated vertices.');
+    }
+  if (exposures.length < 2) return resolveInteraction(exposures);
+  const bounds = exposures.map((exposure) => shapeBounds(exposure.shape));
+  const parent = exposures.map((_, i) => i);
+  const root = (index: number): number => {
+    let current = index;
+    while (parent[current] !== current) {
+      const next = parent[current];
+      if (next === undefined) throw new Error('Missing interaction group.');
+      current = next;
+    }
+    while (index !== current) {
+      const next = parent[index];
+      parent[index] = current;
+      if (next === undefined) throw new Error('Missing interaction group.');
+      index = next;
+    }
+    return current;
+  };
+  const margin = 2 / INTEGER_SCALE;
+  for (const [i, a] of bounds.entries())
+    for (let j = 0; j < i; j++) {
+      const b = bounds[j];
+      if (
+        b &&
+        a.min.x <= b.max.x + margin &&
+        a.max.x + margin >= b.min.x &&
+        a.min.y <= b.max.y + margin &&
+        a.max.y + margin >= b.min.y
+      ) {
+        const left = root(i),
+          right = root(j);
+        parent[Math.max(left, right)] = Math.min(left, right);
+      }
+    }
+  const groups = new Map<number, Exposure[]>();
+  for (const [i, exposure] of exposures.entries()) {
+    const key = root(i),
+      group = groups.get(key) ?? [];
+    group.push(exposure);
+    groups.set(key, group);
+  }
+  if (groups.size === 1) return resolveInteraction(exposures);
+  const resolved: GeometryDocument[] = [];
+  let outputVertices = 0;
+  for (const group of groups.values()) {
+    const geometry = resolveInteraction(group);
+    for (const contour of geometry.contours) {
+      outputVertices += tessellate(contour).length;
+      if (outputVertices > 200_000) throw new Error('Resolved artwork exceeds 200000 vertices.');
+    }
+    resolved.push(geometry);
+  }
+  const contours = resolved.flatMap((geometry) => geometry.contours);
+  return immutable({
+    shapes: JSON.parse(JSON.stringify(exposures.map((exposure) => exposure.shape))) as Shape[],
+    contours,
+    boundsMm: unionBounds(contours.map(contourBounds)),
+    areaMm2: contours.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
+    holes: contours.filter((c) => c.depth % 2 === 1).length,
+    components: contours.filter((c) => c.depth % 2 === 0).length,
+    toleranceMm: DEFAULT_TOLERANCE_MM,
+    approximated: resolved.some((geometry) => geometry.approximated),
   });
 }
 export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {

@@ -1,0 +1,2 @@
+error: tests\fixtures\legacy\l025.gbr: Unknown file type.
+warning: Could not read "tests\fixtures\legacy\l025.gbr" (loaded 0)

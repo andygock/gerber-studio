@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="19" height="8" viewBox="0 0 19 8">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(14.173,29.26) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+    </g>
+    <g>
+      <g transform="scale(2,3) scale(-1,1) ">
+      </g>
+      <g transform="scale(2,3) scale(-1,1) ">
+        <circle class="c0" cx="0.079" cy="0.118" r="0.02"/>
+        <circle class="c0" cx="0.276" cy="0.118" r="0.02"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import { exportDxf } from '@gerber-studio/exporter-dxf';
+import { exportSvg } from '@gerber-studio/exporter-svg';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { describe, expect, it } from 'vitest';
+
+describe('independently approved legacy aperture geometry', () => {
+  it.each(Array.from({ length: 26 }, (_, i) => i + 1))(
+    'L%03i matches frozen physical truth',
+    (n) => {
+      const stem = `tests/fixtures/legacy/l${String(n).padStart(3, '0')}`;
+      const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
+      expect(expected.review_status).toBe('approved');
+      const result = interpretGerber(readFileSync(`${stem}.gbr`, 'utf8'), expected.options);
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      const geometry = result.geometry;
+      if (!geometry?.boundsMm) throw new Error('Missing geometry');
+      expect(Math.abs(geometry.areaMm2 - expected.area_mm2)).toBeLessThan(
+        expected.area_tolerance_mm2,
+      );
+      expect(geometry.components).toBe(expected.components);
+      expect(geometry.holes).toBe(expected.holes);
+      const b = geometry.boundsMm;
+      for (const [i, value] of [b.min.x, b.min.y, b.max.x, b.max.y].entries())
+        expect(Math.abs(value - expected.bounds_mm[i])).toBeLessThan(expected.tolerance_mm);
+      expect(exportSvg(geometry)).toContain('fill-rule="evenodd"');
+      expect(exportDxf(geometry, { mode: 'filled' })).toContain('HATCH');
+    },
+  );
+  it('moire ring clears never erase prior macro material and zero components are no-ops', () => {
+    const header = '%FSLAX36Y36*%%MOMM*%';
+    const combined = interpretGerber(
+      `${header}%AMCombined*1,1,8,0,0*6,0,0,6,.5,.5,2,.2,6,0*%%ADD10Combined*%D10*X0Y0D03*M02*`,
+    );
+    expect(combined.geometry?.areaMm2).toBeCloseTo(16 * Math.PI, 9);
+    expect(combined.geometry?.holes).toBe(0);
+    const zero = interpretGerber(
+      `${header}%AMZero*6,0,0,0,0,0,0,0,0,0*22,1,0,1,0,0,0*%%ADD10Zero*%D10*X0Y0D03*M02*`,
+    );
+    expect(zero.geometry?.areaMm2).toBe(0);
+  });
+  it.each(['C,2X2X1', 'R,2X1X1X1', 'O,4X2X4X1', 'P,4X4X0X3X3'])(
+    'rejects uncontained %s rectangular holes',
+    (definition) => {
+      expect(
+        interpretGerber(`%FSLAX36Y36*%%MOMM*%%ADD10${definition}*%D10*X0Y0D03*M02*`).geometry,
+      ).toBeNull();
+    },
+  );
+});
