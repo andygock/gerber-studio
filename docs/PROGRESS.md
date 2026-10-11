@@ -46,3 +46,5 @@ fb6390d secures ZIP decoding and common import Workers with independent referenc
 ## M08 start
 
 M07 completed e19dd9d with all 13 gates and annotated milestone/M07; checkpoints retained. Active M08 begins with independently reviewed F042-F044 stress/polarity references. Inkscape 1.4.4, Firefox 157.0.1 and OpenSCAD 2021.01 are available; no LibreCAD launch. Profile target is the recorded 30.32 s disjoint-grid Worker bottleneck. Next: partition conservative interaction groups and verify independent fixtures, then compatibility/property/resource/licence gates.
+
+M08 partition implementation retains ordered polarity, exact boundaries and grid-near tangency checks; 31 geometry/hardening tests plus full advanced export references pass. Independent review prompted early aggregate input/output vertex budgets, now regression-tested. Node grid median 138.29 ms and annuli 71.46 ms. Production build/types precede checkpoint; compatibility/browser evidence follows. Fixture checkpoint e51a2d3 preserves frozen pre-implementation truth.
