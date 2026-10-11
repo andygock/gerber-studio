@@ -57,7 +57,9 @@ describe('bounded clipping and geometric invariants', () => {
   });
   it('rejects degenerate contours and non-manifold point tangencies explicitly', () => {
     expect(() => resolveShapes([rectangle(0, 0, 0, 1)])).toThrow();
-    expect(() => resolveShapes([rectangle(0, 0, 2, 2), rectangle(2, 2, 2, 2)])).toThrow(/tangency/);
+    expect(() => resolveShapes([rectangle(0, 0, 2, 2), rectangle(2, 2, 2, 2)])).toThrow(
+      /point tangency at \(1, 1\) mm between resolved contours \d+ and \d+.*clipping grid 0\.000001 mm/,
+    );
     expect(() =>
       resolveShapes([
         {

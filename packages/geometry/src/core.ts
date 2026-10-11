@@ -384,7 +384,9 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
     for (const p of path) {
       const key = `${p.X},${p.Y}`;
       if (owners.has(key) && owners.get(key) !== i)
-        throw new Error('Non-manifold point tangency cannot produce safe closed outlines.');
+        throw new Error(
+          `Non-manifold point tangency at (${p.X / INTEGER_SCALE}, ${p.Y / INTEGER_SCALE}) mm between resolved contours ${(owners.get(key) ?? 0) + 1} and ${i + 1} cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm).`,
+        );
       owners.set(key, i);
     }
   return immutable({

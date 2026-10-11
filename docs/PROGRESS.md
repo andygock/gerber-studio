@@ -244,3 +244,7 @@ Authorised inspection/measurement features underway on milestone/M11, with one w
 
 ## M11 inspection and measurement — 2026-10-11
 All requested features are implemented in separate commits: compact menus; explicit immutable source provenance; item/source inspection and overlap cycling; snapped/centre/cross-layer distances; bounded analytic clearance Worker; labelled copyable pins; related D-code/net/component operands. Numeric coordinate entry remains exact, camera/dock stable, long details expandable. Fresh production in-app review passed all 11 scoped checks at 1200×640, with 4/2.8/0/5mm independent dimensions, reviewed screenshots and no console errors. First broad unit run found three regressions; corrected and 32 affected tests/root types/build/lint PASS. Guarded M11 gates and local master integration are next; prior milestone browser receipts remain historical. No remote execution/push or worktrees.
+
+## Point-contact diagnostics checkpoint — 2026-10-12
+
+Point-tangency failures now identify the world-mm contact coordinate, both resolved contour numbers and the 1 nm clipping grid. These are resolved boundary identities, not source command numbers. No geometry admission changed. PASS: pnpm build:packages and geometry unit suite (21 tests). Existing comments preserved. Next: independently prepare/review point-contact fixtures, then implement safe separate outer contours and verify selection/preview/SVG/DXF; unsafe hole contacts remain explicit failures pending independent support.
