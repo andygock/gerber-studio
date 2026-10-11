@@ -62,3 +62,7 @@ First M08 completion run stopped safely on a test-helper TypeScript error (13 ga
 ## Legacy recovery ledger
 
 See docs/LEGACY_IMPLEMENTATION_LEDGER.md for the full inventory/status and exact recovery path. Production remains unchanged. 26 independent draft cases are in tests/fixtures/legacy; some gerbv originals disagree with primary-spec semantics or require external context, so approval/registration is still pending. The generator corrected a draft small-circle area using independent ezdxf before approval. Next: finish independent review and freeze references, then implement config/reassignment/parser controls. Update the ledger regularly at every meaningful discovery/checkpoint.
+
+## Legacy recovery/reference checkpoint
+
+L001–L026 approved before new geometry, with flat equivalents, independent ezdxf/math, inspected gerbv imagery and recorded original disagreements. Recovery inventory is in docs/LEGACY_IMPLEMENTATION_LEDGER.md; active follow-up ExecPlan docs/milestones/M08-LEGACY.md. Parser/neutral section passes focused tests/standalone consumer; implementation remains incomplete. Next: config/reassignment and legacy geometry; no completed tag is moved.

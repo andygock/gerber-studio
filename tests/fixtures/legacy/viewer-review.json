@@ -128,8 +128,22 @@
       "status": "REVIEW_PENDING"
     },
     {
+      "id": "L012",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
       "id": "L013",
       "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L013",
+      "variant": "flat",
       "exit_code": 0,
       "messages": "",
       "status": "REVIEW_PENDING"
@@ -142,8 +156,22 @@
       "status": "REVIEW_PENDING"
     },
     {
+      "id": "L014",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
       "id": "L015",
       "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L015",
+      "variant": "flat",
       "exit_code": 0,
       "messages": "",
       "status": "REVIEW_PENDING"
@@ -156,8 +184,22 @@
       "status": "REVIEW_PENDING"
     },
     {
+      "id": "L016",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
       "id": "L017",
       "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L017",
+      "variant": "flat",
       "exit_code": 0,
       "messages": "",
       "status": "REVIEW_PENDING"
@@ -235,6 +277,13 @@
     {
       "id": "L023",
       "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L023",
+      "variant": "flat",
       "exit_code": 0,
       "messages": "",
       "status": "REVIEW_PENDING"

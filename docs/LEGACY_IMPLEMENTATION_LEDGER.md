@@ -1,7 +1,7 @@
 # Legacy Gerber implementation and recovery ledger
 
 **Last updated:** 2026-10-11 (Australia/Sydney)
-**State:** REFERENCES_DRAFTED; production implementation has not started
+**State:** REFERENCES_APPROVED; parser/neutral-controls section under verification
 **Checkout:** S:/www.temp/gerber-studio — one checkout, one writing agent, no worktrees
 **Branch:** milestone/M08
 **Completed baseline:** bd951d3 on main, annotated milestone/M08
@@ -150,6 +150,12 @@ Do not claim any of these originals independently agree yet. Generated viewer-re
 
 Baseline all fourteen M08 gates passed at bd951d3; parser0.2.0, Next16.3.8, Node22.23.1, pnpm12.3.4; earlier history/tags preserved. This follow-up must add test:legacy and verify new config/parser/package/geometry/Worker paths. Necessary real in-app original-board loading is authorised; do not use LibreCAD. Preserve source fingerprints and actual pass/fail/skipped outcomes. Use separate scoped checkpoint commits, then follow-up verification and ff-only main advance; do not run normal milestone:complete again for an existing tag.
 
-**Production changes so far:** none.
+**Production changes so far:** typed historical parser and neutral G/M/name controls implemented in working tree; geometry-changing legacy parameters remain explicit failures until the next section.
 **Checks so far:** independent generator/ezdxf mathematical read-backs and gerbv original/flat acquisition; no new production tests yet.
 **Next checkpoint:** review/approve/hash independent references, then config/parser section.
+
+## Recovery update: independent reference checkpoint
+
+L001–L026 are independently approved and hash-frozen; see docs/reference-fixtures/LEGACY-REVIEW.md and tests/fixtures/legacy/review.json. Original disagreements are quarantined, not rebaselined. Added flat region/circle/rectangle and sampled ellipse expansions. Read-only legacy_reference_review confirms mathematical areas/topology and resolves G74: zero-degree D01 exposes the aperture (primary page13). Parent inspected the mathematical/gerbv montage and unrelated DXF audits. `pnpm test:reference` passes. Generator refuses registered overwrites.
+
+Historical parser 0.3.0 is implemented with typed parameters/control/end codes, warnings and modern-only option. Neutral unit/notation/selection/name/stop markers work; unimplemented image transforms/rectangular holes/SR implicit close are guarded fatal. Seventy-six parser/AST/neutral tests and isolated package install/import/types/browser bundle checks pass. Next: commit parser section after full build/type checks; implement requested config/reassignment, then approved geometry families.

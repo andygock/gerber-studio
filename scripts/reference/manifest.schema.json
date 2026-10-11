@@ -46,7 +46,7 @@
         "spec_revision"
       ],
       "properties": {
-        "id": { "type": "string", "pattern": "^F[0-9]{3}$" },
+        "id": { "type": "string", "pattern": "^[FL][0-9]{3}$" },
         "source_file": { "$ref": "#/definitions/path" },
         "source_sha256": { "$ref": "#/definitions/hash" },
         "expected_file": { "$ref": "#/definitions/path" },

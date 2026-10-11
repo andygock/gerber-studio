@@ -53,8 +53,9 @@
   "tolerance_mm": 0.005,
   "area_tolerance_mm2": 1e-07,
   "ezdxf_area_mm2": 13.0,
-  "review_status": "draft",
-  "reviewer": null,
-  "reviewed_at": null,
-  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L011"
 }

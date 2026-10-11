@@ -13,7 +13,7 @@ Root gerber.config.json controls allowMacroVariableReassignment (default true); 
 
 ## Independent truth before production
 
-- [ ] Freeze authored analytical fixtures for each geometry family and state transition, with specification derivation, unrelated ezdxf/gerbv validation, reviewer/date/hashes; no production-generated expectations.
+- [x] Freeze authored analytical fixtures for each geometry family and state transition, with specification derivation, unrelated ezdxf/gerbv validation, reviewer/date/hashes; no production-generated expectations.
 - [ ] Keep private supplied board outside Git. Its original source is the final local acceptance example, not a self-approved golden.
 
 ## Sections
@@ -38,3 +38,5 @@ Production unchanged. Next: author and independently validate reference cases, t
 ## Recovery ledger
 
 Maintain docs/LEGACY_IMPLEMENTATION_LEDGER.md at each checkpoint, stopping point and material discovery. It records the complete command inventory, constraints, provisional configuration, all draft reference cases, external disagreements and precise recovery actions. Treat that ledger as the detailed resumable companion to this ExecPlan.
+
+Reference checkpoint: L001–L026 approved with independent mathematics/ezdxf/gerbv flat expansions and quarantines; manifest check passes. Parser/neutral code verification in progress; see recovery ledger.

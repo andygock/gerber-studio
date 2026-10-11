@@ -324,6 +324,448 @@
       "review_sha256": "c718a9f27db2a2b3c43b16396b9681b6b9cf6969cc6ae7b0853aaa68ff09c61c",
       "licence": "Project-authored analytical fixtures",
       "provenance": "Independent mathematical constructions before production implementation; docs/reference-fixtures/M03-REVIEW.md"
+    },
+    {
+      "id": "L001",
+      "source_file": "legacy/l001.gbr",
+      "source_sha256": "ff3f4037899b2ab1ed3b8c1bd40670ee9afc52f444c965f88be8740fe3e2b4c5",
+      "expected_file": "legacy/l001.json",
+      "expected_sha256": "70284bf66c0b6aa95c40a7a49f437d47b2d1b0087011f156e0379a14eb593b43",
+      "status": "approved",
+      "analytical_basis": "(2+2)*2 = diameter 8; radius 4; assignments evaluate RHS against previous value",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L002",
+      "source_file": "legacy/l002.gbr",
+      "source_sha256": "a1971d9beb09cac0a3daf5b15a5278d2338c0fb2bd7a294c115a858c301e472b",
+      "expected_file": "legacy/l002.json",
+      "expected_sha256": "e3497902235dd3b3f28c9a4128fceb05e9e501688adb6a8d9d0fbaeaf66a9741",
+      "status": "approved",
+      "analytical_basis": "Historical inch/absolute and stop codes; no-op selection/flash prefixes; names metadata only",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L003",
+      "source_file": "legacy/l003.gbr",
+      "source_sha256": "b88190116938b2cb0dd4073002f1da91015e787adf90b03917ba56ab4eb48dab",
+      "expected_file": "legacy/l003.json",
+      "expected_sha256": "c1669ee7aa804a34ce86b789affcfb6b15a35b80e5cf3b12c966a651f6516749",
+      "status": "approved",
+      "analytical_basis": "Incremental (1,2)+(2,-1)=(3,1), mm from G71",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L004",
+      "source_file": "legacy/l004.gbr",
+      "source_sha256": "ebdf91bd1fad7b9a2f256576a14ea9b1e7a0893fd052cc77236190ade8deec7f",
+      "expected_file": "legacy/l004.json",
+      "expected_sha256": "24bf39be1cf72f219cc9ffb350a351d57c679708cd8663595f87c8d27dbf152c",
+      "status": "approved",
+      "analytical_basis": "(2,3)->MI(-2,3)->SF(-4,9)->OF(-3,7)->IR(-7,-3); IR rotates 2x1 aperture to 1x2. AS only device mapping.",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L005",
+      "source_file": "legacy/l005.gbr",
+      "source_sha256": "11a8476ee393152bd430fd3cc88c0c3ff950c12e226ccfe78d8d0140772768a2",
+      "expected_file": "legacy/l005.json",
+      "expected_sha256": "d9cd55dba0e595a15f720e60ae20867c7b5fc808a9287cb4265884544c070093",
+      "status": "approved",
+      "analytical_basis": "MI/SF placement (-4,9), unscaled aperture offset +(1,2), OF +(1,-2), IR90 => (-9,-2)",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L006",
+      "source_file": "legacy/l006.gbr",
+      "source_sha256": "6536f5848eac03359b69d1139445eaf4ada98185c27193ac6166b12e6d99792b",
+      "expected_file": "legacy/l006.json",
+      "expected_sha256": "67fb3b494528eb6945007d96a97bbf3d30d8b816703e87367bb7df153e87ccda",
+      "status": "approved",
+      "analytical_basis": "Coordinate centre becomes (-4,9); repeat step remains +5 mm; aperture diameter remains 1",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L007",
+      "source_file": "legacy/l007.gbr",
+      "source_sha256": "dea7d2b94da3688b202e24c2593b1a272defa51fe557753312efa67da639792c",
+      "expected_file": "legacy/l007.json",
+      "expected_sha256": "9c050de402ce2a3c757b6abb613a97fa096ee955a27fefd7f6850f7254ab229e",
+      "status": "approved",
+      "analytical_basis": "Disc area 4pi minus axis-aligned rectangle 2x1",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L008",
+      "source_file": "legacy/l008.gbr",
+      "source_sha256": "88784321bc1be3dbbc7bf4978d1d2572894646473e4055c8ac6313eb5f3caa31",
+      "expected_file": "legacy/l008.json",
+      "expected_sha256": "0c16786759395d8e924ca3c11662b95812dcd2aca18c163099040dcad0cd3250",
+      "status": "approved",
+      "analytical_basis": "Inscribed quadrilateral radius 2, rotation45 creates square side2sqrt2, area8; hole not rotated by polygon modifier",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L009",
+      "source_file": "legacy/l009.gbr",
+      "source_sha256": "72f68eebea16ad6c1f0707f6ce4aea48109cb341a04596429fe7000f8a06a4d1",
+      "expected_file": "legacy/l009.json",
+      "expected_sha256": "a692a3e12b63afa825c1721da6b0b4cc2f37b56129b1de507249a6f9164368a4",
+      "status": "approved",
+      "analytical_basis": "4*3-2*1=10",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L010",
+      "source_file": "legacy/l010.gbr",
+      "source_sha256": "d30321c99126ba9cbd5ec81aa6cd4e5dbc68a756250c041d26cddda5958adc56",
+      "expected_file": "legacy/l010.json",
+      "expected_sha256": "383f739f308e34f3d223d58461213f7954adc7079eb60de3f216a66c867139be",
+      "status": "approved",
+      "analytical_basis": "Spine rectangle2x2 plus two radius1 semicircles minus2x1 hole",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L011",
+      "source_file": "legacy/l011.gbr",
+      "source_sha256": "715169e756bbb093f6e4fb3e17730b9d5d486175487d92bd4b1f4a79a91d81e8",
+      "expected_file": "legacy/l011.json",
+      "expected_sha256": "f5a9b017d964c851b11d5fe49d75b639eba8535ca0ed0677370f1c713c30a580",
+      "status": "approved",
+      "analytical_basis": "Minkowski sweep area width*height + abs(dx)*height + abs(dy)*width = 2+3+8",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L012",
+      "source_file": "legacy/l012.gbr",
+      "source_sha256": "b1fe46d9c1beaf73360a89e0d8a238f1fa1e41496b11bbeeb87c3829c56b180c",
+      "expected_file": "legacy/l012.json",
+      "expected_sha256": "2fdc49844ff2d8071d40e8d247ceb142cffa198cebed4019f1793fbc54d9ad35",
+      "status": "approved",
+      "analytical_basis": "Quarter-circle monotone sweep: 2+4*1+4*2=14; outer/inner quarter-circle sectors cancel",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L013",
+      "source_file": "legacy/l013.gbr",
+      "source_sha256": "857940edf445cbe957c24042cd9bdd4146abdf8eaf000a709307b0549b21ee13",
+      "expected_file": "legacy/l013.json",
+      "expected_sha256": "4aeb10ccd7f03b6b12a483b07da4db83c9c5a0cfd8a3df0383ba9bff03037842",
+      "status": "approved",
+      "analytical_basis": "Area of radius-.5 offset tube: 2r*elliptic arc length+pi*r^2; independent doubled Simpson quadrature",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L014",
+      "source_file": "legacy/l014.gbr",
+      "source_sha256": "a0b039508ef98225ceee1687ba0065d4928e9a23bdf28b8104ae1655592e5f0f",
+      "expected_file": "legacy/l014.json",
+      "expected_sha256": "0f3e3a36b3fdac83f11b143675e268857a3bf1db86202a6e56ada477cdcc1b20",
+      "status": "approved",
+      "analytical_basis": "Circle region radius2 scaled coordinateX2 only then IR90: ellipse axes2,4, area8pi",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L015",
+      "source_file": "legacy/l015.gbr",
+      "source_sha256": "5240ddc5f67766c5114a2b22bfbe5da6b7a660a4cf293b332ef845e3ac11d3e7",
+      "expected_file": "legacy/l015.json",
+      "expected_sha256": "23acac3751221bb20cedceb49e27fb0983320ce65c8a5f759c51019ad43cb5db",
+      "status": "approved",
+      "analytical_basis": "pi*(9-6.25+4-2.25)=4.5pi; crosshair suppressed",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L016",
+      "source_file": "legacy/l016.gbr",
+      "source_sha256": "3e4669929c7f0c036d8098badfadf1b026befb8bed0a6609226dce3e7c9ee3c5",
+      "expected_file": "legacy/l016.json",
+      "expected_sha256": "680fe830d1823008684bb91ecfd704e60f8c8f3b582f6aec75b01d227f47a4f0",
+      "status": "approved",
+      "analytical_basis": "Ring(2,.5) joined with final disc radius.5, gap0; union whole disc radius2",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L017",
+      "source_file": "legacy/l017.gbr",
+      "source_sha256": "719a99a6b5871782dc90295eeac85dbdd69c59d164e01e5b0acf9b98a272ca82",
+      "expected_file": "legacy/l017.json",
+      "expected_sha256": "7d49eb47eb38d8a2bf5508aa2ec64507977b5ee3616279967503692f5702a65b",
+      "status": "approved",
+      "analytical_basis": "Two annuli plus cross rectangles minus analytically integrated strip intersections; 8 quadrant holes; rotate around macro origin",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L018",
+      "source_file": "legacy/l018.gbr",
+      "source_sha256": "25c1e9b4ee75f047f27ce256aeca234092aeb852963d005fb7ab3e66be17c2dd",
+      "expected_file": "legacy/l018.json",
+      "expected_sha256": "bd0801611fbcb6812d2da5896ed34c81799ef6b38421a4740cd7b4c63718837b",
+      "status": "approved",
+      "analytical_basis": "Vector length5*width1; rotate all four corners90 about origin",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L019",
+      "source_file": "legacy/l019.gbr",
+      "source_sha256": "5d11739cc3243e37848ab715781be1582b7124d71c4cd3b16b0b033ae2b26dce",
+      "expected_file": "legacy/l019.json",
+      "expected_sha256": "502249ec3eaecea5d769746f6f85d5f1566b71c070ff7e5f550f976532861748",
+      "status": "approved",
+      "analytical_basis": "Rotate lower-left rectangle corners(1,2),(5,2),(5,4),(1,4) around origin",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L020",
+      "source_file": "legacy/l020.gbr",
+      "source_sha256": "2410cd3ed7a4bd111f55a97b96b8cfbe1e5dad04f38c2e859a91c4c655440df9",
+      "expected_file": "legacy/l020.json",
+      "expected_sha256": "e30ea787eaa4a44ccca0e6243e39b71bf94fc443568dc56ed6cbb382ea2e644f",
+      "status": "approved",
+      "analytical_basis": "Header1x1 ignored; subsequentSR terminates/restarts previous; M00 closes final; copies at0,3,10,15",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L021",
+      "source_file": "legacy/l021.gbr",
+      "source_sha256": "56ee7f64366e860d7187438c4bfeeefb637451c667c10ae272d2946932c59438",
+      "expected_file": "legacy/l021.json",
+      "expected_sha256": "39714e4ea5c2d85e7af8517b6c4b01187d74dcc0bb8527310a2a2ec2dd7c6625",
+      "status": "approved",
+      "analytical_basis": "Old definition applies to first flash, replacement only to subsequent flash",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L022",
+      "source_file": "legacy/l022.gbr",
+      "source_sha256": "e228772b7c9a0697e0975b2901c3bf5dfd375d6c9ded17c47b6ac6d599ea8f42",
+      "expected_file": "legacy/l022.json",
+      "expected_sha256": "bcaf255320d2e5da330282db88cecba61e73a6e83eefc0b27d06944730b27417",
+      "status": "approved",
+      "analytical_basis": "Complement of dark radius2 disc within explicitly requested 10x10 frame",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L023",
+      "source_file": "legacy/l023.gbr",
+      "source_sha256": "6b2cedaed6339e779289e34781f16e3214e9c55c62a728081d78033068ed4329",
+      "expected_file": "legacy/l023.json",
+      "expected_sha256": "80a675f19f1b5fa4a1df9322be6b48c8f47d14b1be8dbc113b63c7c3d1417f9d",
+      "status": "approved",
+      "analytical_basis": "Complement of annulus radius2/radius1: frame minus4pi pluspi",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L024",
+      "source_file": "legacy/l024.gbr",
+      "source_sha256": "15effdc393dd3c96cb4f286ccaa44bb2263b3b06a167a8a034bd6657c0eb8104",
+      "expected_file": "legacy/l024.json",
+      "expected_sha256": "879dd3e58d07ee46e3ab72eb7105b72b789f2bc476d6a0ad2cb7c2dffef1e89f",
+      "status": "approved",
+      "analytical_basis": "Configured2.3 format decodes1000/2000 to1/2 mm; external wheel diameter2",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L025",
+      "source_file": "legacy/l025.gbr",
+      "source_sha256": "423547b7554f7301052a4d48da20ee8dda339b7941543f34c3225eaf705ef091",
+      "expected_file": "legacy/l025.json",
+      "expected_sha256": "2cf0c55e60f2683f66881c9c1cac87ca863d0db2e1abad09dee002f6bb004f0f",
+      "status": "approved",
+      "analytical_basis": "Explicit decimal coordinates unambiguously2/3mm; N sequence metadata and known ICAS pseudo-marker have no geometry effect under compatibility policy",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "L026",
+      "source_file": "legacy/l026.gbr",
+      "source_sha256": "7c4f803b68956280fe2f11a08e202abefd28c39aa501b84308d4e32db53ac11a",
+      "expected_file": "legacy/l026.json",
+      "expected_sha256": "37dd25e332e597fdf331cc84250c39f917b71a115100253b73c23a866eabbba5",
+      "status": "approved",
+      "analytical_basis": "Sweep of circular aperture along a zero-length centreline is the aperture itself; primary G74 defines zero degrees, never full circle",
+      "independent_renderer": "gerbv2.13.0 flat/original as recorded; independent ezdxf1.4.3, mathematical SVG + Sharp/librsvg inspection",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-11",
+      "spec_revision": "2026.05",
+      "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+      "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
+      "review_file": "legacy/review.json",
+      "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
     }
   ],
   "assemblies": [
@@ -2147,6 +2589,1101 @@
       "path": "m08/descriptor.zip",
       "sha256": "2531e3dde4671d4b0432673234f5dc6c8a4e7dfa8444706039c5f91c6aed8ef6",
       "origin": "Python zipfile non-seeking writer independently creates/reads data-descriptor ZIP; Codex 2026-10-11 approval, authored CC0"
+    },
+    {
+      "path": "legacy/l001-analytical.dxf",
+      "sha256": "6725e987de65187865b4ef43f8ef64b60492975287b089bc472e7c72b4abde5d",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-analytical.svg",
+      "sha256": "cefb126fa58c4478e2518cf1748210de0e41e96a172a523243be76a18da748b6",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-flat-gerbv.svg",
+      "sha256": "8cf69c66e48a0fd4ad1b1724b77766f7153df25e01b183c752586a39e0a9cf8e",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-flat.gbr",
+      "sha256": "e1607b06762dc9984769aa98fed06d80d81cb4238b0d8956449150e97ae79639",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001-original-gerbv.svg",
+      "sha256": "edd2ac6343933257430e43dd6846ec26d30195b6089bf4ec39da75795d243aef",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001.gbr",
+      "sha256": "ff3f4037899b2ab1ed3b8c1bd40670ee9afc52f444c965f88be8740fe3e2b4c5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l001.json",
+      "sha256": "70284bf66c0b6aa95c40a7a49f437d47b2d1b0087011f156e0379a14eb593b43",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-analytical.dxf",
+      "sha256": "b12ab89f98574cf13cfe4598caf1e10db30e12b67f23e1dedec236865a55acf7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-analytical.svg",
+      "sha256": "b8c5fe9429064008ec3d1bc86bf83cc69662fa66d6713a88b9315c6ee977962d",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-flat-gerbv.svg",
+      "sha256": "4d35847a3bbf9927418f4aaca2e4cc342650a3971e9a79d4386c2859ec196e94",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-flat.gbr",
+      "sha256": "f089997b3465742407001859268b8bd427a2085aba1e988cdae3adc59954e168",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002-original-gerbv.svg",
+      "sha256": "9e71220b2eaaa38f66dd129872351f78e5e155b32960f6024deddf6e76d41792",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002.gbr",
+      "sha256": "a1971d9beb09cac0a3daf5b15a5278d2338c0fb2bd7a294c115a858c301e472b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l002.json",
+      "sha256": "e3497902235dd3b3f28c9a4128fceb05e9e501688adb6a8d9d0fbaeaf66a9741",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-analytical.dxf",
+      "sha256": "9103269d6c58c0ee4742a62ca89069767dd4f5d5f162f29a37dc0ac11f3d2997",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-analytical.svg",
+      "sha256": "6a22bd30bdadabbbd6f7feb4928603183d5a398a7f6a573a6c8cde10bd48590c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-flat-gerbv.svg",
+      "sha256": "1506aac8a0fde4288673d539025b4f33879c6a9aa78e5eac0c507177ccbf60b3",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-flat.gbr",
+      "sha256": "75c762fb2c9369a403da54e8bb1bb8ff370462ed8eab0a3125c501ecac449b66",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003-original-gerbv.svg",
+      "sha256": "1506aac8a0fde4288673d539025b4f33879c6a9aa78e5eac0c507177ccbf60b3",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003.gbr",
+      "sha256": "b88190116938b2cb0dd4073002f1da91015e787adf90b03917ba56ab4eb48dab",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l003.json",
+      "sha256": "c1669ee7aa804a34ce86b789affcfb6b15a35b80e5cf3b12c966a651f6516749",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-analytical.dxf",
+      "sha256": "2f46412471dfb9377650d59f9ca523f53f3c9692fe2eae5dfa27b35ecedde816",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-analytical.svg",
+      "sha256": "7dfcefeedbc6ab697638187ae39954eb4e405905fecee20b30ded4eaeb7e58fa",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-flat-gerbv.svg",
+      "sha256": "0a7cf9c3531302631c28fa79c1ecccd271758e5bccdee7c686abdc82b065435a",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-flat.gbr",
+      "sha256": "bc57ac6217a7936f2879f367578680ea8176b9c87b9447a859f2f278a5f47cec",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004-original-gerbv.svg",
+      "sha256": "ceabd119e65a64347fb96e7ec6c9d78ddf48525799993ea36a41eaf6199f9b45",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004.gbr",
+      "sha256": "ebdf91bd1fad7b9a2f256576a14ea9b1e7a0893fd052cc77236190ade8deec7f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l004.json",
+      "sha256": "24bf39be1cf72f219cc9ffb350a351d57c679708cd8663595f87c8d27dbf152c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-analytical.dxf",
+      "sha256": "0f63f0bb1bfe21f6c7fefad19fe63caa65c25f177f3f0b074efcb579bfead3f0",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-analytical.svg",
+      "sha256": "4ef32ca8faf5153b6b2b341cd1abadcf27d93d39a6b47684b8d605d0598bc559",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-flat-gerbv.svg",
+      "sha256": "ca6f07ebbac579b22fcc6cc0cf7e14742fa4ca68946e6778d80345066fb6b455",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-flat.gbr",
+      "sha256": "666df07b19e3711976be67fca6216cc24a0e22892e0b68649d58e82ba5da7b66",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005-original-gerbv.svg",
+      "sha256": "04908fb07d954056ee83ac8db4393f0c298b41db631bb4cd896f40450264d20c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005.gbr",
+      "sha256": "11a8476ee393152bd430fd3cc88c0c3ff950c12e226ccfe78d8d0140772768a2",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l005.json",
+      "sha256": "d9cd55dba0e595a15f720e60ae20867c7b5fc808a9287cb4265884544c070093",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-analytical.dxf",
+      "sha256": "a5679245ee1703910dd07f1383a75e24d7aafa751c6746457146b389475872bb",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-analytical.svg",
+      "sha256": "6656ca975190ba54b01728e8ffc04295921e4333888c5d3bf0dfd062cc0ea0ca",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-flat-gerbv.svg",
+      "sha256": "05b72c9cd9e9ccb08bb186d77ff8a62dce58d4ab399b4fd76711fd8c4fbb76f4",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-flat.gbr",
+      "sha256": "0275edb19617a438c9c418fbad3027459c5375e01390eb9da265f39713c90878",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006-original-gerbv.svg",
+      "sha256": "633b8a2cb619c04918bce29cf1c9fc0bcd2a0d71f06a79f59f0be2a2417b8929",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006.gbr",
+      "sha256": "6536f5848eac03359b69d1139445eaf4ada98185c27193ac6166b12e6d99792b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l006.json",
+      "sha256": "67fb3b494528eb6945007d96a97bbf3d30d8b816703e87367bb7df153e87ccda",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007-analytical.dxf",
+      "sha256": "79639e951f0581e81276521420b079cd510f255dea56d1987d1f1322709ba312",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007-analytical.svg",
+      "sha256": "3e0e9e7b32815ea0ead9c5e31881960043a6047684ced3a0c72a2b32e881cdfc",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007-original-gerbv.svg",
+      "sha256": "196a42d9d9965ba77991e51f59f80d1512897ce20e3f7c38a75ff01fc16e625d",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007.gbr",
+      "sha256": "dea7d2b94da3688b202e24c2593b1a272defa51fe557753312efa67da639792c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l007.json",
+      "sha256": "9c050de402ce2a3c757b6abb613a97fa096ee955a27fefd7f6850f7254ab229e",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008-analytical.dxf",
+      "sha256": "7888b2ce4c580dd0703cb2da7690d779ae4dd29889f558c36b2f71dc0b565c58",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008-analytical.svg",
+      "sha256": "3034b8747dec06114785af7a90737a5720b61b3d81e2b6073cdd43f63f008380",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008-original-gerbv.svg",
+      "sha256": "f246852fe01559f140826c00716fd64977685c06efa52b67f28ccd9ac4be19a9",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008.gbr",
+      "sha256": "88784321bc1be3dbbc7bf4978d1d2572894646473e4055c8ac6313eb5f3caa31",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l008.json",
+      "sha256": "0c16786759395d8e924ca3c11662b95812dcd2aca18c163099040dcad0cd3250",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009-analytical.dxf",
+      "sha256": "ae0e8401fd6613e8c8459936125e087afa7290259b5cd7746d0e37ca427431e7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009-analytical.svg",
+      "sha256": "b4752e81bdc93d8c25a80387499b8cdba7d0e62109e623c083fa6592da3b1455",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009-original-gerbv.svg",
+      "sha256": "bd1fe677090cbf7496e42731e400a3613a2119cabda832eeddc1104028c55ecb",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009.gbr",
+      "sha256": "72f68eebea16ad6c1f0707f6ce4aea48109cb341a04596429fe7000f8a06a4d1",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l009.json",
+      "sha256": "a692a3e12b63afa825c1721da6b0b4cc2f37b56129b1de507249a6f9164368a4",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010-analytical.dxf",
+      "sha256": "74f52a31041bcca3ce93f382fa7cfc9ffb79cb3e79e9fc3b1bfddc19733ac7cf",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010-analytical.svg",
+      "sha256": "c8a70461a74052cf78c3b92fb2d3e01c0ba0aa3fe756fa9548463d681da93044",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010-original-gerbv.svg",
+      "sha256": "fae3c7a47b607f9c961e7c4edad32692b47f4b5e914ff761f41b12c327aff9bf",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010.gbr",
+      "sha256": "d30321c99126ba9cbd5ec81aa6cd4e5dbc68a756250c041d26cddda5958adc56",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l010.json",
+      "sha256": "383f739f308e34f3d223d58461213f7954adc7079eb60de3f216a66c867139be",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011-analytical.dxf",
+      "sha256": "1dc6ea6b501f3da3735b08e850387ab94414530b39b76adfe50f03b7fe322b1a",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011-analytical.svg",
+      "sha256": "9f269197b58e3fd719942b6e53b4f266126f2d233458a4db88376b5dae5007a5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011-original-gerbv.svg",
+      "sha256": "8a95ea80d7b07aade4d03fb6d7ae0d82454ff2d3761982500cdd52be88b40ce4",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011.gbr",
+      "sha256": "715169e756bbb093f6e4fb3e17730b9d5d486175487d92bd4b1f4a79a91d81e8",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l011.json",
+      "sha256": "f5a9b017d964c851b11d5fe49d75b639eba8535ca0ed0677370f1c713c30a580",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-analytical.dxf",
+      "sha256": "f477aebe9ea167cadde9b2cc0a57cd7168c4e4f542fad9b54a2382dd4c5a30bb",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-analytical.svg",
+      "sha256": "2676a1d3160e8ad87a490b0e95ad2bd9feef8958f0c00de3a285e0f817c4feb7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-flat-gerbv.svg",
+      "sha256": "9cc809fb5a2af4c0886006367fc993d59d66943d8ca5090fa48dbd47b96a7446",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-flat.gbr",
+      "sha256": "bbcb13d7e38792c7a42b9498b63f331ab7f4656e812677088fbe488f071b4358",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012-original-gerbv.svg",
+      "sha256": "503786acc90723df767cce9d30cd1f955cd0d72c5dd4892d8d34be96551bd163",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012.gbr",
+      "sha256": "b1fe46d9c1beaf73360a89e0d8a238f1fa1e41496b11bbeeb87c3829c56b180c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l012.json",
+      "sha256": "2fdc49844ff2d8071d40e8d247ceb142cffa198cebed4019f1793fbc54d9ad35",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-analytical.svg",
+      "sha256": "e4806c86cf3efe8f0e3fd49f4655857cffdb79a704e158f17fec8d85b8d7ffda",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-flat-gerbv.svg",
+      "sha256": "e205cc0c7ff05b9725458cf05a3da2f33263bd74c7b5fd08b4d881ba90888040",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-flat.gbr",
+      "sha256": "d3a2fad4b7fcfb4f519657b55497c554e4852a10b11e8ef1da6bed917ed1fd1b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013-original-gerbv.svg",
+      "sha256": "8e36af35e472f3df7a5c913571a169699088228e0db0f14a464db8816ba8470b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013.gbr",
+      "sha256": "857940edf445cbe957c24042cd9bdd4146abdf8eaf000a709307b0549b21ee13",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l013.json",
+      "sha256": "4aeb10ccd7f03b6b12a483b07da4db83c9c5a0cfd8a3df0383ba9bff03037842",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-analytical.svg",
+      "sha256": "e70ec91093355a38d6bd9888b3a5f0a33ef431b210330c8eb0ae8def0dfadb77",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-flat-gerbv.svg",
+      "sha256": "8039f53a054913e0269eb82c3baf9a802267e0f967caaa790654ba2da9aceada",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-flat.gbr",
+      "sha256": "3fc39faca667f46dd355dc79765051a81e7f7b89b9b88e1e5af31eb5a07820d7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014-original-gerbv.svg",
+      "sha256": "59d5c7660247ce17a1de417fc9ba097a80c6c12fadaca8ab97834f59c162d487",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014.gbr",
+      "sha256": "a0b039508ef98225ceee1687ba0065d4928e9a23bdf28b8104ae1655592e5f0f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l014.json",
+      "sha256": "0f3e3a36b3fdac83f11b143675e268857a3bf1db86202a6e56ada477cdcc1b20",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-analytical.dxf",
+      "sha256": "036995e8e937ff952eaede2b045c44fb64c799693305506249467e5cd45af127",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-analytical.svg",
+      "sha256": "01bd33fca376aa529699f4f6291dbce1ba134312b4a66143949716188449624f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-flat-gerbv.svg",
+      "sha256": "fbec7922793513b75d619ce9f8517a0034f780dc6834f30fceb2b2bd8d6fe1bd",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-flat.gbr",
+      "sha256": "309444cff4a979a18db63efe604ba16dca16dd7ce3a41216f18a9b2947b0fa6f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015-original-gerbv.svg",
+      "sha256": "ec0122ab5d88392cfcb3bacd1b5435d03780733fc14dcf04fb1e3ad3101f2f8c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015.gbr",
+      "sha256": "5240ddc5f67766c5114a2b22bfbe5da6b7a660a4cf293b332ef845e3ac11d3e7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l015.json",
+      "sha256": "23acac3751221bb20cedceb49e27fb0983320ce65c8a5f759c51019ad43cb5db",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-analytical.dxf",
+      "sha256": "40101a07c8b59f4c5e78a515b9abef66b7c91ab36820ab9abc37ebe36bba0ce5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-analytical.svg",
+      "sha256": "760eafba2ce3a0db8746045056fb7b96a515d5558d7d19b402a30a3fa353f81f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-flat-gerbv.svg",
+      "sha256": "2f44c295ce7a61a4bf1a4f4794a692b462ec323b37c53c368bd54857d42ce451",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-flat.gbr",
+      "sha256": "3cb452cbce8a45ede468a23d5d989927d1dc8492bf9e6f2a9c1592d8eeb74404",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016-original-gerbv.svg",
+      "sha256": "5e44036c646a9c16374c8fcfcb225dd669005e4a2383ca6231206187336adbd9",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016.gbr",
+      "sha256": "3e4669929c7f0c036d8098badfadf1b026befb8bed0a6609226dce3e7c9ee3c5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l016.json",
+      "sha256": "680fe830d1823008684bb91ecfd704e60f8c8f3b582f6aec75b01d227f47a4f0",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-analytical.svg",
+      "sha256": "ffb8d103658cdfb43144f25dcd3b46382d34f9f00e0714499bbf23a49b38f57b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-flat-gerbv.svg",
+      "sha256": "c3a5701530ff9821d2ac81596c62dd53509b149523fdc0258a7f26f372c857e2",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-flat.gbr",
+      "sha256": "9125c8771a82a048f8205ada3cf5d2ba8dd8e8bacab2eddffbd0f0ece2b079cf",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017-original-gerbv.svg",
+      "sha256": "a529791f8c32ab20f60b4558d419a0a446fd05967708cb94b5fb1efa0f5ca3be",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017.gbr",
+      "sha256": "719a99a6b5871782dc90295eeac85dbdd69c59d164e01e5b0acf9b98a272ca82",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l017.json",
+      "sha256": "7d49eb47eb38d8a2bf5508aa2ec64507977b5ee3616279967503692f5702a65b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-analytical.dxf",
+      "sha256": "807367b99522df2363e65e8e42517d5b217f6682f52dbb6c8cd65bfbfbdc7bbb",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-analytical.svg",
+      "sha256": "d4d43a9651f3f0a3afb61105c87bcd3d325f93cb751c5da005524466f9c600f3",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-flat-gerbv.svg",
+      "sha256": "24c4333c155031f364c9331df5104ebbcc727b0e929bf8479d9180ca0b9cd2ab",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-flat.gbr",
+      "sha256": "ea94cfb7c1bd5064f72d8e6002011c95887e10d336511b4fca6b51826a8d39bc",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018-original-gerbv.svg",
+      "sha256": "24c4333c155031f364c9331df5104ebbcc727b0e929bf8479d9180ca0b9cd2ab",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018.gbr",
+      "sha256": "25c1e9b4ee75f047f27ce256aeca234092aeb852963d005fb7ab3e66be17c2dd",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l018.json",
+      "sha256": "bd0801611fbcb6812d2da5896ed34c81799ef6b38421a4740cd7b4c63718837b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-analytical.dxf",
+      "sha256": "59ce4d97e6aac930fc86cb0a66a1e43b653454fbcbffa83b7c5696a31cfb568c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-analytical.svg",
+      "sha256": "a87c6bb98ad0700d4e615d5a8e7e3e0169a0fe8d0e95177ee3fbaf0f12f177cb",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-flat-gerbv.svg",
+      "sha256": "27d37bea109b3fcc77df26185ebf7ac9e61e1f45849710de2c98321e23897963",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-flat.gbr",
+      "sha256": "477fd8199ade073c2f55e134b05fb2112c01940cf3e6f5f6e2c5770c65b3317a",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019-original-gerbv.svg",
+      "sha256": "b237d12e5b576d624bca9ff312138f0daa6dd12759971de24dd41e1735a89cf7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019.gbr",
+      "sha256": "5d11739cc3243e37848ab715781be1582b7124d71c4cd3b16b0b033ae2b26dce",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l019.json",
+      "sha256": "502249ec3eaecea5d769746f6f85d5f1566b71c070ff7e5f550f976532861748",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-analytical.dxf",
+      "sha256": "f0c07e74cfdc79a028d46b3e84d80c7e17da6ebe310e7d4b2586586a29f276b4",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-analytical.svg",
+      "sha256": "7d113699b35f5d2224c625becbbd5a772d467d01ed6014d0da7ee8b9c8422ede",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-flat-gerbv.svg",
+      "sha256": "45113d48ed6a2793eda32a63e22968c5ac39679801e8a216d73a69858bb4e534",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-flat.gbr",
+      "sha256": "57f2002988c8ab3d8789d529a5be8b1eb9cc429732fbd48290dfc070e0896510",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020-original-gerbv.svg",
+      "sha256": "f97e371d5fde2d601414f22e3915891db1790b8c1ab7f0c294da7beb6ecfce12",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020.gbr",
+      "sha256": "2410cd3ed7a4bd111f55a97b96b8cfbe1e5dad04f38c2e859a91c4c655440df9",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l020.json",
+      "sha256": "e30ea787eaa4a44ccca0e6243e39b71bf94fc443568dc56ed6cbb382ea2e644f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-analytical.dxf",
+      "sha256": "901322cea2e046f222551349c67791a9c7515e5037d53474bdcdb38473a814cc",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-analytical.svg",
+      "sha256": "029a6bb39bc8eb9134c52ae4e24a2a05797b5e3d97078f30214211e6c850b32d",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-flat-gerbv.svg",
+      "sha256": "0acd6f4f02ef6f73066f957a93d16a77fa185f2416ef3aec9ad0208d18637090",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-flat.gbr",
+      "sha256": "c8c9d71d9332569e3bf50f9fcbac3f2849f36779bff3b61443a7df9d09a6a690",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021-original-gerbv.svg",
+      "sha256": "1d6ef8ff59f4e665d074981b22bf81c7707b72797a39a1cb23bf08c8529dc6f3",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021.gbr",
+      "sha256": "56ee7f64366e860d7187438c4bfeeefb637451c667c10ae272d2946932c59438",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l021.json",
+      "sha256": "39714e4ea5c2d85e7af8517b6c4b01187d74dcc0bb8527310a2a2ec2dd7c6625",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-analytical.dxf",
+      "sha256": "3d0c5a448804fcfb4c2991c79a53ff789af403a73591e0fc9441c96de727050c",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-analytical.svg",
+      "sha256": "584bd95f23604533ba5f9fb2040c2be957e8faf537f8f0b79925fda929d47f86",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-flat-gerbv.svg",
+      "sha256": "ad1b26c3bba1c3a722899e54d7ab94bb62efb6180559ea42f58ed8d0c6306aa2",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-flat.gbr",
+      "sha256": "85004f78262906cd4327d91b5edcf727f77016911d8dcb9d7ff7fdb2f8cde906",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022-original-gerbv.svg",
+      "sha256": "173dd6e4eec2cfbc236cc64641e058567523341591d6f1da71acc19b05e89cf6",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022.gbr",
+      "sha256": "e228772b7c9a0697e0975b2901c3bf5dfd375d6c9ded17c47b6ac6d599ea8f42",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l022.json",
+      "sha256": "bcaf255320d2e5da330282db88cecba61e73a6e83eefc0b27d06944730b27417",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-analytical.dxf",
+      "sha256": "7a51500ac0319cdd38dbe071912ea8e1a39d9fda69cba24a388145325e08e2f2",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-analytical.svg",
+      "sha256": "5bddb256d0e28579c3188a72543f8e67d251a60c87ce639317a16695562ebf43",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-flat-gerbv.svg",
+      "sha256": "e9ea0a82ab383cffc3c335fcbbcff5259d913c5ef81ffb24788153ff1c8b8253",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-flat.gbr",
+      "sha256": "84a6d4d3d48c87b368f033c9620899cbf33f2a60f3c3b6918d8ecf243b8e857b",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023-original-gerbv.svg",
+      "sha256": "ad4bd3553383ffcd2d8fd92b6935f8af1602f45da601581fca342970fe1e1e67",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023.gbr",
+      "sha256": "6b2cedaed6339e779289e34781f16e3214e9c55c62a728081d78033068ed4329",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l023.json",
+      "sha256": "80a675f19f1b5fa4a1df9322be6b48c8f47d14b1be8dbc113b63c7c3d1417f9d",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-analytical.dxf",
+      "sha256": "94d9d5b1fdbe336fe2a66531a8f7ffcff286b473a4bc4df599b09023afe3a550",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-analytical.svg",
+      "sha256": "ae9f89af9b836656e8bdb1aea628a8771d3ca8c5cd999931ffe0a81632dae97a",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-flat-gerbv.svg",
+      "sha256": "faa81655d5ba1580663b557f0d472f32da3e2283d7484acf6ff9ac1f846a2103",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-flat.gbr",
+      "sha256": "b6eb95f93f6cf17ac3cab42d075a53ce84028c421d0a76a49d33cb39229a1986",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-original-gerbv.log",
+      "sha256": "c7d2ad28ffdc1fccf5fd8eb3363c0699c91bb983671f08758fcbcec6fbccb971",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024-original-gerbv.svg",
+      "sha256": "40ce27cd74a414d2ad89ffb5d41904d892dd3af0d50527e3dc0fecc440d2efcc",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024.gbr",
+      "sha256": "15effdc393dd3c96cb4f286ccaa44bb2263b3b06a167a8a034bd6657c0eb8104",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l024.json",
+      "sha256": "879dd3e58d07ee46e3ab72eb7105b72b789f2bc476d6a0ad2cb7c2dffef1e89f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-analytical.dxf",
+      "sha256": "92e719bf348f52cf0110b31fda9a9e15e9d4f04f07917ee7ed1876b96f403765",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-analytical.svg",
+      "sha256": "75816d3c2a64f4ea713a0534be66ec2620ea633167707915671fdd7a2b4e5b31",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-flat-gerbv.svg",
+      "sha256": "b69570d0d1c2e6f0aa7f58ea9013fbe9d785950eb3d58ad025e2c17a72a0a400",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-flat.gbr",
+      "sha256": "dafa0e6cfbc68d07d41e645365cb750fd7af2c0c6c136755e583b99752ca88c7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-original-gerbv.log",
+      "sha256": "822bc34339708092a1649ccb1f74a8f356f7f46d786c5fd704a3e804dfd86f16",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025-original-gerbv.svg",
+      "sha256": "d3aede7b64a9c874694912dce6a20d605a97db7ffcbc2b803f0ef2acfeb7c156",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025.gbr",
+      "sha256": "423547b7554f7301052a4d48da20ee8dda339b7941543f34c3225eaf705ef091",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l025.json",
+      "sha256": "2cf0c55e60f2683f66881c9c1cac87ca863d0db2e1abad09dee002f6bb004f0f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-analytical.dxf",
+      "sha256": "f0b343f7d24e8518d7d3bded5039c14e9df002fceb0d37b710cdc5ccdb1431d7",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-analytical.svg",
+      "sha256": "590a3f14bd8b5aa659ff05a339b5f9b5968bb60af8c97316dc1a799e7484fa0f",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-flat-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-flat-gerbv.svg",
+      "sha256": "da306e37e49a35a1b7942a3fc08306d99233b5df9841cbcdccf9d03431549969",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-flat.gbr",
+      "sha256": "1236319acba289d4ee43b048fe35efbc0a9bd80c26ce27e4e6fe2bd28b6d4ea0",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-original-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026-original-gerbv.svg",
+      "sha256": "8f949c2127f67f1d8f01ef5adf9101c1e00dd3e8f000f3ef74874f91b926ac92",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026.gbr",
+      "sha256": "7c4f803b68956280fe2f11a08e202abefd28c39aa501b84308d4e32db53ac11a",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/l026.json",
+      "sha256": "37dd25e332e597fdf331cc84250c39f917b71a115100253b73c23a866eabbba5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/review-sheet.png",
+      "sha256": "1ee07ceecdd7a2bc88f14ace8c3571f89f45757169860c185b40d96e498f2511",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/review.json",
+      "sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "legacy/viewer-review.json",
+      "sha256": "48721b73c1b01118c4bdb306129e4ef00de522742e9503d2d931df7238f6baa5",
+      "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
     }
   ]
 }
