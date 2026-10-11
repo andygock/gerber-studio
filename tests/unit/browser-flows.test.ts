@@ -67,6 +67,26 @@ const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('renders repeated macro warnings without duplicate keys through layer updates', async () => {
+    const source = readFileSync('tests/fixtures/legacy/l001.gbr', 'utf8').replace(
+      '%ADD10Mutable,2*%',
+      '%ADD10Mutable,2*%%ADD11Mutable,3*%',
+    );
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(createElement(Home));
+      picker([{ name: 'reassigned.gbr', size: source.length, text: async () => source }]);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+      const layer = screen.getByRole('region', { name: 'Layer 1' });
+      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      fireEvent.change(screen.getByLabelText('Name of layer 1'), { target: { value: 'Paste' } });
+      fireEvent.click(within(layer).getByRole('checkbox'));
+      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
   it('shows preserved file and object attributes from the interpreted Worker result', async () => {
     render(createElement(Home));
     picker([file('attributes.gbr', 'tests/fixtures/m06/f037.gbr')]);

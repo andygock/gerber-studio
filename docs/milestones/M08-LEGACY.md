@@ -57,3 +57,12 @@ All15guarded gates pass at3a02bb7:263unit tests,53dedicatedlegacy tests,26indepe
 ## Private paste sample correction — 2026-10-11
 
 Completed file-only correction. User confirmed missing G04 terminators were accidental and requires malformed comments to stay rejected. Both comment lines were already corrected when reread; removed the remaining empty leading `*` line in the private file, preserving all subsequent bytes. No parser/geometry changes. Production build, six focused syntax tests, direct import and actual in-app Worker pass (1 imported/0 rejected;244components/6holes). Diagnostic copy with missing comment terminators still fails. Receipt, backup and screenshot remain ignored; details/hashes are in docs/LEGACY_IMPLEMENTATION_LEDGER.md. No further action required.
+
+
+## Diagnostic React key collision — 2026-10-11
+
+Repeated macro instantiations legitimately emit identical warning code/span/message triples. The layer JSX used that triple as its React key and collided. Each warning now includes its occurrence index within the immutable per-import diagnostic list; diagnostics are retained and the key stays stable through rename/visibility/reorder changes. A scoped lint explanation records why an index is appropriate here. No parser or geometry change.
+
+Verification: six DOM import/control tests (including a new four-warning console-error regression) PASS; strict typecheck and production build PASS;13 DOM/viewer tests plus recorded fingerprint/image/physical-pixel checks PASS. Actual in-app production Worker retains both warnings from the private sample after rename/visibility updates, with244components/6holes and no console warnings/errors. Only the diagnostic-key delta was reviewed; earlier unchanged geometry/config/control evidence remains historical, explicitly recorded rather than rerun. Owned server/tab closed. An initial server start raced the unfinished build and lacked prerender-manifest.json; starting after build completion passed.
+
+Completed: lint PASS; scoped buildable checkpoint and fast-forward main preserve all earlier commits and tags. No further action required. Full fifteen-gate milestone verification was not rerun for this local presentation fix.

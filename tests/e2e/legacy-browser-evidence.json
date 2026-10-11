@@ -2,7 +2,7 @@
   "browser": "Codex in-app browser",
   "date": "2026-10-11",
   "reviewer": "Codex",
-  "source_fingerprint": "e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df",
+  "source_fingerprint": "062a4ad0c4de9b5ff812f2aed44f4d4086fcc3096ea7369726a8e33a5450378e",
   "configuration_contexts": {
     "strict": {
       "allowMacroVariableReassignment": false,
@@ -69,7 +69,7 @@
     {
       "name": "original-private-file",
       "status": "PASS",
-      "evidence": "Unmodified supplied .txt accepted on final default build:244components,6holes,760.603252mm\u00b2,155.20ms. Private source/screenshot remain outside Git; downloaded SVG physical extents validated."
+      "evidence": "Unmodified supplied .txt accepted on final default build:244components,6holes,760.603252mm²,155.20ms. Private source/screenshot remain outside Git; downloaded SVG physical extents validated."
     },
     {
       "name": "default-context-errors",
@@ -84,12 +84,12 @@
     {
       "name": "configured-legacy-contexts",
       "status": "PASS",
-      "evidence": "Same explicit contexts with true flag:26/26ready. L02390.575222mm\u00b2/2components/1hole; L024pi/1component."
+      "evidence": "Same explicit contexts with true flag:26/26ready. L02390.575222mm²/2components/1hole; L024pi/1component."
     },
     {
       "name": "moire-ellipse-preview",
       "status": "PASS",
-      "evidence": "L0178holes/16.478101mm\u00b2 within0.06mm\u00b2 approvedtol; L0135.626852mm\u00b2 within0.03mm\u00b2. ActualCanvas reviewed."
+      "evidence": "L0178holes/16.478101mm² within0.06mm² approvedtol; L0135.626852mm² within0.03mm². ActualCanvas reviewed."
     },
     {
       "name": "aligned-controls-export",
@@ -99,7 +99,7 @@
     {
       "name": "cancel-performance",
       "status": "PASS",
-      "evidence": "CancelledactualimportretainedL013; nextF042Worker98.40ms/1000components/zero holes/785.398163mm\u00b2; no console warnings/errors observed."
+      "evidence": "CancelledactualimportretainedL013; nextF042Worker98.40ms/1000components/zero holes/785.398163mm²; no console warnings/errors observed."
     },
     {
       "name": "defaults-restored",
@@ -109,7 +109,7 @@
     {
       "name": "unknown-control-rejection",
       "status": "PASS",
-      "evidence": "Final corrected Worker: valid G4/G004/canonicalnumericcomments and L025load; G40 is an error with disabled per-layer exports. Privateoriginalrerun244components/6holes/760.603252mm\u00b2/46.00ms; no consoleerrors. Earlier config/Canvaschecks unchanged by the isolated comment-boundary fix."
+      "evidence": "Final corrected Worker: valid G4/G004/canonicalnumericcomments and L025load; G40 is an error with disabled per-layer exports. Privateoriginalrerun244components/6holes/760.603252mm²/46.00ms; no consoleerrors. Earlier config/Canvaschecks unchanged by the isolated comment-boundary fix."
     },
     {
       "name": "omitted-axis-identity",
@@ -152,5 +152,7 @@
     "worker_ms": 98.4,
     "draw_ms": 0,
     "stress_shapes": 1000
-  }
+  },
+  "diagnostic_key_previous_fingerprint": "e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df",
+  "diagnostic_key_review": "2026-10-11: only diagnostic JSX keys changed, using occurrence index within the immutable per-import list. Real production Worker imports corrected private sample:1ready/0rejected,244components/6holes,760.603252mm²,50.00ms. Both identical reassignment warnings remain visible after rename and visibility updates; no console warning/error. Private screenshot stays ignored at artifacts/diagnostic-keys-browser.png. DOM regression independently exercises four repeated warnings in React development mode and asserts no console errors. Prior unchanged geometry/configuration/controls/pixel evidence retained as historical; not rerun in full."
 }

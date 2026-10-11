@@ -243,3 +243,12 @@ Discarded the uncommitted compatibility experiment and its tests; parser syntax 
 
 
 Verified final correction: production build PASS; unchanged parser's six historical syntax tests PASS; direct shared import PASS; actual production in-app picker/Worker PASS (1 imported/0 rejected,43.10 ms,no console warnings/errors). Bounds (8.8,4.7)-(312.7,170.1493) mm,area760.6032517377542 mm²,244components/6holes. Removing the two comment terminators in a diagnostic copy still produces fatal errors and null geometry. Corrected file SHA256:3a2ef11fa3de8fd57c2584d628e65b93333a4d9b1ba38971a5b8ea5cd8ae5e44. Private receipt/screenshot/backup remain ignored under artifacts; no proprietary source in Git. Owned production server and tab closed; user servers untouched. COMPLETE; no implementation remains.
+
+
+## Diagnostic React key collision — 2026-10-11
+
+Repeated macro instantiations legitimately emit identical warning code/span/message triples. The layer JSX used that triple as its React key and collided. Each warning now includes its occurrence index within the immutable per-import diagnostic list; diagnostics are retained and the key stays stable through rename/visibility/reorder changes. A scoped lint explanation records why an index is appropriate here. No parser or geometry change.
+
+Verification: six DOM import/control tests (including a new four-warning console-error regression) PASS; strict typecheck and production build PASS;13 DOM/viewer tests plus recorded fingerprint/image/physical-pixel checks PASS. Actual in-app production Worker retains both warnings from the private sample after rename/visibility updates, with244components/6holes and no console warnings/errors. Only the diagnostic-key delta was reviewed; earlier unchanged geometry/config/control evidence remains historical, explicitly recorded rather than rerun. Owned server/tab closed. An initial server start raced the unfinished build and lacked prerender-manifest.json; starting after build completion passed.
+
+Completed: lint PASS; scoped buildable checkpoint and fast-forward main preserve all earlier commits and tags. No further action required. Full fifteen-gate milestone verification was not rerun for this local presentation fix.

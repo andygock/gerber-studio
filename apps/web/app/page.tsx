@@ -486,8 +486,11 @@ export default function Home() {
                   Remove
                 </button>
               </div>
-              {layer.diagnostics.map((diagnostic) => (
-                <p key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnostic.message}`}>
+              {layer.diagnostics.map((diagnostic, diagnosticIndex) => (
+                <p
+                  // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
+                  key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnosticIndex}`}
+                >
                   {diagnostic.span
                     ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
                     : ''}
