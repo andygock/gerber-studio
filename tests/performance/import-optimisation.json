@@ -1,0 +1,54 @@
+{
+  "reviewed_at": "2026-10-12",
+  "reviewer": "Codex",
+  "scope": "Three-run local Node evidence; analytical synthetic workloads are not approved fixtures. Interpretation excludes disk/Worker transfer/rendering. Cold item timings exclude cloning/freezing. No private-source or universal speed claim.",
+  "node": "v22.23.1",
+  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor         ",
+  "baseline_engine_commit": "022643f",
+  "optimised_engine_commit": "6a94ee5",
+  "item_baseline_commit": "d5506ad",
+  "item_optimisation": "This commit: authoritative parent indexing and fully immutable query cache",
+  "workloads": [
+    {
+      "name": "approved-grid",
+      "source_length": 22329,
+      "baseline_ms": [194.0838, 166.71249999999998, 158.779],
+      "optimised_ms": [83.27779999999996, 81.29430000000002, 69.72660000000002],
+      "baseline_median_ms": 166.71249999999998,
+      "optimised_median_ms": 81.29430000000002,
+      "cold_item_ms": [9.086000000000013, 5.876300000000015, 5.028099999999995]
+    },
+    {
+      "name": "approved-annuli",
+      "source_length": 22080,
+      "baseline_ms": [150.20040000000006, 108.56389999999988, 98.58390000000009],
+      "optimised_ms": [157.89420000000007, 95.32929999999999, 91.05709999999999],
+      "baseline_median_ms": 108.56389999999988,
+      "optimised_median_ms": 95.32929999999999,
+      "cold_item_ms": [5.870400000000018, 4.407800000000066, 3.259800000000041]
+    },
+    {
+      "name": "sparse-10000-squares",
+      "source_length": 227841,
+      "baseline_ms": [1036.8375999999998, 905.6880000000001, 794.8353000000002],
+      "optimised_ms": [601.1615999999999, 474.59759999999983, 369.09379999999965],
+      "baseline_median_ms": 905.6880000000001,
+      "optimised_median_ms": 474.59759999999983,
+      "cold_item_ms": [72.15510000000017, 49.964600000000246, 50.904199999999946]
+    },
+    {
+      "name": "plane-600-holes",
+      "source_length": 13013,
+      "baseline_ms": [14611.850999999999, 14564.814699999999, 14447.6374],
+      "optimised_ms": [88.9400999999998, 79.29239999999982, 76.34039999999959],
+      "baseline_median_ms": 14564.814699999999,
+      "optimised_median_ms": 79.29239999999982,
+      "cold_item_ms": [0.962500000000091, 0.6010999999998603, 0.6539999999999964]
+    }
+  ],
+  "item_preparation_10000": {
+    "baseline_ms": [5610.999900000001, 5846.2803, 5570.4707],
+    "cold_indexed_ms": [118.7897999999999, 77.71569999999997, 56.220600000000104],
+    "cached_ms": [0.04079999999999018, 0.01710000000002765, 0.02250000000003638]
+  }
+}

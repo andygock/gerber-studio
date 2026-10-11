@@ -5,8 +5,10 @@ import {
   type GeometryDocument,
   itemContains,
   marqueeItems,
+  resolveExposures,
   SelectionIndex,
   selectionItems,
+  type Vertex,
 } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +29,45 @@ const geometry = (contours: Contour[]): GeometryDocument => ({
   toleranceMm: 0.005,
 });
 describe('resolved geometry selection', () => {
+  it('indexes recorded hole ownership in linear work and reuses immutable item queries', () => {
+    const document = resolveExposures(
+      Array.from({ length: 1000 }, (_, i) => ({
+        polarity: 'dark' as const,
+        shape: { kind: 'rectangle' as const, centre: { x: i * 2, y: 0 }, width: 1, height: 1 },
+      })),
+    );
+    let reads = 0;
+    const contours = new Proxy(document.contours, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const input = Object.freeze({ ...document, contours });
+    const items = selectionItems(input);
+    expect(items).toHaveLength(1000);
+    expect(items.reduce((sum, item) => sum + item.geometry.areaMm2, 0)).toBe(1000);
+    expect(reads).toBeLessThan(5000);
+    expect(selectionItems(input)).toBe(items);
+    expect(reads).toBeLessThan(5000);
+  });
+
+  it('does not cache caller-owned mutable contours behind an external shallow freeze', () => {
+    const vertices: Vertex[] = [
+      [0, 0, 0],
+      [2, 0, 0],
+      [2, 2, 0],
+      [0, 2, 0],
+    ];
+    const contours: Contour[] = [{ kind: 'path', vertices, depth: 0 }];
+    const input = Object.freeze(geometry(contours));
+    const before = selectionItems(input);
+    expect(before[0]?.geometry.areaMm2).toBe(4);
+    vertices[1] = [3, 0, 0];
+    vertices[2] = [3, 2, 0];
+    expect(selectionItems(input)[0]?.geometry.areaMm2).toBe(6);
+    expect(selectionItems(input)).not.toBe(before);
+  });
   it('retains holes and treats nested islands and disconnected macro pieces independently', () => {
     const items = selectionItems(
       geometry(

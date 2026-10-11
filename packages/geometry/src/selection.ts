@@ -162,26 +162,41 @@ export function contourCentroid(contour: Contour): PointMm {
   return { x: origin.x + mx / area, y: origin.y + my / area };
 }
 
+const itemCache = new WeakMap<GeometryDocument, readonly SelectionItem[]>();
 export function selectionItems(document: GeometryDocument): readonly SelectionItem[] {
+  const cached = itemCache.get(document);
+  if (cached) return cached;
   validateContourParents(document);
+  const holesByParent = new Map<number, Contour[]>();
+  if (document.contourParents)
+    document.contours.forEach((contour, index) => {
+      if (contour.depth % 2 === 0) return;
+      const parent = document.contourParents?.[index];
+      if (parent === null || parent === undefined) return;
+      const holes = holesByParent.get(parent) ?? [];
+      holes.push(contour);
+      holesByParent.set(parent, holes);
+    });
   const outers = document.contours
     .map((contour, index) => ({ contour, index }))
     .filter(({ contour }) => contour.depth % 2 === 0);
   if (outers.length > 10_000) throw new Error('Selection exceeds 10000 connected items.');
-  return Object.freeze(
+  const items = Object.freeze(
     outers.map(({ contour, index }) => {
-      const holes = document.contours.filter(
-        (hole, holeIndex) =>
-          hole.depth === contour.depth + 1 &&
-          (document.contourParents
-            ? document.contourParents[holeIndex] === index
-            : contourContains(
+      // Authoritative parent indices make hole lookup linear across the document.
+      // Legacy documents without ownership metadata retain geometric containment.
+      const holes = document.contourParents
+        ? (holesByParent.get(index) ?? [])
+        : document.contours.filter(
+            (hole) =>
+              hole.depth === contour.depth + 1 &&
+              contourContains(
                 contour,
                 hole.kind === 'circle'
                   ? hole.centre
                   : { x: hole.vertices[0]?.[0] ?? 0, y: hole.vertices[0]?.[1] ?? 0 },
-              )),
-      );
+              ),
+          );
       const contours: Contour[] = [
         { ...contour, depth: 0 },
         ...holes.map((h) => ({ ...h, depth: 1 })),
@@ -228,6 +243,21 @@ export function selectionItems(document: GeometryDocument): readonly SelectionIt
       });
     }),
   );
+  // A readonly type or shallow freeze alone cannot safely support cached queries.
+  if (
+    Object.isFrozen(document) &&
+    Object.isFrozen(document.contours) &&
+    (!document.contourParents || Object.isFrozen(document.contourParents)) &&
+    document.contours.every(
+      (contour) =>
+        Object.isFrozen(contour) &&
+        (contour.kind === 'circle'
+          ? Object.isFrozen(contour.centre)
+          : Object.isFrozen(contour.vertices) && contour.vertices.every(Object.isFrozen)),
+    )
+  )
+    itemCache.set(document, items);
+  return items;
 }
 export function itemContains(item: SelectionItem, point: PointMm): boolean {
   return (

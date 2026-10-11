@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 
 const output = process.argv[2] ?? 'artifacts/import-performance/profile.json';
@@ -43,7 +44,14 @@ for (const { name, source } of cases) {
         Math.abs(result.geometry.areaMm2 - (2400 - 600 * Math.PI * 0.3 ** 2)) > 1e-7)
     )
       throw new Error('Plane workload differs from independently calculated hole count/area.');
-    samples.push({ elapsedMs: end - start, stagesMs: durations });
+    const itemsStart = performance.now();
+    const items = selectionItems(result.geometry);
+    samples.push({
+      elapsedMs: end - start,
+      stagesMs: durations,
+      itemPreparationMs: performance.now() - itemsStart,
+      items: items.length,
+    });
   }
   const medianMs = samples.map((sample) => sample.elapsedMs).sort((a, b) => a - b)[1];
   console.log(`${name}: median ${medianMs?.toFixed(2)} ms`);
