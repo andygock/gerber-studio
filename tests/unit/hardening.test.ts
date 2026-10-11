@@ -29,10 +29,11 @@ describe('M08 independently frozen partition references', () => {
       expect(g.approximated).toBe(false);
       expect(Object.isFrozen(g.contours)).toBe(true);
     });
-  it('keeps grid-near corner tangencies in one group and fails unsafe outlines', () => {
-    expect(() =>
-      resolveShapes([rectangle(0, 0, 2, 2), rectangle(2.0000001, 2.0000001, 2, 2)]),
-    ).toThrow(/tangency/);
+  it('keeps grid-near corner contacts in one group with separate closed outlines', () => {
+    const geometry = resolveShapes([rectangle(0, 0, 2, 2), rectangle(2.0000001, 2.0000001, 2, 2)]);
+    expect(geometry.areaMm2).toBe(8);
+    expect(geometry.components).toBe(2);
+    expect(geometry.contours).toHaveLength(2);
   });
   it('retains clear-before-dark and nested hole semantics across independent groups', () => {
     const g = resolveExposures([

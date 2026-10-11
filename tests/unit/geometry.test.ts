@@ -55,11 +55,12 @@ describe('bounded clipping and geometric invariants', () => {
     expect(coarse.geometry).toBeNull();
     expect(coarse.diagnostics.some((d) => d.code === 'INVALID_ARC')).toBe(true);
   });
-  it('rejects degenerate contours and non-manifold point tangencies explicitly', () => {
+  it('rejects degenerate contours and preserves separate corner-touching material interiors', () => {
     expect(() => resolveShapes([rectangle(0, 0, 0, 1)])).toThrow();
-    expect(() => resolveShapes([rectangle(0, 0, 2, 2), rectangle(2, 2, 2, 2)])).toThrow(
-      /point tangency at \(1, 1\) mm between resolved contours \d+ and \d+.*clipping grid 0\.000001 mm/,
-    );
+    const touching = resolveShapes([rectangle(0, 0, 2, 2), rectangle(2, 2, 2, 2)]);
+    expect(touching.areaMm2).toBe(8);
+    expect(touching.components).toBe(2);
+    expect(touching.contours).toHaveLength(2);
     expect(() =>
       resolveShapes([
         {

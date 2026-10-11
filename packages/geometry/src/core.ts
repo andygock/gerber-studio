@@ -348,8 +348,10 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   }
   let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
   const contours: Contour[] = [];
-  const visit = (node: Clipper.PolyNode, depth: number) => {
+  const boundaries: { path: Clipper.Path; depth: number; parent: Clipper.PolyNode }[] = [];
+  const visit = (node: Clipper.PolyNode, depth: number, parent: Clipper.PolyNode) => {
     const path = node.Contour();
+    boundaries.push({ path, depth, parent });
     const original = originals.find((o) => samePath(path, o.path))?.contour;
     if (original) {
       if (original.kind === 'circle') contours.push({ ...original, depth });
@@ -376,18 +378,28 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
         depth,
       });
     }
-    for (const child of node.Childs()) visit(child, depth + 1);
+    for (const child of node.Childs()) visit(child, depth + 1, node);
   };
-  for (const child of tree.Childs()) visit(child, 0);
+  for (const child of tree.Childs()) visit(child, 0, tree);
   const owners = new Map<string, number>();
-  for (const [i, path] of paths.entries())
+  for (const [i, { path, depth, parent }] of boundaries.entries())
     for (const p of path) {
       const key = `${p.X},${p.Y}`;
-      if (owners.has(key) && owners.get(key) !== i)
-        throw new Error(
-          `Non-manifold point tangency at (${p.X / INTEGER_SCALE}, ${p.Y / INTEGER_SCALE}) mm between resolved contours ${(owners.get(key) ?? 0) + 1} and ${i + 1} cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm).`,
-        );
-      owners.set(key, i);
+      const owner = owners.get(key);
+      if (owner !== undefined) {
+        const previous = boundaries[owner];
+        // Clipper's strictly simple sibling outer loops can share vertices while
+        // retaining distinct material interiors. Hole/ancestor contacts remain unsafe.
+        if (
+          owner === i ||
+          depth % 2 !== 0 ||
+          previous?.depth !== depth ||
+          previous.parent !== parent
+        )
+          throw new Error(
+            `Non-manifold point tangency at (${p.X / INTEGER_SCALE}, ${p.Y / INTEGER_SCALE}) mm between resolved contours ${owner + 1} (depth ${previous?.depth}) and ${i + 1} (depth ${depth}) cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm). Only separate sibling outer contours support point contact.`,
+          );
+      } else owners.set(key, i);
     }
   return immutable({
     shapes: JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[],
