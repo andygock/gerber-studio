@@ -1,15 +1,15 @@
 # Project progress
 
-**Status:** M08_COMPLETED
+**Status:** M08_LEGACY_IN_PROGRESS
 **Active milestone:** M08
 **Last completed milestone:** M08
-**Current branch:** main
+**Current branch:** milestone/M08
 **Last verified tag:** milestone/M08
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
 
-Complete authorised M08 after M07 completed at e19dd9d. Keep e51a2d3 independent references and 669f85b geometry/resource checkpoint, then commit compatibility/evidence and run the 14-gate completion. One checkout, one writer; main advances by fast-forward, no prior commits/tags rewritten. M09 release work is not authorised in this request.
+Implement the authorised M08 legacy follow-up in docs/milestones/M08-LEGACY.md: all historical/deprecated Gerber syntax and configurable macro-variable reassignment, enabled by default. Preserve completed milestone/M08 and all prior checkpoints; use the existing ordinary branch, verify follow-up gates and fast-forward main. No M09 release work or LibreCAD launch.
 
 ## Implemented and verified
 
@@ -58,3 +58,7 @@ Real Worker: 1000-circle grid 108.70 ms, correct 1000 components/zero holes; 500
 Final transport resource delta passed 19 ZIP/DOM tests and production build, then a real 40-input production picker confirmed 32 retained rows/eight skipped roots; a full workspace refused the subsequent ZIP before extraction. Final browser fingerprint and independent downloaded five-layer inch HATCH/CRC/report audit are recorded. Temporary servers/tabs were closed; prior user dev server was left intact. Next exact action: save scoped compatibility checkpoint and run all 14 M08 completion gates without editing sources during verification.
 
 First M08 completion run stopped safely on a test-helper TypeScript error (13 gates passed, 210 unit tests passed, source fingerprint unchanged). The helper now accepts the actual ImportFile interface including optional ZIP arrayBuffer. No tag/main advance occurred and no production truth changed. Next: strict typecheck, separate test-fix commit, full 14-gate M08 retry.
+
+## Legacy recovery ledger
+
+See docs/LEGACY_IMPLEMENTATION_LEDGER.md for the full inventory/status and exact recovery path. Production remains unchanged. 26 independent draft cases are in tests/fixtures/legacy; some gerbv originals disagree with primary-spec semantics or require external context, so approval/registration is still pending. The generator corrected a draft small-circle area using independent ezdxf before approval. Next: finish independent review and freeze references, then implement config/reassignment/parser controls. Update the ledger regularly at every meaningful discovery/checkpoint.

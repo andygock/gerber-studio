@@ -1,0 +1,40 @@
+# M08 follow-up: complete legacy Gerber compatibility
+
+**State:** IN_PROGRESS
+**Branch:** milestone/M08; one checkout/one writer
+**Base:** bd951d3 main / annotated milestone/M08; preserve tag and all existing commits
+**Authorised:** Andy requests all legacy/deprecated syntax, macro reassignment configurable and enabled by default.
+
+## Outcome and scope
+
+Recognise and interpret the complete Ucamco 2026.05 chapter 8 inventory: G54/G55/G70/G71/G90/G91/G74, M00/M01; AS/IN/IP/IR/LN/MI/OF/SF; trailing/incremental/older precision, standard rectangular holes and rectangular-aperture strokes, macro codes 2/22/6, modal/combined operations, spelling variants, old SR conventions and deprecated attributes. Preserve aperture/coordinate distinction for MI/SF and fixed transform order. Keep unknown geometry-changing commands fatal. Add explicit compatibility diagnostics for known invalid historical aliases (ICAS, N2 and explicit decimal formats), never arbitrary ignored commands. Standard Gerber requires external format/unit/aperture context; IPNEG requires explicit finite crop bounds because its plane is unbounded. Both contexts will be expressible in config/API and diagnosed when absent.
+
+Root gerber.config.json controls allowMacroVariableReassignment (default true); standalone interpreter accepts explicit options without file-system/config dependencies. Both direct import and Worker use the same configuration. Strict false-flag retains current redefinition rejection. Preserve standalone reusable parser; additive typed AST/version/changelog/package import checks.
+
+## Independent truth before production
+
+- [ ] Freeze authored analytical fixtures for each geometry family and state transition, with specification derivation, unrelated ezdxf/gerbv validation, reviewer/date/hashes; no production-generated expectations.
+- [ ] Keep private supplied board outside Git. Its original source is the final local acceptance example, not a self-approved golden.
+
+## Sections
+
+- [ ] Config/reassignment and typed parser/neutral legacy controls; buildable checkpoint.
+- [ ] Coordinate-only transformations, negative finite-frame compositing, rectangular holes/strokes and old primitives; buildable checkpoint.
+- [ ] Remaining SR/modal/headerless compatibility, regressions, documentation and UI evidence; buildable checkpoint.
+- [ ] Full M08 follow-up checks plus dedicated legacy suite, source/log fingerprints and scoped commits; fast-forward main without moving milestone/M08.
+
+## Verification
+
+Run focused parser/interpreter/config tests during development. Required final checks: all existing fourteen M08 gates plus test:legacy; standalone package pack/install/browser bundle; independent physical bounds/areas/holes across SVG/DXF; current browser evidence including the unmodified supplied board. No LibreCAD, no remote commands/push, no worktrees. Existing approved fixture bytes remain unchanged. Independent tool disagreements are recorded, not silently rebaselined.
+
+## Decisions and discoveries
+
+Read-only primary-spec audit found 30+ historical features. MI/SF apply to coordinate data only, excluding aperture dimensions and repeat offsets. IR rotates all artwork. AS is output-device axes metadata and does not alter computer-to-computer image geometry. IPNEG is the complement over an unbounded plane: finite output needs caller-configured bounds, never guessed manufacturing extents. Configured external aperture tables solve headerless Standard Gerber without assuming units/format.
+
+## Evidence and next action
+
+Production unchanged. Next: author and independently validate reference cases, then implement config/parser section.
+
+## Recovery ledger
+
+Maintain docs/LEGACY_IMPLEMENTATION_LEDGER.md at each checkpoint, stopping point and material discovery. It records the complete command inventory, constraints, provisional configuration, all draft reference cases, external disagreements and precise recovery actions. Treat that ledger as the detailed resumable companion to this ExecPlan.

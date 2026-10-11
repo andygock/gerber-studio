@@ -1,0 +1,33 @@
+{
+  "id": "L025",
+  "name": "named-historical-invalid-aliases",
+  "area_mm2": 3.141592653589793,
+  "bounds_mm": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        2,
+        3
+      ],
+      "radius": 1,
+      "depth": 0
+    }
+  ],
+  "derivation": "Explicit decimal coordinates unambiguously2/3mm; N sequence metadata and known ICAS pseudo-marker have no geometry effect under compatibility policy",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 3.141592653589793,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

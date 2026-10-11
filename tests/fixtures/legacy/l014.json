@@ -1,0 +1,22 @@
+{
+  "id": "L014",
+  "name": "coordinate-scaled-region-and-image-rotation",
+  "area_mm2": 25.132741228718345,
+  "bounds_mm": [
+    -2,
+    -4,
+    2,
+    4
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [],
+  "derivation": "Circle region radius2 scaled coordinateX2 only then IR90: ellipse axes2,4, area8pi",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.04,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

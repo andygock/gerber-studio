@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="17" height="5" viewBox="0 0 17 5">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(-25.512,24.843) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g transform="rotate(90)">
+      <g>
+        <g>
+        </g>
+        <g transform="scale(2,3) translate(0.039,-0.079) scale(-1,1) rotate(270) scale(1,-1) ">
+          <rect class="c0" x="0.039" y="0.098" width="0.079" height="0.039"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

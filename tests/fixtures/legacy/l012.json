@@ -1,0 +1,60 @@
+{
+  "id": "L012",
+  "name": "fixed-rectangle-quarter-arc-sweep",
+  "area_mm2": 14,
+  "bounds_mm": [
+    -1,
+    -0.5,
+    5,
+    4.5
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "path",
+      "vertices": [
+        [
+          5,
+          -0.5,
+          0
+        ],
+        [
+          5,
+          0.5,
+          0.41421356237309503
+        ],
+        [
+          1,
+          4.5,
+          0
+        ],
+        [
+          -1,
+          4.5,
+          0
+        ],
+        [
+          -1,
+          3.5,
+          -0.41421356237309503
+        ],
+        [
+          3,
+          -0.5,
+          0
+        ]
+      ],
+      "depth": 0
+    }
+  ],
+  "derivation": "Quarter-circle monotone sweep: 2+4*1+4*2=14; outer/inner quarter-circle sectors cancel",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.025,
+  "ezdxf_area_mm2": 13.999999999999998,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "L001",
+  "name": "modifier-and-local-reassignment",
+  "area_mm2": 50.26548245743669,
+  "bounds_mm": [
+    1,
+    0,
+    9,
+    8
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        5,
+        4
+      ],
+      "radius": 4,
+      "depth": 0
+    }
+  ],
+  "derivation": "(2+2)*2 = diameter 8; radius 4; assignments evaluate RHS against previous value",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 50.26548245743669,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

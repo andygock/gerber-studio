@@ -1,0 +1,285 @@
+{
+  "version": "gerbv2.13.0",
+  "cases": [
+    {
+      "id": "L001",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L001",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L002",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L002",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L003",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L003",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L004",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L004",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L005",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L005",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L006",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L006",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L007",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L008",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L009",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L010",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L011",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L012",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L013",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L014",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L015",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L016",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L017",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L018",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L018",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L019",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L019",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L020",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L020",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L021",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L021",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L022",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L022",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L023",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L024",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "warning: Most likely found a RS-274D file \"S:\\www.temp\\gerber-studio\\tests\\fixtures\\legacy\\l024.gbr\" ... trying to open anyways\n\nerror: Undefined aperture number called out in D code\nerror: Found undefined D code D10 at line 1 in file \"S:\\www.temp\\gerber-studio\\tests\\fixtures\\legacy\\l024.gbr\"\nwarning: Missing format in file...trying to load anyways\n\nwarning: Missing apertures/drill sizes...trying to load anyways\n\n",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L024",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L025",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "error: S:\\www.temp\\gerber-studio\\tests\\fixtures\\legacy\\l025.gbr: Unknown file type.\nwarning: Could not read \"S:\\www.temp\\gerber-studio\\tests\\fixtures\\legacy\\l025.gbr\" (loaded 0)\n",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L025",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L026",
+      "variant": "original",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "id": "L026",
+      "variant": "flat",
+      "exit_code": 0,
+      "messages": "",
+      "status": "REVIEW_PENDING"
+    }
+  ]
+}

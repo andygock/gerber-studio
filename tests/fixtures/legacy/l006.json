@@ -1,0 +1,42 @@
+{
+  "id": "L006",
+  "name": "repeat-distance-not-coordinate-scaled",
+  "area_mm2": 1.5707963267948966,
+  "bounds_mm": [
+    -4.5,
+    8.5,
+    1.5,
+    9.5
+  ],
+  "components": 2,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        -4,
+        9
+      ],
+      "radius": 0.5,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        1,
+        9
+      ],
+      "radius": 0.5,
+      "depth": 0
+    }
+  ],
+  "derivation": "Coordinate centre becomes (-4,9); repeat step remains +5 mm; aperture diameter remains 1",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 1.5707963267948966,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

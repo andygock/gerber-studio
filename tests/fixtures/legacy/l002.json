@@ -1,0 +1,33 @@
+{
+  "id": "L002",
+  "name": "neutral-codes-and-stops",
+  "area_mm2": 20.268299163899908,
+  "bounds_mm": [
+    22.86,
+    10.16,
+    27.94,
+    15.24
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        25.4,
+        12.7
+      ],
+      "radius": 2.54,
+      "depth": 0
+    }
+  ],
+  "derivation": "Historical inch/absolute and stop codes; no-op selection/flash prefixes; names metadata only",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 20.268299163899908,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

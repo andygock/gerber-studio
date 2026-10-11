@@ -1,0 +1,60 @@
+{
+  "id": "L015",
+  "name": "moire-separated-rings",
+  "area_mm2": 14.137166941154069,
+  "bounds_mm": [
+    -3,
+    -3,
+    3,
+    3
+  ],
+  "components": 2,
+  "holes": 2,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 3,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 2.5,
+      "depth": 1
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 2,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 1.5,
+      "depth": 1
+    }
+  ],
+  "derivation": "pi*(9-6.25+4-2.25)=4.5pi; crosshair suppressed",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 14.137166941154067,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

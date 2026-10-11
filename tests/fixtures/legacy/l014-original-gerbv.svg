@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="11" height="22" viewBox="0 0 11 22">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(5.669,10.661) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g transform="rotate(90)">
+      <g>
+        <g>
+        </g>
+        <g transform="scale(2,1) ">
+          <path class="c0" d="M 0.079,0 A 0.079,0.079 0 1,1 0.079,-0 Z"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

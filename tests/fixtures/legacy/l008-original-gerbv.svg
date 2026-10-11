@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="11" height="11" viewBox="0 0 11 11">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(5.669,5.331) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <polygon class="c0" points="0.056,0.056 -0.056,0.056 -0.056,-0.056 0.056,-0.056"/>
+        <rect class="c1" x="-0.02" y="-0.01" width="0.039" height="0.02"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

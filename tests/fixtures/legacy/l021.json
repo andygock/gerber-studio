@@ -1,0 +1,42 @@
+{
+  "id": "L021",
+  "name": "aperture-number-reassignment",
+  "area_mm2": 15.707963267948966,
+  "bounds_mm": [
+    -1,
+    -2,
+    12,
+    2
+  ],
+  "components": 2,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 1,
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        10,
+        0
+      ],
+      "radius": 2,
+      "depth": 0
+    }
+  ],
+  "derivation": "Old definition applies to first flash, replacement only to subsequent flash",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 15.707963267948966,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

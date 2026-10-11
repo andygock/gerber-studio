@@ -1,0 +1,70 @@
+{
+  "id": "L022",
+  "name": "negative-image-explicit-frame",
+  "area_mm2": 87.43362938564083,
+  "bounds_mm": [
+    -5,
+    -5,
+    5,
+    5
+  ],
+  "components": 1,
+  "holes": 1,
+  "reference_contours": [
+    {
+      "kind": "path",
+      "vertices": [
+        [
+          -5,
+          -5,
+          0
+        ],
+        [
+          5,
+          -5,
+          0
+        ],
+        [
+          5,
+          5,
+          0
+        ],
+        [
+          -5,
+          5,
+          0
+        ]
+      ],
+      "depth": 0
+    },
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 2,
+      "depth": 1
+    }
+  ],
+  "derivation": "Complement of dark radius2 disc within explicitly requested 10x10 frame",
+  "options": {
+    "negativeImageBoundsMm": {
+      "min": {
+        "x": -5,
+        "y": -5
+      },
+      "max": {
+        "x": 5,
+        "y": 5
+      }
+    }
+  },
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 87.43362938564083,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}

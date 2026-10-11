@@ -1,0 +1,33 @@
+{
+  "id": "L016",
+  "name": "moire-inner-disc",
+  "area_mm2": 12.566370614359172,
+  "bounds_mm": [
+    -2,
+    -2,
+    2,
+    2
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        0,
+        0
+      ],
+      "radius": 2,
+      "depth": 0
+    }
+  ],
+  "derivation": "Ring(2,.5) joined with final disc radius.5, gap0; union whole disc radius2",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 12.566370614359172,
+  "review_status": "draft",
+  "reviewer": null,
+  "reviewed_at": null,
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references"
+}
