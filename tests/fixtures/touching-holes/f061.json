@@ -1,0 +1,60 @@
+{
+  "fixture_id": "F061",
+  "review_status": "approved",
+  "tolerance_mm": 1e-06,
+  "area_mm2": 14,
+  "bounds_mm": [
+    181.789921,
+    106.9536,
+    185.789921,
+    110.9536
+  ],
+  "boundaries": [
+    [
+      [
+        [
+          181.789921,
+          106.9536
+        ],
+        [
+          185.789921,
+          106.9536
+        ],
+        [
+          185.789921,
+          110.9536
+        ],
+        [
+          181.789921,
+          110.9536
+        ]
+      ],
+      0
+    ],
+    [
+      [
+        [
+          185.789921,
+          108.9536
+        ],
+        [
+          184.789921,
+          109.9536
+        ],
+        [
+          183.789921,
+          108.9536
+        ],
+        [
+          184.789921,
+          107.9536
+        ]
+      ],
+      1
+    ]
+  ],
+  "holes": 1,
+  "components": 1,
+  "contours": 2,
+  "derivation": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors."
+}

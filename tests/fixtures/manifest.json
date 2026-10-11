@@ -953,6 +953,91 @@
       "review_file": "point-contacts/approval.json",
       "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
       "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F058",
+      "source_file": "touching-holes/f058.gbr",
+      "source_sha256": "87000b152924b86f5eaee368ee346953667e5bf44f10c91b4f74c68349a9d37b",
+      "expected_file": "touching-holes/f058.json",
+      "expected_sha256": "988c3a005b32a115f2b327bd4568d9c2d103c1c379958271c9dde1620e8e53ce",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F059",
+      "source_file": "touching-holes/f059.gbr",
+      "source_sha256": "f7d60c5854e27d0763873674a06fbbb259a57f18e3976a606fbb1fd66799f7c3",
+      "expected_file": "touching-holes/f059.json",
+      "expected_sha256": "e68efc85d17d327485d6baef1884c4a77bf3f6b689f5fe7d6ecfb9c64cee0da4",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F060",
+      "source_file": "touching-holes/f060.gbr",
+      "source_sha256": "4c29f38fb620a2ab1d0c2c4fddbc34345196a83b2ea9c5583ecc0e2a11fb9742",
+      "expected_file": "touching-holes/f060.json",
+      "expected_sha256": "1c84d1e0f434178332517078d9933ee2b00120fdc7306d52b74c80643775d4cc",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F061",
+      "source_file": "touching-holes/f061.gbr",
+      "source_sha256": "d6c1e19340c4a9e4386c20af132b41f2d60ef1aeebd5be201c8fd69d8c0d6b97",
+      "expected_file": "touching-holes/f061.json",
+      "expected_sha256": "f03597267c1de453590d6e7e9cc859b0e9734024e3f43cc00bb4c7fbbf5e9588",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F062",
+      "source_file": "touching-holes/f062.gbr",
+      "source_sha256": "f3baacdb31bec42f01dd0d0f983678a51ac95e2ac70bdca6bb921d9baf017538",
+      "expected_file": "touching-holes/f062.json",
+      "expected_sha256": "93a098ca5d4c526b91eda52736be8153d8563837b5db2077d70f5f8084f8d9bd",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
     }
   ],
   "assemblies": [
@@ -4246,6 +4331,106 @@
       "path": "point-contacts/f057-reference.svg",
       "sha256": "33bbae4e08dccf7d03ec7e3cf7c4a750797fc0ea8e9df13f1f9a959cb3873fcb",
       "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-gerbv.png",
+      "sha256": "71c60d92bbd6d02fb632e2394167dfdbe08f24d1ddbf2592d172b1c87f8eb11e",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-gerbv.svg",
+      "sha256": "035544b558a9ed0764518dd88338b56161b8f20938ef13981924324211063257",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-reference.dxf",
+      "sha256": "e4673711ff03535dc1b4979b619c657195163a30ad6aa57e96477c38478ddf7c",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-reference.svg",
+      "sha256": "e3beefcf9dfb35845888fab4e78c69628df67b0ac47846dcdafdf0feb815e381",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-gerbv.png",
+      "sha256": "a071054ae68f96ad1015fb7a5cfa6f676c96d679b9a5042273d7bf5d1b5931bb",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-gerbv.svg",
+      "sha256": "a42e1602b864ff053aedc2fd6eeee12ec2ee9280f9a08d60d4d922d7eb5fba58",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-reference.dxf",
+      "sha256": "df63b8761252278bdc2957558943eadfb80ed232684f22ed96de80695e8387ee",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-reference.svg",
+      "sha256": "8db188c5579be9c3dbeb7e1e184481207fa98a0c7446a76e6f007dc20321cf0a",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-gerbv.png",
+      "sha256": "29a6a60ebb807482d3d48ddee58a6b2fe70ca228e925128a8b276a05d649c039",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-gerbv.svg",
+      "sha256": "bb1eb80f8618d7ab71eb3d8442f542ade18f94a20aa76bdd3a0f7711045bd60c",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-reference.dxf",
+      "sha256": "51236f39204cdd7d84671393aafb3a92ac3fb58872ff1ae04c7fd1c0d91f6b65",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-reference.svg",
+      "sha256": "7c25ed2319703785837ba5858f7950e1daa5700e3fda87c7a09d0c8c149a29f7",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-gerbv.png",
+      "sha256": "26deb47f3c799566b4e261a202dfde1efbca6d2263c4f2c1ed263db6dec02175",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-gerbv.svg",
+      "sha256": "a48b43c71587d0070edd40f4971492a59c0cf3f3c67592cd86c70564eb0f814f",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-reference.dxf",
+      "sha256": "0e9378cdf31b639b863c006964ea72402e19920ef115e4dc7af6127924865d45",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-reference.svg",
+      "sha256": "1a16ec20facc4f199659cf9d933f8df43978086dfc663f753a3dd262b07bf2f2",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-gerbv.png",
+      "sha256": "a056128e2742abcb7b4abbc2a9b1c8eaca6b12081196d11c55322d8f72cc701e",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-gerbv.svg",
+      "sha256": "eb7af8e314773f7f13c2ca3034a49104c0e4496866f426f2056f49adf26f10d3",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-reference.dxf",
+      "sha256": "7469a42066f12331615e1bd55a9ec04a1a6049dddd4dba812d967f0cc2963f6a",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-reference.svg",
+      "sha256": "99db99ad00e570017f6d9a7dd88b3fa58d2edcac8df54ca2c15e6e7af8c33676",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
     }
   ]
 }
