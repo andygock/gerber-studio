@@ -146,6 +146,21 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('highlights related source D-codes without starting geometry matching or moving the camera', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    const scale = canvas().dataset.scale;
+    click(1, 5);
+    fireEvent.click(screen.getByRole('button', { name: 'Same D-code' }));
+    expect(screen.getByLabelText('Related source operands').textContent).toContain(
+      'Related D-code (8)',
+    );
+    expect(canvas().dataset.scale).toBe(scale);
+    expect(canvas().dataset.matchCount).toBe('0');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear inspection' }));
+    expect(screen.queryByLabelText('Related source operands')).toBeNull();
+  });
   it('pins labelled measurements in screen space through tool changes and invalidates removed geometry', () => {
     const initial = board();
     const view = render(

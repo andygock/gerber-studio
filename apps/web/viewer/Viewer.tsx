@@ -21,7 +21,14 @@ import {
   zoomCamera,
 } from './camera';
 import { InspectorPanel } from './InspectorPanel';
-import { type InspectPick, inspectionHits, inspectionLayers } from './inspection';
+import {
+  type InspectPick,
+  inspectionHits,
+  inspectionLayers,
+  type RelatedCriterion,
+  relatedSources,
+  relatedValue,
+} from './inspection';
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { MenuBar } from './MenuBar';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
@@ -133,6 +140,22 @@ export function Viewer({
     geometry: GeometryDocument | null;
   } | null>(null);
   const [inspectPoint, setInspectPoint] = useState<PointMm | null>(null);
+  const [relatedQuery, setRelatedQuery] = useState<{
+    source: InspectPick;
+    criterion: RelatedCriterion;
+  } | null>(null);
+  const relatedPicks = useMemo(
+    () =>
+      relatedQuery &&
+      inspection.some(
+        ({ layer }) =>
+          layer.id === relatedQuery.source.layer.id &&
+          layer.geometry === relatedQuery.source.layer.geometry,
+      )
+        ? relatedSources(relatedQuery.source, inspection, relatedQuery.criterion)
+        : [],
+    [inspection, relatedQuery],
+  );
   const inspectHits = inspectPoint ? inspectionHits(inspection, inspectPoint) : [];
   const inspectedPick =
     inspection
@@ -140,8 +163,18 @@ export function Viewer({
       .find((pick) => pick.key === inspected?.key && pick.layer.geometry === inspected.geometry) ??
     null;
   const pickInspection = (pick: InspectPick) => {
+    setRelatedQuery(null);
     setInspected({ key: pick.key, geometry: pick.layer.geometry });
     onInspect(pick.layer.id);
+  };
+  const findRelated = (pick: InspectPick, criterion: RelatedCriterion) => {
+    pickInspection(pick);
+    setRelatedQuery({ source: pick, criterion });
+    setMode('inspect');
+  };
+  const clearInspection = () => {
+    setInspected(null);
+    setRelatedQuery(null);
   };
   const drag = useRef<{ start: PointMm; camera: Camera } | null>(null);
   const selectionDrag = useRef<{
@@ -255,6 +288,12 @@ export function Viewer({
       );
     }
     context.setLineDash?.([]);
+    if (mode === 'inspect' && relatedPicks.length) {
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      context.setLineDash?.([4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm]);
+      for (const pick of relatedPicks) strokeGeometry(context, pick.geometry, '#67e8f9');
+      context.setLineDash?.([]);
+    }
     if (inspectedPick && mode === 'inspect') {
       context.lineWidth = 2 / camera.pixelsPerMm;
       context.setLineDash?.(
@@ -346,6 +385,7 @@ export function Viewer({
     selection.focused,
     marquee,
     inspectedPick,
+    relatedPicks,
     mode,
     measurementTarget?.point,
   ]);
@@ -382,7 +422,7 @@ export function Viewer({
       const pick = hits[(index + 1) % hits.length];
       setInspectPoint(point);
       if (pick) pickInspection(pick);
-      else setInspected(null);
+      else clearInspection();
     }
   };
   const zoom = (factor: number) =>
@@ -413,6 +453,13 @@ export function Viewer({
             label: 'Inspect',
             actions: [
               { label: 'Inspect artwork', run: () => setMode('inspect') },
+              ...(['dcode', 'net', 'component'] as const).map((criterion) => ({
+                label: `Same ${criterion === 'dcode' ? 'D-code' : criterion}`,
+                disabled: !inspectedPick || relatedValue(inspectedPick, criterion) === null,
+                run: () => {
+                  if (inspectedPick) findRelated(inspectedPick, criterion);
+                },
+              })),
               {
                 label: 'Next overlapping item',
                 disabled: inspectHits.length < 2,
@@ -429,7 +476,7 @@ export function Viewer({
               {
                 label: 'Clear inspection',
                 disabled: !inspectedPick,
-                run: () => setInspected(null),
+                run: () => clearInspection(),
               },
               { label: 'Select pattern', run: () => setMode('select') },
             ],
@@ -631,7 +678,7 @@ export function Viewer({
                 } else if (selection.status === 'Searching') selection.cancel();
                 else if (mode === 'select' || selection.ids.length || selection.result)
                   selection.clear();
-                else if (mode === 'inspect') setInspected(null);
+                else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
               } else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
@@ -667,7 +714,14 @@ export function Viewer({
             hits={inspectHits}
             layers={inspection}
             onPick={pickInspection}
-            onClear={() => setInspected(null)}
+            onClear={() => clearInspection()}
+            related={
+              relatedQuery && relatedPicks.length
+                ? { criterion: relatedQuery.criterion, picks: relatedPicks }
+                : null
+            }
+            onRelated={findRelated}
+            onClearRelated={() => setRelatedQuery(null)}
           />
         ) : (
           <PatternPanel

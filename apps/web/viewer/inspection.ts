@@ -126,3 +126,66 @@ export function sourceText(pick: InspectPick): string {
   const span = pick.metadata?.span;
   return span ? source.slice(span.startOffset, span.endOffset) : '';
 }
+export type RelatedCriterion = 'dcode' | 'net' | 'component';
+export function relatedValue(pick: InspectPick, criterion: RelatedCriterion): string | null {
+  const metadata = pick.metadata;
+  if (!metadata) return null;
+  if (criterion === 'dcode') return metadata.aperture === null ? null : String(metadata.aperture);
+  return (
+    (criterion === 'net'
+      ? metadata.objectAttributes['.N']?.[0]
+      : (metadata.objectAttributes['.C']?.[0] ?? metadata.objectAttributes['.P']?.[0])) || null
+  );
+}
+export function relatedSources(
+  pick: InspectPick,
+  layers: readonly InspectionLayer[],
+  criterion: RelatedCriterion,
+): readonly InspectPick[] {
+  const value = relatedValue(pick, criterion);
+  if (value === null) return [];
+  return layers
+    .flatMap(({ sources }) => sources)
+    .filter(
+      (source) =>
+        (criterion !== 'dcode' || source.layer.id === pick.layer.id) &&
+        relatedValue(source, criterion) === value,
+    );
+}
+export function apertureDescription(metadata: ObjectAttributeSnapshot): string {
+  const definition = metadata.definition;
+  if (!definition) return metadata.aperture === null ? 'Region' : 'Definition unavailable';
+  const values = definition.modifiers.map(Number),
+    scale = definition.units === 'in' ? 25.4 : 1;
+  const mm = (index: number) => ((values[index] ?? 0) * scale).toFixed(6);
+  const template = definition.template;
+  if (!['C', 'R', 'O', 'P'].includes(template)) return `${template} · macro/block parameters`;
+  let result =
+    template === 'C'
+      ? `Circle · diameter ${mm(0)} mm`
+      : template === 'P'
+        ? `Polygon · diameter ${mm(0)} mm · ${values[1]} sides · ${values[2] ?? 0}°`
+        : `${template === 'R' ? 'Rectangle' : 'Obround'} · ${mm(0)} × ${mm(1)} mm`;
+  const holeStart = template === 'C' ? 1 : template === 'P' ? 3 : 2;
+  if (values[holeStart])
+    result +=
+      values.length > holeStart + 1
+        ? ` · aperture hole ${mm(holeStart)} × ${mm(holeStart + 1)} mm`
+        : ` · circular aperture hole ${mm(holeStart)} mm`;
+  return result;
+}
+export function sourceContext(pick: InspectPick): string {
+  const source =
+    typeof pick.layer.source === 'string'
+      ? pick.layer.source
+      : new TextDecoder().decode(pick.layer.source);
+  const span = pick.metadata?.span;
+  if (!span) return '';
+  const start = Math.max(0, span.startLine - 3),
+    end = span.endLine + 2;
+  return source
+    .split(/\r?\n/)
+    .slice(start, end)
+    .map((line, index) => `${start + index + 1}: ${line}`)
+    .join('\n');
+}

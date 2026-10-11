@@ -1,6 +1,14 @@
 import styles from './InspectorPanel.module.css';
 import type { InspectionLayer, InspectPick } from './inspection';
-import { sourcesInBounds, sourceText } from './inspection';
+import {
+  apertureDescription,
+  type RelatedCriterion,
+  relatedValue,
+  sourceContext,
+  sourcesInBounds,
+  sourceText,
+} from './inspection';
+import { arcDetails } from './measurements';
 
 function Attributes({ values }: { values: Readonly<Record<string, readonly string[]>> }) {
   return Object.keys(values).length ? (
@@ -22,16 +30,23 @@ export function InspectorPanel({
   layers,
   onPick,
   onClear,
+  related,
+  onRelated,
+  onClearRelated,
 }: {
   pick: InspectPick | null;
   hits: readonly InspectPick[];
   layers: readonly InspectionLayer[];
   onPick: (pick: InspectPick) => void;
   onClear: () => void;
+  related: { criterion: RelatedCriterion; picks: readonly InspectPick[] } | null;
+  onRelated: (pick: InspectPick, criterion: RelatedCriterion) => void;
+  onClearRelated: () => void;
 }) {
   const sources = pick ? (pick.metadata ? [pick] : sourcesInBounds(pick, layers)) : [];
   const bounds = pick?.geometry.boundsMm;
   const shape = pick?.geometry.shapes[0];
+  const arcs = pick ? arcDetails(pick.geometry) : [];
   const circle =
     pick?.geometry.contours.length === 1 && pick.geometry.contours[0]?.kind === 'circle'
       ? pick.geometry.contours[0]
@@ -53,6 +68,28 @@ export function InspectorPanel({
           <button type="button" onClick={onClear}>
             Clear inspection
           </button>
+          {related && (
+            <section aria-label="Related source operands">
+              <h3>
+                Related {related.criterion === 'dcode' ? 'D-code' : related.criterion} (
+                {related.picks.length})
+              </h3>
+              <p>Source operands · cyan dashed outlines · includes clear or covered operations</p>
+              <button type="button" onClick={onClearRelated}>
+                Clear related highlights
+              </button>
+              <div className={styles.list}>
+                {related.picks.slice(0, 100).map((source) => (
+                  <button key={source.key} type="button" onClick={() => onPick(source)}>
+                    {source.label}
+                  </button>
+                ))}
+              </div>
+              {related.picks.length > 100 && (
+                <p>Showing 100 of {related.picks.length} operands; all are highlighted.</p>
+              )}
+            </section>
+          )}
           {bounds && (
             <dl>
               <dt>Geometry</dt>
@@ -151,6 +188,17 @@ export function InspectorPanel({
               </div>
             </>
           )}
+          {arcs.length > 0 && (
+            <details>
+              <summary>Boundary arcs ({arcs.length})</summary>
+              {arcs.slice(0, 100).map((arc) => (
+                <p key={`${arc.point.x}-${arc.point.y}-${arc.radius}-${arc.sweep}`}>
+                  Radius {arc.radius.toFixed(6)} mm · sweep {arc.sweep.toFixed(3)}°
+                </p>
+              ))}
+              {arcs.length > 100 && <p>Showing 100 arcs.</p>}
+            </details>
+          )}
           <h3>{pick.metadata ? 'Source' : `Source operations in bounds (${sources.length})`}</h3>
           {!pick.metadata && sources.length > 1 && (
             <p>
@@ -177,6 +225,19 @@ export function InspectorPanel({
                     {definition?.template ?? 'Definition unavailable'} · line{' '}
                     {metadata.span.startLine} · {metadata.polarity}
                   </summary>
+                  <p>{apertureDescription(metadata)}</p>
+                  <div className={styles.actions}>
+                    {(['dcode', 'net', 'component'] as const).map((criterion) => (
+                      <button
+                        key={criterion}
+                        type="button"
+                        disabled={relatedValue(source, criterion) === null}
+                        onClick={() => onRelated(source, criterion)}
+                      >
+                        Same {criterion === 'dcode' ? 'D-code' : criterion}
+                      </button>
+                    ))}
+                  </div>
                   {!pick.metadata && (
                     <button type="button" onClick={() => onPick(source)}>
                       Inspect source {source.sourceIndex === null ? '' : source.sourceIndex + 1}
@@ -186,7 +247,9 @@ export function InspectorPanel({
                     <dl>
                       <dt>Definition</dt>
                       <dd>{definition.raw}</dd>
-                      <dt>Parameters ({definition.units})</dt>
+                      <dt>Source units</dt>
+                      <dd>{definition.units}</dd>
+                      <dt>Parameters</dt>
                       <dd>{definition.modifiers.join(' × ') || 'None'}</dd>
                     </dl>
                   )}
@@ -218,6 +281,7 @@ export function InspectorPanel({
                   <details>
                     <summary>Gerber source · line {metadata.span.startLine}</summary>
                     <pre>{sourceText(source)}</pre>
+                    <pre>{sourceContext(source)}</pre>
                   </details>
                 </details>
               );

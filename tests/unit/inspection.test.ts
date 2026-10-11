@@ -3,12 +3,39 @@ import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { expect, it } from 'vitest';
 import { importFiles, withLayers } from '../../apps/web/import/board.js';
 import {
+  apertureDescription,
   inspectionHits,
   inspectionLayers,
+  relatedSources,
+  relatedValue,
   sourcesInBounds,
   sourceText,
 } from '../../apps/web/viewer/inspection.js';
 import { centreHit, snapPoint } from '../../apps/web/viewer/measurements.js';
+
+it('finds actual source attributes and limits D-code lookup to its own file', async () => {
+  const source = readFileSync('tests/fixtures/m06/f037.gbr', 'utf8');
+  let id = 0;
+  const board = withLayers(
+    await importFiles(
+      [1, 2].map((n) => ({
+        name: `layer-${n}.gbr`,
+        size: source.length,
+        text: async () => source,
+      })),
+      () => `layer-${id++}`,
+    ),
+  );
+  const layers = inspectionLayers(board),
+    pick = layers[0]?.sources[0];
+  if (!pick?.metadata) throw new Error('Missing attributed source');
+  expect(relatedValue(pick, 'net')).toBe('N1');
+  expect(relatedValue(pick, 'component')).toBe('U1');
+  expect(relatedSources(pick, layers, 'dcode')).toHaveLength(3);
+  expect(relatedSources(pick, layers, 'net')).toHaveLength(2);
+  expect(relatedSources(pick, layers, 'component')).toHaveLength(6);
+  expect(apertureDescription(pick.metadata)).toContain('diameter 2.000000 mm');
+});
 
 it('snaps mixed-unit layers in world millimetres and permits an explicit lower-layer centre', async () => {
   const layers = inspectionLayers(
