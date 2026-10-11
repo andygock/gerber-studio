@@ -39,6 +39,21 @@
   max-width: 100%;
   font: inherit;
 }
+.copyText {
+  width: 100%;
+  min-height: 100px;
+  font: inherit;
+}
+.pinList {
+  padding-left: 20px;
+}
+.pinList li {
+  margin-bottom: var(--spacing-2);
+}
+.pinLabel {
+  width: 100%;
+  font: inherit;
+}
 .panel summary {
   cursor: pointer;
 }

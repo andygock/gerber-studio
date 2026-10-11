@@ -14,7 +14,11 @@ const delayed = vi.hoisted(() => ({
   active: false,
   resolve: null as null | ((result: MatchingResult & { processingMs: number }) => void),
 }));
-const drawing = vi.hoisted(() => ({ fills: [] as string[] }));
+const drawing = vi.hoisted(() => ({
+  fills: [] as string[],
+  transform: [] as number[],
+  labels: [] as { text: string; transform: number[] }[],
+}));
 const viewport = vi.hoisted(() => ({
   width: 850,
   height: 550,
@@ -65,7 +69,12 @@ beforeAll(() => {
       ({
         fillStyle: '',
         clearRect() {},
-        setTransform() {},
+        setTransform(...values: number[]) {
+          drawing.transform = values;
+        },
+        fillText(text: string) {
+          drawing.labels.push({ text, transform: drawing.transform });
+        },
         beginPath() {},
         moveTo() {},
         lineTo() {},
@@ -85,6 +94,7 @@ afterEach(() => {
   delayed.active = false;
   delayed.resolve = null;
   drawing.fills = [];
+  drawing.labels = [];
   viewport.width = 850;
   viewport.height = 550;
   viewport.notify = null;
@@ -136,6 +146,34 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('pins labelled measurements in screen space through tool changes and invalidates removed geometry', () => {
+    const initial = board();
+    const view = render(
+      createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect: () => {} }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
+    click(-3, 5);
+    click(1, 5);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin measurement' }));
+    fireEvent.change(screen.getByLabelText('Label for measurement 1'), {
+      target: { value: 'Pad pitch' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear measurement' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pan' }));
+    expect(drawing.labels.at(-1)).toEqual({ text: 'Pad pitch', transform: [1, 0, 0, 1, 0, 0] });
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    expect(screen.getByLabelText('Pinned measurements').textContent).toContain('4.000000 mm');
+    view.rerender(
+      createElement(Viewer, {
+        board: { ...initial, layers: [] },
+        activeLayerId: null,
+        onInspect: () => {},
+      }),
+    );
+    expect(screen.getByLabelText('Pinned measurements').textContent).toContain('(0)');
+  });
   it('measures the independently specified 2.8 mm F045 pad gap and draws closest endpoints', async () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));

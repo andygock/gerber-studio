@@ -26,6 +26,7 @@ import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { MenuBar } from './MenuBar';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PatternPanel } from './PatternPanel';
+import type { PinnedMeasurement } from './pinned-measurements';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
@@ -57,6 +58,8 @@ export function Viewer({
   const [snapping, setSnapping] = useState(true);
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
+  const [pins, setPins] = useState<readonly PinnedMeasurement[]>([]);
+  const nextPin = useRef(1);
   const inspection = useMemo(() => inspectionLayers(board), [board]);
   const measurementLayers = useMemo(
     () => (targetLayer ? inspection.filter(({ layer }) => layer.id === targetLayer) : inspection),
@@ -74,6 +77,17 @@ export function Viewer({
     [mode, measurementKind, snapping, measurementLayers, cursor, camera.pixelsPerMm],
   );
   useEffect(() => {
+    const valid = (target: SnapTarget) =>
+      !target.pick ||
+      inspection.some(
+        ({ layer }) =>
+          layer.id === target.pick?.layer.id && layer.geometry === target.pick.layer.geometry,
+      );
+    setPins((current) =>
+      current.every((pin) => pin.targets.every(valid))
+        ? current
+        : current.filter((pin) => pin.targets.every(valid)),
+    );
     setTargets((current) =>
       current.some(
         (target) =>
@@ -90,6 +104,25 @@ export function Viewer({
       setTargetLayer('');
   }, [inspection, targetLayer]);
   const clearMeasurement = () => setTargets([]);
+  const pinMeasurement = () => {
+    if (
+      targets.length !== 2 ||
+      pins.length >= 100 ||
+      (measurementKind === 'clearance' && !clearance.result)
+    )
+      return;
+    const id = nextPin.current++;
+    setPins((current) => [
+      ...current,
+      {
+        id,
+        label: `M${id}`,
+        kind: measurementKind,
+        targets,
+        clearance: measurementKind === 'clearance' ? clearance.result : null,
+      },
+    ]);
+  };
   const changeMeasurement = (kind: MeasurementKind) => {
     setMeasurementKind(kind);
     clearMeasurement();
@@ -233,6 +266,26 @@ export function Viewer({
     context.lineWidth = 1;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.globalAlpha = 1;
+    for (const pin of pins) {
+      const a = pin.clearance?.a ?? pin.targets[0]?.point,
+        b = pin.clearance?.b ?? pin.targets[1]?.point;
+      if (!a || !b) continue;
+      const first = worldToScreen(a, camera, viewport),
+        second = worldToScreen(b, camera, viewport);
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      context.moveTo(first.x, first.y);
+      context.lineTo(second.x, second.y);
+      context.arc(second.x, second.y, 3, 0, 2 * Math.PI);
+      context.stroke();
+      context.fillStyle = '#ffd166';
+      context.font = '12px Arial';
+      context.fillText?.(
+        pin.label || `M${pin.id}`,
+        (first.x + second.x) / 2 + 5,
+        (first.y + second.y) / 2 - 5,
+      );
+    }
     if (marquee) {
       const a = worldToScreen(marquee.start, camera, viewport),
         b = worldToScreen(marquee.end, camera, viewport);
@@ -286,6 +339,7 @@ export function Viewer({
     cursor,
     crosshair,
     renderedPoints,
+    pins,
     session,
     selection.ids,
     selection.result,
@@ -386,6 +440,19 @@ export function Viewer({
               { label: 'Point distance', run: () => changeMeasurement('point') },
               { label: 'Centre distance', run: () => changeMeasurement('centre') },
               { label: 'Edge clearance', run: () => changeMeasurement('clearance') },
+              {
+                label: 'Pin measurement',
+                run: pinMeasurement,
+                disabled:
+                  targets.length !== 2 ||
+                  (measurementKind === 'clearance' && !clearance.result) ||
+                  pins.length >= 100,
+              },
+              {
+                label: 'Clear pinned measurements',
+                run: () => setPins([]),
+                disabled: !pins.length,
+              },
               { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
               { label: 'Clear measurement', run: clearMeasurement, disabled: !points.length },
             ],
@@ -586,6 +653,13 @@ export function Viewer({
             hover={measurementTarget}
             onClear={clearMeasurement}
             clearance={clearance}
+            pins={pins}
+            onPin={pinMeasurement}
+            onRemovePin={(id) => setPins((current) => current.filter((pin) => pin.id !== id))}
+            onRenamePin={(id, label) =>
+              setPins((current) => current.map((pin) => (pin.id === id ? { ...pin, label } : pin)))
+            }
+            onClearPins={() => setPins([])}
           />
         ) : mode === 'inspect' ? (
           <InspectorPanel

@@ -2,6 +2,8 @@ import type { ClearanceResult } from './clearance';
 import styles from './InspectorPanel.module.css';
 import type { InspectionLayer } from './inspection';
 import { distanceSummary, type SnapTarget } from './measurements';
+import { PinnedMeasurements } from './PinnedMeasurements';
+import type { PinnedMeasurement } from './pinned-measurements';
 
 export type MeasurementKind = 'point' | 'centre' | 'clearance';
 export function MeasurementPanel({
@@ -16,6 +18,11 @@ export function MeasurementPanel({
   hover,
   onClear,
   clearance,
+  pins,
+  onPin,
+  onRemovePin,
+  onRenamePin,
+  onClearPins,
 }: {
   kind: MeasurementKind;
   onKind: (kind: MeasurementKind) => void;
@@ -28,6 +35,11 @@ export function MeasurementPanel({
   hover: SnapTarget | null;
   onClear: () => void;
   clearance: { result: ClearanceResult | null; busy: boolean; error: string | null };
+  pins: readonly PinnedMeasurement[];
+  onPin: () => void;
+  onRemovePin: (id: number) => void;
+  onRenamePin: (id: number, label: string) => void;
+  onClearPins: () => void;
 }) {
   const first = targets[0],
     second = targets[1],
@@ -132,7 +144,23 @@ export function MeasurementPanel({
       )}
       <button type="button" disabled={!targets.length} onClick={onClear}>
         {clearance.busy ? 'Cancel clearance' : 'Clear measurement'}
+      </button>{' '}
+      <button
+        type="button"
+        disabled={
+          targets.length !== 2 || (kind === 'clearance' && !clearance.result) || pins.length >= 100
+        }
+        onClick={onPin}
+      >
+        Pin measurement
       </button>
+      {pins.length >= 100 && <p>100-pin limit reached. Remove a pin to add another.</p>}
+      <PinnedMeasurements
+        pins={pins}
+        onRemove={onRemovePin}
+        onRename={onRenamePin}
+        onClear={onClearPins}
+      />
     </aside>
   );
 }
