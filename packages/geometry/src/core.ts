@@ -1,4 +1,4 @@
-import type { BoundsMm, PointMm } from '@gerber-studio/shared';
+import type { BoundsMm, ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
 import Clipper from 'clipper-lib';
 
 export type Vertex = readonly [number, number, number];
@@ -48,6 +48,12 @@ export interface GeometryDocument {
   readonly components: number;
   readonly toleranceMm: number;
   readonly approximated: boolean;
+  /** Explicit operand-to-command mapping; never infer this from the shapes/objects array indices. */
+  readonly sourceOperations?: readonly {
+    readonly shape: Shape;
+    readonly metadata: ObjectAttributeSnapshot;
+  }[];
+  readonly negativeImage?: boolean;
 }
 export interface Exposure {
   readonly shape: Shape;

@@ -1,5 +1,6 @@
 import {
   type Exposure,
+  freezeGeometry,
   type GeometryDocument,
   resolveExposures,
   type Shape,
@@ -76,6 +77,7 @@ export function interpretGerber(
     notation: 'absolute' | 'incremental';
   } | null = options.standardGerber?.format ?? null;
   const apertures = new Map<number, Aperture>();
+  const definitions = new Map<number, NonNullable<ObjectMetadata['definition']>>();
   const macros = new Map<string, readonly MacroStatement[]>();
   const fileAttributes = new Map<string, readonly string[]>(),
     apertureAttributes = new Map<string, readonly string[]>(),
@@ -85,10 +87,12 @@ export function interpretGerber(
       Object.fromEntries([...map].map(([name, fields]) => [name, Object.freeze([...fields])])),
     );
   const objects: ObjectMetadata[] = [];
+  const sourceRecords: ObjectMetadata[] = [];
   const frames: {
     kind: 'AB' | 'SR';
     operations: Exposure[];
     objects: ObjectMetadata[];
+    sources: ObjectMetadata[];
     aperture?: number;
     repeat?: { xCount: number; yCount: number; xStep: number; yStep: number };
   }[] = [];
@@ -122,6 +126,15 @@ export function interpretGerber(
             {},
           ),
         );
+        definitions.set(
+          number,
+          Object.freeze({
+            template: definition.template,
+            modifiers: Object.freeze(definition.modifiers.map(String)),
+            units: standard.units,
+            raw: 'External aperture wheel',
+          }),
+        );
       }
       diagnostics.push({
         severity: 'warning',
@@ -136,7 +149,11 @@ export function interpretGerber(
       });
     }
   }
-  const append = (operations: readonly Exposure[], records: readonly ObjectMetadata[]) => {
+  const append = (
+    operations: readonly Exposure[],
+    records: readonly ObjectMetadata[],
+    sources?: readonly ObjectMetadata[],
+  ) => {
     const frame = frames.at(-1),
       target = frame?.operations ?? exposures;
     if (target.length + operations.length > 1000)
@@ -148,6 +165,10 @@ export function interpretGerber(
     }
     target.push(...operations);
     (frame?.objects ?? objects).push(...records);
+    const mapping = sources ?? operations.map(() => records[0]);
+    if (mapping.length !== operations.length || mapping.some((record) => !record))
+      throw new Error('Missing source operation provenance.');
+    (frame?.sources ?? sourceRecords).push(...(mapping as ObjectMetadata[]));
   };
   let selected = 0;
   let operation = 0;
@@ -182,6 +203,7 @@ export function interpretGerber(
             shape: transformShape(e.shape, identity, { x: x * repeat.xStep, y: y * repeat.yStep }),
           })),
           frame.objects,
+          frame.sources,
         );
     point = null;
   };
@@ -200,6 +222,7 @@ export function interpretGerber(
     }
     const metadata = (aperture: number | null): ObjectMetadata => {
       const definition = aperture === null ? undefined : apertures.get(aperture);
+      const apertureDefinition = aperture === null ? undefined : definitions.get(aperture);
       return Object.freeze({
         span: command.span,
         polarity,
@@ -210,6 +233,8 @@ export function interpretGerber(
             : (apertures.get(aperture)?.attributes ?? {}),
         objectAttributes: snapshot(objectAttributes),
         ...(definition?.blockMetadata ? { contained: definition.blockMetadata } : {}),
+        ...(apertureDefinition ? { definition: apertureDefinition } : {}),
+        transform: Object.freeze({ ...transform }),
       });
     };
     if (command.kind === 'parameter') {
@@ -287,6 +312,16 @@ export function interpretGerber(
                 )
               : standardAperture(p.template, values, scale, attributes),
           );
+          definitions.set(
+            number,
+            Object.freeze({
+              template: p.template,
+              modifiers: Object.freeze([...p.modifiers]),
+              units,
+              raw: command.raw,
+              span: command.span,
+            }),
+          );
         } else if (p.code === 'LP') {
           if (region) throw new Error('Polarity cannot change within a region.');
           polarity = p.polarity;
@@ -305,7 +340,17 @@ export function interpretGerber(
               frames.some((f) => f.kind === 'AB' && f.aperture === number)
             )
               throw new Error('Invalid duplicate or deeply nested aperture block.');
-            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [] });
+            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [], sources: [] });
+            definitions.set(
+              number,
+              Object.freeze({
+                template: 'Aperture block',
+                modifiers: [],
+                units: units ?? 'mm',
+                raw: command.raw,
+                span: command.span,
+              }),
+            );
             point = null;
           } else {
             const frame = frames.at(-1);
@@ -331,6 +376,7 @@ export function interpretGerber(
               kind: 'SR',
               operations: [],
               objects: [],
+              sources: [],
               repeat: {
                 xCount: repeat.xCount,
                 yCount: repeat.yCount,
@@ -700,6 +746,18 @@ export function interpretGerber(
           geometry = resolveExposures(operations);
         }
       }
+      if (geometry)
+        geometry = freezeGeometry({
+          ...geometry,
+          negativeImage,
+          sourceOperations: Object.freeze(
+            transformed.map((exposure, index) => {
+              const metadata = sourceRecords[index];
+              if (!metadata) throw new Error('Missing resolved source provenance.');
+              return Object.freeze({ shape: exposure.shape, metadata });
+            }),
+          ),
+        });
     } catch (error) {
       geometry = null;
       diagnostics.push({

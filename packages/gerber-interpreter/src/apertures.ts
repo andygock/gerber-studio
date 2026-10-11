@@ -8,7 +8,7 @@ import {
   type Vertex,
 } from '@gerber-studio/geometry';
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
-import type { PointMm } from '@gerber-studio/shared';
+import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
 
 export interface Transform {
   readonly mirror: 'N' | 'X' | 'Y' | 'XY';
@@ -17,7 +17,7 @@ export interface Transform {
 }
 export const identity: Transform = { mirror: 'N', rotation: 0, scale: 1 };
 export type Attributes = Readonly<Record<string, readonly string[]>>;
-export interface ObjectMetadata {
+export interface ObjectMetadata extends ObjectAttributeSnapshot {
   readonly span: SourceSpan;
   readonly polarity: 'dark' | 'clear';
   readonly aperture: number | null;

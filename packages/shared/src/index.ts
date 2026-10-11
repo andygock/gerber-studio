@@ -20,6 +20,18 @@ export interface ObjectAttributeSnapshot {
   readonly apertureAttributes: Readonly<Record<string, readonly string[]>>;
   readonly objectAttributes: Readonly<Record<string, readonly string[]>>;
   readonly contained?: readonly ObjectAttributeSnapshot[];
+  readonly definition?: {
+    readonly template: string;
+    readonly modifiers: readonly string[];
+    readonly units: 'mm' | 'in';
+    readonly raw: string;
+    readonly span?: SourceSpan;
+  };
+  readonly transform?: {
+    readonly mirror: string;
+    readonly rotation: number;
+    readonly scale: number;
+  };
 }
 
 /** Geometry stays generic so document/layer contracts do not couple the parser to a renderer. */
