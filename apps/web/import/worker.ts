@@ -15,7 +15,7 @@ export function abortError(): Error {
 export function processInWorker(
   source: string,
   signal: AbortSignal,
-  onProgress: (message: string) => void,
+  onProgress: (message: string, progress?: ProcessingProgress) => void,
   makeWorker: () => WorkerTransport = () =>
     new Worker(new URL('../workers/gerber.ts', import.meta.url), { type: 'module' }),
 ): Promise<Interpretation & { processingMs: number }> {
@@ -49,7 +49,7 @@ export function processInWorker(
     worker.onmessage = (event) => {
       if (!active) return;
       const response = event.data;
-      if (response.kind === 'progress') onProgress(response.message);
+      if (response.kind === 'progress') onProgress(response.message, response.progress);
       else if (response.kind === 'error') {
         clean();
         reject(new Error(response.message));
@@ -66,3 +66,5 @@ export function processInWorker(
     }
   });
 }
+
+import type { ProcessingProgress } from '@gerber-studio/geometry';

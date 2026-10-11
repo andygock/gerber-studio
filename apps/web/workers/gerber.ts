@@ -22,6 +22,7 @@ scope.onmessage = (event) => {
         scope.postMessage({
           kind: 'progress',
           message: `${progress.stage}: ${progress.completed.toLocaleString('en-AU')}/${progress.total.toLocaleString('en-AU')}`,
+          progress,
         });
         lastStage = progress.stage;
         lastSent = now;

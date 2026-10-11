@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type ProcessingProgress, resolveExposures } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { progressPercent } from '../../apps/web/import/progress';
 import type { WorkerRequest, WorkerResponse } from '../../apps/web/workers/protocol';
 
 afterEach(() => {
@@ -10,6 +11,22 @@ afterEach(() => {
 });
 
 describe('real import progress', () => {
+  it('calculates only known stage percentages and does not round incomplete work to 100%', () => {
+    const progress = (completed: number, total: number) => ({ stage: 'Work', completed, total });
+    expect(progressPercent(progress(0, 4))).toBe(0);
+    expect(progressPercent(progress(1, 4))).toBe(25);
+    expect(progressPercent(progress(9999, 10000))).toBe(99);
+    expect(progressPercent(progress(4, 4))).toBe(100);
+    for (const value of [
+      undefined,
+      progress(0, 0),
+      progress(-1, 4),
+      progress(5, 4),
+      progress(1, NaN),
+      progress(0.5, 1),
+    ])
+      expect(progressPercent(value)).toBeUndefined();
+  });
   it('counts bounds queries and disjoint groups without changing geometry', () => {
     const exposures = Array.from({ length: 130 }, (_, index) => ({
       polarity: 'dark' as const,
@@ -111,15 +128,19 @@ describe('real import progress', () => {
     expect(messages).toContainEqual({
       kind: 'progress',
       message: 'Combining geometry operations: 0/2',
+      progress: { stage: 'Combining geometry operations', completed: 0, total: 2 },
     });
     expect(messages).toContainEqual({
       kind: 'progress',
       message: 'Combining geometry operations: 2/2',
+      progress: { stage: 'Combining geometry operations', completed: 2, total: 2 },
     });
-    expect(messages).not.toContainEqual({
-      kind: 'progress',
-      message: 'Combining geometry operations: 1/2',
-    });
+    expect(messages).not.toContainEqual(
+      expect.objectContaining({
+        kind: 'progress',
+        message: 'Combining geometry operations: 1/2',
+      }),
+    );
     expect(messages.at(-1)?.kind).toBe('result');
   });
 });

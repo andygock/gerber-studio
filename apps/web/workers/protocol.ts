@@ -3,10 +3,12 @@ export interface WorkerRequest {
   readonly source: string;
 }
 export type WorkerResponse =
-  | { readonly kind: 'progress'; readonly message: string }
+  | { readonly kind: 'progress'; readonly message: string; readonly progress?: ProcessingProgress }
   | {
       readonly kind: 'result';
       readonly interpretation: Interpretation;
       readonly processingMs: number;
     }
   | { readonly kind: 'error'; readonly message: string };
+
+import type { ProcessingProgress } from '@gerber-studio/geometry';

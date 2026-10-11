@@ -5,6 +5,20 @@ import { describe, expect, it } from 'vitest';
 import { crc32, extractZip, zipLimits } from '../../apps/web/import/zip.js';
 
 describe('bounded ZIP inspection and inflation', () => {
+  it('reports member counts before work and after successful extraction', () => {
+    const updates: number[] = [];
+    const bytes = zipSync(
+      { 'a.gbr': new TextEncoder().encode('first'), 'b.gbr': new TextEncoder().encode('second') },
+      { level: 0 },
+    );
+    expect(
+      extractZip(bytes, (_name, completed, total) => {
+        expect(total).toBe(2);
+        updates.push(completed);
+      }),
+    ).toHaveLength(2);
+    expect(updates).toEqual([0, 1, 1, 2]);
+  });
   it.each(['nested-stored.zip', 'nested-deflated.zip'])(
     'preserves archive order and duplicate paths: %s',
     (name) => {

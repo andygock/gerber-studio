@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
@@ -9,14 +10,26 @@ import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
 import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
 
-const workerMode = vi.hoisted(() => ({ delay: false }));
+const workerMode = vi.hoisted(() => ({
+  delay: false,
+  report: null as ((message: string, progress?: ProcessingProgress) => void) | null,
+}));
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../apps/web/import/worker.js')>();
   return {
     ...original,
     processInWorker: vi.fn(
-      (source: string, signal: AbortSignal, onProgress: (message: string) => void) => {
-        onProgress('Combining geometry operations: 64/128');
+      (
+        source: string,
+        signal: AbortSignal,
+        onProgress: (message: string, progress?: ProcessingProgress) => void,
+      ) => {
+        workerMode.report = onProgress;
+        onProgress('Combining geometry operations: 64/128', {
+          stage: 'Combining geometry operations',
+          completed: 64,
+          total: 128,
+        });
         if (workerMode.delay)
           return new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(original.abortError()), { once: true }),
@@ -71,6 +84,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   workerMode.delay = false;
+  workerMode.report = null;
 });
 const file = (name: string, fixture: string) => {
   const text = readFileSync(fixture, 'utf8');
@@ -533,6 +547,22 @@ describe('DOM picker/drop and desktop controls', () => {
       ),
     );
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain('File 1/1');
+    expect(screen.getByText('Stage 50%')).toBeTruthy();
+    const progress = screen.getByRole('progressbar', { name: 'Import progress' });
+    expect(progress.getAttribute('value')).toBe('50');
+    expect(progress.getAttribute('max')).toBe('100');
+    act(() =>
+      workerMode.report?.('Reconstructing contours: 1/4', {
+        stage: 'Reconstructing contours',
+        completed: 1,
+        total: 4,
+      }),
+    );
+    expect(screen.getByText('Stage 25%')).toBeTruthy();
+    expect(progress.getAttribute('value')).toBe('25');
+    act(() => workerMode.report?.('Preparing preview'));
+    expect(progress.hasAttribute('value')).toBe(false);
+    expect(screen.queryByText('Stage 25%')).toBeNull();
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
       '0 s elapsed',
     );

@@ -225,6 +225,7 @@ export function extractZip(
     }
     if (crc32(data) !== member.crc) throw new ZipError('ZIP checksum mismatch.');
     if (!member.directory) result.push({ name: member.name, bytes: data });
+    onProgress(member.name, index + 1, members.length);
   }
   return result;
 }

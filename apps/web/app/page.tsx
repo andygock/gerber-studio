@@ -2,7 +2,7 @@
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
-import type { GeometryDocument } from '@gerber-studio/geometry';
+import type { GeometryDocument, ProcessingProgress } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
@@ -18,6 +18,7 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
+import { progressPercent } from '../import/progress';
 import { processInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
@@ -38,6 +39,7 @@ export default function Home() {
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
+  const [importPercent, setImportPercent] = useState<number | undefined>();
   const [status, setStatus] = useState('Choose or drop Gerber files.');
   const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>('artwork');
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
@@ -91,18 +93,32 @@ export default function Home() {
         const candidates = files.slice(0, capacity);
         const abort = new AbortController();
         controller.current = abort;
+        setImportPercent(undefined);
+        setStatus('Preparing imports');
         const expanded = await expandArchives(candidates, {
           signal: abort.signal,
-          extract: (bytes) => extractInWorker(bytes, abort.signal, setStatus),
+          extract: (bytes) => {
+            setStatus('Inspecting archive');
+            setImportPercent(undefined);
+            return extractInWorker(bytes, abort.signal, (message, progress) => {
+              if (token !== generation.current) return;
+              setStatus(message);
+              setImportPercent(progressPercent(progress));
+            });
+          },
         });
         const chosen = expanded.slice(0, capacity),
           omitted = expanded.length - chosen.length + files.length - candidates.length;
-        const active = new Map<number, { name: string; message: string }>();
+        const active = new Map<
+          number,
+          { name: string; message: string; progress?: ProcessingProgress }
+        >();
         let completedFiles = 0;
         const report = () => {
           if (token !== generation.current) return;
           const index = Math.min(...active.keys()),
             current = active.get(index);
+          setImportPercent(progressPercent(current?.progress));
           if (current)
             setStatus(
               `File ${index + 1}/${chosen.length} · ${current.name} · ${current.message} · ${completedFiles}/${chosen.length} files complete · ${active.size} active`,
@@ -127,9 +143,9 @@ export default function Home() {
               report();
             },
             process: (source, file, index) =>
-              processInWorker(source, abort.signal, (message) => {
+              processInWorker(source, abort.signal, (message, progress) => {
                 if (!active.has(index)) return;
-                active.set(index, { name: file.name, message });
+                active.set(index, { name: file.name, message, ...(progress ? { progress } : {}) });
                 report();
               }),
           });
@@ -472,11 +488,23 @@ export default function Home() {
         aria-live="polite"
         aria-busy={busy}
       >
-        <span>{status}</span>
+        <span className={styles.statusMessage} title={status}>
+          {status}
+        </span>
         {(busy || exporting) && (
           <div className={styles.activity}>
             {busy && <span>{importSeconds} s elapsed</span>}
-            <progress aria-label={busy ? 'Import progress' : 'Export progress'} />
+            {busy && importPercent !== undefined && <span>Stage {importPercent}%</span>}
+            <progress
+              aria-label={busy ? 'Import progress' : 'Export progress'}
+              max={100}
+              value={busy ? importPercent : undefined}
+              aria-valuetext={
+                busy && importPercent !== undefined
+                  ? `${importPercent}% of displayed stage`
+                  : undefined
+              }
+            />
             {busy && (
               <button type="button" onClick={cancel}>
                 Cancel import
