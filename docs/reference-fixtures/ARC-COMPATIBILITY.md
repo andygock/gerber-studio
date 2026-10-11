@@ -20,6 +20,10 @@ The installed unrelated reader is gerbv `v2.13.0-88-gb941a4a5`. All four origina
 
 Decision: approve F047–F050 for their independently derived geometry and original-reader compatibility. Hashes of sources, expectations, evidence, DXFs, SVGs and review image are recorded in the manifest. Earlier approved reference bytes remain frozen.
 
+## DXF line-ending review, 2026-10-12
+
+The first save revealed that ezdxf emitted CRLF while Git stores DXFs as LF. Codex independently re-read all four references before and after CRLF-to-LF conversion: centres, radii, start/end angles and entity counts are exactly identical; audits remain clean. This byte-only reference amendment is approved to make checksum verification reproducible on fresh checkouts. Old/new hashes and reviewer/date are retained in `line-ending-review.json`; the manifest reflects LF bytes. The reference generator now normalises DXFs before initial hashing. Source Gerbers, mathematical expectations, images and all earlier approved fixture bytes are unchanged.
+
 ## Implementation scope and limits
 
 The new source-deviation budget is an explicitly configurable project admission limit, not a Ucamco validity rule. Reconstructed pieces must preserve endpoints, directed traversal and the source radial band. Unstable or nonsensical centres, missing state, gross deviations beyond that budget and existing unsupported stroke/Boolean cases remain diagnosed failures. G74 recovery beyond 90° would be a warned legacy compatibility exception, not modern specification conformance.

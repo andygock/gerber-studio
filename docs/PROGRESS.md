@@ -1,5 +1,9 @@
 # Project progress
 
+## Arc reference byte normalisation — 2026-10-12
+
+Initial arc commit revealed ezdxf's new reference DXFs used CRLF despite Git's LF rule. Independently reviewed conversion preserves exact ARC centres/radii/angles/counts and clean ezdxf audits for F047–F050; recorded old/new hashes and approval in line-ending-review.json, updated manifest and generator. PASS: independent re-read/audit, manifest and both formatters. No source/expected/geometry change. Next: bounded G74 compatibility and safe legacy field ordering, then final integrated verification. Initial broad unit failure remains the separately fixed stale exposure assertion, not a new engine failure.
+
 ## Rounded arc reconstruction — 2026-10-12
 
 Replaced the FS-dependent two-increment/5 nm admission ceiling with validated `maxArcDeviationMm` (default 0.005 mm; configurable 0–1 mm). Ucamco 2026.05 §4.7.2.2 permits source arc fuzziness; the configurable ceiling is a project budget, not a specification validity rule. Endpoint-equidistant circular pieces stay within the source radial band, preserve exact endpoints and direction, and share geometry between strokes/regions/preview/export. Major rounded arcs split into bounded pieces; collinear unequal endpoints cannot silently become a full circle. Error reports include deviation, limit and sweep. Existing comments and approved fixture bytes are preserved.

@@ -98,6 +98,8 @@ def prepare():
                 (cx, cy), radius, math.degrees(angle0), math.degrees(angle1)
             )
         document.saveas(OUT / f"{stem}-centreline.dxf")
+        dxf_path = OUT / f"{stem}-centreline.dxf"
+        write(dxf_path, dxf_path.read_text(encoding="utf8"))
         reread = ezdxf.readfile(OUT / f"{stem}-centreline.dxf")
         assert not reread.audit().errors
         assert len(reread.modelspace().query("ARC")) == count
