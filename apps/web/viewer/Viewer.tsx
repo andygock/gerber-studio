@@ -133,7 +133,7 @@ export function Viewer({
   const changeMeasurement = (kind: MeasurementKind) => {
     setMeasurementKind(kind);
     clearMeasurement();
-    setMode('measure');
+    activateTool('measure');
   };
   const [inspected, setInspected] = useState<{
     key: string;
@@ -170,7 +170,7 @@ export function Viewer({
   const findRelated = (pick: InspectPick, criterion: RelatedCriterion) => {
     pickInspection(pick);
     setRelatedQuery({ source: pick, criterion });
-    setMode('inspect');
+    activateTool('inspect');
   };
   const clearInspection = () => {
     setInspected(null);
@@ -183,6 +183,12 @@ export function Viewer({
     operation: SelectionOperation;
   } | null>(null);
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
+  const activateTool = (tool: typeof mode) => {
+    selectionDrag.current = null;
+    setMarquee(null);
+    setMode(tool);
+    canvas.current?.focus();
+  };
   const activeLayer = board.layers.find((layer) => layer.id === activeLayerId);
   const selectableGeometry =
     activeLayer?.visible && activeLayer.opacity > 0 && activeLayer.state === 'ready'
@@ -393,11 +399,11 @@ export function Viewer({
     const rect = canvas.current?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
   };
-  const commitPoint = (point: PointMm) => {
+  const commitPoint = (point: PointMm, applySnapping = true) => {
     if (mode === 'measure') {
       const target =
         measurementKind === 'point'
-          ? snapping
+          ? snapping && applySnapping
             ? snapPoint(measurementLayers, point, 8 / camera.pixelsPerMm)
             : { point, label: 'Free point', pick: null }
           : centreHit(measurementLayers, point, 8 / camera.pixelsPerMm);
@@ -452,7 +458,7 @@ export function Viewer({
           {
             label: 'Inspect',
             actions: [
-              { label: 'Inspect artwork', run: () => setMode('inspect') },
+              { label: 'Inspect artwork', run: () => activateTool('inspect') },
               ...(['dcode', 'net', 'component'] as const).map((criterion) => ({
                 label: `Same ${criterion === 'dcode' ? 'D-code' : criterion}`,
                 disabled: !inspectedPick || relatedValue(inspectedPick, criterion) === null,
@@ -470,7 +476,7 @@ export function Viewer({
                         inspectHits.length
                     ];
                   if (next) pickInspection(next);
-                  setMode('inspect');
+                  activateTool('inspect');
                 },
               },
               {
@@ -478,7 +484,7 @@ export function Viewer({
                 disabled: !inspectedPick,
                 run: () => clearInspection(),
               },
-              { label: 'Select pattern', run: () => setMode('select') },
+              { label: 'Select pattern', run: () => activateTool('select') },
             ],
           },
           {
@@ -522,9 +528,7 @@ export function Viewer({
             type="button"
             aria-pressed={mode === tool}
             onClick={() => {
-              selectionDrag.current = null;
-              setMarquee(null);
-              setMode(tool);
+              activateTool(tool);
             }}
           >
             {tool === 'pan'
@@ -556,7 +560,11 @@ export function Viewer({
               value={cursor.y}
               onChange={(y) => setCursor({ ...cursor, y })}
             />
-            <button type="button" onClick={() => commitPoint(cursor)}>
+            <button
+              type="button"
+              title="Coordinate entry uses exact values in Point distance mode"
+              onClick={() => commitPoint(cursor, false)}
+            >
               Add point
             </button>
             <button type="button" onClick={clearMeasurement}>

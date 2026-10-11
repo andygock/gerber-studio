@@ -150,6 +150,7 @@ describe('selection and matching viewer flows', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    expect(document.activeElement).toBe(canvas());
     const scale = canvas().dataset.scale;
     click(1, 5);
     fireEvent.click(screen.getByRole('button', { name: 'Same D-code' }));

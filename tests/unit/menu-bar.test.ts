@@ -60,3 +60,20 @@ it('moves between enabled commands with arrows and Home/End', () => {
   fireEvent.keyDown(menu, { key: 'Home' });
   expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'A' }));
 });
+it('switches menus with horizontal arrows and pointer hover without leaving two menus open', () => {
+  render(
+    createElement(MenuBar, {
+      menus: ['View', 'Inspect', 'Measure'].map((label) => ({
+        label,
+        actions: [{ label: `${label} action`, run: () => {} }],
+      })),
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'View menu' }));
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowRight' });
+  expect(screen.getByRole('menu').getAttribute('aria-label')).toBe('Inspect menu');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Inspect menu' }));
+  fireEvent.pointerEnter(screen.getByRole('button', { name: 'Measure menu' }));
+  expect(screen.getAllByRole('menu')).toHaveLength(1);
+  expect(screen.getByRole('menu').getAttribute('aria-label')).toBe('Measure menu');
+});

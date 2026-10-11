@@ -28,6 +28,13 @@ export function MenuBar({
     if (open) triggers.current.get(open)?.focus();
     setOpen(null);
   };
+  const adjacent = (label: string, direction: number, expand: boolean) => {
+    const index = menus.findIndex((menu) => menu.label === label);
+    const next = menus[(index + direction + menus.length) % menus.length];
+    if (!next) return;
+    triggers.current.get(next.label)?.focus();
+    setOpen(expand ? next.label : null);
+  };
   return (
     <nav
       className={styles.bar}
@@ -48,6 +55,9 @@ export function MenuBar({
               if (button) triggers.current.set(menu.label, button);
             }}
             onClick={() => setOpen(open === menu.label ? null : menu.label)}
+            onPointerEnter={() => {
+              if (open && open !== menu.label) setOpen(menu.label);
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') close();
               if (event.key === 'ArrowDown') {
@@ -58,6 +68,10 @@ export function MenuBar({
                     ?.querySelector<HTMLButtonElement>('[role="menu"] button:not(:disabled)')
                     ?.focus(),
                 );
+              }
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                adjacent(menu.label, event.key === 'ArrowLeft' ? -1 : 1, open !== null);
               }
             }}
           >
@@ -72,6 +86,10 @@ export function MenuBar({
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   close();
+                }
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  adjacent(menu.label, event.key === 'ArrowLeft' ? -1 : 1, true);
                 }
                 if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
                   event.preventDefault();
