@@ -21,6 +21,7 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { MenuBar } from './MenuBar';
 import { PatternPanel } from './PatternPanel';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
 import { usePatternSelection } from './usePatternSelection';
@@ -236,6 +237,37 @@ export function Viewer({
     measure = a && b ? measurement(a, b) : null;
   return (
     <div className={styles.viewer}>
+      <MenuBar
+        menus={[
+          {
+            label: 'View',
+            actions: [
+              {
+                label: 'Fit all',
+                run: () => setCamera(fitCamera(bounds, viewport)),
+                disabled: !bounds,
+              },
+              { label: 'Zoom in', run: () => zoom(1.5) },
+              { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+              { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
+            ],
+          },
+          {
+            label: 'Inspect',
+            actions: [
+              { label: 'Inspect artwork', run: () => setMode('inspect') },
+              { label: 'Select pattern', run: () => setMode('select') },
+            ],
+          },
+          {
+            label: 'Measure',
+            actions: [
+              { label: 'Point distance', run: () => setMode('measure') },
+              { label: 'Clear measurement', run: () => setPoints([]), disabled: !points.length },
+            ],
+          },
+        ]}
+      />
       <div className={styles.toolbar} role="toolbar" aria-label="Viewer tools">
         <button type="button" onClick={() => setCamera(fitCamera(bounds, viewport))}>
           Fit all

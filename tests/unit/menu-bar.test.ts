@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MenuBar } from '../../apps/web/viewer/MenuBar.js';
+
+afterEach(cleanup);
+it('dismisses on outside pointer and Escape, restores focus, and runs an action once', () => {
+  const run = vi.fn();
+  render(
+    createElement(MenuBar, {
+      menus: [
+        {
+          label: 'View',
+          actions: [
+            { label: 'Fit all', run },
+            { label: 'Unavailable', run, disabled: true },
+          ],
+        },
+      ],
+    }),
+  );
+  const trigger = screen.getByRole('button', { name: 'View menu' });
+  fireEvent.click(trigger);
+  expect(
+    (screen.getByRole('menuitem', { name: 'Unavailable' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  act(() => screen.getByRole('menuitem', { name: 'Fit all' }).focus());
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Fit all' }));
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+it('moves between enabled commands with arrows and Home/End', () => {
+  render(
+    createElement(MenuBar, {
+      menus: [
+        {
+          label: 'Measure',
+          actions: ['A', 'B', 'C'].map((label) => ({
+            label,
+            run: () => {},
+            disabled: label === 'B',
+          })),
+        },
+      ],
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Measure menu' }));
+  const menu = screen.getByRole('menu');
+  act(() => screen.getByRole('menuitem', { name: 'A' }).focus());
+  fireEvent.keyDown(menu, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'C' }));
+  fireEvent.keyDown(menu, { key: 'Home' });
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'A' }));
+});
