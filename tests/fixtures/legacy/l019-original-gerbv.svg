@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="12" height="12" viewBox="0 0 12 12">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(14.842,14.165) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <g transform="translate(0,0)">
+          <g transform="rotate(90)">
+            <rect class="c0" x="0.039" y="0.079" width="0.157" height="0.079"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

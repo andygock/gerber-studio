@@ -33,6 +33,7 @@ export interface Aperture {
   readonly block?: readonly Exposure[];
   readonly blockMetadata?: readonly ObjectMetadata[];
   readonly strokeRadius?: number;
+  readonly empty?: boolean;
   readonly simple?: Shape;
   readonly attributes: Attributes;
   readonly cache: Map<string, GeometryDocument>;
@@ -101,6 +102,7 @@ export function flashAperture(
   at: PointMm,
   polarity: 'dark' | 'clear',
 ): Exposure[] {
+  if (aperture.empty) return [];
   if (aperture.simple?.kind === 'circle')
     return [
       {
@@ -146,6 +148,7 @@ export function flashAperture(
     if (aperture.cache.size >= 128) aperture.cache.clear();
     aperture.cache.set(key, geometry);
   }
+  if (!geometry.contours.length) return [];
   return [
     {
       shape: {
@@ -188,16 +191,26 @@ export function standardAperture(
 ): Aperture {
   const width = (values[0] ?? 0) * scale,
     height = (values[1] ?? 0) * scale;
-  let shape: Shape, hole: number, minimum: number;
+  let shape: Shape, holeIndex: number, minimum: number;
   const centre = { x: 0, y: 0 };
+  const maxCount = template === 'C' ? 3 : template === 'P' ? 5 : 4;
+  const minCount = template === 'C' ? 1 : 2;
+  if (
+    values.length < minCount ||
+    values.length > maxCount ||
+    values.some((v) => !Number.isFinite(v))
+  )
+    throw new Error('Invalid standard aperture modifiers.');
+  if (template === 'C' && width === 0 && values.slice(1).every((v) => v === 0))
+    return { empty: true, strokeRadius: 0, attributes, cache: new Map() };
   positive(width);
   if (template === 'C') {
     shape = { kind: 'circle', centre, radius: width / 2 };
-    hole = (values[1] ?? 0) * scale;
+    holeIndex = 1;
     minimum = width;
   } else if (template === 'R' || template === 'O') {
     positive(height);
-    hole = (values[2] ?? 0) * scale;
+    holeIndex = 2;
     minimum = Math.min(width, height);
     if (template === 'R') shape = { kind: 'rectangle', centre, width, height };
     else if (width === height) shape = { kind: 'circle', centre, radius: width / 2 };
@@ -214,14 +227,52 @@ export function standardAperture(
   } else if (template === 'P') {
     const count = values[1] ?? 0;
     shape = polygon(count, width, centre, values[2] ?? 0);
-    hole = (values[3] ?? 0) * scale;
+    holeIndex = 3;
     minimum = width * Math.cos(Math.PI / count);
   } else throw new Error('Undefined aperture macro.');
-  if (hole < 0 || hole >= minimum)
-    throw new Error('Aperture hole must fit strictly inside its boundary.');
+  const hole = (values[holeIndex] ?? 0) * scale;
+  const rectangular = values.length === holeIndex + 2;
+  const holeHeight = rectangular ? (values[holeIndex + 1] ?? 0) * scale : hole;
   const operations = [dark(shape)];
-  if (hole)
-    operations.push({ shape: { kind: 'circle', centre, radius: hole / 2 }, polarity: 'clear' });
+  if (rectangular) {
+    positive(hole, holeHeight);
+    // Historical polygon rotation changes the outer boundary, never the hole axes.
+    const corners = [
+      [-hole / 2, -holeHeight / 2],
+      [hole / 2, -holeHeight / 2],
+      [hole / 2, holeHeight / 2],
+      [-hole / 2, holeHeight / 2],
+    ];
+    const contains = (x: number, y: number): boolean => {
+      if (shape.kind === 'circle') return Math.hypot(x, y) < shape.radius - 1e-10;
+      if (shape.kind === 'rectangle')
+        return Math.abs(x) < shape.width / 2 - 1e-10 && Math.abs(y) < shape.height / 2 - 1e-10;
+      if (shape.kind === 'capsule') {
+        const u = Math.max(shape.start.x, Math.min(shape.end.x, x)),
+          v = Math.max(shape.start.y, Math.min(shape.end.y, y));
+        return Math.hypot(x - u, y - v) < shape.radius - 1e-10;
+      }
+      if (shape.kind === 'region') {
+        const vertices = shape.contours[0] ?? [];
+        return vertices.every(([u, v], i) => {
+          const next = vertices[(i + 1) % vertices.length];
+          return !!next && (next[0] - u) * (y - v) - (next[1] - v) * (x - u) > 1e-10;
+        });
+      }
+      return false;
+    };
+    if (!corners.every(([x = 0, y = 0]) => contains(x, y)))
+      throw new Error('Rectangular hole must fit strictly inside its aperture.');
+    operations.push({
+      shape: { kind: 'rectangle', centre, width: hole, height: holeHeight },
+      polarity: 'clear',
+    });
+  } else {
+    if (hole < 0 || hole >= minimum)
+      throw new Error('Aperture hole must fit strictly inside its boundary.');
+    if (hole)
+      operations.push({ shape: { kind: 'circle', centre, radius: hole / 2 }, polarity: 'clear' });
+  }
   return {
     objects: [{ operations, polarity: 'dark' }],
     ...(!hole && (template === 'C' || template === 'R') ? { simple: shape } : {}),
@@ -233,7 +284,7 @@ export function standardAperture(
 /** Recursive descent keeps Gerber arithmetic isolated from JavaScript evaluation. */
 export function evaluateExpression(
   expression: string,
-  variables: ReadonlyMap<number, number>,
+  variables: ReadonlyMap<string, number>,
 ): number {
   const tokens = expression.match(/\$\d+|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
   if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || tokens.length > 10000)
@@ -249,7 +300,7 @@ export function evaluateExpression(
       return value;
     }
     if (!token) throw new Error('Missing macro operand.');
-    if (token.startsWith('$')) return variables.get(Number(token.slice(1))) ?? 0;
+    if (token.startsWith('$')) return variables.get(token.slice(1).replace(/^0+/, '')) ?? 0;
     const value = Number(token);
     if (!Number.isFinite(value)) throw new Error('Invalid macro number.');
     return value;
@@ -283,14 +334,22 @@ export function macroAperture(
   modifiers: readonly number[],
   scale: number,
   attributes: Attributes,
+  allowReassignment = true,
+  onReassignment?: (span: SourceSpan) => void,
 ): Aperture {
-  const variables = new Map(modifiers.map((v, i) => [i + 1, v]));
+  const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
   for (const statement of statements) {
     if (statement.kind === 'comment') continue;
     if (statement.kind === 'assignment') {
-      const key = Number(statement.variable);
-      if (variables.has(key)) throw new Error('Macro variables cannot be redefined.');
+      const key = statement.variable.replace(/^0+/, '');
+      if (variables.has(key)) {
+        if (!allowReassignment)
+          throw new Error(
+            'Macro variables cannot be redefined when allowMacroVariableReassignment is false.',
+          );
+        onReassignment?.(statement.span);
+      }
       variables.set(key, evaluateExpression(statement.expression, variables));
       continue;
     }
@@ -307,7 +366,43 @@ export function macroAperture(
     let operations: Exposure[],
       rotation: number,
       exposure = 1;
-    if (code === 7) {
+    if (code === 6) {
+      if (p.length !== 9) throw new Error('Moire requires nine parameters.');
+      const centre = { x: mm(0), y: mm(1) },
+        outer = mm(2),
+        thickness = mm(3),
+        gap = mm(4),
+        count = get(5),
+        crossWidth = mm(6),
+        crossLength = mm(7);
+      if (
+        [outer, thickness, gap, crossWidth, crossLength].some((v) => v < 0) ||
+        !Number.isSafeInteger(count) ||
+        count < 0
+      )
+        throw new Error('Invalid moire dimensions/ring count.');
+      operations = [];
+      let radius = outer / 2;
+      for (let n = 0; n < count && radius > 0 && thickness > 0; n++) {
+        if (operations.length >= 998) throw new Error('Moire expanded operation limit exceeded.');
+        operations.push(dark({ kind: 'circle', centre, radius }));
+        const inner = radius - thickness;
+        if (inner <= 0) break;
+        operations.push({ shape: { kind: 'circle', centre, radius: inner }, polarity: 'clear' });
+        radius = inner - gap;
+      }
+      if (crossWidth > 0 && crossLength > 0) {
+        operations.push(
+          dark({ kind: 'rectangle', centre, width: crossLength, height: crossWidth }),
+        );
+        operations.push(
+          dark({ kind: 'rectangle', centre, width: crossWidth, height: crossLength }),
+        );
+      }
+      // Ring clears and crosshairs are intrinsic to this primitive, like thermal gaps.
+      if (!operations.length) continue;
+      rotation = get(8);
+    } else if (code === 7) {
       if (p.length !== 6) throw new Error('Thermal requires six parameters.');
       const centre = { x: mm(0), y: mm(1) },
         outer = mm(2),
@@ -342,12 +437,21 @@ export function macroAperture(
         positive(mm(1));
         shape = { kind: 'circle', centre: { x: mm(2), y: mm(3) }, radius: mm(1) / 2 };
         rotation = get(4);
-      } else if (code === 21) {
+      } else if (code === 21 || code === 22) {
         if (p.length !== 6) throw new Error('Centre line requires six parameters.');
+        if (code === 22 && (mm(1) === 0 || mm(2) === 0) && mm(1) >= 0 && mm(2) >= 0) continue;
         positive(mm(1), mm(2));
-        shape = { kind: 'rectangle', centre: { x: mm(3), y: mm(4) }, width: mm(1), height: mm(2) };
+        shape = {
+          kind: 'rectangle',
+          centre: {
+            x: mm(3) + (code === 22 ? mm(1) / 2 : 0),
+            y: mm(4) + (code === 22 ? mm(2) / 2 : 0),
+          },
+          width: mm(1),
+          height: mm(2),
+        };
         rotation = get(5);
-      } else if (code === 20) {
+      } else if (code === 20 || code === 2) {
         if (p.length !== 7) throw new Error('Vector line requires seven parameters.');
         positive(mm(1));
         const x = mm(2),

@@ -1,0 +1,23 @@
+{
+  "id": "L017",
+  "name": "moire-crosshair-origin-rotation",
+  "area_mm2": 16.496855432761475,
+  "bounds_mm": [
+    -5,
+    -2,
+    3,
+    6
+  ],
+  "components": 1,
+  "holes": 8,
+  "reference_contours": [],
+  "derivation": "Two annuli plus cross rectangles minus analytically integrated strip intersections; 8 quadrant holes; rotate around macro origin",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.06,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L017"
+}

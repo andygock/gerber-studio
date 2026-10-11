@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="19" height="17" viewBox="0 0 19 17">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(4.252,14.165) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <path class="c0" d="M 0.197,-0.02 L 0.197,0.02 A 0.157,0.157 0 0,1 0.039,0.177 L -0.039,0.177 L -0.039,0.138 A 0.157,0.157 0 0,0 0.118,-0.02 L 0.197,-0.02 Z"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

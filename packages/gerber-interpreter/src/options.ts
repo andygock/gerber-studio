@@ -1,0 +1,115 @@
+import type { BoundsMm } from '@gerber-studio/shared';
+
+export interface CoordinateFormat {
+  readonly zeroSuppression: 'leading' | 'trailing' | 'none';
+  readonly notation: 'absolute' | 'incremental';
+  readonly x: readonly [number, number];
+  readonly y: readonly [number, number];
+}
+export interface InterpretationOptions {
+  readonly allowLegacySyntax?: boolean;
+  readonly allowMacroVariableReassignment?: boolean;
+  readonly negativeImageBoundsMm?: BoundsMm | null;
+  readonly standardGerber?: {
+    readonly units: 'mm' | 'in';
+    readonly format: CoordinateFormat;
+    readonly apertures: Readonly<
+      Record<
+        string,
+        {
+          readonly template: 'C' | 'R' | 'O' | 'P';
+          readonly modifiers: readonly number[];
+        }
+      >
+    >;
+  } | null;
+}
+
+/** Validate file-supplied options as well as JS callers; never guess missing physical context. */
+export function validateInterpretationOptions(input: unknown): InterpretationOptions {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('Gerber configuration must be an object.');
+  const options = input as InterpretationOptions;
+  for (const key of Object.keys(options))
+    if (
+      ![
+        'allowLegacySyntax',
+        'allowMacroVariableReassignment',
+        'negativeImageBoundsMm',
+        'standardGerber',
+      ].includes(key)
+    )
+      throw new Error(`Unknown Gerber configuration option: ${key}.`);
+  for (const value of [options.allowLegacySyntax, options.allowMacroVariableReassignment])
+    if (value !== undefined && typeof value !== 'boolean')
+      throw new Error('Compatibility flags must be booleans.');
+  const bounds = options.negativeImageBoundsMm;
+  if (
+    bounds !== undefined &&
+    bounds !== null &&
+    (typeof bounds !== 'object' || Array.isArray(bounds))
+  )
+    throw new Error('negativeImageBoundsMm must be an object or null.');
+  if (
+    bounds &&
+    (!bounds.min ||
+      !bounds.max ||
+      ![bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y].every(
+        (v) => Number.isFinite(v) && Math.abs(v) <= 100000,
+      ) ||
+      bounds.min.x >= bounds.max.x ||
+      bounds.min.y >= bounds.max.y)
+  )
+    throw new Error(
+      'negativeImageBoundsMm requires finite ordered min/max coordinates within ±100000 mm.',
+    );
+  const standard = options.standardGerber;
+  if (
+    standard !== undefined &&
+    standard !== null &&
+    (typeof standard !== 'object' || Array.isArray(standard))
+  )
+    throw new Error('standardGerber must be an object or null.');
+  if (standard) {
+    const format = standard.format;
+    if (
+      !['mm', 'in'].includes(standard.units) ||
+      !format ||
+      !['leading', 'trailing', 'none'].includes(format.zeroSuppression) ||
+      !['absolute', 'incremental'].includes(format.notation) ||
+      ![format.x, format.y].every(
+        (axis) =>
+          Array.isArray(axis) &&
+          axis.length === 2 &&
+          Number.isInteger(axis[0]) &&
+          axis[0] >= 1 &&
+          axis[0] <= 6 &&
+          Number.isInteger(axis[1]) &&
+          axis[1] >= 0 &&
+          axis[1] <= 6,
+      )
+    )
+      throw new Error('standardGerber requires units and an explicit valid coordinate format.');
+    if (
+      !standard.apertures ||
+      typeof standard.apertures !== 'object' ||
+      Array.isArray(standard.apertures) ||
+      Object.keys(standard.apertures).length > 1000
+    )
+      throw new Error('External aperture wheel is missing or exceeds 1000 definitions.');
+    for (const [id, aperture] of Object.entries(standard.apertures))
+      if (
+        !/^\d+$/.test(id) ||
+        Number(id) < 10 ||
+        Number(id) > 2147483647 ||
+        !aperture ||
+        !['C', 'R', 'O', 'P'].includes(aperture.template) ||
+        !Array.isArray(aperture.modifiers) ||
+        !aperture.modifiers.every(Number.isFinite)
+      )
+        throw new Error(
+          'External aperture wheel requires D10+ identifiers, standard templates and finite modifiers.',
+        );
+  }
+  return options;
+}

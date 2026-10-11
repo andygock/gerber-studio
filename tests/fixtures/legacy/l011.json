@@ -1,0 +1,61 @@
+{
+  "id": "L011",
+  "name": "fixed-rectangle-linear-sweep",
+  "area_mm2": 13,
+  "bounds_mm": [
+    -1,
+    -0.5,
+    4,
+    4.5
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "path",
+      "vertices": [
+        [
+          -1,
+          -0.5,
+          0
+        ],
+        [
+          1,
+          -0.5,
+          0
+        ],
+        [
+          4,
+          3.5,
+          0
+        ],
+        [
+          4,
+          4.5,
+          0
+        ],
+        [
+          2,
+          4.5,
+          0
+        ],
+        [
+          -1,
+          0.5,
+          0
+        ]
+      ],
+      "depth": 0
+    }
+  ],
+  "derivation": "Minkowski sweep area width*height + abs(dx)*height + abs(dy)*width = 2+3+8",
+  "options": {},
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 13.0,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L011"
+}

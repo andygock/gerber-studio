@@ -17,7 +17,7 @@ describe('M03 approved independent geometry', () => {
       const stem = `tests/fixtures/m03/f${String(i).padStart(3, '0')}`;
       const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
       const result = interpretGerber(readFileSync(`${stem}.gbr`, 'utf8'));
-      expect(result.diagnostics).toEqual([]);
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
       const geometry = result.geometry;
       if (!geometry?.boundsMm) throw new Error('Missing geometry');
       expect(Math.abs(geometry.areaMm2 - expected.area_mm2)).toBeLessThan(

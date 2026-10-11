@@ -1,0 +1,58 @@
+{
+  "id": "L024",
+  "name": "standard-gerber-explicit-wheel",
+  "area_mm2": 3.141592653589793,
+  "bounds_mm": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "components": 1,
+  "holes": 0,
+  "reference_contours": [
+    {
+      "kind": "circle",
+      "centre": [
+        1,
+        2
+      ],
+      "radius": 1,
+      "depth": 0
+    }
+  ],
+  "derivation": "Configured2.3 format decodes1000/2000 to1/2 mm; external wheel diameter2",
+  "options": {
+    "standardGerber": {
+      "units": "mm",
+      "format": {
+        "zeroSuppression": "leading",
+        "notation": "absolute",
+        "x": [
+          2,
+          3
+        ],
+        "y": [
+          2,
+          3
+        ]
+      },
+      "apertures": {
+        "10": {
+          "template": "C",
+          "modifiers": [
+            2
+          ]
+        }
+      }
+    }
+  },
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 1e-07,
+  "ezdxf_area_mm2": 3.141592653589793,
+  "review_status": "approved",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11",
+  "licence": "Authored CC0; primary Ucamco derivations, unrelated ezdxf and gerbv references",
+  "fixture_id": "L024"
+}

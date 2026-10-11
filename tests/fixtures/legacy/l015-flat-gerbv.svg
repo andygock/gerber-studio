@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="17" height="17" viewBox="0 0 17 17">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(8.504,8.496) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <circle class="c0" cx="0" cy="0" r="0.118"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c1" cx="0" cy="0" r="0.098"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c0" cx="0" cy="0" r="0.079"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <circle class="c1" cx="0" cy="0" r="0.059"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

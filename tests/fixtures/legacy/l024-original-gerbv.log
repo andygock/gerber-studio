@@ -1,0 +1,8 @@
+warning: Most likely found a RS-274D file "tests\fixtures\legacy\l024.gbr" ... trying to open anyways
+
+error: Undefined aperture number called out in D code
+error: Found undefined D code D10 at line 1 in file "tests\fixtures\legacy\l024.gbr"
+warning: Missing format in file...trying to load anyways
+
+warning: Missing apertures/drill sizes...trying to load anyways
+

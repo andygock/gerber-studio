@@ -10,15 +10,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gerber-studio/exporter-dxf": "workspace:*",
+    "@gerber-studio/exporter-svg": "workspace:*",
+    "@gerber-studio/geometry": "workspace:*",
+    "@gerber-studio/gerber-interpreter": "workspace:*",
     "@gerber-studio/gerber-parser": "workspace:*",
+    "@gerber-studio/renderer": "workspace:*",
+    "@gerber-studio/shared": "workspace:*",
+    "fflate": "0.8.3",
     "next": "16.3.8",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "@gerber-studio/gerber-interpreter": "workspace:*",
-    "@gerber-studio/geometry": "workspace:*",
-    "@gerber-studio/shared": "workspace:*",
-    "@gerber-studio/renderer": "workspace:*",
-    "@gerber-studio/exporter-svg": "workspace:*",
-    "@gerber-studio/exporter-dxf": "workspace:*"
+    "react-dom": "19.3.0"
   }
 }
