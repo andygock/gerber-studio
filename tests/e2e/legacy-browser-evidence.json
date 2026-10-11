@@ -2,7 +2,7 @@
   "browser": "Codex in-app browser",
   "date": "2026-10-11",
   "reviewer": "Codex",
-  "source_fingerprint": "631806685259806a2eb10c3a60f5aa542d296227ee0fd17f1b1ca3ff866e0862",
+  "source_fingerprint": "1dcf72523d41a50714eddee621ee1a4440f176c9486de38a0d2bb98d1eab4a51",
   "configuration_contexts": {
     "strict": {
       "allowMacroVariableReassignment": false,
@@ -105,6 +105,11 @@
       "name": "defaults-restored",
       "status": "PASS",
       "evidence": "Exact backed-up rootdefault bytes restored and production app rebuilt/reloaded. Ownedserver andtab closed; viewportreset; userdevserveruntouched."
+    },
+    {
+      "name": "unknown-control-rejection",
+      "status": "PASS",
+      "evidence": "Final corrected Worker: valid G4/G004/canonicalnumericcomments and L025load; G40 is an error with disabled per-layer exports. Privateoriginalrerun244components/6holes/760.603252mm\u00b2/46.00ms; no consoleerrors. Earlier config/Canvaschecks unchanged by the isolated comment-boundary fix."
     }
   ],
   "screenshots": [
@@ -123,6 +128,10 @@
     {
       "path": "tests/e2e/screenshots/legacy-aligned.jpg",
       "sha256": "013945a98c89d822a57036a85165a64119b217995bcbf578a893d8027c5c5591"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-rejection.jpg",
+      "sha256": "cde93b88195f5bd2a5b015a17e9d3932da480eb7f66c56ca09bddd79e715b01a"
     }
   ],
   "camera": {

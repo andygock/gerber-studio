@@ -30,6 +30,7 @@ for (const name of [
   'aligned-controls-export',
   'cancel-performance',
   'defaults-restored',
+  'unknown-control-rejection',
 ])
   if (!evidence.checks.some((c) => c.name === name && c.status === 'PASS'))
     throw new Error(`Missing legacy browser check: ${name}`);

@@ -452,7 +452,9 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       if (sequence) compatibility('Historical sequence number metadata.', location);
       if (!/^G0*4/i.test(originalValue) && originalValue !== originalValue.toUpperCase())
         compatibility('Historical lowercase command spelling.', location);
-      if (/^G0*4/.test(value)) {
+      // Canonical G04 permits adjacent comment text. A shortened G4 followed by
+      // another digit is ambiguous with an unknown control such as G40: fail closed.
+      if (/^(?:G04|G0*4(?=\D|$))/.test(value)) {
         if (!/^G04/.test(originalValue.replace(/^N\d+/i, '')))
           compatibility('Historical comment-code spelling.', location);
         commands.push({

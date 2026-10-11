@@ -42,6 +42,18 @@ describe('explicit historical syntax', () => {
       ),
     ).toBe(true);
   });
+  it('recognises unambiguous comment aliases without swallowing unknown numeric controls', () => {
+    for (const comment of ['G4note*', 'G004note*', 'G4 123*', 'G04123*']) {
+      const result = interpretGerber(`${header}${comment}X0Y0D03*M02*`);
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(result.geometry).not.toBeNull();
+    }
+    for (const control of ['G40*', 'G41*', 'G42*', 'G0040*']) {
+      const result = interpretGerber(`${header}${control}X0Y0D03*M02*`);
+      expect(result.geometry).toBeNull();
+      expect(result.diagnostics.some((d) => d.code === 'UNSUPPORTED_G_CODE')).toBe(true);
+    }
+  });
   it('does not broaden compatibility to arbitrary unknown transforms', () => {
     expect(interpretGerber(`%ICUNKNOWN*%${header}X0Y0D03*M02*`).geometry).toBeNull();
     expect(interpretGerber(`${header}G99X0Y0D03*M02*`).geometry).toBeNull();
