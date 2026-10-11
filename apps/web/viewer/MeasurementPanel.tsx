@@ -1,3 +1,4 @@
+import type { ClearanceResult } from './clearance';
 import styles from './InspectorPanel.module.css';
 import type { InspectionLayer } from './inspection';
 import { distanceSummary, type SnapTarget } from './measurements';
@@ -14,6 +15,7 @@ export function MeasurementPanel({
   targets,
   hover,
   onClear,
+  clearance,
 }: {
   kind: MeasurementKind;
   onKind: (kind: MeasurementKind) => void;
@@ -25,10 +27,12 @@ export function MeasurementPanel({
   targets: readonly SnapTarget[];
   hover: SnapTarget | null;
   onClear: () => void;
+  clearance: { result: ClearanceResult | null; busy: boolean; error: string | null };
 }) {
   const first = targets[0],
     second = targets[1],
-    result = first && second ? distanceSummary(first.point, second.point) : null;
+    result =
+      kind !== 'clearance' && first && second ? distanceSummary(first.point, second.point) : null;
   return (
     <aside className={styles.panel} aria-label="Measurement controls">
       <h2>Measure</h2>
@@ -41,12 +45,15 @@ export function MeasurementPanel({
         >
           <option value="point">Point distance</option>
           <option value="centre">Centre distance</option>
+          <option value="clearance">Edge clearance</option>
         </select>
       </label>
       <p>
-        {kind === 'point'
-          ? 'Choose two points.'
-          : 'Choose two artwork items. Centres use material centroids.'}
+        {kind === 'clearance'
+          ? 'Choose two different artwork items. Closest material boundaries include holes.'
+          : kind === 'point'
+            ? 'Choose two points.'
+            : 'Choose two artwork items. Centres use material centroids.'}
       </p>
       <label>
         Target layer{' '}
@@ -96,8 +103,35 @@ export function MeasurementPanel({
           </dd>
         </dl>
       )}
+      {kind === 'clearance' && (
+        <>
+          {clearance.busy && <p role="status">Calculating clearance…</p>}
+          {clearance.error && <p role="alert">{clearance.error}</p>}
+          {clearance.result && (
+            <dl>
+              <dt>Edge clearance mm</dt>
+              <dd>{clearance.result.distance.toFixed(6)}</dd>
+              <dt>Relationship</dt>
+              <dd>
+                {clearance.result.relation === 'gap'
+                  ? 'Separated'
+                  : clearance.result.relation === 'overlap'
+                    ? 'Overlapping material'
+                    : 'Touching / overlapping within boundary tolerance'}
+              </dd>
+              <dt>Boundary uncertainty mm</dt>
+              <dd>± {clearance.result.uncertaintyMm.toFixed(6)}</dd>
+              <dt>Closest points mm</dt>
+              <dd>
+                {clearance.result.a.x.toFixed(6)}, {clearance.result.a.y.toFixed(6)} →{' '}
+                {clearance.result.b.x.toFixed(6)}, {clearance.result.b.y.toFixed(6)}
+              </dd>
+            </dl>
+          )}
+        </>
+      )}
       <button type="button" disabled={!targets.length} onClick={onClear}>
-        Clear measurement
+        {clearance.busy ? 'Cancel clearance' : 'Clear measurement'}
       </button>
     </aside>
   );

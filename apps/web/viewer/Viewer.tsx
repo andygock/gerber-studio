@@ -27,6 +27,7 @@ import { MenuBar } from './MenuBar';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PatternPanel } from './PatternPanel';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
+import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import styles from './Viewer.module.css';
 
@@ -48,6 +49,11 @@ export function Viewer({
   const [targets, setTargets] = useState<readonly SnapTarget[]>([]);
   const points = useMemo(() => targets.map((target) => target.point), [targets]);
   const [measurementKind, setMeasurementKind] = useState<MeasurementKind>('point');
+  const clearance = useClearance(measurementKind === 'clearance', targets);
+  const renderedPoints = useMemo(
+    () => (clearance.result ? [clearance.result.a, clearance.result.b] : points),
+    [clearance.result, points],
+  );
   const [snapping, setSnapping] = useState(true);
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
@@ -251,18 +257,22 @@ export function Viewer({
       context.lineTo(position.x, position.y + 10);
       context.stroke();
     }
-    if (points.length) {
-      const first = points[0];
+    if (renderedPoints.length) {
+      const first = renderedPoints[0];
       if (first) {
         const a = worldToScreen(first, camera, viewport),
-          b = worldToScreen(points[1] ?? measurementTarget?.point ?? cursor, camera, viewport);
+          b = worldToScreen(
+            renderedPoints[1] ?? measurementTarget?.point ?? cursor,
+            camera,
+            viewport,
+          );
         context.strokeStyle = '#ffffff';
         context.beginPath();
         context.arc(a.x, a.y, 4, 0, 2 * Math.PI);
         context.moveTo(a.x, a.y);
         context.lineTo(b.x, b.y);
         context.stroke();
-        if (points[1]) {
+        if (renderedPoints[1]) {
           context.beginPath();
           context.arc(b.x, b.y, 4, 0, 2 * Math.PI);
           context.stroke();
@@ -275,7 +285,7 @@ export function Viewer({
     viewport,
     cursor,
     crosshair,
-    points,
+    renderedPoints,
     session,
     selection.ids,
     selection.result,
@@ -297,7 +307,14 @@ export function Viewer({
             ? snapPoint(measurementLayers, point, 8 / camera.pixelsPerMm)
             : { point, label: 'Free point', pick: null }
           : centreHit(measurementLayers, point, 8 / camera.pixelsPerMm);
-      if (target)
+      if (
+        target &&
+        !(
+          measurementKind === 'clearance' &&
+          targets.length === 1 &&
+          targets[0]?.pick?.key === target.pick?.key
+        )
+      )
         setTargets((current) =>
           current.length === 1 && current[0] ? [current[0], target] : [target],
         );
@@ -368,6 +385,7 @@ export function Viewer({
             actions: [
               { label: 'Point distance', run: () => changeMeasurement('point') },
               { label: 'Centre distance', run: () => changeMeasurement('centre') },
+              { label: 'Edge clearance', run: () => changeMeasurement('clearance') },
               { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
               { label: 'Clear measurement', run: clearMeasurement, disabled: !points.length },
             ],
@@ -567,6 +585,7 @@ export function Viewer({
             targets={targets}
             hover={measurementTarget}
             onClear={clearMeasurement}
+            clearance={clearance}
           />
         ) : mode === 'inspect' ? (
           <InspectorPanel
@@ -600,11 +619,18 @@ export function Viewer({
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
         </span>
         <output aria-label="Measured distance">
-          {measure
-            ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
-            : points.length
-              ? 'Choose second point'
-              : 'No measurement'}
+          {measurementKind === 'clearance' && targets.length === 2
+            ? clearance.busy
+              ? 'Calculating clearance…'
+              : (clearance.error ??
+                (clearance.result
+                  ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
+                  : 'No clearance result'))
+            : measure
+              ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
+              : points.length
+                ? 'Choose second point'
+                : 'No measurement'}
         </output>
         <span>
           {camera.pixelsPerMm.toFixed(2)} px/mm · draw {drawMs.toFixed(2)} ms

@@ -7,6 +7,7 @@ import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { measureClearance } from '../../apps/web/viewer/clearance.js';
 import { Viewer } from '../../apps/web/viewer/Viewer.js';
 
 const delayed = vi.hoisted(() => ({
@@ -18,6 +19,9 @@ const viewport = vi.hoisted(() => ({
   width: 850,
   height: 550,
   notify: null as null | (() => void),
+}));
+vi.mock('../../apps/web/viewer/clearance-worker', () => ({
+  clearanceInWorker: vi.fn((a, b) => Promise.resolve(measureClearance(a, b))),
 }));
 vi.mock('../../apps/web/viewer/matching-worker', () => ({
   searchInWorker: vi.fn((items, ids, tolerance) =>
@@ -132,6 +136,22 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('measures the independently specified 2.8 mm F045 pad gap and draws closest endpoints', async () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    fireEvent.change(screen.getByLabelText('Measurement method'), {
+      target: { value: 'clearance' },
+    });
+    click(-3, 5);
+    click(1, 5);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Measured distance').textContent).toContain('2.800 mm'),
+    );
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Separated');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear measurement' }));
+    expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
+  });
   it('measures snapped and centre distances without altering selection or camera', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
