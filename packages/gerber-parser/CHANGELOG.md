@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add typed historical image parameters, M00/M01 and G54/G55/G70/G71/G90/G91 syntax with explicit compatibility warnings.
+- Preserve known ICAS, sequence metadata, historical spelling and explicit decimal coordinate lexemes; unknown commands stay unknown.
+- Add `allowLegacySyntax: false` for consumers requiring modern-only syntax. FS now includes no-suppression `none`; end code includes M00 and the command union includes M01 control.
+- Recognise rectangular holes, old macro primitives and SR close/restart conventions. Recognition does not promise downstream geometry support.
+
 ## 0.2.0
 
 - Add discriminated fields for AB, SR, loaded transforms and X2/X3 attribute names/fields while retaining raw bodies and spans.

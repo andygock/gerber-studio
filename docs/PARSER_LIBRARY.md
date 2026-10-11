@@ -88,3 +88,5 @@ For syntax expectations, create separate tables of raw input → expected typed 
 ## M06 public AST compatibility
 
 Version 0.2.0 keeps raw bodies/spans and adds required discriminated fields for AB/SR/LM/LR/LS/TF/TA/TO/TD. Reader code using code/body remains valid; constructors of advanced parameter objects must supply the new fields. AM expressions remain lossless and accept specification whitespace/newlines; evaluation and primitive semantics stay in the interpreter. Package Node ESM/declarations/browser bundle remain standalone with no converter dependencies.
+
+M08 legacy follow-up: parser0.3.0 adds portable historical image/control AST, explicit decimal/no-suppression lexemes and a default compatibility policy with modern-only option. Typed recognition is separate from geometry. Packed installation, Node ESM, declarations and isolated browser bundle checks pass.

@@ -1,0 +1,55 @@
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { parseGerber } from '@gerber-studio/gerber-parser';
+import { describe, expect, it } from 'vitest';
+
+const header = '%FSLAX36Y36*%%MOMM*%%ADD10C,2*%D10*';
+describe('explicit historical syntax', () => {
+  it('retains typed image parameters, raw spelling and spans', () => {
+    const source =
+      '%ICAS*%%ASAYBX*%%INboard*%%LNpads*%%IPNEG*%%IR90*%%MIA1B0*%%SFA2B3*%%OFA1B-2*%M00*';
+    const result = parseGerber(source);
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(
+      result.commands.map((c) => (c.kind === 'parameter' ? c.parameter.code : c.kind)),
+    ).toEqual(['IC', 'AS', 'IN', 'LN', 'IP', 'IR', 'MI', 'SF', 'OF', 'end']);
+    for (const command of result.commands)
+      expect(source.slice(command.span.startOffset, command.span.endOffset)).toBe(command.raw);
+    expect(
+      parseGerber(source, { allowLegacySyntax: false }).diagnostics.some(
+        (d) => d.severity === 'error',
+      ),
+    ).toBe(true);
+  });
+  it('recognises stops, sequence fields, explicit decimals and historical G spellings', () => {
+    const result = parseGerber('%FSDAN2X36Y36*%G71*G91*G54D10*M01*N001g001x2.0y3.0d03*m0002*');
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(result.commands.find((c) => c.raw.startsWith('N001'))).toMatchObject({
+      kind: 'operation',
+      coordinates: { x: '2.0', y: '3.0' },
+      gCodes: ['001'],
+      dCode: '03',
+    });
+  });
+  it('implements neutral/unit/notation controls and unambiguous coordinates', () => {
+    const result = interpretGerber(
+      '%ICAS*%%FSDAX36Y36*%G71*%ADD10C,2*%G54D10*G90*M01*G55X2.0Y3.0D03*M00*',
+    );
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(result.geometry?.boundsMm).toEqual({ min: { x: 1, y: 2 }, max: { x: 3, y: 4 } });
+    expect(
+      interpretGerber('%FSDAX36Y36*%%MOMM*%%ADD10C,2*%D10*X2Y3D03*M02*').diagnostics.some(
+        (d) => d.code === 'AMBIGUOUS_COORDINATE',
+      ),
+    ).toBe(true);
+  });
+  it.each(['%IPNEG*%', '%IR90*%', '%MIA1B0*%', '%SFA2B1*%', '%OFA1B0*%'])(
+    'keeps unimplemented %s geometry fatal at this checkpoint',
+    (parameter) => {
+      expect(interpretGerber(`${parameter}${header}X0Y0D03*M02*`).geometry).toBeNull();
+    },
+  );
+  it('does not broaden compatibility to arbitrary unknown transforms', () => {
+    expect(interpretGerber(`%ICUNKNOWN*%${header}X0Y0D03*M02*`).geometry).toBeNull();
+    expect(interpretGerber(`${header}G99X0Y0D03*M02*`).geometry).toBeNull();
+  });
+});

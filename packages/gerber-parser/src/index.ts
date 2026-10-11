@@ -32,11 +32,18 @@ interface CommandBase {
 export type GerberParameter =
   | {
       readonly code: 'FS';
-      readonly zeroSuppression: 'leading' | 'trailing';
+      readonly zeroSuppression: 'leading' | 'trailing' | 'none';
       readonly notation: 'absolute' | 'incremental';
       readonly x: readonly [number, number];
       readonly y: readonly [number, number];
     }
+  | { readonly code: 'AS'; readonly axes: 'AXBY' | 'AYBX' }
+  | { readonly code: 'IC'; readonly marker: 'AS' }
+  | { readonly code: 'IN' | 'LN'; readonly name: string }
+  | { readonly code: 'IP'; readonly polarity: 'positive' | 'negative' }
+  | { readonly code: 'IR'; readonly rotation: 0 | 90 | 180 | 270 }
+  | { readonly code: 'MI'; readonly a: boolean; readonly b: boolean }
+  | { readonly code: 'SF' | 'OF'; readonly a: number; readonly b: number }
   | { readonly code: 'MO'; readonly units: 'mm' | 'in' }
   | {
       readonly code: 'AD';
@@ -108,12 +115,15 @@ export type GerberCommand = CommandBase &
         readonly blockSpan: SourceSpan;
       }
     | { readonly kind: 'comment'; readonly text: string }
-    | { readonly kind: 'end'; readonly code: 'M02' }
+    | { readonly kind: 'end'; readonly code: 'M00' | 'M02' }
+    | { readonly kind: 'control'; readonly code: 'M01' }
     | { readonly kind: 'unknown'; readonly geometryImpact: 'unknown' }
   );
 
 export interface GerberParseOptions {
   readonly strict?: boolean;
+  /** Known historical syntax is accepted with warnings by default; unknowns stay unknown. */
+  readonly allowLegacySyntax?: boolean;
   readonly maxSourceLength?: number;
   readonly maxCommands?: number;
   readonly maxDiagnostics?: number;

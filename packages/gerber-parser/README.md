@@ -33,3 +33,7 @@ The 0.x API remains provisional. Stable releases will follow SemVer; incompatibl
 ## Advanced typed AST (0.2.0)
 
 AB exposes action and optional aperture ID; SR exposes counts and source-unit decimal step lexemes or null on close. LM exposes mirror, LR/LS expose numeric values, and TF/TA/TO/TD expose name and fields including empty values. Existing raw/body/span values remain available. Nested AB is bounded to 16 levels; SR cannot nest or occur within AB. Expressions remain lossless strings; macro evaluation and geometry belong to the interpreter. This pre-1.0 minor release changes construction types for advanced parameter objects; standalone consumers must compile against its declarations.
+
+## Historical syntax
+
+Version 0.3.0 accepts known legacy/deprecated syntax with diagnostics by default. Set `allowLegacySyntax: false` to reject historical forms. Typed AS/IN/IP/IR/LN/MI/OF/SF parameters, M00/M01 and historical G controls preserve their source. Known ICAS and sequence metadata are named compatibility aliases; arbitrary unknown commands are never silently accepted. Coordinate numbers remain lexemes, including explicit decimals. FS no-suppression is `none`. Parsing does not implement image geometry.

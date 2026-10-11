@@ -44,7 +44,7 @@ export function interpretGerber(source: GerberSource): Interpretation {
   let format: {
     x: readonly [number, number];
     y: readonly [number, number];
-    zeroSuppression: 'leading' | 'trailing';
+    zeroSuppression: 'leading' | 'trailing' | 'none';
     notation: 'absolute' | 'incremental';
   } | null = null;
   const apertures = new Map<number, Aperture>();
@@ -126,10 +126,24 @@ export function interpretGerber(source: GerberSource): Interpretation {
         } else if (p.code === 'MO') {
           if (units) error('UNITS_REDEFINED', 'Units cannot change within a file.');
           units = p.units;
+        } else if (p.code === 'IC' || p.code === 'AS' || p.code === 'IN' || p.code === 'LN') {
+          // Historical naming/device parameters do not alter exchanged artwork.
+          if (p.code === 'IN' || p.code === 'LN') fileAttributes.set(`Legacy.${p.code}`, [p.name]);
+        } else if (p.code === 'IP' && p.polarity === 'positive') {
+          // Positive image polarity is the default.
+        } else if (p.code === 'OF' && p.a === 0 && p.b === 0) {
+          // Identity offset is safe before non-zero image transforms are implemented.
+        } else if (['IP', 'IR', 'MI', 'SF', 'OF'].includes(p.code)) {
+          throw new Error(`Legacy ${p.code} geometry has not yet been implemented.`);
         } else if (p.code === 'AM') {
           if (macros.has(p.name)) throw new Error('Macro name already defined.');
           macros.set(p.name, p.statements);
         } else if (p.code === 'AD') {
+          if (
+            ['C', 'R', 'O', 'P'].includes(p.template) &&
+            p.modifiers.length > (p.template === 'C' ? 2 : p.template === 'P' ? 4 : 3)
+          )
+            throw new Error('Legacy rectangular holes have not yet been implemented.');
           const number = Number(p.aperture),
             values = p.modifiers.map(Number);
           if (
@@ -267,7 +281,16 @@ export function interpretGerber(source: GerberSource): Interpretation {
     for (const raw of command.gCodes) {
       const g = Number(raw);
       if ([1, 2, 3].includes(g)) interpolation = g;
-      else if (g === 74 || g === 75) quadrant = g;
+      else if (g === 54 || g === 55) continue;
+      else if (g === 70 || g === 71) units = g === 70 ? 'in' : 'mm';
+      else if (g === 90 || g === 91) {
+        if (format) format = { ...format, notation: g === 90 ? 'absolute' : 'incremental' };
+        else
+          error(
+            'MISSING_STATE',
+            'G90/G91 requires a coordinate format or Standard Gerber context.',
+          );
+      } else if (g === 74 || g === 75) quadrant = g;
       else if (g === 36) {
         if (region) error('INVALID_REGION', 'Nested regions are invalid.');
         region = [];
@@ -317,8 +340,25 @@ export function interpretGerber(source: GerberSource): Interpretation {
       const [integer, decimal] = activeFormat[axis];
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
-      if (digits.length > integer + decimal) {
+      if (!raw.includes('.') && digits.length > integer + decimal) {
         error('COORDINATE_OVERFLOW', `${axis.toUpperCase()} exceeds FS width.`);
+        return null;
+      }
+      if (raw.includes('.')) {
+        const value = Number(raw) * (units === 'in' ? 25.4 : 1);
+        const result =
+          !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
+        if (!Number.isFinite(result) || Math.abs(result) > 100000) {
+          error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
+          return null;
+        }
+        return result;
+      }
+      if (activeFormat.zeroSuppression === 'none' && digits.length !== integer + decimal) {
+        error(
+          'AMBIGUOUS_COORDINATE',
+          'No-suppression integer coordinate must have the full FS width.',
+        );
         return null;
       }
       const padded =
@@ -482,6 +522,12 @@ export function interpretGerber(source: GerberSource): Interpretation {
       ...(location ? { span: location } : {}),
     });
   }
+  if (frames.length)
+    diagnostics.push({
+      severity: 'error',
+      code: 'UNCLOSED_BLOCK',
+      message: 'Legacy implicit repeat closure has not yet been implemented.',
+    });
   let geometry: GeometryDocument | null = null;
   if (!diagnostics.some((d) => d.severity === 'error')) {
     try {
