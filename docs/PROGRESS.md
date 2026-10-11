@@ -1,6 +1,6 @@
 # Project progress
 
-**Status:** M07_COMPLETED
+**Status:** M08_VERIFIED_PENDING_COMPLETION
 **Active milestone:** M08
 **Last completed milestone:** M07
 **Current branch:** milestone/M08
@@ -9,7 +9,7 @@
 
 ## Current objective
 
-Complete authorised M07/M08 in separate buildable sections, retaining prior commits without squashing or rewriting. M07 secure archive extraction is in progress on milestone/M07. Independently authored Python ZIP containers retain approved A001 geometry, add a translated analytical circle, duplicate paths and hostile archive cases. Decoder tests pass; Worker/import integration is being verified.
+Complete authorised M08 after M07 completed at e19dd9d. Keep e51a2d3 independent references and 669f85b geometry/resource checkpoint, then commit compatibility/evidence and run the 14-gate completion. One checkout, one writer; main advances by fast-forward, no prior commits/tags rewritten. M09 release work is not authorised in this request.
 
 ## Implemented and verified
 
@@ -33,7 +33,7 @@ Zero-size apertures, deprecated macro primitives, unsupported legacy/image comma
 
 ## Next exact action
 
-Verify and commit the secure ZIP/import section, then implement attributes-first classification and bounded batch exports. Refresh real in-app evidence before M07 completion; continue M08 afterwards. Do not launch LibreCAD.
+Finish the scoped M08 compatibility/evidence checkpoint after the final production build/browser delta review, then run pnpm milestone:complete M08. If status is M08_COMPLETED and milestone/M08 exists, requested work is finished; stop. Never launch LibreCAD.
 
 ## Final identifier follow-up
 
@@ -48,3 +48,11 @@ fb6390d secures ZIP decoding and common import Workers with independent referenc
 M07 completed e19dd9d with all 13 gates and annotated milestone/M07; checkpoints retained. Active M08 begins with independently reviewed F042-F044 stress/polarity references. Inkscape 1.4.4, Firefox 157.0.1 and OpenSCAD 2021.01 are available; no LibreCAD launch. Profile target is the recorded 30.32 s disjoint-grid Worker bottleneck. Next: partition conservative interaction groups and verify independent fixtures, then compatibility/property/resource/licence gates.
 
 M08 partition implementation retains ordered polarity, exact boundaries and grid-near tangency checks; 31 geometry/hardening tests plus full advanced export references pass. Independent review prompted early aggregate input/output vertex budgets, now regression-tested. Node grid median 138.29 ms and annuli 71.46 ms. Production build/types precede checkpoint; compatibility/browser evidence follows. Fixture checkpoint e51a2d3 preserves frozen pre-implementation truth.
+
+## M08 final compatibility evidence
+
+Fresh local official corpus: 11 explicit supported classifications, syntax passes and source hashes; M06 audit retained separately. Six SVG cases pass actual in-app Chromium, Firefox 157.0.1 CLI and Inkscape 1.4.4 physical/coverage checks. OpenSCAD 2021.01 imports nested outline holes/island in mm; inch needs explicit 25.4 scale, its native HATCH support is absent. Filled geometry/units/layers pass independent ezdxf. Native CAD GUI NOT_RUN/unclaimed; known gerbv disagreements retained. No critical geometry/conformance failure is open in verified scope. Dependency and fixture audits are recorded in docs/COMPATIBILITY.md; CI adds recorded evidence/hardening gates.
+
+Real Worker: 1000-circle grid 108.70 ms, correct 1000 components/zero holes; 500 annuli 78.90 ms, correct 500 holes. Fresh thermal/annulus physical samples pass. 1000 parser + 300 analytical rectangle + 500 archive mutation properties, descriptor validation, work bounds and curved repeats pass. Production build/types and full hardening gate pass. Final guarded completion will rerun all 14 gates before main/tag changes. Recorded cached draw 0.00 ms is timer precision; no frame-time or peak-RAM guarantee. Release-specific notice packaging/native GUI coverage remain M09 follow-up, not silently reported passes.
+
+Final transport resource delta passed 19 ZIP/DOM tests and production build, then a real 40-input production picker confirmed 32 retained rows/eight skipped roots; a full workspace refused the subsequent ZIP before extraction. Final browser fingerprint and independent downloaded five-layer inch HATCH/CRC/report audit are recorded. Temporary servers/tabs were closed; prior user dev server was left intact. Next exact action: save scoped compatibility checkpoint and run all 14 M08 completion gates without editing sources during verification.

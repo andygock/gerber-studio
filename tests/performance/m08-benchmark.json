@@ -1,0 +1,27 @@
+{
+  "node": "v22.23.1",
+  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor         ",
+  "logical_cpus": 16,
+  "memory_bytes": 68660051968,
+  "timings_ms": {
+    "f042": [
+      169.68900000000002, 146.5376, 107.03930000000003, 138.28629999999998, 121.57670000000007
+    ],
+    "f043": [
+      5.26260000000002, 1.052900000000136, 0.694400000000087, 0.639299999999821, 0.5686000000000604
+    ],
+    "f044": [
+      130.8499999999999, 64.08310000000006, 71.46199999999999, 74.93119999999999, 49.655899999999974
+    ]
+  },
+  "budget_ms": 5000,
+  "baseline_worker_ms": 30319.9,
+  "scope": "Local Node timing budget after profiling; browser/CI hardware differs. No peak memory claim.",
+  "date": "2026-10-11",
+  "browser_worker_ms": {
+    "f042": 108.7,
+    "f044": 78.9
+  },
+  "browser_draw_ms": 0.0,
+  "caveats": "Reported cached draw 0.00 ms is timer resolution, not a frame-time guarantee. Node medians and browser timings are separate measurements. Heap deltas are not peak memory. Existing immutable Path2D cache is retained; measured clipping bottleneck was addressed before adding culling."
+}

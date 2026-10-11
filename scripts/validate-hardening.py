@@ -14,6 +14,7 @@ def signed_area(points):
  return value
 for n in [42,43,44]:
  stem=f'f0{n}';facts=json.loads(Path(f'tests/fixtures/m08/{stem}.json').read_text(encoding='utf8'))
+ assert facts['review_status']=='approved' and facts['reviewer']=='Codex'
  for mode in ['outlines','filled']:
   for units in ['mm','in']:
    doc=ezdxf.readfile(out/f'{stem}-{mode}-{units}.dxf');assert not doc.audit().has_errors

@@ -1,0 +1,166 @@
+{
+  "date": "2026-10-11",
+  "versions": {
+    "Firefox": "157.0.1",
+    "Inkscape": "1.4.4 (dcaf3e7, 2026-05-05)",
+    "OpenSCAD": "2021.01",
+    "gerbv": "2.13.0",
+    "ezdxf": "1.4.3",
+    "Chromium": "Codex in-app Chromium; exact engine version is not exposed by available browser controls"
+  },
+  "cases": [
+    {
+      "file": "f013-mm.svg",
+      "inkscape_bbox_css_px": [37.7953, 30.2362],
+      "expected_css_px": [37.795275590551185, 30.236220472440948],
+      "firefox_png_sha256": "b454857e63856e22d68930e1ad390e168d315ea1ebae74cad1875715a96397f5",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "a5194cc46dcf0668a0a93eeb15ec32b2118377b0dc38a8dbc0b8d90bc8606e77",
+      "html_sha256": "d397aa5c5f5a135108b3bccbc4b0c1f0085e3267741ac71d917c36d0396ac86e",
+      "chromium_jpg_sha256": "3b615f0c92c4761bdcf85bf9dffe454d513496184c9bdc8ffb96a4983c64cf27",
+      "actual_inkscape_png_sha256": "64d0020886f213b5a6ddaa1c369b8cbc55bfd1b816af2a42c5f0f0f5e925d40c",
+      "reference_inkscape_png_sha256": "64d0020886f213b5a6ddaa1c369b8cbc55bfd1b816af2a42c5f0f0f5e925d40c",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    },
+    {
+      "file": "f013-in.svg",
+      "inkscape_bbox_css_px": [37.7953, 30.2362],
+      "expected_css_px": [37.795275590551185, 30.236220472440948],
+      "firefox_png_sha256": "b454857e63856e22d68930e1ad390e168d315ea1ebae74cad1875715a96397f5",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "e3dfbb99ad045494372c90410d91e20542830367c7ab34d4e55704c3ee7d84e6",
+      "html_sha256": "f1b85c3a405f5d9d97291ce37d1c6b8f9ee9414969c121a1b996dc4329bcf923",
+      "chromium_jpg_sha256": "3b615f0c92c4761bdcf85bf9dffe454d513496184c9bdc8ffb96a4983c64cf27",
+      "actual_inkscape_png_sha256": "64d0020886f213b5a6ddaa1c369b8cbc55bfd1b816af2a42c5f0f0f5e925d40c",
+      "reference_inkscape_png_sha256": "64d0020886f213b5a6ddaa1c369b8cbc55bfd1b816af2a42c5f0f0f5e925d40c",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    },
+    {
+      "file": "f014-mm.svg",
+      "inkscape_bbox_css_px": [37.7953, 37.7953],
+      "expected_css_px": [37.795275590551185, 37.795275590551185],
+      "firefox_png_sha256": "ee3144ca53982361624b7e1fcaaae072319c9b80b9135049f8b76ac4919563d1",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "411d8470a10264825df1126606917347204ff01dd452e8f240c3ac6616db6a3d",
+      "html_sha256": "f012e5c93138d3e0d603b214ca7cff362377ad783718705e1c2d95f0d311fa8d",
+      "chromium_jpg_sha256": "968e3898ade8f4c477e322156a13a5dab2bb7cffa6c8fbfddae44d29bb85500f",
+      "actual_inkscape_png_sha256": "e9a5b3bb9888ec0893cdc65d5d77456d3d8f79d2d5add745b85ed0bee82a1af8",
+      "reference_inkscape_png_sha256": "e9a5b3bb9888ec0893cdc65d5d77456d3d8f79d2d5add745b85ed0bee82a1af8",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    },
+    {
+      "file": "f014-in.svg",
+      "inkscape_bbox_css_px": [37.7953, 37.7953],
+      "expected_css_px": [37.795275590551185, 37.795275590551185],
+      "firefox_png_sha256": "ee3144ca53982361624b7e1fcaaae072319c9b80b9135049f8b76ac4919563d1",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "d23d1cb3f64b75ba6b95d8ea57e18f7ff6e7ceedbaa4a9a2cc1bae700d706765",
+      "html_sha256": "4a09f91c6e6b104b517d0eed55c261fb1c4ce03d24744c1854276c792d3a9f48",
+      "chromium_jpg_sha256": "968e3898ade8f4c477e322156a13a5dab2bb7cffa6c8fbfddae44d29bb85500f",
+      "actual_inkscape_png_sha256": "e9a5b3bb9888ec0893cdc65d5d77456d3d8f79d2d5add745b85ed0bee82a1af8",
+      "reference_inkscape_png_sha256": "e9a5b3bb9888ec0893cdc65d5d77456d3d8f79d2d5add745b85ed0bee82a1af8",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    },
+    {
+      "file": "f026-mm.svg",
+      "inkscape_bbox_css_px": [22.3238, 22.3238],
+      "expected_css_px": [22.359986581793827, 22.359986581793827],
+      "firefox_png_sha256": "c825aef3f9971cb1fa7bcae692d4c07ce96a391a65177d542682aea21704bb96",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "d35aaf6ac2aefa49bfef41b12e3b7f5b0a8da6aac510821a1cf19198f3dd801e",
+      "html_sha256": "abc269f7106980eea7fdbbedf6b6cbd48d9586324a989b8f063ed92114079e1a",
+      "chromium_jpg_sha256": "8d5cf376909d9fac449b3350edc18977ca25716eb53748dcb1dd1a50fa6f8529",
+      "actual_inkscape_png_sha256": "755b5bbae1a50ad85164a1fa7b5f7cb99e9654871ce2c2413d933d374f034250",
+      "reference_inkscape_png_sha256": "cd7f8fc3ed61333bc63d0cf7c0e22a0cce8a36b10d35490d77e15fbfb9de8bb9",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    },
+    {
+      "file": "f026-in.svg",
+      "inkscape_bbox_css_px": [22.3238, 22.3238],
+      "expected_css_px": [22.359986581793827, 22.359986581793827],
+      "firefox_png_sha256": "c825aef3f9971cb1fa7bcae692d4c07ce96a391a65177d542682aea21704bb96",
+      "firefox_render": "PASS",
+      "inkscape_query": "PASS",
+      "svg_sha256": "3447243e2240756869335593859699a4d79046973b52d524326dad088db2c803",
+      "html_sha256": "33b67e11cd945a8110592208d4ed0926027b49596499bfbdd0d7b5b9aef0dcd5",
+      "chromium_jpg_sha256": "8d5cf376909d9fac449b3350edc18977ca25716eb53748dcb1dd1a50fa6f8529",
+      "actual_inkscape_png_sha256": "755b5bbae1a50ad85164a1fa7b5f7cb99e9654871ce2c2413d933d374f034250",
+      "reference_inkscape_png_sha256": "cd7f8fc3ed61333bc63d0cf7c0e22a0cce8a36b10d35490d77e15fbfb9de8bb9",
+      "images": "PASS Chromium/Firefox/Inkscape independent material coverage; exact rectangles 0-0.153%, approximated thermal 0.651-2.834% at low-resolution browser scale, under 3.5% supplemental image ceiling. Geometric tolerances checked separately."
+    }
+  ],
+  "cad": {
+    "outlines": "PASS OpenSCAD DXF import, three nested loops, 10 x 10 mm",
+    "filled": "PASS unrelated ezdxf normal HATCH area/topology/units/layers/audit; OpenSCAD does not support HATCH",
+    "gui": "NOT_RUN; no native GUI automation available; no LibreCAD attempt",
+    "units": "PASS mm; native inch coordinates are assumed mm by OpenSCAD, explicit 25.4 scale restores 10 x 10 mm and nested topology. INSUNITS mm/in independently verified by ezdxf."
+  },
+  "scope": "Native SVG file rendering in Firefox CLI temporary profiles, Chromium in-app and Inkscape CLI; physical mm/in dimensions and approved hole/island/thermal references. Application interactions exclusively in-app. PNG/JPEG coverage comparisons must pass independently; no GUI filled-HATCH or broad application claim.",
+  "chromium_metrics": [
+    {
+      "file": "f013-mm",
+      "metric": {
+        "actual_css": [37.78125, 30.234375],
+        "reference_css": [37.78125, 30.234375],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    },
+    {
+      "file": "f013-in",
+      "metric": {
+        "actual_css": [37.78125, 30.234375],
+        "reference_css": [37.78125, 30.234375],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    },
+    {
+      "file": "f014-mm",
+      "metric": {
+        "actual_css": [37.78125, 37.78125],
+        "reference_css": [37.78125, 37.78125],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    },
+    {
+      "file": "f014-in",
+      "metric": {
+        "actual_css": [37.78125, 37.78125],
+        "reference_css": [37.78125, 37.78125],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    },
+    {
+      "file": "f026-mm",
+      "metric": {
+        "actual_css": [22.3125, 22.3125],
+        "reference_css": [22.359375, 22.359375],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    },
+    {
+      "file": "f026-in",
+      "metric": {
+        "actual_css": [22.3125, 22.3125],
+        "reference_css": [22.359375, 22.359375],
+        "tolerance_css_px": 0.05342027559055118,
+        "dimensions_pass": true
+      }
+    }
+  ],
+  "cli_documentation": [
+    "https://firefox-source-docs.mozilla.org/browser/CommandLineParameters.html",
+    "https://wiki.inkscape.org/wiki/Using_the_Command_Line"
+  ],
+  "chromium_capture_pixels": [438, 305],
+  "chromium_viewport_css": [460, 320]
+}

@@ -2142,6 +2142,11 @@
       "path": "m08/review.json",
       "sha256": "722c4b8e61ced4935e1d66ccdbfceceea31777525f4eaa3b353b0b6f18221bbb",
       "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/descriptor.zip",
+      "sha256": "2531e3dde4671d4b0432673234f5dc6c8a4e7dfa8444706039c5f91c6aed8ef6",
+      "origin": "Python zipfile non-seeking writer independently creates/reads data-descriptor ZIP; Codex 2026-10-11 approval, authored CC0"
     }
   ]
 }

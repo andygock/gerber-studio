@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "e0aa1881d24a3a006d5faac3c278b975f61bf3c84021e8ac7d11552458da43f6",
+  "source_fingerprint": "1bdb4211ca010aa96e6521790e0ec6b92b80d3f98c2f7b2ad30ccd7471f18013",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -68,7 +68,7 @@
     {
       "name": "performance-profile",
       "status": "PASS",
-      "evidence": "Final M06 real Worker: 1000 components, 0 holes, 785.398163 mm2 and (-0.5,-0.5)-(78.5,48.5) bounds; 30319.90 ms. Cached draw reported 0.00 ms at timer precision. Controls remained responsive and active cancellation retained the prior three layers."
+      "evidence": "M08 final 1000-circle Worker 108.70 ms versus recorded prior 30319.90 ms. Correct 1000 components, zero holes and 785.398163 mm2. Annuli Worker 78.90 ms with 500 holes. Cached draw 0.00 ms is timer precision, not a frame-time guarantee."
     },
     {
       "name": "dxf-controls-downloads",
@@ -104,6 +104,16 @@
       "name": "batch-zip-download",
       "status": "PASS",
       "evidence": "Actual individual SVG and grouped inch HATCH ZIP downloads read by Python zipfile/XML/ezdxf with distinct layers, INSUNITS 1 and no auditor errors. report.json covers every source. Corrected preset returns Current settings after units change."
+    },
+    {
+      "name": "hardening-physical-preview",
+      "status": "PASS",
+      "evidence": "Real F042/F044 Workers retain mathematical area/topology, 108.70/78.90 ms. Final thermal/annulus pixels checked against independent formulae, observed camera and reviewed screenshots."
+    },
+    {
+      "name": "capacity-prefix",
+      "status": "PASS",
+      "evidence": "Real final production picker of forty M02-only files retained 32 error rows and reported eight skipped roots. Subsequent nested ZIP immediately reported full capacity; DOM tests prove no read and adapter refuses >32 roots before extraction."
     }
   ],
   "screenshots": [
@@ -141,7 +151,7 @@
     },
     {
       "path": "tests/e2e/screenshots/two-hole-preview.jpg",
-      "sha256": "e6c060a3b2acf70ce6268197d8213e9682a0534d4c59bb0c1da9f64ae80a4f54"
+      "sha256": "9467629ccb2f24f85e845d0432e6e9851dbef9b8959b31a8e1a6dba646571622"
     },
     {
       "path": "tests/e2e/screenshots/m07-zip.jpg",
@@ -150,12 +160,29 @@
     {
       "path": "tests/e2e/screenshots/m07-batch.jpg",
       "sha256": "f18bab85a4bebcb2486b1748b87fe5dc4de40dd8b659c0d5a3eab55709affdd8"
+    },
+    {
+      "path": "tests/e2e/screenshots/m08-stress.jpg",
+      "sha256": "32d8964f0ebc0cd6173bead56ebe80c64b09594a6e0fe0a7a0cf2ad9500b71a9"
+    },
+    {
+      "path": "tests/e2e/screenshots/m08-thermal.jpg",
+      "sha256": "2a5e0e2d532b4f1108060be1b7cafeaf23ec25e6cf296e824273e681011a35b5"
+    },
+    {
+      "path": "tests/e2e/screenshots/m08-annuli.jpg",
+      "sha256": "342312c2be9e3f7d9808031b77f5a00355275c8ff200a3f4d0d5be4d07568831"
+    },
+    {
+      "path": "tests/e2e/screenshots/m08-final.jpg",
+      "sha256": "0c27968c1061ea9d20886342290ff7f1ab4d215d349c058caa0cf31467bd7334"
     }
   ],
   "metrics": {
-    "draw_ms": 0,
-    "worker_ms": 30319.9,
-    "stress_shapes": 1000
+    "draw_ms": 0.0,
+    "worker_ms": 108.7,
+    "stress_shapes": 1000,
+    "baseline_worker_ms": 30319.9
   },
   "console_errors": [],
   "limitations": [
@@ -168,5 +195,6 @@
   "milestone": "M06",
   "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed.",
   "follow_up_review": "Macro identifiers now use exact normalised decimal strings rather than Number keys. Real final production Worker regression matches approved F001: 2 x 2 mm, area pi, (4,3)-(6,5), one component/no holes. Prior valid source/camera/Worker profile evidence is unchanged by identifier-key representation; all authored macro cases rerun.",
-  "m07_delta_review": "Final production build: actual nested ZIP plus hostile sibling, four aligned ready layers/three diagnostics/two extra duplicate names, attrs-first type/override, individual SVG and grouped inch HATCH ZIP, corrected preset units, responsive zoom/cancel, 1200x640 screenshot, refreshed F013 physical holes and negative 3-4-5 measurement after zoom. Earlier unchanged geometry/thermal/performance checks retained as baseline, not newly timed."
+  "m07_delta_review": "Final production build: actual nested ZIP plus hostile sibling, four aligned ready layers/three diagnostics/two extra duplicate names, attrs-first type/override, individual SVG and grouped inch HATCH ZIP, corrected preset units, responsive zoom/cancel, 1200x640 screenshot, refreshed F013 physical holes and negative 3-4-5 measurement after zoom. Earlier unchanged geometry/thermal/performance checks retained as baseline, not newly timed.",
+  "m08_delta_review": "Final geometry build: F042 Worker 108.70 ms exact 1000 circles; F044 78.90 ms exact 500 holes; observed-camera thermal/annulus samples, refreshed F013 hole image, actual ZIP append and grouped inch download. Final transport-prefix delta checked with real forty-file picker: 32 retained/8 skipped; later ZIP in full workspace starts no read or Worker. No production source changed after this review; earlier unaffected interaction checks retained."
 }

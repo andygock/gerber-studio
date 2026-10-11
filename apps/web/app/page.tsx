@@ -66,19 +66,21 @@ export default function Home() {
     queue.current = queue.current
       .then(async () => {
         if (token !== generation.current) return;
-        const abort = new AbortController();
-        controller.current = abort;
-        const expanded = await expandArchives(files, {
-          signal: abort.signal,
-          extract: (bytes) => extractInWorker(bytes, abort.signal, setStatus),
-        });
         const capacity = Math.max(0, importLimits.files - layerCount.current);
-        const chosen = expanded.slice(0, capacity),
-          omitted = expanded.length - chosen.length;
-        if (!chosen.length) {
+        if (!capacity) {
           setStatus('32 layer limit reached; remove layers before importing.');
           return;
         }
+        // Every input yields at least one entry or failure row, so later roots cannot fit.
+        const candidates = files.slice(0, capacity);
+        const abort = new AbortController();
+        controller.current = abort;
+        const expanded = await expandArchives(candidates, {
+          signal: abort.signal,
+          extract: (bytes) => extractInWorker(bytes, abort.signal, setStatus),
+        });
+        const chosen = expanded.slice(0, capacity),
+          omitted = expanded.length - chosen.length + files.length - candidates.length;
         let currentName = '';
         const duplicate = chosen.filter(
           (file, index) =>
@@ -104,7 +106,7 @@ export default function Home() {
           setSelected(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
           const rejected = layers.filter((l) => l.state === 'error').length + omitted;
           setStatus(
-            `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} exceed the layer limit` : ''}.`,
+            `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} inputs/entries exceed the layer limit` : ''}.`,
           );
         } catch (error) {
           if (token === generation.current)
@@ -118,6 +120,7 @@ export default function Home() {
         }
       })
       .catch((error) => {
+        controller.current = null;
         if (token === generation.current)
           setStatus(
             error instanceof Error && error.name === 'AbortError'

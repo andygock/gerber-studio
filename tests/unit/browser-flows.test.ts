@@ -150,6 +150,41 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.keyDown(canvas, { key: 'Escape' });
     expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
   });
+  it('skips input roots beyond retained capacity and never reads when full', async () => {
+    render(createElement(Home));
+    let reads = 0;
+    const files = Array.from({ length: 40 }, (_, i) => ({
+      name: `${i}.gbr`,
+      size: 0,
+      text: async () => {
+        reads++;
+        return 'M02*';
+      },
+    }));
+    picker(files);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (32)' })).toBeTruthy());
+    expect(reads).toBe(32);
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+      '8 inputs/entries exceed the layer limit',
+    );
+    picker([
+      {
+        name: 'full.zip',
+        size: 22,
+        text: async () => '',
+        arrayBuffer: async () => {
+          reads++;
+          return new ArrayBuffer(22);
+        },
+      },
+    ]);
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+        '32 layer limit reached',
+      ),
+    );
+    expect(reads).toBe(32);
+  });
   it('cancel kills the pending batch and retains existing ready layers', async () => {
     render(createElement(Home));
     picker([mm()]);

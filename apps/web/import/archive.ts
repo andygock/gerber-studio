@@ -10,6 +10,8 @@ export async function expandArchives(
     extract?: (bytes: Uint8Array) => Promise<readonly ZipEntry[]>;
   } = {},
 ): Promise<readonly ImportFile[]> {
+  if (files.length > importLimits.files)
+    throw new Error('At most 32 input files are processed per batch.');
   const expanded: ImportFile[] = [];
   let inputBytes = 0,
     expandedBytes = 0;

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import fc from 'fast-check';
 import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { crc32, extractZip, zipLimits } from '../../apps/web/import/zip.js';
@@ -99,4 +100,61 @@ describe('archive import through the shared aligned queue', () => {
       name: 'AbortError',
     });
   });
+});
+
+describe('M08 archive resource and descriptor regressions', () => {
+  it('accepts independently constructed non-seeking data descriptors and rejects mismatches', () => {
+    const bytes = new Uint8Array(readFileSync('tests/fixtures/m08/descriptor.zip'));
+    const entries = extractZip(bytes);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.bytes).toEqual(new Uint8Array(readFileSync('tests/fixtures/m08/f043.gbr')));
+    const changed = bytes.slice();
+    const descriptor = changed.findIndex(
+      (v, i) =>
+        v === 0x50 && changed[i + 1] === 0x4b && changed[i + 2] === 7 && changed[i + 3] === 8,
+    );
+    if (descriptor < 0) throw new Error('Missing independent descriptor');
+    changed[descriptor + 4] = (changed[descriptor + 4] ?? 0) ^ 1;
+    expect(() => extractZip(changed)).toThrow(/descriptor/);
+  });
+  it('bounded mutations never return oversized data or excessive entries', () => {
+    const original = new Uint8Array(readFileSync('tests/fixtures/m07/nested-deflated.zip'));
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: original.length - 1 }),
+        fc.integer({ min: 0, max: 255 }),
+        (index, byte) => {
+          const bytes = original.slice();
+          bytes[index] = byte;
+          let entries: ReturnType<typeof extractZip>;
+          try {
+            entries = extractZip(bytes);
+          } catch (error) {
+            expect(error).toBeInstanceOf(Error);
+            return;
+          }
+          expect(entries.length).toBeLessThanOrEqual(128);
+          expect(entries.reduce((n, e) => n + e.bytes.length, 0)).toBeLessThanOrEqual(8_000_000);
+          for (const e of entries) expect(e.bytes.length).toBeLessThanOrEqual(1_000_000);
+        },
+      ),
+      { seed: 20261014, numRuns: 500 },
+    );
+  });
+});
+
+it('rejects excessive archive roots before reading or starting extraction', async () => {
+  const { expandArchives } = await import('../../apps/web/import/archive');
+  let reads = 0;
+  const files = Array.from({ length: 33 }, () => ({
+    name: 'a.zip',
+    size: 22,
+    text: async () => '',
+    arrayBuffer: async () => {
+      reads++;
+      return new ArrayBuffer(22);
+    },
+  }));
+  await expect(expandArchives(files)).rejects.toThrow(/32 input files/);
+  expect(reads).toBe(0);
 });

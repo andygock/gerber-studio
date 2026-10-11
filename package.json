@@ -32,7 +32,8 @@
     "test:svg": "pnpm build:packages && tsx scripts/check-exports.ts svg && tsx scripts/check-svg-viewer.ts",
     "build:packages": "pnpm -r --filter \"./packages/**\" build",
     "test:advanced": "pnpm build:packages && vitest run tests/unit/advanced.test.ts tests/unit/advanced-parser.test.ts && tsx scripts/check-advanced.ts",
-    "test:zip": "pnpm build:packages && vitest run tests/unit/zip.test.ts tests/unit/batch.test.ts tests/unit/archive-worker.test.ts"
+    "test:zip": "pnpm build:packages && vitest run tests/unit/zip.test.ts tests/unit/batch.test.ts tests/unit/archive-worker.test.ts",
+    "test:hardening": "pnpm build:packages && vitest run tests/unit/hardening.test.ts tests/unit/zip.test.ts && tsx scripts/check-hardening.ts && tsx scripts/prepare-compatibility.ts && tsx scripts/check-compatibility-evidence.ts && tsx scripts/check-hardening-browser-pixels.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

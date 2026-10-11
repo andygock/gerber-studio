@@ -1,0 +1,760 @@
+{
+  "date": "2026-10-11",
+  "command": "pnpm licenses list --json",
+  "lock_sha256": "e706f470d302a2b31e8fa28e00ba64425afa6f0cf6d0b833fa41f959899589c0",
+  "packages": {
+    "MIT": [
+      {
+        "name": "@asamuzakjp/css-color",
+        "versions": ["4.1.2"]
+      },
+      {
+        "name": "@asamuzakjp/dom-selector",
+        "versions": ["6.8.1"]
+      },
+      {
+        "name": "@asamuzakjp/nwsapi",
+        "versions": ["2.3.9"]
+      },
+      {
+        "name": "@babel/code-frame",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/compat-data",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/core",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/generator",
+        "versions": ["7.29.8"]
+      },
+      {
+        "name": "@babel/helper-compilation-targets",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-globals",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-module-imports",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-module-transforms",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-string-parser",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-validator-identifier",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helper-validator-option",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/helpers",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/parser",
+        "versions": ["7.29.9"]
+      },
+      {
+        "name": "@babel/runtime",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/template",
+        "versions": ["7.29.7"]
+      },
+      {
+        "name": "@babel/traverse",
+        "versions": ["7.29.8"]
+      },
+      {
+        "name": "@babel/types",
+        "versions": ["7.29.8"]
+      },
+      {
+        "name": "@csstools/css-calc",
+        "versions": ["3.4.3"]
+      },
+      {
+        "name": "@csstools/css-color-parser",
+        "versions": ["4.2.6"]
+      },
+      {
+        "name": "@csstools/css-parser-algorithms",
+        "versions": ["4.0.2"]
+      },
+      {
+        "name": "@csstools/css-tokenizer",
+        "versions": ["4.0.2"]
+      },
+      {
+        "name": "@esbuild/win32-x64",
+        "versions": ["0.28.2"]
+      },
+      {
+        "name": "@img/colour",
+        "versions": ["1.1.0"]
+      },
+      {
+        "name": "@jridgewell/gen-mapping",
+        "versions": ["0.3.13"]
+      },
+      {
+        "name": "@jridgewell/remapping",
+        "versions": ["2.3.5"]
+      },
+      {
+        "name": "@jridgewell/resolve-uri",
+        "versions": ["3.1.2"]
+      },
+      {
+        "name": "@jridgewell/sourcemap-codec",
+        "versions": ["1.6.0"]
+      },
+      {
+        "name": "@jridgewell/trace-mapping",
+        "versions": ["0.3.31"]
+      },
+      {
+        "name": "@next/env",
+        "versions": ["16.3.8"]
+      },
+      {
+        "name": "@next/swc-win32-x64-msvc",
+        "versions": ["16.3.8"]
+      },
+      {
+        "name": "@oxc-project/types",
+        "versions": ["0.152.0"]
+      },
+      {
+        "name": "@rolldown/binding-win32-x64-msvc",
+        "versions": ["1.2.12"]
+      },
+      {
+        "name": "@rolldown/pluginutils",
+        "versions": ["1.0.1"]
+      },
+      {
+        "name": "@testing-library/dom",
+        "versions": ["10.4.2"]
+      },
+      {
+        "name": "@testing-library/react",
+        "versions": ["16.3.0"]
+      },
+      {
+        "name": "@tracespace/xml-id",
+        "versions": ["4.2.7"]
+      },
+      {
+        "name": "@types/aria-query",
+        "versions": ["5.0.4"]
+      },
+      {
+        "name": "@types/chai",
+        "versions": ["5.2.3"]
+      },
+      {
+        "name": "@types/clipper-lib",
+        "versions": ["6.4.0"]
+      },
+      {
+        "name": "@types/deep-eql",
+        "versions": ["4.0.2"]
+      },
+      {
+        "name": "@types/estree",
+        "versions": ["1.0.9"]
+      },
+      {
+        "name": "@types/jsdom",
+        "versions": ["27.0.0"]
+      },
+      {
+        "name": "@types/node",
+        "versions": ["13.13.52", "26.6.4"]
+      },
+      {
+        "name": "@types/react",
+        "versions": ["19.3.0"]
+      },
+      {
+        "name": "@types/react-dom",
+        "versions": ["19.3.0"]
+      },
+      {
+        "name": "@types/tough-cookie",
+        "versions": ["4.0.5"]
+      },
+      {
+        "name": "@vitest/mocker",
+        "versions": ["5.0.3"]
+      },
+      {
+        "name": "@vitest/spy",
+        "versions": ["5.0.3"]
+      },
+      {
+        "name": "agent-base",
+        "versions": ["7.1.4"]
+      },
+      {
+        "name": "ajv",
+        "versions": ["8.20.0"]
+      },
+      {
+        "name": "ansi-regex",
+        "versions": ["5.0.1"]
+      },
+      {
+        "name": "ansi-styles",
+        "versions": ["5.2.0"]
+      },
+      {
+        "name": "assertion-error",
+        "versions": ["2.0.1"]
+      },
+      {
+        "name": "bidi-js",
+        "versions": ["1.1.0"]
+      },
+      {
+        "name": "browserslist",
+        "versions": ["4.29.3"]
+      },
+      {
+        "name": "chai",
+        "versions": ["6.3.0"]
+      },
+      {
+        "name": "client-only",
+        "versions": ["0.0.1"]
+      },
+      {
+        "name": "convert-source-map",
+        "versions": ["2.0.0"]
+      },
+      {
+        "name": "css-tree",
+        "versions": ["3.2.1"]
+      },
+      {
+        "name": "cssstyle",
+        "versions": ["5.3.7"]
+      },
+      {
+        "name": "csstype",
+        "versions": ["3.2.3"]
+      },
+      {
+        "name": "data-urls",
+        "versions": ["6.0.1"]
+      },
+      {
+        "name": "debug",
+        "versions": ["4.4.3"]
+      },
+      {
+        "name": "decimal.js",
+        "versions": ["10.6.0"]
+      },
+      {
+        "name": "dequal",
+        "versions": ["2.0.3"]
+      },
+      {
+        "name": "dom-accessibility-api",
+        "versions": ["0.5.16"]
+      },
+      {
+        "name": "es-module-lexer",
+        "versions": ["2.3.2"]
+      },
+      {
+        "name": "esbuild",
+        "versions": ["0.28.2"]
+      },
+      {
+        "name": "escalade",
+        "versions": ["3.2.0"]
+      },
+      {
+        "name": "escape-html",
+        "versions": ["1.0.3"]
+      },
+      {
+        "name": "estree-walker",
+        "versions": ["3.0.3"]
+      },
+      {
+        "name": "fast-check",
+        "versions": ["4.10.2"]
+      },
+      {
+        "name": "fast-deep-equal",
+        "versions": ["3.1.3"]
+      },
+      {
+        "name": "fdir",
+        "versions": ["6.5.0"]
+      },
+      {
+        "name": "fflate",
+        "versions": ["0.8.3"]
+      },
+      {
+        "name": "gensync",
+        "versions": ["1.0.0-beta.2"]
+      },
+      {
+        "name": "gerber-parser",
+        "versions": ["4.2.7"]
+      },
+      {
+        "name": "gerber-plotter",
+        "versions": ["4.2.8"]
+      },
+      {
+        "name": "gerber-to-svg",
+        "versions": ["4.2.8"]
+      },
+      {
+        "name": "has-flag",
+        "versions": ["4.0.0"]
+      },
+      {
+        "name": "html-encoding-sniffer",
+        "versions": ["4.0.0"]
+      },
+      {
+        "name": "http-proxy-agent",
+        "versions": ["7.0.2"]
+      },
+      {
+        "name": "https-proxy-agent",
+        "versions": ["7.0.6"]
+      },
+      {
+        "name": "iconv-lite",
+        "versions": ["0.6.3"]
+      },
+      {
+        "name": "is-potential-custom-element-name",
+        "versions": ["1.0.1"]
+      },
+      {
+        "name": "js-tokens",
+        "versions": ["4.0.0"]
+      },
+      {
+        "name": "jsdom",
+        "versions": ["27.0.1"]
+      },
+      {
+        "name": "jsesc",
+        "versions": ["3.1.0"]
+      },
+      {
+        "name": "json-schema-traverse",
+        "versions": ["1.0.0"]
+      },
+      {
+        "name": "json5",
+        "versions": ["2.2.3"]
+      },
+      {
+        "name": "lodash.fill",
+        "versions": ["3.4.0"]
+      },
+      {
+        "name": "lodash.isfinite",
+        "versions": ["3.3.2"]
+      },
+      {
+        "name": "lodash.isfunction",
+        "versions": ["3.0.9"]
+      },
+      {
+        "name": "lodash.padend",
+        "versions": ["4.6.1"]
+      },
+      {
+        "name": "lodash.padstart",
+        "versions": ["4.6.1"]
+      },
+      {
+        "name": "lz-string",
+        "versions": ["1.5.0"]
+      },
+      {
+        "name": "magic-string",
+        "versions": ["1.4.2"]
+      },
+      {
+        "name": "ms",
+        "versions": ["2.1.3"]
+      },
+      {
+        "name": "nanoid",
+        "versions": ["3.3.19"]
+      },
+      {
+        "name": "next",
+        "versions": ["16.3.8"]
+      },
+      {
+        "name": "node-releases",
+        "versions": ["2.0.57"]
+      },
+      {
+        "name": "obug",
+        "versions": ["2.2.1"]
+      },
+      {
+        "name": "parse5",
+        "versions": ["7.3.0", "8.0.1"]
+      },
+      {
+        "name": "picomatch",
+        "versions": ["4.0.7"]
+      },
+      {
+        "name": "postcss",
+        "versions": ["8.5.23", "8.5.28"]
+      },
+      {
+        "name": "pretty-format",
+        "versions": ["27.5.1"]
+      },
+      {
+        "name": "punycode",
+        "versions": ["2.3.1"]
+      },
+      {
+        "name": "pure-rand",
+        "versions": ["8.4.2"]
+      },
+      {
+        "name": "react",
+        "versions": ["19.3.0"]
+      },
+      {
+        "name": "react-dom",
+        "versions": ["19.3.0"]
+      },
+      {
+        "name": "react-is",
+        "versions": ["17.0.2"]
+      },
+      {
+        "name": "readable-stream",
+        "versions": ["3.6.2"]
+      },
+      {
+        "name": "require-from-string",
+        "versions": ["2.0.2"]
+      },
+      {
+        "name": "rolldown",
+        "versions": ["1.2.12"]
+      },
+      {
+        "name": "rrweb-cssom",
+        "versions": ["0.8.0"]
+      },
+      {
+        "name": "safe-buffer",
+        "versions": ["5.2.1"]
+      },
+      {
+        "name": "safer-buffer",
+        "versions": ["2.1.2"]
+      },
+      {
+        "name": "scheduler",
+        "versions": ["0.28.0"]
+      },
+      {
+        "name": "std-env",
+        "versions": ["4.3.0"]
+      },
+      {
+        "name": "string_decoder",
+        "versions": ["1.3.0"]
+      },
+      {
+        "name": "styled-jsx",
+        "versions": ["5.1.6"]
+      },
+      {
+        "name": "supports-color",
+        "versions": ["7.2.0"]
+      },
+      {
+        "name": "symbol-tree",
+        "versions": ["3.2.4"]
+      },
+      {
+        "name": "tinybench",
+        "versions": ["6.2.0"]
+      },
+      {
+        "name": "tinyexec",
+        "versions": ["1.3.1"]
+      },
+      {
+        "name": "tinyglobby",
+        "versions": ["0.2.17"]
+      },
+      {
+        "name": "tldts",
+        "versions": ["7.4.16"]
+      },
+      {
+        "name": "tldts-core",
+        "versions": ["7.4.16"]
+      },
+      {
+        "name": "tr46",
+        "versions": ["6.0.0"]
+      },
+      {
+        "name": "tsx",
+        "versions": ["4.23.15"]
+      },
+      {
+        "name": "undici-types",
+        "versions": ["8.9.0"]
+      },
+      {
+        "name": "update-browserslist-db",
+        "versions": ["1.3.3"]
+      },
+      {
+        "name": "util-deprecate",
+        "versions": ["1.0.2"]
+      },
+      {
+        "name": "vite",
+        "versions": ["8.3.2"]
+      },
+      {
+        "name": "vitest",
+        "versions": ["5.0.3"]
+      },
+      {
+        "name": "w3c-xmlserializer",
+        "versions": ["5.0.0"]
+      },
+      {
+        "name": "whatwg-encoding",
+        "versions": ["3.1.1"]
+      },
+      {
+        "name": "whatwg-mimetype",
+        "versions": ["4.0.0", "5.0.0"]
+      },
+      {
+        "name": "whatwg-url",
+        "versions": ["15.1.0"]
+      },
+      {
+        "name": "why-is-node-running",
+        "versions": ["3.2.1"]
+      },
+      {
+        "name": "ws",
+        "versions": ["8.22.0"]
+      },
+      {
+        "name": "xml-element-string",
+        "versions": ["1.0.0"]
+      },
+      {
+        "name": "xmlchars",
+        "versions": ["2.2.0"]
+      }
+    ],
+    "MIT OR Apache-2.0": [
+      {
+        "name": "@biomejs/biome",
+        "versions": ["2.5.15"]
+      },
+      {
+        "name": "@biomejs/cli-win32-x64",
+        "versions": ["2.5.15"]
+      }
+    ],
+    "MIT-0": [
+      {
+        "name": "@csstools/color-helpers",
+        "versions": ["6.1.2"]
+      },
+      {
+        "name": "@csstools/css-syntax-patches-for-csstree",
+        "versions": ["1.1.15"]
+      }
+    ],
+    "Apache-2.0 AND LGPL-3.0-or-later": [
+      {
+        "name": "@img/sharp-win32-x64",
+        "versions": ["0.35.5"]
+      }
+    ],
+    "Apache-2.0": [
+      {
+        "name": "@playwright/test",
+        "versions": ["1.63.0"]
+      },
+      {
+        "name": "@swc/helpers",
+        "versions": ["0.5.23"]
+      },
+      {
+        "name": "aria-query",
+        "versions": ["5.3.0"]
+      },
+      {
+        "name": "baseline-browser-mapping",
+        "versions": ["2.11.27"]
+      },
+      {
+        "name": "detect-libc",
+        "versions": ["2.1.2"]
+      },
+      {
+        "name": "expect-type",
+        "versions": ["1.4.0"]
+      },
+      {
+        "name": "playwright",
+        "versions": ["1.63.0"]
+      },
+      {
+        "name": "playwright-core",
+        "versions": ["1.63.0"]
+      },
+      {
+        "name": "sharp",
+        "versions": ["0.35.5"]
+      },
+      {
+        "name": "typescript",
+        "versions": ["5.9.3"]
+      },
+      {
+        "name": "xml-name-validator",
+        "versions": ["5.0.0"]
+      }
+    ],
+    "CC-BY-4.0": [
+      {
+        "name": "caniuse-lite",
+        "versions": ["1.0.30001814"]
+      }
+    ],
+    "BSL": [
+      {
+        "name": "clipper-lib",
+        "versions": ["6.4.2"]
+      }
+    ],
+    "ISC": [
+      {
+        "name": "electron-to-chromium",
+        "versions": ["1.5.444"]
+      },
+      {
+        "name": "inherits",
+        "versions": ["2.0.4"]
+      },
+      {
+        "name": "lru-cache",
+        "versions": ["5.1.1"]
+      },
+      {
+        "name": "picocolors",
+        "versions": ["1.1.1"]
+      },
+      {
+        "name": "saxes",
+        "versions": ["6.0.0"]
+      },
+      {
+        "name": "semver",
+        "versions": ["6.3.1", "7.8.5"]
+      },
+      {
+        "name": "yallist",
+        "versions": ["3.1.1"]
+      }
+    ],
+    "BSD-2-Clause": [
+      {
+        "name": "entities",
+        "versions": ["6.0.1", "8.1.0"]
+      },
+      {
+        "name": "webidl-conversions",
+        "versions": ["8.0.1"]
+      }
+    ],
+    "BSD-3-Clause": [
+      {
+        "name": "fast-uri",
+        "versions": ["3.1.8"]
+      },
+      {
+        "name": "source-map-js",
+        "versions": ["1.2.2"]
+      },
+      {
+        "name": "tough-cookie",
+        "versions": ["6.0.2"]
+      }
+    ],
+    "MPL-2.0": [
+      {
+        "name": "lightningcss",
+        "versions": ["1.33.0"]
+      },
+      {
+        "name": "lightningcss-win32-x64-msvc",
+        "versions": ["1.33.0"]
+      }
+    ],
+    "BlueOak-1.0.0": [
+      {
+        "name": "lru-cache",
+        "versions": ["11.5.3"]
+      }
+    ],
+    "CC0-1.0": [
+      {
+        "name": "mdn-data",
+        "versions": ["2.27.1"]
+      }
+    ],
+    "0BSD": [
+      {
+        "name": "tslib",
+        "versions": ["2.8.1"]
+      }
+    ]
+  },
+  "scope": "Installed production and development dependency metadata. Notices remain in dependencies; this inventory is not a redistribution permission grant. Authored fixtures CC0; official Ucamco bytes remain ignored."
+}

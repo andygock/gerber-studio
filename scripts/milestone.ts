@@ -235,6 +235,29 @@ export class MilestoneWorkflow {
           approvals.push(`Independent approval pending: ${fixture}`);
       }
     }
+    if (Number(id.slice(1)) >= 7) {
+      const review = JSON.parse(
+        readFileSync(resolve(this.root, 'tests/fixtures/m07/review.json'), 'utf8'),
+      );
+      if (
+        review.status !== 'approved' ||
+        !review.reviewer ||
+        review.ready !== 4 ||
+        review.entries !== 6
+      )
+        approvals.push('M07 independent archive approval is incomplete.');
+    }
+    if (id === 'M08') {
+      const review = JSON.parse(
+        readFileSync(resolve(this.root, 'tests/fixtures/m08/review.json'), 'utf8'),
+      );
+      if (
+        review.status !== 'approved' ||
+        !review.reviewer ||
+        JSON.stringify(review.fixtures) !== JSON.stringify(['F042', 'F043', 'F044'])
+      )
+        approvals.push('M08 independent geometry approval is incomplete.');
+    }
     const audit = {
       id,
       branch: this.git('branch', '--show-current'),
@@ -292,7 +315,9 @@ export class MilestoneWorkflow {
       planPath,
       plan
         .replace(/\*\*State:\*\* .*/, '**State:** COMPLETED')
-        .replace('- [ ] Actual M00 completion', '- [x] Actual M00 completion'),
+        .replace('- [ ] Actual M00 completion', '- [x] Actual M00 completion')
+        .replace('| Guarded completion | PENDING |', '| Guarded completion | PASS |') +
+        `\n## Guarded completion audit\n\nAll ${audit.results.length} mandatory gates passed: ${audit.results.map((result) => result.name).join(', ')}. Source fingerprint ${audit.fingerprint}; per-gate log hashes are retained in artifacts/milestones/${id}/verification.json. No source changes occurred during verification.\n`,
     );
     const progressPath = resolve(this.root, 'docs/PROGRESS.md');
     const previousProgress = readFileSync(progressPath, 'utf8');

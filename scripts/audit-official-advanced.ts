@@ -44,6 +44,13 @@ const cases = Object.entries(files).map(([path, source]) => {
     syntax: result.parseResult.diagnostics.some((d) => d.severity === 'error')
       ? 'DIAGNOSED'
       : 'PASS',
+    classification: result.geometry
+      ? 'SUPPORTED'
+      : result.parseResult.diagnostics.some((d) => d.severity === 'error')
+        ? 'INVALID'
+        : result.diagnostics.some((d) => d.code.includes('UNSUPPORTED'))
+          ? 'UNSUPPORTED'
+          : 'INVALID',
     geometry: result.geometry ? 'SUPPORTED' : 'DIAGNOSED',
     diagnostics: result.diagnostics.map(({ severity, code, message }) => ({
       severity,
@@ -54,7 +61,7 @@ const cases = Object.entries(files).map(([path, source]) => {
   };
 });
 writeFileSync(
-  'tests/compatibility/m06-official-audit.json',
+  process.argv[2] ?? 'tests/compatibility/m06-official-audit.json',
   JSON.stringify(
     {
       date: '2026-10-11',

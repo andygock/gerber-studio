@@ -71,7 +71,7 @@ export async function importFiles(
         reject(
           'UNSUPPORTED_FILE',
           /\.zip$/i.test(file.name)
-            ? 'ZIP import requires M07.'
+            ? 'Expand ZIP archives before Gerber interpretation.'
             : 'This file type is not supported.',
         ),
       );
