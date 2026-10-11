@@ -1,5 +1,11 @@
 # Project progress
 
+## Import optimisation baseline — 2026-10-12
+
+Andy authorised separate local feature commits: profile a slow single-file load, optimise repeated clipping and overlap detection with unchanged accuracy, then bounded parallel file loading and real calculated percentages/bar values. Added scripts/profile-import.ts with three-run stage timings, hardware metadata and optional output path. Uses approved F042/F044 and independent analytical synthetic workloads (10000 disjoint 1 mm squares; an 80×30 mm plane minus 600 disjoint radius-0.3 mm holes). Synthetic workloads are not newly approved fixtures and no frozen references change. Local Node baseline medians: F042 166.71 ms; F044 108.56 ms; sparse squares 905.69 ms; plane 14564.81 ms. Evidence: artifacts/import-performance/baseline.json. Times exclude disk, Worker transfer and preview rendering.
+
+PASS: pnpm exec tsx scripts/profile-import.ts artifacts/import-performance/baseline.json; root TypeScript; scoped Biome; pnpm format/format:check; Python ruff format/check; diff review. No production behaviour change; application tests/build/browser skipped for profiling-only checkpoint. Next: batch only compatible consecutive same-polarity simple operands, keeping regions and hole-bearing compounds separate; verify frozen geometry/export references before commit, then replace bounds all-pairs scanning.
+
 ## Live import processing counts — 2026-10-12
 
 The import status retains File N/total and source name while the Gerber Worker reports actual source parsing, interpreted commands, checked geometry operations, overlap comparisons, resolved groups and connected-group Boolean/contour work. Optional interpreter/resolver callbacks observe the existing loops without changing numerical geometry or parser APIs. Intermediate Worker messages are limited to one per 100 ms; stage transitions and final counts are always delivered. A local elapsed-seconds display remains active during indivisible parsing/clipping calls; it is not a work counter. Cancellation and existing layer preservation remain intact. Existing comments and approved fixtures are preserved.
