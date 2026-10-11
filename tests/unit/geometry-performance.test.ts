@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { resolveExposures, type Shape } from '@gerber-studio/geometry';
+import { freezeGeometry, resolveExposures, type Shape } from '@gerber-studio/geometry';
 import { describe, expect, it, vi } from 'vitest';
 
 const Clipper = createRequire(new URL('../../packages/geometry/package.json', import.meta.url))(
@@ -13,6 +13,35 @@ const rectangle = (x: number, y: number, width: number, height: number): Shape =
   height,
 });
 describe('analytical clipping optimisation regressions', () => {
+  it('keeps isolated convex pads exact without invoking Boolean clipping', () => {
+    const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
+    try {
+      const geometry = resolveExposures(
+        Array.from({ length: 100 }, (_, index) => ({
+          polarity: 'dark' as const,
+          shape: rectangle(index * 2, 0, 1, 1),
+        })),
+      );
+      expect(geometry.areaMm2).toBe(100);
+      expect(geometry.components).toBe(100);
+      expect(geometry.contourParents).toEqual(Array.from({ length: 100 }, () => null));
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      execute.mockRestore();
+    }
+  });
+  it('freezes fresh Worker copies and children of externally shallow-frozen objects', () => {
+    const geometry = resolveExposures([{ polarity: 'dark', shape: rectangle(0, 0, 2, 2) }]);
+    const transferred = structuredClone(geometry);
+    Object.freeze(transferred.contours);
+    freezeGeometry(transferred);
+    const contour = transferred.contours[0];
+    expect(Object.isFrozen(contour)).toBe(true);
+    if (contour?.kind !== 'path') throw new Error('Missing rectangle contour');
+    expect(Object.isFrozen(contour.vertices)).toBe(true);
+    expect(Object.isFrozen(contour.vertices[0])).toBe(true);
+    expect(Object.isFrozen(transferred.shapes[0])).toBe(true);
+  });
   it('cuts 600 disjoint circular holes with bounded clipping calls and exact circle recovery', () => {
     const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
     try {

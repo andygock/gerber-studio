@@ -1,5 +1,11 @@
 # Project progress
 
+## Prepared geometry and isolated primitives — 2026-10-12
+
+Prepares validated integer paths/analytic bounds once per shape per resolution, indexes source-contour candidates by integer bounds/vertex count with unchanged full path equality, and avoids redundant private group shape clones. Tracks only completed recursive freezes in a WeakSet, so caller shallow freezes and fresh Worker copies still have every child frozen. Isolated validated circle/rectangle groups bypass Boolean clipping only when their integer polygons have no duplicate or collinear vertices; interacting/ambiguous operands retain the clipper. Exact source contours, grid/tolerance and resource budgets remain authoritative. Local medians after all single-file changes: F042 70.66 ms, F044 89.70 ms, sparse10000 463.96 ms (~1.95× baseline), plane600 87.24 ms (~167× baseline). Evidence: artifacts/import-performance/isolated-primitives.json; intermediate prepared-only run was neutral for sparse performance, prompting the verified isolated-primitive fast path.
+
+PASS: 403 tests/38 files with only unrelated Git-workflow milestone.test.ts excluded; package/production builds, root types/scoped lint, independent M03/M06/arc/contact SVG/DXF checks, whole-project format/check and Python format/check, diff review. New regressions verify zero clipping calls for 100 isolated unit squares and deep immutability after structuredClone/external shallow freeze. Existing comments preserved; no fixture/parser/accuracy changes. Browser/full milestone/parser-consumer gates skipped for this core checkpoint. Next: bounded concurrent file loading with deterministic reservations/order and cancellation, then calculated stage percent/bar UI.
+
 ## Conservative spatial grouping — 2026-10-12
 
 Replaced every-pair bounds scanning with a balanced bounds tree that prunes only impossible candidates. Exact inclusive source-bound tests retain the same 2 nm clipping-grid margin and minimum-index component identity; complete source order, clear operands and later bridges remain intact. Progress now counts completed input bounds queries (known total), rather than an obsolete all-pairs comparison count. Local isolated medians: sparse/10000 squares 905.69→573.63 ms (baseline→spatial); F042 124.13 ms, F044 82.22 ms, plane/600 holes 85.68 ms. Evidence: artifacts/import-performance/spatial.json.

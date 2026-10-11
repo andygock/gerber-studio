@@ -321,10 +321,14 @@ function clip(
     throw new Error('Polygon clipping failed.');
   return tree;
 }
+const deeplyFrozen = new WeakSet<object>();
 function immutable<T>(value: T): T {
-  if (value && typeof value === 'object') {
+  if (value && typeof value === 'object' && !deeplyFrozen.has(value)) {
+    // Only our completed recursive freezes can be reused; a caller's shallow freeze
+    // does not guarantee immutable children, and Worker transfer creates fresh objects.
     for (const child of Object.values(value)) immutable(child);
     Object.freeze(value);
+    deeplyFrozen.add(value);
   }
   return value;
 }
@@ -335,12 +339,67 @@ export interface ProcessingProgress {
 }
 export type ProgressReporter = (progress: ProcessingProgress) => void;
 
+interface PreparedShape {
+  readonly contours: readonly Contour[];
+  readonly paths: Clipper.Paths;
+  readonly bounds: BoundsMm;
+}
+
+function pathKey(path: Clipper.Path): string {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const { X, Y } of path) {
+    minX = Math.min(minX, X);
+    minY = Math.min(minY, Y);
+    maxX = Math.max(maxX, X);
+    maxY = Math.max(maxY, Y);
+  }
+  return `${path.length}:${minX}:${minY}:${maxX}:${maxY}`;
+}
+
 function resolveInteraction(
   exposures: readonly Exposure[],
+  prepared: ReadonlyMap<Shape, PreparedShape>,
   onProgress?: ProgressReporter,
+  includeShapes = true,
 ): GeometryDocument {
+  const only = exposures[0],
+    single = only ? prepared.get(only.shape) : undefined;
+  const polygon = single?.paths[0];
+  if (
+    exposures.length === 1 &&
+    only?.polarity === 'dark' &&
+    single &&
+    polygon &&
+    (only.shape.kind === 'circle' || only.shape.kind === 'rectangle') &&
+    new Set(polygon.map(({ X, Y }) => `${X},${Y}`)).size === polygon.length &&
+    polygon.every((a, index) => {
+      const b = polygon[(index + 1) % polygon.length],
+        c = polygon[(index + 2) % polygon.length];
+      return b && c && (b.X - a.X) * (c.Y - b.Y) !== (b.Y - a.Y) * (c.X - b.X);
+    })
+  ) {
+    // An isolated validated convex primitive has no Boolean interaction. Keeping its
+    // exact contour avoids invoking the clipper thousands of times for sparse pads.
+    onProgress?.({ stage: 'Combining geometry operations', completed: 1, total: 1 });
+    onProgress?.({ stage: 'Reconstructing contours', completed: 1, total: 1 });
+    return immutable({
+      shapes: includeShapes ? (JSON.parse(JSON.stringify([only.shape])) as Shape[]) : [],
+      contours: [...single.contours],
+      contourParents: [null],
+      boundsMm: single.bounds,
+      areaMm2: single.contours.reduce((sum, contour) => sum + contourArea(contour), 0),
+      holes: 0,
+      components: 1,
+      toleranceMm: DEFAULT_TOLERANCE_MM,
+      approximated: false,
+    });
+  }
   let paths: Clipper.Paths = [];
   const originals: { contour: Contour; path: Clipper.Path }[] = [];
+  const originalsByBounds = new Map<string, typeof originals>();
   let tree = new Clipper.PolyTree();
   let pending: Clipper.Paths = [],
     pendingPolarity: Exposure['polarity'] = 'dark',
@@ -373,9 +432,17 @@ function resolveInteraction(
       completed,
       total: exposures.length,
     });
-    const contours = shapeContours(exposure.shape);
-    const operand = contours.map(integerPath);
-    originals.push(...contours.map((contour, i) => ({ contour, path: operand[i] ?? [] })));
+    const shape = prepared.get(exposure.shape);
+    if (!shape) throw new Error('Missing prepared geometry.');
+    const { contours, paths: operand } = shape;
+    for (const [i, contour] of contours.entries()) {
+      const original = { contour, path: operand[i] ?? [] };
+      originals.push(original);
+      const key = pathKey(original.path),
+        candidates = originalsByBounds.get(key) ?? [];
+      candidates.push(original);
+      originalsByBounds.set(key, candidates);
+    }
     // Positive single-contour operands can share a NonZero union. Regions and signed
     // compounds retain their own fill evaluation; polarity transitions remain ordered.
     const compatible =
@@ -407,6 +474,9 @@ function resolveInteraction(
   });
   onProgress?.({ stage: 'Reconstructing contours', completed: 0, total: tree.Total() });
   let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
+  const curvedOriginal = originals.some(
+    (o) => o.contour.kind === 'circle' || o.contour.vertices.some((v) => v[2] !== 0),
+  );
   const contours: Contour[] = [];
   const contourParents: (number | null)[] = [];
   const boundaries: { path: Clipper.Path; depth: number; parent: number | null }[] = [];
@@ -416,7 +486,9 @@ function resolveInteraction(
     onProgress?.({ stage: 'Reconstructing contours', completed: index, total: tree.Total() });
     contourParents.push(parent);
     boundaries.push({ path, depth, parent });
-    const original = originals.find((o) => samePath(path, o.path))?.contour;
+    const original = originalsByBounds
+      .get(pathKey(path))
+      ?.find((o) => samePath(path, o.path))?.contour;
     if (original) {
       if (original.kind === 'circle') contours.push({ ...original, depth });
       else {
@@ -431,11 +503,7 @@ function resolveInteraction(
         contours.push({ ...original, vertices, depth });
       }
     } else {
-      approximated ||= originals.some(
-        (o) =>
-          o.contour.kind === 'circle' ||
-          (o.contour.kind === 'path' && o.contour.vertices.some((v) => v[2] !== 0)),
-      );
+      approximated ||= curvedOriginal;
       contours.push({
         kind: 'path',
         vertices: path.map((p) => [p.X / INTEGER_SCALE, p.Y / INTEGER_SCALE, 0]),
@@ -502,7 +570,9 @@ function resolveInteraction(
     }
   }
   return immutable({
-    shapes: JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[],
+    shapes: includeShapes
+      ? (JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[])
+      : [],
     contours,
     contourParents,
     boundsMm: unionBounds(contours.map(contourBounds)),
@@ -528,10 +598,20 @@ export function resolveExposures(
   if (exposures.length > maxExposures)
     throw new Error(`At most ${maxExposures} exposures are supported per layer.`);
   let inputVertices = 0;
+  const prepared = new Map<Shape, PreparedShape>();
   onProgress?.({ stage: 'Checking geometry operations', completed: 0, total: exposures.length });
   for (const [index, exposure] of exposures.entries()) {
-    for (const contour of shapeContours(exposure.shape)) {
-      inputVertices += tessellate(contour).length;
+    let shape = prepared.get(exposure.shape);
+    if (!shape) {
+      const contours = shapeContours(exposure.shape);
+      const paths = contours.map(integerPath);
+      const bounds = unionBounds(contours.map(contourBounds));
+      if (!bounds) throw new Error('Empty shape.');
+      shape = { contours, paths, bounds };
+      prepared.set(exposure.shape, shape);
+    }
+    for (const path of shape.paths) {
+      inputVertices += path.length;
       if (inputVertices > 200_000)
         throw new Error('Input artwork exceeds 200000 tessellated vertices.');
     }
@@ -541,8 +621,12 @@ export function resolveExposures(
       total: exposures.length,
     });
   }
-  if (exposures.length < 2) return resolveInteraction(exposures, onProgress);
-  const bounds = exposures.map((exposure) => shapeBounds(exposure.shape));
+  if (exposures.length < 2) return resolveInteraction(exposures, prepared, onProgress);
+  const bounds = exposures.map((exposure) => {
+    const shape = prepared.get(exposure.shape);
+    if (!shape) throw new Error('Missing prepared geometry.');
+    return shape.bounds;
+  });
   const margin = 2 / INTEGER_SCALE;
   const roots = interactionRoots(bounds, margin, (completed) =>
     onProgress?.({ stage: 'Checking operation overlaps', completed, total: bounds.length }),
@@ -554,13 +638,14 @@ export function resolveExposures(
     group.push(exposure);
     groups.set(key, group);
   }
-  if (groups.size === 1) return resolveInteraction(exposures, onProgress);
+  if (groups.size === 1) return resolveInteraction(exposures, prepared, onProgress);
   const resolved: GeometryDocument[] = [];
   let outputVertices = 0;
   onProgress?.({ stage: 'Resolving geometry groups', completed: 0, total: groups.size });
   for (const group of groups.values()) {
     const geometry = resolveInteraction(
       group,
+      prepared,
       onProgress && group.length > 1
         ? (progress) =>
             onProgress({
@@ -568,6 +653,7 @@ export function resolveExposures(
               stage: `Geometry group ${resolved.length + 1}/${groups.size} · ${progress.stage}`,
             })
         : undefined,
+      false,
     );
     for (const contour of geometry.contours) {
       outputVertices += tessellate(contour).length;
