@@ -1,0 +1,67 @@
+.panel {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-2);
+  border-left: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+}
+.panel h2,
+.panel h3 {
+  font-size: 1rem;
+  margin: 0 0 var(--spacing-2);
+}
+.panel p {
+  margin: var(--spacing-1) 0 var(--spacing-2);
+  overflow-wrap: anywhere;
+}
+.panel output {
+  display: block;
+  margin-bottom: var(--spacing-2);
+}
+.controls {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-bottom: var(--spacing-2);
+}
+.controls label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.controls input {
+  width: 100px;
+}
+.items {
+  display: grid;
+  gap: var(--spacing-1);
+  font-variant-numeric: tabular-nums;
+}
+.items label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.paging {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+.results {
+  padding-left: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.results button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: var(--spacing-1);
+  white-space: normal;
+}
+.results button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+}
+.panel details {
+  margin-bottom: var(--spacing-2);
+}

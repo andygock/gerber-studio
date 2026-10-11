@@ -2,7 +2,7 @@
 
 ## Planned selection and matching feature
 
-[Geometry selection and pattern matching](SELECTION_AND_MATCHING_PLAN.md) is a future ExecPlan for marquee/Shift/Ctrl selection and geometry matching at arbitrary rotation. It is PLANNED only, with no implementation milestone assigned. It stops before pad modification and does not replace M09 or change completed milestone status.
+[Geometry selection and pattern matching](SELECTION_AND_MATCHING_PLAN.md) is assigned to [M10](milestones/M10.md), independently of the deferred M09 release scope. It covers marquee/Shift/Ctrl selection and geometry matching at arbitrary rotation and stops before pad modification.
 
 Each `docs/milestones/Mxx.md` is a **living execution plan**, not merely a task list. It must remain usable after a new Codex session with no memory of earlier prompts.
 

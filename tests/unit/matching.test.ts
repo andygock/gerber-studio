@@ -32,6 +32,78 @@ const facts = (id: string) =>
     groups: { items: number[]; angle: number }[];
   };
 describe('geometry-based arbitrary-angle patterns', () => {
+  it('verifies hole locations rather than accepting matching area and outer bounds', () => {
+    const contours: Contour[] = [0, 4, 30, 34].flatMap((x, i) => [
+      { kind: 'circle', depth: 0, centre: { x, y: 0 }, radius: 0.6 },
+      { kind: 'circle', depth: 1, centre: { x: x + (i > 1 ? 0.02 : 0), y: 0 }, radius: 0.05 },
+    ]);
+    expect(
+      findPatternMatches(selectionItems(document(contours)), ['item-0', 'item-2'], {
+        toleranceMm: 0.005,
+      }).matches,
+    ).toEqual([]);
+  });
+  it('accepts equivalent circular geometry represented as exact bulged paths', () => {
+    const contours: Contour[] = [0, 2].map((x) => ({
+      kind: 'circle',
+      depth: 0,
+      centre: { x, y: 0 },
+      radius: 0.3,
+    }));
+    for (const x of [30, 32])
+      contours.push({
+        kind: 'path',
+        depth: 0,
+        vertices: [
+          [x + 0.3, 0, 1],
+          [x - 0.3, 0, 1],
+        ],
+      });
+    expect(
+      findPatternMatches(selectionItems(document(contours)), ['item-0', 'item-1'], {
+        toleranceMm: 0.005,
+      }).matches.map((m) => m.itemIds),
+    ).toEqual([['item-2', 'item-3']]);
+  });
+  it('checks physical dimension changes on both sides of the tolerance boundary', () => {
+    for (const [difference, count] of [
+      [0.004, 1],
+      [0.006, 0],
+    ]) {
+      const contours: Contour[] = [0, 2, 30, 32].map((x, i) => ({
+        kind: 'circle',
+        depth: 0,
+        centre: { x, y: 0 },
+        radius: 0.3 + (i > 1 ? (difference ?? 0) : 0),
+      }));
+      expect(
+        findPatternMatches(selectionItems(document(contours)), ['item-0', 'item-1'], {
+          toleranceMm: 0.005,
+        }).matches,
+      ).toHaveLength(count ?? 0);
+    }
+  });
+  it('uses boundary orientation refinement when centroid rounding tilts a long pad pair', () => {
+    const rectangles: Contour[] = [
+      [0, 0],
+      [2, 0],
+      [30, 0],
+      [32, 0.004],
+    ].map(([x = 0, y = 0]) => ({
+      kind: 'path',
+      depth: 0,
+      vertices: [
+        [x - 0.25, y - 5, 0],
+        [x + 0.25, y - 5, 0],
+        [x + 0.25, y + 5, 0],
+        [x - 0.25, y + 5, 0],
+      ],
+    }));
+    const result = findPatternMatches(selectionItems(document(rectangles)), ['item-0', 'item-1'], {
+      toleranceMm: 0.005,
+    });
+    expect(result.matches.map((match) => match.itemIds)).toEqual([['item-2', 'item-3']]);
+  });
   it('finds all independent F045 rotations and rejects the spacing distractor', () => {
     const expected = facts('f045'),
       items = selectionItems(imported('f045'));

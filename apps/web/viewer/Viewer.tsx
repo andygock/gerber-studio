@@ -1,9 +1,16 @@
 'use client';
 
-import { containsPoint, type GeometryDocument } from '@gerber-studio/geometry';
-import { drawGeometry } from '@gerber-studio/renderer';
+import {
+  containsPoint,
+  type GeometryDocument,
+  itemBounds,
+  marqueeItems,
+  SelectionIndex,
+  selectionItems,
+} from '@gerber-studio/geometry';
+import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoordinateField } from './CoordinateField';
 import {
   type Camera,
@@ -15,24 +22,63 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { PatternPanel } from './PatternPanel';
+import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
+import { usePatternSelection } from './usePatternSelection';
 import styles from './Viewer.module.css';
 
 export function Viewer({
   board,
   onInspect,
+  activeLayerId = null,
 }: {
   board: BoardDocument<GeometryDocument>;
   onInspect: (id: string) => void;
+  activeLayerId?: string | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
   const [camera, setCamera] = useState(initialCamera);
-  const [mode, setMode] = useState<'pan' | 'measure' | 'inspect'>('pan');
+  const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
   const [crosshair, setCrosshair] = useState(true);
   const [points, setPoints] = useState<readonly PointMm[]>([]);
   const [drawMs, setDrawMs] = useState(0);
   const drag = useRef<{ start: PointMm; camera: Camera } | null>(null);
+  const selectionDrag = useRef<{
+    start: PointMm;
+    world: PointMm;
+    operation: SelectionOperation;
+  } | null>(null);
+  const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
+  const activeLayer = board.layers.find((layer) => layer.id === activeLayerId);
+  const selectableGeometry =
+    activeLayer?.visible && activeLayer.opacity > 0 && activeLayer.state === 'ready'
+      ? activeLayer.geometry
+      : null;
+  const session = useMemo(() => {
+    try {
+      return {
+        items: selectableGeometry ? selectionItems(selectableGeometry) : [],
+        layerId: activeLayerId,
+        error: null,
+      };
+    } catch (error) {
+      return {
+        items: [],
+        layerId: activeLayerId,
+        error: error instanceof Error ? error.message : 'Selection geometry unavailable.',
+      };
+    }
+  }, [selectableGeometry, activeLayerId]);
+  const selection = usePatternSelection(session);
+  const selectionIndex = useMemo(() => new SelectionIndex(session.items), [session]);
+  // A gesture cannot cross an active-layer or geometry replacement.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: session identity is the invalidation boundary.
+  useEffect(() => {
+    selectionDrag.current = null;
+    setMarquee(null);
+  }, [session]);
   const bounds = board.boundsMm;
   const minX = bounds?.min.x,
     minY = bounds?.min.y,
@@ -99,8 +145,45 @@ export function Viewer({
         drawGeometry(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
+    const selected = new Set(selection.ids),
+      matches = new Set(selection.result?.matches.flatMap((match) => match.itemIds) ?? []);
+    const focused = new Set(
+      selection.focused === null
+        ? []
+        : (selection.result?.matches[selection.focused]?.itemIds ?? []),
+    );
+    context.globalAlpha = 1;
+    for (const item of session.items) {
+      if (!selected.has(item.id) && !matches.has(item.id)) continue;
+      context.lineWidth = (focused.has(item.id) ? 3 : 2) / camera.pixelsPerMm;
+      context.setLineDash?.(
+        selected.has(item.id) || focused.has(item.id)
+          ? []
+          : [4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm],
+      );
+      strokeGeometry(
+        context,
+        item.geometry,
+        selected.has(item.id) ? '#ffd166' : focused.has(item.id) ? '#67e8f9' : '#86efac',
+      );
+    }
+    context.setLineDash?.([]);
+    context.lineWidth = 1;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.globalAlpha = 1;
+    if (marquee) {
+      const a = worldToScreen(marquee.start, camera, viewport),
+        b = worldToScreen(marquee.end, camera, viewport);
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      context.rect(
+        Math.min(a.x, b.x),
+        Math.min(a.y, b.y),
+        Math.abs(b.x - a.x),
+        Math.abs(b.y - a.y),
+      );
+      context.stroke();
+    }
     const position = worldToScreen(cursor, camera, viewport);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
@@ -130,7 +213,19 @@ export function Viewer({
         }
       }
     }
-  }, [board, camera, viewport, cursor, crosshair, points]);
+  }, [
+    board,
+    camera,
+    viewport,
+    cursor,
+    crosshair,
+    points,
+    session,
+    selection.ids,
+    selection.result,
+    selection.focused,
+    marquee,
+  ]);
   const screen = (event: { clientX: number; clientY: number }): PointMm => {
     const rect = canvas.current?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
@@ -164,14 +259,24 @@ export function Viewer({
         <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.5)}>
           −
         </button>
-        {(['pan', 'measure', 'inspect'] as const).map((tool) => (
+        {(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => (
           <button
             key={tool}
             type="button"
             aria-pressed={mode === tool}
-            onClick={() => setMode(tool)}
+            onClick={() => {
+              selectionDrag.current = null;
+              setMarquee(null);
+              setMode(tool);
+            }}
           >
-            {tool === 'pan' ? 'Pan' : tool === 'measure' ? 'Measure' : 'Inspect'}
+            {tool === 'pan'
+              ? 'Pan'
+              : tool === 'measure'
+                ? 'Measure'
+                : tool === 'select'
+                  ? 'Select'
+                  : 'Inspect'}
           </button>
         ))}
         <label>
@@ -203,62 +308,128 @@ export function Viewer({
           </>
         )}
       </div>
-      <canvas
-        ref={canvas}
-        tabIndex={0}
-        aria-label="Gerber canvas: arrows pan, plus/minus zoom, F fits, Escape clears; Measure or Inspect uses arrows and Enter"
-        data-scale={camera.pixelsPerMm}
-        data-centre-x={camera.centre.x}
-        data-centre-y={camera.centre.y}
-        data-draw-ms={drawMs}
-        onPointerDown={(event) => {
-          event.currentTarget.focus();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          if (mode === 'pan') drag.current = { start: screen(event), camera };
-        }}
-        onPointerMove={(event) => {
-          const p = screen(event);
-          if (drag.current)
-            setCamera(
-              panCamera(
-                drag.current.camera,
-                p.x - drag.current.start.x,
-                p.y - drag.current.start.y,
-              ),
-            );
-          setCursor(screenToWorld(p, camera, viewport));
-        }}
-        onPointerUp={(event) => {
-          if (mode !== 'pan') commitPoint(screenToWorld(screen(event), camera, viewport));
-          drag.current = null;
-          if (event.currentTarget.hasPointerCapture(event.pointerId))
-            event.currentTarget.releasePointerCapture(event.pointerId);
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
-        onKeyDown={(event) => {
-          const delta = event.shiftKey ? 1 : 20;
-          const x = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0,
-            y = event.key === 'ArrowUp' ? -delta : event.key === 'ArrowDown' ? delta : 0;
-          if (x || y) {
-            event.preventDefault();
-            if (mode === 'pan') setCamera((current) => panCamera(current, x, y));
-            else
-              setCursor((current) => ({
-                x: current.x + x / camera.pixelsPerMm,
-                y: current.y - y / camera.pixelsPerMm,
-              }));
-          } else if (['+', '=', '-', 'f', 'F', 'Escape', 'Enter'].includes(event.key)) {
-            event.preventDefault();
-            if (event.key === '+' || event.key === '=') zoom(1.5);
-            else if (event.key === '-') zoom(1 / 1.5);
-            else if (event.key === 'f' || event.key === 'F') setCamera(fitCamera(bounds, viewport));
-            else if (event.key === 'Escape') setPoints([]);
-            else commitPoint(cursor);
-          }
-        }}
-      />
+      <div className={styles.workspace} data-selecting={mode === 'select'}>
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          aria-label="Gerber canvas: arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
+          data-scale={camera.pixelsPerMm}
+          data-centre-x={camera.centre.x}
+          data-centre-y={camera.centre.y}
+          data-draw-ms={drawMs}
+          data-selected-count={selection.ids.length}
+          data-match-count={selection.result?.matches.length ?? 0}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.currentTarget.focus();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            if (mode === 'pan') drag.current = { start: screen(event), camera };
+            if (mode === 'select' && selectableGeometry)
+              selectionDrag.current = {
+                start: screen(event),
+                world: screenToWorld(screen(event), camera, viewport),
+                operation: selectionOperation(event),
+              };
+          }}
+          onPointerMove={(event) => {
+            const p = screen(event);
+            if (drag.current)
+              setCamera(
+                panCamera(
+                  drag.current.camera,
+                  p.x - drag.current.start.x,
+                  p.y - drag.current.start.y,
+                ),
+              );
+            setCursor(screenToWorld(p, camera, viewport));
+            if (
+              selectionDrag.current &&
+              Math.hypot(
+                p.x - selectionDrag.current.start.x,
+                p.y - selectionDrag.current.start.y,
+              ) >= 4
+            )
+              setMarquee({
+                start: selectionDrag.current.world,
+                end: screenToWorld(p, camera, viewport),
+              });
+          }}
+          onPointerUp={(event) => {
+            if (mode === 'select') {
+              const gesture = selectionDrag.current;
+              if (gesture) {
+                const position = screen(event),
+                  world = screenToWorld(position, camera, viewport);
+                const hits =
+                  Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
+                    ? marqueeItems(session.items, selectionRectangle(gesture.world, world))
+                    : (() => {
+                        const hit = selectionIndex.hit(world);
+                        return hit ? [hit.id] : [];
+                      })();
+                selection.select(hits, gesture.operation);
+              }
+              selectionDrag.current = null;
+              setMarquee(null);
+            } else if (mode !== 'pan') commitPoint(screenToWorld(screen(event), camera, viewport));
+            drag.current = null;
+            if (event.currentTarget.hasPointerCapture(event.pointerId))
+              event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+            selectionDrag.current = null;
+            setMarquee(null);
+          }}
+          onKeyDown={(event) => {
+            const delta = event.shiftKey ? 1 : 20;
+            const x = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0,
+              y = event.key === 'ArrowUp' ? -delta : event.key === 'ArrowDown' ? delta : 0;
+            if (x || y) {
+              event.preventDefault();
+              if (mode === 'pan') setCamera((current) => panCamera(current, x, y));
+              else
+                setCursor((current) => ({
+                  x: current.x + x / camera.pixelsPerMm,
+                  y: current.y - y / camera.pixelsPerMm,
+                }));
+            } else if (['+', '=', '-', 'f', 'F', 'Escape', 'Enter'].includes(event.key)) {
+              event.preventDefault();
+              if (event.key === '+' || event.key === '=') zoom(1.5);
+              else if (event.key === '-') zoom(1 / 1.5);
+              else if (event.key === 'f' || event.key === 'F')
+                setCamera(fitCamera(bounds, viewport));
+              else if (event.key === 'Escape') {
+                if (selectionDrag.current) {
+                  selectionDrag.current = null;
+                  setMarquee(null);
+                } else if (selection.status === 'Searching') selection.cancel();
+                else if (mode === 'select' || selection.ids.length || selection.result)
+                  selection.clear();
+                else setPoints([]);
+              } else if (mode === 'select') {
+                const hit = selectionIndex.hit(cursor);
+                selection.select(hit ? [hit.id] : [], selectionOperation(event));
+              } else commitPoint(cursor);
+            }
+          }}
+        />
+        {mode === 'select' && (
+          <PatternPanel
+            key={activeLayerId}
+            items={session.items}
+            name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
+            error={session.error}
+            selection={selection}
+            onFocus={(index) => {
+              selection.focus(index);
+              const ids = new Set(selection.result?.matches[index]?.itemIds ?? []),
+                bounds = itemBounds(session.items.filter((item) => ids.has(item.id)));
+              if (bounds) setCamera(fitCamera(bounds, viewport));
+            }}
+          />
+        )}
+      </div>
       <div className={styles.readout}>
         <span>
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm

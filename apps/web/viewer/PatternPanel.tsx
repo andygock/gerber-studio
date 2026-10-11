@@ -1,0 +1,152 @@
+import type { SelectionItem } from '@gerber-studio/geometry';
+import { useState } from 'react';
+import styles from './PatternPanel.module.css';
+import type { PatternSelection } from './usePatternSelection';
+
+export function PatternPanel({
+  items,
+  name,
+  error,
+  selection,
+  onFocus,
+}: {
+  items: readonly SelectionItem[];
+  name: string | null;
+  error: string | null;
+  selection: PatternSelection;
+  onFocus: (index: number) => void;
+}) {
+  const [page, setPage] = useState(0),
+    [resultPage, setResultPage] = useState(0);
+  const busy = selection.status === 'Searching',
+    matches = selection.result?.matches ?? [];
+  const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
+  const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matches.length / 100) - 1));
+  return (
+    <aside className={styles.panel} aria-label="Pattern selection and matching">
+      <h2>Selection and matching</h2>
+      <p>{name ?? 'Choose a visible layer'}</p>
+      {error && <p role="alert">{error}</p>}
+      <output aria-label="Selected items">{selection.ids.length} selected</output>
+      <div className={styles.controls}>
+        <button
+          type="button"
+          onClick={selection.clear}
+          disabled={!selection.ids.length && !selection.result}
+        >
+          Clear selection
+        </button>
+        <label>
+          Tolerance (mm)
+          <input
+            aria-label="Matching tolerance (mm)"
+            type="number"
+            min="0.000003"
+            max="1"
+            step="0.001"
+            value={selection.tolerance}
+            onChange={(e) => selection.setTolerance(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void selection.run()}
+          disabled={busy || selection.ids.length < 2 || selection.ids.length > 64}
+        >
+          Find matches
+        </button>
+        {busy && (
+          <button type="button" onClick={selection.cancel}>
+            Cancel search
+          </button>
+        )}
+      </div>
+      <output aria-label="Pattern search status">
+        {busy ? `Searching ${Math.round(selection.progress * 100)}%` : selection.status}
+      </output>
+      {selection.ids.length > 0 && <p>Source pattern: {selection.ids.length} items</p>}
+      <details>
+        <summary>Items ({items.length})</summary>
+        <div className={styles.paging}>
+          <button
+            type="button"
+            aria-label="Previous item page"
+            disabled={itemPage === 0}
+            onClick={() => setPage(itemPage - 1)}
+          >
+            Previous
+          </button>
+          <span>{itemPage + 1}</span>
+          <button
+            type="button"
+            aria-label="Next item page"
+            disabled={(itemPage + 1) * 100 >= items.length}
+            onClick={() => setPage(itemPage + 1)}
+          >
+            Next
+          </button>
+        </div>
+        <div className={styles.items}>
+          {items.slice(itemPage * 100, (itemPage + 1) * 100).map((item) => (
+            <label key={item.id}>
+              <input
+                type="checkbox"
+                aria-label={`Select ${item.id}`}
+                checked={selection.ids.includes(item.id)}
+                onChange={() => selection.select([item.id], 'toggle')}
+              />
+              <span>
+                {item.id} · {item.centre.x.toFixed(3)}, {item.centre.y.toFixed(3)}
+              </span>
+            </label>
+          ))}
+        </div>
+      </details>
+      {matches.length > 0 && (
+        <>
+          <h3>Matches ({matches.length})</h3>
+          <div className={styles.paging}>
+            <button
+              type="button"
+              aria-label="Previous match page"
+              disabled={matchPage === 0}
+              onClick={() => setResultPage(matchPage - 1)}
+            >
+              Previous
+            </button>
+            <span>{matchPage + 1}</span>
+            <button
+              type="button"
+              aria-label="Next match page"
+              disabled={(matchPage + 1) * 100 >= matches.length}
+              onClick={() => setResultPage(matchPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+          <ol className={styles.results} start={matchPage * 100 + 1}>
+            {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
+              const index = matchPage * 100 + localIndex,
+                point = items.find((item) => item.id === match.correspondence[0])?.centre;
+              return (
+                <li key={match.itemIds.join(',')}>
+                  <button
+                    type="button"
+                    aria-label={`Focus match ${index + 1}`}
+                    aria-pressed={selection.focused === index}
+                    onClick={() => onFocus(index)}
+                  >
+                    {point?.x.toFixed(3)}, {point?.y.toFixed(3)} mm ·{' '}
+                    {match.ambiguous
+                      ? 'Equivalent orientations'
+                      : `${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+    </aside>
+  );
+}

@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import { findPatternMatches, type MatchingResult } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Viewer } from '../../apps/web/viewer/Viewer.js';
+
+const delayed = vi.hoisted(() => ({
+  active: false,
+  resolve: null as null | ((result: MatchingResult & { processingMs: number }) => void),
+}));
+vi.mock('../../apps/web/viewer/matching-worker', () => ({
+  searchInWorker: vi.fn((items, ids, tolerance) =>
+    delayed.active
+      ? new Promise((resolve) => {
+          delayed.resolve = resolve;
+        })
+      : Promise.resolve({
+          ...findPatternMatches(items, ids, { toleranceMm: tolerance }),
+          processingMs: 1,
+        }),
+  ),
+}));
+beforeAll(() => {
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: () => void) {}
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    },
+  );
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 850,
+  });
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 550,
+  });
+  HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  HTMLCanvasElement.prototype.hasPointerCapture = () => false;
+  HTMLCanvasElement.prototype.releasePointerCapture = () => {};
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    () =>
+      ({
+        clearRect() {},
+        setTransform() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        arc() {},
+        rect() {},
+        stroke() {},
+        closePath() {},
+        fill() {},
+        setLineDash() {},
+      }) as unknown as CanvasRenderingContext2D,
+  );
+});
+afterEach(() => {
+  cleanup();
+  delayed.active = false;
+  delayed.resolve = null;
+});
+function board(): BoardDocument<GeometryDocument> {
+  const geometry = interpretGerber(
+    readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),
+  ).geometry;
+  if (!geometry) throw new Error();
+  const layer: BoardLayer<GeometryDocument> = {
+    id: 'paste',
+    sourceName: 'paste.gbr',
+    displayName: 'Paste',
+    source: '',
+    sourceUnits: 'mm',
+    attributes: {},
+    diagnostics: [],
+    state: 'ready',
+    parseResult: null,
+    geometry,
+    boundsMm: geometry.boundsMm,
+    visible: true,
+    colour: '#8ab6ed',
+    opacity: 1,
+  };
+  return { id: 'board', worldUnits: 'mm', layers: [layer], boundsMm: geometry.boundsMm };
+}
+function canvas(): HTMLCanvasElement {
+  return screen.getByLabelText(/Gerber canvas/) as HTMLCanvasElement;
+}
+function point(x: number, y: number) {
+  const element = canvas(),
+    scale = Number(element.dataset.scale),
+    cx = Number(element.dataset.centreX),
+    cy = Number(element.dataset.centreY);
+  return { clientX: 425 + (x - cx) * scale, clientY: 275 - (y - cy) * scale };
+}
+function click(x: number, y: number, modifiers = {}) {
+  const at = point(x, y);
+  fireEvent.pointerDown(canvas(), { ...at, ...modifiers });
+  fireEvent.pointerUp(canvas(), { ...at, ...modifiers });
+}
+function marquee(reverse = false) {
+  const a = point(reverse ? 2 : -4, reverse ? 10 : 4),
+    b = point(reverse ? -4 : 2, reverse ? 4 : 10);
+  fireEvent.pointerDown(canvas(), a);
+  fireEvent.pointerMove(canvas(), b);
+  fireEvent.pointerUp(canvas(), b);
+}
+describe('selection and matching viewer flows', () => {
+  it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    marquee();
+    expect(canvas().dataset.selectedCount).toBe('3');
+    click(-3.5, 5);
+    expect(canvas().dataset.selectedCount).toBe('1');
+    click(1, 5, { shiftKey: true });
+    expect(canvas().dataset.selectedCount).toBe('2');
+    click(-3.5, 5, { ctrlKey: true });
+    expect(canvas().dataset.selectedCount).toBe('1');
+    click(-3, 5);
+    expect(canvas().dataset.selectedCount).toBe('0');
+    marquee(true);
+    expect(canvas().dataset.selectedCount).toBe('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    await waitFor(() => expect(canvas().dataset.matchCount).toBe('6'));
+    fireEvent.click(screen.getByRole('button', { name: 'Focus match 1' }));
+    expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(canvas().dataset.selectedCount).toBe('3');
+    fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
+      target: { value: '0.01' },
+    });
+    expect(canvas().dataset.matchCount).toBe('0');
+  });
+  it('preserves selections on rename and pan/zoom but clears when the layer becomes hidden', () => {
+    const initial = board(),
+      props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };
+    const view = render(createElement(Viewer, props));
+    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    marquee();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(canvas().dataset.selectedCount).toBe('3');
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: {
+          ...initial,
+          layers: initial.layers.map((l) => ({ ...l, displayName: 'Renamed' })),
+        },
+      }),
+    );
+    expect(canvas().dataset.selectedCount).toBe('3');
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: { ...initial, layers: initial.layers.map((l) => ({ ...l, visible: false })) },
+      }),
+    );
+    expect(canvas().dataset.selectedCount).toBe('0');
+  });
+  it('ignores a late search result after selection changes and supports keyboard item selection', async () => {
+    delayed.active = true;
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByLabelText('Select item-2'));
+    fireEvent.click(screen.getByLabelText('Select item-3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    expect(screen.getByRole('button', { name: 'Cancel search' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    delayed.resolve?.({
+      status: 'complete',
+      matches: [],
+      uncertain: 0,
+      hypotheses: 1,
+      reason: null,
+      processingMs: 1,
+    });
+    await waitFor(() => expect(canvas().dataset.selectedCount).toBe('0'));
+    expect(screen.getByLabelText('Pattern search status').textContent).toBe('');
+  });
+});

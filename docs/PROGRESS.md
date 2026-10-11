@@ -1,5 +1,9 @@
 # Project progress
 
+## M10 UI and evidence checkpoint — 2026-10-11
+
+Selection/matching works in the production in-app browser: any supported contour geometry, arbitrary rotations, marquee/Shift/Ctrl, keyboard item list, result focus and active-layer isolation. F045 returns6other matches; every F046 family matches37.5degrees. F0421000-circle/64-item pattern yields47matches; a separate ambiguous search cancelled while active and retained selection.34focused tests, strict root TypeScript, production build, lint, frozen reference hashes and fresh screenshot/fingerprint/independent ring-pixel evidence PASS. Saved screenshots: selection-overview/focus/compound. Prior browser receipts remain historical. Next: commit UI checkpoint and run guarded M10 completion; no modification features or later milestones.
+
 ## M10 geometry checkpoint — 2026-10-11
 
 Core component selection and arbitrary-angle geometry matching implemented.73focused tests and package builds PASS;9workflow regressions PASS. Independent F045/F046 actual imports verify rotations, shape families, holes and compound pieces. Symmetry/overlap, mirroring and uncertainty/limits have regressions.1000-circle search exhaustively returns1934other adjacent pairs in111.57ms locally. Node ESM barrel cycle was corrected by preserving the old geometry implementation/comments in core.ts. DXF reference hashes now match canonical Git LF; unrelated ezdxf audit repeated, no physical truth changed. Next: viewer controls/Worker/results; no modifications.

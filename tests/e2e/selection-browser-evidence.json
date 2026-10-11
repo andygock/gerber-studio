@@ -1,0 +1,79 @@
+{
+  "browser": "Codex in-app browser",
+  "source_fingerprint": "bbb9b4ade7f28a1286d0e9d471082b7b6308ecb750a6afba47f06ea804415765",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11 Australia/Sydney",
+  "checks": [
+    {
+      "name": "marquee-modifiers-holes",
+      "status": "PASS",
+      "evidence": "Actual forward/reverse marquee selected3; plain/Shift/Ctrl clicks produced1/2/1; hole click cleared0."
+    },
+    {
+      "name": "arbitrary-rotation-worker",
+      "status": "PASS",
+      "evidence": "F045 actual production Worker returned6other matches at90,180,270,17,37.5,-23degrees; source excluded and spacing distractor absent."
+    },
+    {
+      "name": "geometry-bank-worker",
+      "status": "PASS",
+      "evidence": "F046 actual Worker matched circle, rectangle, obround, polygon, concave, annulus and disconnected patterns at37.5degrees."
+    },
+    {
+      "name": "keyboard-selection",
+      "status": "PASS",
+      "evidence": "Space selected item0 through its checkbox; Escape cleared64selected stress items."
+    },
+    {
+      "name": "result-focus",
+      "status": "PASS",
+      "evidence": "Focused37.5degree F045 occurrence retained3source items and6results; independently sampled ring hole/material."
+    },
+    {
+      "name": "layer-lifecycle",
+      "status": "PASS",
+      "evidence": "Zoom and rename retained3selected; hiding cleared selection/results; importing/inspecting different layers isolated their item sets."
+    },
+    {
+      "name": "cancel-active-worker",
+      "status": "PASS",
+      "evidence": "F0421000-circle layer/64-item pattern completed47matches at0.005mm; ambiguous1mm search cancelled while active and retained64selected without late results."
+    },
+    {
+      "name": "desktop-layout",
+      "status": "PASS",
+      "evidence": "Reviewed1200x640 and1600x900 desktop workspaces with independently scrolling panels."
+    },
+    {
+      "name": "console",
+      "status": "PASS",
+      "evidence": "Actual tab console has no errors or warnings during these interactions."
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/selection-overview.jpg",
+      "sha256": "0d0d8cee5bcea7a37684b1e42446866b589db4f73394ce8f3a07bf56c1298d62",
+      "width": 1200,
+      "height": 640
+    },
+    {
+      "path": "tests/e2e/screenshots/selection-focus.jpg",
+      "sha256": "d388ad678da21ff9c87fa9d0c3c5b5e3fa06df7b3a2f828722ddf5f80617ce22",
+      "width": 1200,
+      "height": 640
+    },
+    {
+      "path": "tests/e2e/screenshots/selection-compound.jpg",
+      "sha256": "287fa9112dde597aaff734f0baffb70f20f7af527223fb7fe307527224088b8f",
+      "width": 1600,
+      "height": 900
+    }
+  ],
+  "focused_camera": {
+    "canvas": [300, 72, 640, 512],
+    "centre": [67.7598710598389, 6.78942583507281],
+    "scale": 95.4032261747576
+  },
+  "historical": "M04-M08 receipts preserved as historical; fresh M10 evidence covers changed selection/viewer sources without reasserting old configuration variants"
+}

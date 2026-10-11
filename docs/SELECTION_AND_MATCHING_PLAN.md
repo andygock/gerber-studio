@@ -118,12 +118,12 @@ Application screenshots are supplemental evidence, not matching truth.
 
 ## Implementation steps
 
-- [ ] Independently approve reference fixtures and confirm the behaviour/tolerance contract.
-- [ ] Implement component extraction, centroids, identities and spatial indexing; verify holes, islands and merged artwork.
-- [ ] Implement the selection reducer and Select tool with click/marquee modifiers, keyboard controls and lifecycle invalidation.
-- [ ] Implement arbitrary-angle candidates, complete correspondence, geometry verification and symmetry deduplication.
-- [ ] Add the Worker with progress, cancellation, budgets and stale-response protection.
-- [ ] Add overlays/results and verify source distinction, navigation and uncertainty/incomplete states.
+- [x] Independently approve reference fixtures and confirm the behaviour/tolerance contract.
+- [x] Implement component extraction, centroids, identities and spatial indexing; verify holes, islands and merged artwork.
+- [x] Implement the selection reducer and Select tool with click/marquee modifiers, keyboard controls and lifecycle invalidation.
+- [x] Implement arbitrary-angle candidates, complete correspondence, geometry verification and symmetry deduplication.
+- [x] Add the Worker with progress, cancellation, budgets and stale-response protection.
+- [x] Add overlays/results and verify source distinction, navigation and uncertainty/incomplete states.
 - [ ] Run focused and integrated checks, authorised in-app interactions and performance measurements.
 - [ ] Update this plan and `docs/PROGRESS.md` with evidence, then stop before modifications or future features.
 
@@ -160,6 +160,6 @@ Decisions: resolved connected geometry defines items; search the active layer; a
 
 ## Outcomes and next executable action
 
-The plan is written; implementation remains PLANNED. Fixtures, numerical-policy validation and feature checks are outstanding. Existing input/geometry support limits apply. A result establishes geometry equivalence, not component identity or suitability for a stencil process.
+Implemented under M10 with approved F045/F046 and actual production browser evidence. Final guarded verification remains outstanding. Existing input/geometry support limits apply. Selection supports10000connected items/layer and patterns of2–64items; searches stop explicitly at10000results,100000correspondences,5million work steps or15seconds. Approximation uncertainty is conservatively document-wide because current contours have no individual error provenance. A result establishes geometry equivalence, not component identity or stencil suitability.
 
-Next action, when implementation is requested: inspect Git state, assign the feature's milestone without replacing M09, then author and independently review selection/arbitrary-rotation fixtures before production changes.
+Next action: run guarded M10 verification/completion and stop before modification features. See docs/milestones/M10.md for checkpoint evidence and precise recovery.

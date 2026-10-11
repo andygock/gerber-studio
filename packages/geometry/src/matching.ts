@@ -116,6 +116,25 @@ function boundaryComparison(
       return best;
     };
     for (const edge of boundaryEdges(source)) {
+      if (!edge.arc) {
+        const covering = targetEdges.find((other) => {
+          work();
+          return (
+            !other.arc &&
+            Math.max(distanceToEdge(edge.start, other), distanceToEdge(edge.end, other)) <=
+              tolerance
+          );
+        });
+        // Distance to a convex segment is convex along a straight source edge.
+        if (covering) {
+          residual = Math.max(
+            residual,
+            distanceToEdge(edge.start, covering),
+            distanceToEdge(edge.end, covering),
+          );
+          continue;
+        }
+      }
       const length = edgeLength(edge);
       const pending: [number, number, number, number, number][] = [
         [0, 1, pointDistance(edge.start), pointDistance(edge.end), 0],
@@ -177,6 +196,66 @@ function verifyItem(
   return { status: assign(0, new Set()) ? (uncertain ? 'uncertain' : 'pass') : 'fail', residual };
 }
 class SearchLimit extends Error {}
+
+function refinedTransforms(
+  template: readonly SelectionItem[],
+  candidates: readonly SelectionItem[],
+  seed: RigidTransform,
+  tolerance: number,
+  work: () => void,
+): RigidTransform[] {
+  const angles = new Set([seed.angle]);
+  const i = template.findIndex((item) => item.geometry.contours[0]?.kind === 'path');
+  if (i >= 0) {
+    const a = boundaryEdges((template[i] as SelectionItem).geometry.contours[0] as Contour),
+      b = boundaryEdges((candidates[i] as SelectionItem).geometry.contours[0] as Contour);
+    for (const left of a)
+      for (const right of b) {
+        work();
+        const angle =
+          Math.atan2(right.end.y - right.start.y, right.end.x - right.start.x) -
+          Math.atan2(left.end.y - left.start.y, left.end.x - left.start.x);
+        angles.add(angle);
+        if (angles.size > 4096) throw new SearchLimit('Geometry refinement limit reached');
+      }
+  }
+  const transforms: RigidTransform[] = [];
+  for (const angle of angles) {
+    const offsets = template.map((item, index) => {
+      const p = transformPoint(item.centre, { angle, translation: { x: 0, y: 0 } }),
+        q = (candidates[index] as SelectionItem).centre;
+      return { x: q.x - p.x, y: q.y - p.y };
+    });
+    const translations = [
+      {
+        x: offsets.reduce((s, p) => s + p.x, 0) / offsets.length,
+        y: offsets.reduce((s, p) => s + p.y, 0) / offsets.length,
+      },
+      ...offsets,
+    ];
+    // Feasible translations are an intersection of equal-radius centroid-error discs.
+    for (let a = 0; a < offsets.length; a++)
+      for (let b = a + 1; b < offsets.length; b++) {
+        work();
+        const p = offsets[a] as PointMm,
+          q = offsets[b] as PointMm,
+          d = distance(p, q);
+        if (!d || d > 2 * tolerance) continue;
+        const h = Math.sqrt(Math.max(0, tolerance ** 2 - d ** 2 / 4));
+        for (const sign of [-1, 1])
+          translations.push({
+            x: (p.x + q.x) / 2 - (sign * h * (q.y - p.y)) / d,
+            y: (p.y + q.y) / 2 + (sign * h * (q.x - p.x)) / d,
+          });
+      }
+    for (const translation of translations) {
+      work();
+      if (offsets.every((p) => distance(p, translation) <= tolerance))
+        transforms.push({ angle, translation });
+    }
+  }
+  return transforms;
+}
 
 export function findPatternMatches(
   items: readonly SelectionItem[],
@@ -298,31 +377,46 @@ export function findPatternMatches(
           if (tried.has(correspondenceKey)) return;
           tried.add(correspondenceKey);
           if (tried.size > 100_000) throw new SearchLimit('Correspondence limit reached');
-          const transform = fit(template, assignment);
-          const positionResidual = Math.max(
-            ...template.map((item, n) =>
-              distance(
-                transformPoint(item.centre, transform),
-                (assignment[n] as SelectionItem).centre,
+          let transform = fit(template, assignment);
+          const compare = (candidateTransform: RigidTransform): Comparison => {
+            const positionResidual = Math.max(
+              ...template.map((item, n) =>
+                distance(
+                  transformPoint(item.centre, candidateTransform),
+                  (assignment[n] as SelectionItem).centre,
+                ),
               ),
-            ),
-          );
-          if (positionResidual > tolerance) return;
-          let residual = positionResidual,
-            unverified = false;
-          for (let n = 0; n < template.length; n++) {
-            const comparison = verifyItem(
-              template[n] as SelectionItem,
-              assignment[n] as SelectionItem,
-              transform,
-              tolerance,
-              work,
             );
-            if (comparison.status === 'fail') return;
-            residual = Math.max(residual, comparison.residual);
-            unverified ||= comparison.status === 'uncertain';
+            if (positionResidual > tolerance) return { status: 'fail', residual: positionResidual };
+            let residual = positionResidual,
+              unverified = false;
+            for (let n = 0; n < template.length; n++) {
+              const comparison = verifyItem(
+                template[n] as SelectionItem,
+                assignment[n] as SelectionItem,
+                candidateTransform,
+                tolerance,
+                work,
+              );
+              if (comparison.status === 'fail') return comparison;
+              residual = Math.max(residual, comparison.residual);
+              unverified ||= comparison.status === 'uncertain';
+            }
+            return { status: unverified ? 'uncertain' : 'pass', residual };
+          };
+          let comparison = compare(transform);
+          if (comparison.status === 'fail') {
+            for (const refined of refinedTransforms(template, assignment, seed, tolerance, work)) {
+              const candidate = compare(refined);
+              if (candidate.status !== 'fail') {
+                comparison = candidate;
+                transform = refined;
+                break;
+              }
+            }
           }
-          if (unverified) {
+          if (comparison.status === 'fail') return;
+          if (comparison.status === 'uncertain') {
             if (!found.has(key)) uncertainKeys.add(key);
             return;
           }
@@ -341,7 +435,7 @@ export function findPatternMatches(
               itemIds: [...assignment.map((item) => item.id)].sort(),
               correspondence: assignment.map((item) => item.id),
               transform,
-              residualMm: residual,
+              residualMm: comparison.residual,
               ambiguous: false,
             });
           else if (delta > 1e-5) found.set(key, { ...previous, ambiguous: true });

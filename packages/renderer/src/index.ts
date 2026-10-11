@@ -9,11 +9,28 @@ export function drawGeometry(
   colour: string,
 ): void {
   context.fillStyle = colour;
+  const path = geometryPath(context, geometry);
+  if (path === context) context.fill('evenodd');
+  else context.fill(path as Path2D, 'evenodd');
+}
+
+export function strokeGeometry(
+  context: CanvasRenderingContext2D,
+  geometry: GeometryDocument,
+  colour: string,
+): void {
+  context.strokeStyle = colour;
+  const path = geometryPath(context, geometry);
+  if (path === context) context.stroke();
+  else context.stroke(path as Path2D);
+}
+
+function geometryPath(
+  context: CanvasRenderingContext2D,
+  geometry: GeometryDocument,
+): Path2D | CanvasRenderingContext2D {
   const cached = paths.get(geometry);
-  if (cached) {
-    context.fill(cached, 'evenodd');
-    return;
-  }
+  if (cached) return cached;
   const path = typeof Path2D === 'undefined' ? context : new Path2D();
   if (path === context) context.beginPath();
   for (const contour of geometry.contours) {
@@ -44,6 +61,6 @@ export function drawGeometry(
   }
   if (typeof Path2D !== 'undefined' && path instanceof Path2D) {
     paths.set(geometry, path);
-    context.fill(path, 'evenodd');
-  } else context.fill('evenodd');
+  }
+  return path;
 }

@@ -612,7 +612,7 @@ export default function Home() {
           importBatch(selectedFiles(event.dataTransfer.files));
         }}
       >
-        <Viewer board={board} onInspect={setSelected} />
+        <Viewer board={board} onInspect={setSelected} activeLayerId={selected} />
         {(!board.layers.length || dragActive) && (
           <button
             type="button"
