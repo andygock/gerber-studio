@@ -16,9 +16,9 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
-import { layerKinds } from '../import/classification';
-import { isDiagnosticVisible } from '../import/config';
 import { processInWorker } from '../import/worker';
+import { LayersPanel } from '../layers/LayersPanel';
+import { type LayerDrop, reorderLayer } from '../layers/order';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
 
@@ -143,26 +143,25 @@ export default function Home() {
     setBoard((current) =>
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
-  const removeLayer = (id: string) =>
+  const removeLayer = (id: string) => {
+    if (selected === id) {
+      const index = board.layers.findIndex((layer) => layer.id === id);
+      setSelected(board.layers[index + 1]?.id ?? board.layers[index - 1]?.id ?? null);
+    }
     setBoard((current) => {
       const layers = current.layers.filter((l) => l.id !== id);
       layerCount.current = layers.length;
       names.current = layers.map((l) => l.sourceName);
-      if (selected === id) setSelected(null);
       return withLayers(layers);
     });
-  const moveLayer = (id: string, delta: number) =>
+  };
+  const reorder = (id: string, target: LayerDrop) => {
     setBoard((current) => {
-      const layers = [...current.layers],
-        index = layers.findIndex((l) => l.id === id),
-        next = index + delta;
-      if (index < 0 || next < 0 || next >= layers.length) return current;
-      const layer = layers[index];
-      if (!layer) return current;
-      layers.splice(index, 1);
-      layers.splice(next, 0, layer);
-      return withLayers(layers);
+      const layers = reorderLayer(current.layers, id, target);
+      return layers === current.layers ? current : withLayers(layers);
     });
+    setStatus('Layer order updated; topmost layer is shown first.');
+  };
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   const save = (id: string, type: 'svg' | 'dxf') => {
@@ -327,277 +326,174 @@ export default function Home() {
         >
           Export visible DXF
         </button>
-      </header>
-      <aside className={styles.sidebar} aria-label="Layers and inspector">
-        <div className={styles.layers}>
-          <section className={styles.batch} aria-label="Batch export">
-            <h2>Batch export</h2>
-            <div className={styles.row}>
-              <select
-                aria-label="Export preset"
-                value={
-                  batchFormat === 'svg' && svgUnits === 'mm'
-                    ? `svg-${svgMode}`
-                    : batchFormat === 'dxf' && dxfUnits === 'mm'
-                      ? `dxf-${dxfMode}`
-                      : 'custom'
+        <button type="button" popoverTarget="zip-export" aria-haspopup="dialog">
+          ZIP export
+        </button>
+        <section id="zip-export" popover="auto" className={styles.batch} aria-label="Batch export">
+          <div className={styles.row}>
+            <select
+              aria-label="Export preset"
+              value={
+                batchFormat === 'svg' && svgUnits === 'mm'
+                  ? `svg-${svgMode}`
+                  : batchFormat === 'dxf' && dxfUnits === 'mm'
+                    ? `dxf-${dxfMode}`
+                    : 'custom'
+              }
+              onChange={(e) => {
+                if (e.target.value === 'svg-artwork') {
+                  setBatchFormat('svg');
+                  setSvgMode('artwork');
+                  setSvgUnits('mm');
+                } else if (e.target.value === 'svg-outlines') {
+                  setBatchFormat('svg');
+                  setSvgMode('outlines');
+                  setSvgUnits('mm');
+                } else if (e.target.value === 'dxf-outlines') {
+                  setBatchFormat('dxf');
+                  setDxfMode('outlines');
+                  setDxfUnits('mm');
+                } else if (e.target.value === 'dxf-filled') {
+                  setBatchFormat('dxf');
+                  setDxfMode('filled');
+                  setDxfUnits('mm');
                 }
-                onChange={(e) => {
-                  if (e.target.value === 'svg-artwork') {
-                    setBatchFormat('svg');
-                    setSvgMode('artwork');
-                    setSvgUnits('mm');
-                  } else if (e.target.value === 'svg-outlines') {
-                    setBatchFormat('svg');
-                    setSvgMode('outlines');
-                    setSvgUnits('mm');
-                  } else if (e.target.value === 'dxf-outlines') {
-                    setBatchFormat('dxf');
-                    setDxfMode('outlines');
-                    setDxfUnits('mm');
-                  } else if (e.target.value === 'dxf-filled') {
-                    setBatchFormat('dxf');
-                    setDxfMode('filled');
-                    setDxfUnits('mm');
-                  }
-                }}
-              >
-                <option value="custom">Current settings</option>
-                <option value="svg-artwork">SVG artwork · mm</option>
-                <option value="svg-outlines">SVG outlines · mm</option>
-                <option value="dxf-outlines">DXF outlines · mm</option>
-                <option value="dxf-filled">DXF filled · mm</option>
-              </select>
-            </div>
-            <div className={styles.row}>
-              <select
-                aria-label="Batch format"
-                value={batchFormat}
-                onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
-              >
-                <option value="svg">SVG</option>
-                <option value="dxf">DXF</option>
-              </select>
-              <select
-                aria-label="Batch arrangement"
-                value={arrangement}
-                onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
-              >
-                <option value="individual">Individual</option>
-                <option value="grouped">Grouped</option>
-              </select>
-              <button
-                type="button"
-                disabled={exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-                onClick={saveZip}
-              >
-                Export ZIP
-              </button>
-            </div>
-            {exporting && (
-              <button type="button" onClick={() => exportController.current?.abort()}>
-                Cancel export
-              </button>
-            )}
-          </section>
-          <h2>Layers ({board.layers.length})</h2>
-          {board.layers.map((layer, index) => (
-            <section
-              key={layer.id}
-              className={styles.layer}
-              aria-label={`Layer ${index + 1}`}
-              data-selected={layer.id === selected}
+              }}
             >
-              <div className={styles.row}>
-                <input
-                  type="checkbox"
-                  aria-label={`Visible ${layer.displayName}`}
-                  checked={layer.visible}
-                  onChange={(e) => updateLayer(layer.id, { visible: e.target.checked })}
-                />
-                <input
-                  className={styles.name}
-                  aria-label={`Name of layer ${index + 1}`}
-                  value={layer.displayName}
-                  onFocus={() => setSelected(layer.id)}
-                  onChange={(e) => updateLayer(layer.id, { displayName: e.target.value })}
-                />
-              </div>
-              <span>
-                {layer.sourceUnits ?? '—'} · {layer.state} · {layer.sourceName}
-              </span>
-              <div className={styles.row}>
-                <select
-                  aria-label={`Type of layer ${index + 1}`}
-                  value={layer.classification ?? 'Unknown'}
-                  onChange={(e) =>
-                    updateLayer(layer.id, {
-                      classification: e.target.value,
-                      classificationSource: 'manual',
-                    })
-                  }
-                >
-                  {layerKinds.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {kind}
-                    </option>
-                  ))}
-                </select>
-                <span>{layer.classificationSource ?? 'unknown'}</span>
-              </div>
-              <div className={styles.row}>
-                <input
-                  type="color"
-                  aria-label={`Colour of layer ${index + 1}`}
-                  value={layer.colour}
-                  onChange={(e) => updateLayer(layer.id, { colour: e.target.value })}
-                />
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  aria-label={`Opacity of layer ${index + 1}`}
-                  value={layer.opacity}
-                  onChange={(e) => updateLayer(layer.id, { opacity: Number(e.target.value) })}
-                />
-                <output>{Math.round(layer.opacity * 100)}%</output>
-              </div>
-              <div className={styles.row}>
-                <button
-                  type="button"
-                  aria-label={`Move layer ${index + 1} up`}
-                  disabled={index === 0}
-                  onClick={() => moveLayer(layer.id, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move layer ${index + 1} down`}
-                  disabled={index === board.layers.length - 1}
-                  onClick={() => moveLayer(layer.id, 1)}
-                >
-                  ↓
-                </button>
-                <button type="button" onClick={() => setSelected(layer.id)}>
-                  Inspect
-                </button>
-                <button type="button" onClick={() => removeLayer(layer.id)}>
-                  Remove
-                </button>
-              </div>
-              {layer.diagnostics
-                .filter((diagnostic) => isDiagnosticVisible(diagnostic))
-                .map((diagnostic, diagnosticIndex) => (
-                  <p
-                    // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
-                    key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnosticIndex}`}
-                  >
-                    {diagnostic.span
-                      ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
-                      : ''}
-                    {diagnostic.code}: {diagnostic.message}
-                  </p>
-                ))}
-              <div className={styles.row}>
-                <button
-                  type="button"
-                  disabled={!layer.geometry?.boundsMm}
-                  onClick={() => save(layer.id, 'svg')}
-                >
-                  SVG {svgMode}
-                </button>
-                <button
-                  type="button"
-                  disabled={!layer.geometry?.boundsMm}
-                  onClick={() => save(layer.id, 'dxf')}
-                >
-                  DXF {dxfMode}
-                </button>
-              </div>
-            </section>
-          ))}
-        </div>
-        <section className={styles.inspector} aria-label="Layer inspector">
-          <h2>Inspector</h2>
-          {inspected ? (
-            <>
-              <strong>{inspected.displayName}</strong>
-              {inspected.archivePath && <p>{inspected.archivePath}</p>}
-              {inspected.boundsMm && (
-                <dl>
-                  <dt>Bounds mm</dt>
-                  <dd>
-                    ({inspected.boundsMm.min.x.toFixed(3)}, {inspected.boundsMm.min.y.toFixed(3)})–(
-                    {inspected.boundsMm.max.x.toFixed(3)}, {inspected.boundsMm.max.y.toFixed(3)})
-                  </dd>
-                  <dt>Size mm</dt>
-                  <dd>
-                    {(inspected.boundsMm.max.x - inspected.boundsMm.min.x).toFixed(3)} ×{' '}
-                    {(inspected.boundsMm.max.y - inspected.boundsMm.min.y).toFixed(3)}
-                  </dd>
-                  <dt>Area mm²</dt>
-                  <dd>{inspected.geometry?.areaMm2.toFixed(6)}</dd>
-                  <dt>Topology</dt>
-                  <dd>
-                    {inspected.geometry?.components} components · {inspected.geometry?.holes} holes
-                  </dd>
-                  <dt>Curves</dt>
-                  <dd>
-                    {inspected.geometry?.approximated
-                      ? `Approximated ≤ ${inspected.geometry.toleranceMm} mm`
-                      : 'Exact boundaries'}
-                  </dd>
-                  <dt>Processing</dt>
-                  <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
-                </dl>
-              )}
-              {Object.keys(inspected.attributes).length > 0 && (
-                <>
-                  <h3>File attributes</h3>
-                  <dl>
-                    {Object.entries(inspected.attributes).map(([name, fields]) => (
-                      <div key={name}>
-                        <dt>{name}</dt>
-                        <dd>{fields.join(', ') || '(empty)'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-              {attributeObjects.length > 0 && (
-                <>
-                  <h3>Object attributes</h3>
-                  {attributeObjects.length > 20 && (
-                    <p>20 of {attributeObjects.length} source records</p>
-                  )}
-                  <dl>
-                    {attributeObjects.slice(0, 20).map(([key, object]) => (
-                      <div key={key}>
-                        <dt>
-                          Line {object.span.startLine} · D{object.aperture ?? 'region'}
-                        </dt>
-                        <dd>
-                          {Object.entries(object.objectAttributes)
-                            .map(([name, fields]) => `${name}: ${fields.join(', ')}`)
-                            .join(' · ')}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-            </>
-          ) : (
-            <p>Select a layer or use Inspect on the canvas.</p>
+              <option value="custom">Current settings</option>
+              <option value="svg-artwork">SVG artwork · mm</option>
+              <option value="svg-outlines">SVG outlines · mm</option>
+              <option value="dxf-outlines">DXF outlines · mm</option>
+              <option value="dxf-filled">DXF filled · mm</option>
+            </select>
+          </div>
+          <div className={styles.row}>
+            <select
+              aria-label="Batch format"
+              value={batchFormat}
+              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
+            >
+              <option value="svg">SVG</option>
+              <option value="dxf">DXF</option>
+            </select>
+            <select
+              aria-label="Batch arrangement"
+              value={arrangement}
+              onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
+            >
+              <option value="individual">Individual</option>
+              <option value="grouped">Grouped</option>
+            </select>
+            <button
+              type="button"
+              disabled={exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
+              onClick={saveZip}
+            >
+              Export ZIP
+            </button>
+          </div>
+          {exporting && (
+            <button type="button" onClick={() => exportController.current?.abort()}>
+              Cancel export
+            </button>
           )}
         </section>
+      </header>
+      <aside className={styles.sidebar} aria-label="Layers and inspector">
+        <LayersPanel
+          layers={board.layers}
+          selected={selected}
+          onSelect={setSelected}
+          onUpdate={updateLayer}
+          onRemove={removeLayer}
+          onReorder={reorder}
+          onExport={save}
+          onFiles={(files) => importBatch(selectedFiles(files))}
+          details={
+            <section className={styles.inspector} aria-label="Layer inspector">
+              {inspected ? (
+                <>
+                  <strong>{inspected.displayName}</strong>
+                  {inspected.archivePath && <p>{inspected.archivePath}</p>}
+                  {inspected.boundsMm && (
+                    <dl>
+                      <dt>Bounds mm</dt>
+                      <dd>
+                        ({inspected.boundsMm.min.x.toFixed(3)},{' '}
+                        {inspected.boundsMm.min.y.toFixed(3)})–(
+                        {inspected.boundsMm.max.x.toFixed(3)}, {inspected.boundsMm.max.y.toFixed(3)}
+                        )
+                      </dd>
+                      <dt>Size mm</dt>
+                      <dd>
+                        {(inspected.boundsMm.max.x - inspected.boundsMm.min.x).toFixed(3)} ×{' '}
+                        {(inspected.boundsMm.max.y - inspected.boundsMm.min.y).toFixed(3)}
+                      </dd>
+                      <dt>Area mm²</dt>
+                      <dd>{inspected.geometry?.areaMm2.toFixed(6)}</dd>
+                      <dt>Topology</dt>
+                      <dd>
+                        {inspected.geometry?.components} components · {inspected.geometry?.holes}{' '}
+                        holes
+                      </dd>
+                      <dt>Curves</dt>
+                      <dd>
+                        {inspected.geometry?.approximated
+                          ? `Approximated ≤ ${inspected.geometry.toleranceMm} mm`
+                          : 'Exact boundaries'}
+                      </dd>
+                      <dt>Processing</dt>
+                      <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
+                    </dl>
+                  )}
+                  {Object.keys(inspected.attributes).length > 0 && (
+                    <>
+                      <h3>File attributes</h3>
+                      <dl>
+                        {Object.entries(inspected.attributes).map(([name, fields]) => (
+                          <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>{fields.join(', ') || '(empty)'}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  )}
+                  {attributeObjects.length > 0 && (
+                    <>
+                      <h3>Object attributes</h3>
+                      {attributeObjects.length > 20 && (
+                        <p>20 of {attributeObjects.length} source records</p>
+                      )}
+                      <dl>
+                        {attributeObjects.slice(0, 20).map(([key, object]) => (
+                          <div key={key}>
+                            <dt>
+                              Line {object.span.startLine} · D{object.aperture ?? 'region'}
+                            </dt>
+                            <dd>
+                              {Object.entries(object.objectAttributes)
+                                .map(([name, fields]) => `${name}: ${fields.join(', ')}`)
+                                .join(' · ')}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  )}
+                </>
+              ) : (
+                <p>Select a layer or use Inspect on the canvas.</p>
+              )}
+            </section>
+          }
+        />
       </aside>
       <section
         aria-label="Aligned Gerber preview"
         className={`${styles.preview} ${dragActive ? styles.dragActive : ''}`}
         onDragOver={(event) => {
+          if (!Array.from(event.dataTransfer.types).includes('Files')) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
           setDragActive(true);
@@ -607,6 +503,7 @@ export default function Home() {
             setDragActive(false);
         }}
         onDrop={(event) => {
+          if (!event.dataTransfer.files.length) return;
           event.preventDefault();
           setDragActive(false);
           importBatch(selectedFiles(event.dataTransfer.files));

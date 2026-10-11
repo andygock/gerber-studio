@@ -1,0 +1,440 @@
+'use client';
+
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { layerKinds } from '../import/classification';
+import { isDiagnosticVisible } from '../import/config';
+import { ContextMenu } from '../viewer/ContextMenu';
+import type { MenuAction } from '../viewer/MenuBar';
+import styles from './LayersPanel.module.css';
+import type { Layer, LayerDrop } from './order';
+
+const dragType = 'application/x-gerber-studio-layer';
+
+export function LayersPanel({
+  layers,
+  selected,
+  onSelect,
+  onUpdate,
+  onRemove,
+  onReorder,
+  onExport,
+  onFiles,
+  details,
+}: {
+  layers: readonly Layer[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onUpdate: (id: string, patch: Partial<Layer>) => void;
+  onRemove: (id: string) => void;
+  onReorder: (id: string, target: LayerDrop) => void;
+  onExport: (id: string, format: 'svg' | 'dxf') => void;
+  onFiles: (files: FileList) => void;
+  details: ReactNode;
+}) {
+  const display = [...layers].reverse();
+  const active = layers.find((layer) => layer.id === selected);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
+  const [drop, setDrop] = useState<LayerDrop | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const dragId = useRef<string | null>(null);
+  const list = useRef<HTMLElement>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const nameInput = useRef<HTMLInputElement>(null);
+  const detailPanel = useRef<HTMLDetailsElement>(null);
+  const menuLayer = layers.find((layer) => layer.id === menu?.id);
+  const renameId = rename?.id;
+  useEffect(() => {
+    if (renameId) {
+      nameInput.current?.focus();
+      nameInput.current?.select();
+    }
+  }, [renameId]);
+  useEffect(() => {
+    if (menu && !layers.some((layer) => layer.id === menu.id)) setMenu(null);
+    if (rename && !layers.some((layer) => layer.id === rename.id)) setRename(null);
+  }, [layers, menu, rename]);
+  const focusLayer = (id: string) => buttons.current.get(id)?.focus();
+  const startRename = (layer: Layer) => {
+    onSelect(layer.id);
+    setRename({ id: layer.id, value: layer.displayName });
+  };
+  const finishRename = (commit: boolean) => {
+    if (!rename) return;
+    if (commit && rename.value.trim()) onUpdate(rename.id, { displayName: rename.value.trim() });
+    setRename(null);
+    requestAnimationFrame(() => focusLayer(rename.id));
+  };
+  const openMenu = (layer: Layer, x: number, y: number) => {
+    onSelect(layer.id);
+    setMenu({ id: layer.id, x, y });
+  };
+  const move = (layer: Layer, direction: -1 | 1) => {
+    const neighbour = display[display.findIndex((item) => item.id === layer.id) + direction];
+    if (!neighbour) return;
+    onSelect(layer.id);
+    onReorder(layer.id, { id: neighbour.id, edge: direction === -1 ? 'before' : 'after' });
+    focusLayer(layer.id);
+  };
+  const showDetails = () => {
+    if (detailPanel.current) detailPanel.current.open = true;
+  };
+  const actions: MenuAction[] = menuLayer
+    ? [
+        {
+          label: menuLayer.visible ? 'Hide layer' : 'Show layer',
+          run: () => onUpdate(menuLayer.id, { visible: !menuLayer.visible }),
+        },
+        { label: 'Rename…', run: () => startRename(menuLayer) },
+        {
+          label: 'Move up',
+          disabled: display[0]?.id === menuLayer.id,
+          run: () => move(menuLayer, -1),
+        },
+        {
+          label: 'Move down',
+          disabled: display.at(-1)?.id === menuLayer.id,
+          run: () => move(menuLayer, 1),
+        },
+        {
+          label: 'Bring to front',
+          disabled: display[0]?.id === menuLayer.id,
+          run: () => {
+            const first = display[0];
+            if (first) onReorder(menuLayer.id, { id: first.id, edge: 'before' });
+          },
+        },
+        {
+          label: 'Send to back',
+          disabled: display.at(-1)?.id === menuLayer.id,
+          run: () => {
+            const last = display.at(-1);
+            if (last) onReorder(menuLayer.id, { id: last.id, edge: 'after' });
+          },
+        },
+        { label: 'Layer details', run: showDetails },
+        {
+          label: 'Export layer SVG',
+          disabled: !menuLayer.geometry?.boundsMm,
+          run: () => onExport(menuLayer.id, 'svg'),
+        },
+        {
+          label: 'Export layer DXF',
+          disabled: !menuLayer.geometry?.boundsMm,
+          run: () => onExport(menuLayer.id, 'dxf'),
+        },
+        {
+          label: 'Remove layer',
+          run: () => {
+            const index = display.findIndex((layer) => layer.id === menuLayer.id);
+            const next = display[index - 1] ?? display[index + 1];
+            onRemove(menuLayer.id);
+            if (next) requestAnimationFrame(() => focusLayer(next.id));
+          },
+        },
+      ]
+    : [];
+  const endDrag = () => {
+    dragId.current = null;
+    setDragging(null);
+    setDrop(null);
+  };
+  const internalDrag = (event: DragEvent) =>
+    dragId.current !== null && Array.from(event.dataTransfer.types).includes(dragType);
+  return (
+    <section
+      className={styles.panel}
+      aria-label="Layers"
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        onFiles(event.dataTransfer.files);
+      }}
+    >
+      <header className={styles.header}>
+        <h2>Layers ({layers.length})</h2>
+        <button
+          type="button"
+          aria-label="Layer actions"
+          title="Layer actions"
+          disabled={!active}
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          onClick={(event) => {
+            if (!active) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            openMenu(active, rect.left, rect.bottom);
+          }}
+        >
+          ⋯
+        </button>
+      </header>
+      <fieldset className={styles.controls} aria-label="Selected layer appearance">
+        <input
+          type="color"
+          aria-label="Selected layer colour"
+          title="Selected layer colour"
+          value={active?.colour ?? '#8ee1bf'}
+          disabled={!active}
+          onChange={(event) => {
+            if (active) onUpdate(active.id, { colour: event.target.value });
+          }}
+        />
+        <label htmlFor="layer-opacity">Opacity</label>
+        <input
+          id="layer-opacity"
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={active?.opacity ?? 1}
+          disabled={!active}
+          onChange={(event) => {
+            if (active) onUpdate(active.id, { opacity: Number(event.target.value) });
+          }}
+        />
+        <output>{active ? `${Math.round(active.opacity * 100)}%` : '—'}</output>
+      </fieldset>
+      <section
+        className={styles.list}
+        ref={list}
+        aria-label="Layer stack: topmost first"
+        onDragOver={(event) => {
+          if (event.target !== event.currentTarget || !internalDrag(event)) return;
+          const last = display.at(-1);
+          if (!last) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          setDrop({ id: last.id, edge: 'after' });
+        }}
+        onDrop={(event) => {
+          if (event.target !== event.currentTarget || !internalDrag(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const last = display.at(-1);
+          if (last && dragId.current) onReorder(dragId.current, { id: last.id, edge: 'after' });
+          endDrag();
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
+        }}
+      >
+        {!layers.length && <p className={styles.empty}>Choose or drop Gerber files.</p>}
+        {display.map((layer) => {
+          const index = layers.indexOf(layer);
+          const diagnostics = layer.diagnostics.filter((diagnostic) =>
+            isDiagnosticVisible(diagnostic),
+          );
+          const errors = diagnostics.filter((item) => item.severity === 'error').length;
+          return (
+            <section
+              key={layer.id}
+              className={styles.layer}
+              aria-label={`Layer ${index + 1}`}
+              data-layer-id={layer.id}
+              data-selected={selected === layer.id}
+              data-hidden={!layer.visible}
+              data-dragging={dragging === layer.id}
+              data-drop={drop?.id === layer.id ? drop.edge : undefined}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                openMenu(layer, event.clientX, event.clientY);
+              }}
+              onDragOver={(event) => {
+                if (!internalDrag(event)) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                const rect = event.currentTarget.getBoundingClientRect();
+                setDrop({
+                  id: layer.id,
+                  edge: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after',
+                });
+                const bounds = list.current?.getBoundingClientRect();
+                if (bounds && list.current) {
+                  if (event.clientY < bounds.top + 28) list.current.scrollTop -= 12;
+                  else if (event.clientY > bounds.bottom - 28) list.current.scrollTop += 12;
+                }
+              }}
+              onDrop={(event) => {
+                if (!internalDrag(event)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const id = dragId.current;
+                const rect = event.currentTarget.getBoundingClientRect();
+                if (id)
+                  onReorder(id, {
+                    id: layer.id,
+                    edge: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after',
+                  });
+                endDrag();
+              }}
+            >
+              <label
+                className={styles.visibility}
+                title={layer.visible ? 'Hide layer' : 'Show layer'}
+              >
+                <input
+                  type="checkbox"
+                  aria-label={`Visible ${layer.displayName}`}
+                  checked={layer.visible}
+                  onChange={(event) => onUpdate(layer.id, { visible: event.target.checked })}
+                />
+                <svg viewBox="0 0 20 16" aria-hidden="true">
+                  <path d="M1 8 Q10 -3 19 8 Q10 19 1 8Z" />
+                  <circle cx="10" cy="8" r="2.5" />
+                </svg>
+              </label>
+              {rename?.id === layer.id ? (
+                <input
+                  ref={nameInput}
+                  className={styles.rename}
+                  aria-label={`Name of layer ${index + 1}`}
+                  value={rename.value}
+                  onChange={(event) => setRename({ ...rename, value: event.target.value })}
+                  onBlur={() => finishRename(true)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === 'Escape') {
+                      event.preventDefault();
+                      finishRename(event.key === 'Enter');
+                    }
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className={styles.select}
+                  aria-label={`Select layer ${index + 1}: ${layer.displayName}`}
+                  title={`${layer.sourceName} · ${layer.sourceUnits ?? 'Unknown units'} · ${layer.classification ?? 'Unknown'}`}
+                  aria-pressed={selected === layer.id}
+                  ref={(button) => {
+                    if (button) buttons.current.set(layer.id, button);
+                    else buttons.current.delete(layer.id);
+                  }}
+                  draggable
+                  onDragStart={(event) => {
+                    dragId.current = layer.id;
+                    setDragging(layer.id);
+                    setMenu(null);
+                    onSelect(layer.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData(dragType, layer.id);
+                  }}
+                  onDragEnd={endDrag}
+                  onClick={() => onSelect(layer.id)}
+                  onDoubleClick={() => startRename(layer)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                      event.preventDefault();
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      openMenu(layer, rect.left, rect.bottom);
+                    } else if (event.key === 'F2') {
+                      event.preventDefault();
+                      startRename(layer);
+                    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      const direction = event.key === 'ArrowUp' ? -1 : 1;
+                      if (event.altKey) move(layer, direction);
+                      else {
+                        const next = display[display.indexOf(layer) + direction];
+                        if (next) {
+                          onSelect(next.id);
+                          focusLayer(next.id);
+                        }
+                      }
+                    } else if (event.key === 'Home' || event.key === 'End') {
+                      event.preventDefault();
+                      const next = event.key === 'Home' ? display[0] : display.at(-1);
+                      if (next) {
+                        onSelect(next.id);
+                        focusLayer(next.id);
+                      }
+                    }
+                  }}
+                >
+                  <span className={styles.swatch} style={{ backgroundColor: layer.colour }} />
+                  <span className={styles.name}>{layer.displayName}</span>
+                </button>
+              )}
+              {(diagnostics.length > 0 || layer.state !== 'ready') && (
+                <button
+                  type="button"
+                  className={styles.issue}
+                  aria-label={`Layer ${index + 1}: ${errors ? `${errors} errors` : diagnostics.length ? `${diagnostics.length} warnings` : layer.state}`}
+                  data-error={errors > 0 || layer.state === 'error'}
+                  title="Show layer diagnostics"
+                  onClick={() => {
+                    onSelect(layer.id);
+                    showDetails();
+                  }}
+                >
+                  !
+                </button>
+              )}
+            </section>
+          );
+        })}
+      </section>
+      <details className={styles.details} ref={detailPanel}>
+        <summary>Layer details</summary>
+        {active ? (
+          <>
+            <label className={styles.kind}>
+              Type{' '}
+              <select
+                aria-label="Selected layer type"
+                value={active.classification ?? 'Unknown'}
+                onChange={(event) =>
+                  onUpdate(active.id, {
+                    classification: event.target.value,
+                    classificationSource: 'manual',
+                  })
+                }
+              >
+                {layerKinds.map((kind) => (
+                  <option key={kind}>{kind}</option>
+                ))}
+              </select>
+            </label>
+            <p className={styles.source}>
+              {active.sourceName} · {active.sourceUnits ?? '—'} · {active.state}
+            </p>
+            {details}
+            {active.diagnostics
+              .filter((diagnostic) => isDiagnosticVisible(diagnostic))
+              .map((diagnostic, index) => (
+                <p
+                  className={styles.diagnostic}
+                  // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
+                  key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${index}`}
+                >
+                  {diagnostic.span
+                    ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
+                    : ''}
+                  {diagnostic.code}: {diagnostic.message}
+                </p>
+              ))}
+          </>
+        ) : (
+          <p className={styles.empty}>Select a layer.</p>
+        )}
+      </details>
+      {menu && menuLayer && (
+        <ContextMenu
+          label="Layer actions"
+          position={menu}
+          actions={actions}
+          onClose={(restore) => {
+            setMenu(null);
+            if (restore) focusLayer(menu.id);
+          }}
+        />
+      )}
+    </section>
+  );
+}

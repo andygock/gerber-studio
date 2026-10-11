@@ -8,10 +8,12 @@ export function ContextMenu({
   position,
   actions,
   onClose,
+  label = 'Canvas actions',
 }: {
   position: { x: number; y: number };
   actions: readonly MenuAction[];
   onClose: (restoreFocus: boolean) => void;
+  label?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [location, setLocation] = useState(position);
@@ -44,7 +46,7 @@ export function ContextMenu({
       ref={root}
       className={styles.menu}
       role="menu"
-      aria-label="Canvas actions"
+      aria-label={label}
       style={{ left: location.x, top: location.y }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(false);
