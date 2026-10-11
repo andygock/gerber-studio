@@ -32,6 +32,21 @@ const facts = (id: string) =>
     groups: { items: number[]; angle: number }[];
   };
 describe('geometry-based arbitrary-angle patterns', () => {
+  it('finds a feasible rigid translation when the least-squares mean exceeds the tolerance', () => {
+    const contours: Contour[] = [-2, 0, 2, 27.9951, 30.0049, 32.0049].map((x) => ({
+      kind: 'circle',
+      depth: 0,
+      centre: { x, y: 0 },
+      radius: 0.3,
+    }));
+    // Translation (30,0) deviates by at most 4.9 µm, strictly inside the 5 µm tolerance.
+    const result = findPatternMatches(
+      selectionItems(document(contours)),
+      ['item-0', 'item-1', 'item-2'],
+      { toleranceMm: 0.005 },
+    );
+    expect(result.matches.map((m) => m.itemIds)).toEqual([['item-3', 'item-4', 'item-5']]);
+  });
   it('verifies hole locations rather than accepting matching area and outer bounds', () => {
     const contours: Contour[] = [0, 4, 30, 34].flatMap((x, i) => [
       { kind: 'circle', depth: 0, centre: { x, y: 0 }, radius: 0.6 },

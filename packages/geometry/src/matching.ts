@@ -167,24 +167,31 @@ function verifyItem(
   if (!(budget > 0)) return { status: 'uncertain', residual: 0 };
   const transformed = a.geometry.contours.map((c) => transformContour(c, transform));
   const target = b.geometry.contours;
-  const outer = boundaryComparison(transformed[0] as Contour, target[0] as Contour, budget, work);
+  const compareBoundary = (source: Contour, candidate: Contour): Comparison => {
+    const comparison = boundaryComparison(source, candidate, budget, work);
+    return comparison.status === 'fail' &&
+      comparison.residual <= tolerance + a.uncertaintyMm + b.uncertaintyMm
+      ? { ...comparison, status: 'uncertain' }
+      : comparison;
+  };
+  const outer = compareBoundary(transformed[0] as Contour, target[0] as Contour);
   if (outer.status !== 'pass') return outer;
   // Hole correspondence is a complete assignment: equal counts do not establish equal topology.
   const choices = transformed.slice(1).map((hole) =>
     target
       .slice(1)
-      .map((other, index) => ({ index, comparison: boundaryComparison(hole, other, budget, work) }))
+      .map((other, index) => ({ index, comparison: compareBoundary(hole, other) }))
       .filter((c) => c.comparison.status !== 'fail'),
   );
   let residual = outer.residual,
     uncertain = false;
-  const assign = (i: number, used: Set<number>): boolean => {
+  const assign = (i: number, used: Set<number>, allowUncertainty: boolean): boolean => {
     work();
     if (i === choices.length) return true;
     for (const choice of choices[i] ?? [])
-      if (!used.has(choice.index)) {
+      if (!used.has(choice.index) && (allowUncertainty || choice.comparison.status === 'pass')) {
         used.add(choice.index);
-        if (assign(i + 1, used)) {
+        if (assign(i + 1, used, allowUncertainty)) {
           residual = Math.max(residual, choice.comparison.residual);
           uncertain ||= choice.comparison.status === 'uncertain';
           return true;
@@ -193,7 +200,8 @@ function verifyItem(
       }
     return false;
   };
-  return { status: assign(0, new Set()) ? (uncertain ? 'uncertain' : 'pass') : 'fail', residual };
+  const assigned = assign(0, new Set(), false) || assign(0, new Set(), true);
+  return { status: assigned ? (uncertain ? 'uncertain' : 'pass') : 'fail', residual };
 }
 class SearchLimit extends Error {}
 
@@ -204,6 +212,17 @@ function refinedTransforms(
   tolerance: number,
   work: () => void,
 ): RigidTransform[] {
+  // Translation discs use the boundary precision budget, with a tiny inward
+  // margin to keep floating-point intersection points inside that budget.
+  const translationBudget =
+    Math.min(
+      ...template.map(
+        (item, i) =>
+          tolerance - item.uncertaintyMm - (candidates[i] as SelectionItem).uncertaintyMm,
+      ),
+    ) *
+    (1 - 1e-8);
+  if (!(translationBudget > 0)) return [];
   const angles = new Set([seed.angle]);
   const i = template.findIndex((item) => item.geometry.contours[0]?.kind === 'path');
   if (i >= 0) {
@@ -240,8 +259,8 @@ function refinedTransforms(
         const p = offsets[a] as PointMm,
           q = offsets[b] as PointMm,
           d = distance(p, q);
-        if (!d || d > 2 * tolerance) continue;
-        const h = Math.sqrt(Math.max(0, tolerance ** 2 - d ** 2 / 4));
+        if (!d || d > 2 * translationBudget) continue;
+        const h = Math.sqrt(Math.max(0, translationBudget ** 2 - d ** 2 / 4));
         for (const sign of [-1, 1])
           translations.push({
             x: (p.x + q.x) / 2 - (sign * h * (q.y - p.y)) / d,
@@ -250,7 +269,9 @@ function refinedTransforms(
       }
     for (const translation of translations) {
       work();
-      if (offsets.every((p) => distance(p, translation) <= tolerance))
+      const rounding =
+        Number.EPSILON * 32 * Math.max(1, Math.abs(translation.x), Math.abs(translation.y));
+      if (offsets.every((p) => distance(p, translation) <= translationBudget + rounding))
         transforms.push({ angle, translation });
     }
   }
@@ -405,13 +426,17 @@ export function findPatternMatches(
             return { status: unverified ? 'uncertain' : 'pass', residual };
           };
           let comparison = compare(transform);
-          if (comparison.status === 'fail') {
+          if (comparison.status !== 'pass') {
             for (const refined of refinedTransforms(template, assignment, seed, tolerance, work)) {
               const candidate = compare(refined);
-              if (candidate.status !== 'fail') {
+              if (candidate.status === 'pass') {
                 comparison = candidate;
                 transform = refined;
                 break;
+              }
+              if (comparison.status === 'fail' && candidate.status === 'uncertain') {
+                comparison = candidate;
+                transform = refined;
               }
             }
           }

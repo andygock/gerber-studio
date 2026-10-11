@@ -3,7 +3,7 @@
   "reviewer": "Codex supervising review with independent GPT-6 Luna mathematical/DXF review",
   "date": "2026-10-11",
   "licence": "Authored CC0",
-  "evidence": "Independent analytical transforms/areas/centroids, ezdxf1.4.3 readback and audit; inspected gerbv2.13.0 flat-source renders. Source quantisation per-axis <=0.5 micrometre, Euclidean <=0.7072 micrometre.",
+  "evidence": "Independent analytical transforms/areas/centroids, ezdxf1.4.3 readback and audit; inspected gerbv2.13.0 flat-source renders. Source quantisation per-axis <=0.5 nanometre, Euclidean <=0.7072 nanometre.",
   "files": {
     "f045-analytical.dxf": "972139c18b4d60ea7f1d4245f0e67cb0b1b259a0153423eeef1c7ba21b99d882",
     "f045-flat.gbr": "e66b1ec35b6cde188f3b57f71646b4c0004b43cdafd91c6d6a9a79a4833ca7db",
@@ -21,5 +21,6 @@
   },
   "coordinate_tolerance_mm": 1e-06,
   "quarantined": "F045 original gerbv LR placement differs; original-source rendering is not numerical truth. Primary-spec aperture-only rotation and independently generated flat expansion establish truth.",
-  "transport": "DXF records canonicalised to Git LF; independent audit repeated, physical truth unchanged"
+  "transport": "DXF records canonicalised to Git LF; independent audit repeated, physical truth unchanged",
+  "unit_review": "2026-10-11 Codex independent Decimal conversion: FS36 has1000000steps/mm; 0.000001mm=1nm. Corrected prose only; numeric tolerance/geometry/files unchanged."
 }

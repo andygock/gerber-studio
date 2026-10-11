@@ -25,6 +25,7 @@ for (const name of [
   'result-focus',
   'layer-lifecycle',
   'cancel-active-worker',
+  'tolerance-refinement-worker',
   'desktop-layout',
   'console',
 ]) {

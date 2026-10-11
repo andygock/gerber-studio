@@ -1,6 +1,6 @@
 {
   "browser": "Codex in-app browser",
-  "source_fingerprint": "bbb9b4ade7f28a1286d0e9d471082b7b6308ecb750a6afba47f06ea804415765",
+  "source_fingerprint": "72ecc65fb05d3ac8d22ff23f5bd7449a39898d8738e3bae3a6b5e77e97daaa97",
   "reviewer": "Codex",
   "reviewed_at": "2026-10-11 Australia/Sydney",
   "checks": [
@@ -48,24 +48,29 @@
       "name": "console",
       "status": "PASS",
       "evidence": "Actual tab console has no errors or warnings during these interactions."
+    },
+    {
+      "name": "tolerance-refinement-worker",
+      "status": "PASS",
+      "evidence": "After a fresh production rebuild/reload, actual Worker matches the independently authored three-circle arrangement whose translation(30,0) deviates at most4.9micrometres under5micrometre tolerance. All other recorded browser cases were rerun on the corrected source."
     }
   ],
   "screenshots": [
     {
       "path": "tests/e2e/screenshots/selection-overview.jpg",
-      "sha256": "0d0d8cee5bcea7a37684b1e42446866b589db4f73394ce8f3a07bf56c1298d62",
+      "sha256": "79c11c644777953f38f73d4f0d8412b83b395d0e4216bac7ffcec7ab48bd50ed",
       "width": 1200,
       "height": 640
     },
     {
       "path": "tests/e2e/screenshots/selection-focus.jpg",
-      "sha256": "d388ad678da21ff9c87fa9d0c3c5b5e3fa06df7b3a2f828722ddf5f80617ce22",
+      "sha256": "6fa70874dd17e3d32b189c7848156382e43761879a7a280d7c1e2a6ce94a3c80",
       "width": 1200,
       "height": 640
     },
     {
       "path": "tests/e2e/screenshots/selection-compound.jpg",
-      "sha256": "287fa9112dde597aaff734f0baffb70f20f7af527223fb7fe307527224088b8f",
+      "sha256": "435a9daeb897ebba91715bd77ba5769201044ddf4801aa80ed6c1149bd50543d",
       "width": 1600,
       "height": 900
     }
@@ -75,5 +80,6 @@
     "centre": [67.7598710598389, 6.78942583507281],
     "scale": 95.4032261747576
   },
-  "historical": "M04-M08 receipts preserved as historical; fresh M10 evidence covers changed selection/viewer sources without reasserting old configuration variants"
+  "historical": "M04-M08 receipts preserved as historical; fresh M10 evidence covers changed selection/viewer sources without reasserting old configuration variants",
+  "refresh": "Fresh rebuild/reload after precision-budget correction; F045six, all F046families, direct tolerance regression, F04247matches and active cancellation rechecked."
 }

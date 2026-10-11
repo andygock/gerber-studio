@@ -1,5 +1,13 @@
 # Project progress
 
+## M10 final tolerance correction — 2026-10-11
+
+A final independent4.9µm three-circle case exposed a feasible translation missed by a mean fit. Fixed precision-budget translation discs and floating-point intersections; added regression, with35focused tests/root TypeScript/production build PASS. Rebuilt/reloaded production and repeated every M10browser check, including the exact tolerance case, all arbitrary-angle/geometry-family matches and active cancellation. Fresh fingerprint, screenshots and independent ring samples PASS. The earlier14-gate pass remains historical; final completion will rerun gates against this corrected source. Next: correction checkpoint and guarded M10 completion, then stop.
+
+## M10 guarded verification — 2026-10-11
+
+All14 M10 gates PASS at eaff32e, with289unit tests, unchanged fingerprint, independent references/exports, parser package, layers and fresh in-app selection evidence. Completion will rerun the gates and preserve checkpoints on main with annotated milestone/M10. Fixed only a reference-review unit label:0.000001mm is1nm; numerical truth and source/DXF/image bytes stay unchanged, review checksum updated after independent Decimal conversion. Generator preserves approved references. Existing old-browser release CI receipts remain historical and require release refresh; the new selection CI gate does not replace them. Next: final report checkpoint and guarded completion, then stop before modifications.
+
 ## M10 UI and evidence checkpoint — 2026-10-11
 
 Selection/matching works in the production in-app browser: any supported contour geometry, arbitrary rotations, marquee/Shift/Ctrl, keyboard item list, result focus and active-layer isolation. F045 returns6other matches; every F046 family matches37.5degrees. F0421000-circle/64-item pattern yields47matches; a separate ambiguous search cancelled while active and retained selection.34focused tests, strict root TypeScript, production build, lint, frozen reference hashes and fresh screenshot/fingerprint/independent ring-pixel evidence PASS. Saved screenshots: selection-overview/focus/compound. Prior browser receipts remain historical. Next: commit UI checkpoint and run guarded M10 completion; no modification features or later milestones.
@@ -10,7 +18,7 @@ Core component selection and arbitrary-angle geometry matching implemented.73foc
 
 ## M10 reference checkpoint — 2026-10-11
 
-Selection/matching implementation is authorised, with useful progress commits. Active branch milestone/M10 preserves M08 follow-ups; M09 release scope remains deferred. F045/F046 independent mathematical/DXF/flat-render review completed and approved before production geometry changes. Frozen hashes include the1µm coordinate allowance and quarantined original Gerbv LR disagreement. PASS: generator, analytical area checks, reference hashes/manifest, `pnpm test:reference`, lint and both formatters. Workflow regression suite is in progress. Next: fixture checkpoint, then geometry selection/matching. No modification features.
+Selection/matching implementation is authorised, with useful progress commits. Active branch milestone/M10 preserves M08 follow-ups; M09 release scope remains deferred. F045/F046 independent mathematical/DXF/flat-render review completed and approved before production geometry changes. Frozen hashes include the1nm coordinate allowance and quarantined original Gerbv LR disagreement. PASS: generator, analytical area checks, reference hashes/manifest, `pnpm test:reference`, lint and both formatters. Workflow regression suite is in progress. Next: fixture checkpoint, then geometry selection/matching. No modification features.
 
 ## Selection and pattern matching plan — 2026-10-11
 

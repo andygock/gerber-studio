@@ -4,12 +4,23 @@ import hashlib
 import json
 import math
 import subprocess
+import sys
 from pathlib import Path
 
 import ezdxf
 from ezdxf.math import Vec2, area
 
-OUT = Path("tests/fixtures/selection")
+OUT = Path(
+    "artifacts/reference-candidate/selection"
+    if "--candidate" in sys.argv
+    else "tests/fixtures/selection"
+)
+if (OUT / "review.json").exists() and json.loads((OUT / "review.json").read_text()).get(
+    "status"
+) == "approved":
+    raise SystemExit(
+        "Approved selection references are immutable; use --candidate and independent review."
+    )
 OUT.mkdir(parents=True, exist_ok=True)
 
 

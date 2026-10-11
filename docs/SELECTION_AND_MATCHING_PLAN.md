@@ -1,6 +1,6 @@
 # Geometry selection and pattern matching
 
-**State:** IN_PROGRESS; assigned to milestone/M10.
+**State:** IMPLEMENTED AND VERIFIED; Git completion is recorded in milestone/M10.
 **Requested by:** Andy, 2026-10-11 (Australia/Sydney).  
 **Delivery boundary:** Select artwork, find geometrically matching arrangements at any rotation, and inspect highlighted results. Stop here; Andy will decide future features separately.
 
@@ -124,8 +124,8 @@ Application screenshots are supplemental evidence, not matching truth.
 - [x] Implement arbitrary-angle candidates, complete correspondence, geometry verification and symmetry deduplication.
 - [x] Add the Worker with progress, cancellation, budgets and stale-response protection.
 - [x] Add overlays/results and verify source distinction, navigation and uncertainty/incomplete states.
-- [ ] Run focused and integrated checks, authorised in-app interactions and performance measurements.
-- [ ] Update this plan and `docs/PROGRESS.md` with evidence, then stop before modifications or future features.
+- [x] Run focused and integrated checks, authorised in-app interactions and performance measurements.
+- [x] Update this plan and `docs/PROGRESS.md` with evidence. Guarded M10 completion defines the stopping point before future features.
 
 Assign a normal milestone branch and register completion gates when implementation is separately requested. Do not repurpose M09, move completed tags or create worktrees. Use one checkout and one writer.
 
@@ -144,13 +144,13 @@ Necessary local interaction checks use the in-app browser under Andy's standing 
 
 Completion requires:
 
-- [ ] All supported aperture geometry uses the same path, with no aperture-type whitelist.
-- [ ] Selection follows the defined controls, with no empty-hole hits or cross-layer items.
-- [ ] Independently expected occurrence sets match at arbitrary angles, without symmetry duplicates or suppressed overlaps.
-- [ ] Complete shape, dimensions, spacing and topology are verified; metadata/signatures alone cannot establish a match.
-- [ ] Cancellation, limits, uncertainty and stale replies produce truthful states and responsive controls.
-- [ ] Selection/search leaves canonical geometry, source files and export results unchanged.
-- [ ] Applicable checks pass, limitations are recorded and delivery stops at selection/matching.
+- [x] All supported aperture geometry uses the same path, with no aperture-type whitelist.
+- [x] Selection follows the defined controls, with no empty-hole hits or cross-layer items.
+- [x] Independently expected occurrence sets match at arbitrary angles, without symmetry duplicates or suppressed overlaps.
+- [x] Complete shape, dimensions, spacing and topology are verified; metadata/signatures alone cannot establish a match.
+- [x] Cancellation, limits, uncertainty and stale replies produce truthful states and responsive controls.
+- [x] Selection/search leaves canonical geometry, source files and export results unchanged.
+- [x] Applicable checks pass, limitations are recorded and delivery stops at selection/matching.
 
 ## Progress and decision log
 
@@ -160,6 +160,6 @@ Decisions: resolved connected geometry defines items; search the active layer; a
 
 ## Outcomes and next executable action
 
-Implemented under M10 with approved F045/F046 and actual production browser evidence. Final guarded verification remains outstanding. Existing input/geometry support limits apply. Selection supports10000connected items/layer and patterns of2–64items; searches stop explicitly at10000results,100000correspondences,5million work steps or15seconds. Approximation uncertainty is conservatively document-wide because current contours have no individual error provenance. A result establishes geometry equivalence, not component identity or stencil suitability.
+Implemented under M10 with approved F045/F046 and actual production browser evidence. All14 verification gates pass; final guarded Git completion is tracked in M10. Existing input/geometry support limits apply. Selection supports10000connected items/layer and patterns of2–64items; searches stop explicitly at10000results,100000correspondences,5million work steps or15seconds. Approximation uncertainty is conservatively document-wide because current contours have no individual error provenance. A result establishes geometry equivalence, not component identity or stencil suitability.
 
-Next action: run guarded M10 verification/completion and stop before modification features. See docs/milestones/M10.md for checkpoint evidence and precise recovery.
+Stopping rule: follow the guarded M10 completion status and stop once complete, before modification features. See docs/milestones/M10.md for checkpoint evidence and precise recovery.

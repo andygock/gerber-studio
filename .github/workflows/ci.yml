@@ -29,6 +29,7 @@ jobs:
       - run: pnpm test:geometry
       - run: pnpm test:advanced
       - run: pnpm test:zip
+      - run: pnpm test:selection
       - run: pnpm test:hardening
       - run: pnpm test:e2e
       - name: Approved milestone release gate

@@ -3752,7 +3752,7 @@
     },
     {
       "path": "selection/review.json",
-      "sha256": "8f947f822530bb38ae9ac4a752175e63a5c2641b97f065905ba05f38e282c140",
+      "sha256": "3710e2d4c362842e7395305e198339ba757833369996a40a974803e661f95f5d",
       "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
     }
   ]

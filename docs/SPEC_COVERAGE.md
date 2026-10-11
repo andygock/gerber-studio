@@ -1,5 +1,11 @@
 # Gerber specification coverage
 
+## Geometry selection and matching
+
+M10 implements geometry-based selection of connected resolved material, retaining holes/islands and treating disconnected aperture pieces as separate items. Click/marquee, Shift-add, Ctrl-toggle and keyboard selection search the active layer at arbitrary rotations, without aperture-ID/type/metadata matching. Complete boundary/hole verification, symmetry deduplication, shared-item occurrences and cancellation are independently exercised by approved F045/F046, focused regressions and actual production in-app Worker evidence. All14M10verification gates pass; Git completion is tracked in the M10 report. This changes no Gerber interpretation or SVG/DXF geometry coverage and adds no modification/export mode.
+
+Limits:10000connected items/layer,2–64items/pattern,10000results,100000correspondences,5million work steps and15s/search. Limits produce explicit incomplete states. Existing approximation uncertainty is conservatively document-wide; tight requested tolerances produce unverified comparisons rather than incorrect success. Source scaling/reflection and automatic component identity are outside matching scope. Source formatFS36 coordinate quantisation is1nm, distinct from the default5µm matching tolerance.
+
 The table records actual stage coverage. M01/M02 support disjoint circle/rectangle flashes and circular-aperture G01 strokes, independently checked against approved F001–F003/F005/F006/A001. M03 adds bounded arcs, regions and ordered Boolean resolution; M04 verifies their shared contour-based preview plus interactive controls. Non-manifold point tangencies fail explicitly.
 
 Status codes: `N` not implemented; `P` partial; `Y` fully implemented for documented scope; `V` independently verified; `X` deliberately unsupported. `V` requires approved reference fixtures and passing tests.

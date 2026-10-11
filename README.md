@@ -15,6 +15,12 @@ pnpm dev
 
 On Linux/macOS use `.venv/bin/python` for the Python installation. Reference commands automatically select the local virtual environment. The app runs at `http://localhost:3000`. Files are read in browser memory; no upload endpoint is used. Choose or drop multiple Gerbers, zoom, pan, measure and inspect aligned layers. Export visible layers as grouped SVG artwork or outlines in mm/in, or export each layer as SVG/DXF. ZIP is explicitly unsupported until M07.
 
+## Selection and matching
+
+Choose a visible layer and use **Select**. Drag a marquee around complete pads, Shift-click/drag to add, or Ctrl-click/drag to toggle. The **Items** list provides keyboard selection. Choose **Find matches** to search that layer at any rotation, then select a result to focus it. Holes remain empty; touching artwork is one item and disconnected pieces can be selected together.
+
+Patterns use 2–64 items with distinct centres. Matching compares physical geometry and spacing, with an adjustable tolerance in millimetres (default 0.005 mm); aperture IDs and metadata are ignored. Scaling/reflection are excluded. Approximate geometry can produce **Unverified at this tolerance**; resource limits produce **Incomplete**. Escape cancels an active gesture/search or clears selection/results. No modification features are included. See [M10](docs/milestones/M10.md) for scope, evidence and limits. `pnpm test:selection` checks the independent fixtures, interactions, Worker contracts and fresh browser evidence without launching a browser.
+
 ## Verification
 
 Biome provides linting, import organisation and formatting. `pnpm lint` checks these plus the CSS Modules policy; `pnpm format` applies formatting and `pnpm format:check` checks it. Generated files and approved reference fixtures are excluded from Biome. Strict TypeScript checks remain separate.
