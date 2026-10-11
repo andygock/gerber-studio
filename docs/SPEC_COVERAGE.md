@@ -9,14 +9,14 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | FS format and zero suppression | Y | Y | P | P | P | Approved FS26 seeds; other widths/trailing/incremental have draft syntax regressions |
 | MO mm/in | V | V | V | V | V | Approved F001–F006 |
 | D01/D02/D03 | V | V | V | V | V | Approved F001–F003 |
-| G01 linear interpolation | V | V | V | V | V | Approved F003; circular apertures only |
+| G01 linear interpolation | V | V | V | V | V | Approved F003/L011; solid C and deprecated solid R sweeps |
 | G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
 | G36/G37 regions | Y | V | V | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
-| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; non-zero apertures, strictly contained circular holes; D01 only solid standard C |
-| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/20/21/4/5/7, arithmetic, local exposure; deprecated primitives explicitly rejected |
+| AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; zero C/no-artwork and contained circular/rectangular holes; D01 solid C/R |
+| AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/2/20/21/22/4/5/6/7, arithmetic, local exposure; configurable reassignment; L001/L015–L019 |
 | LP dark/clear polarity | Y | V | V | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
 | AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
-| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; nested SR/SR within AB rejected |
+| SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; historical identity/transition/EOF forms verified by L020; SR within AB rejected |
 | LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
 | X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
 | Image polarity/negative image | Y | V | V | V | V | L022/L023; explicit configured frame required for unbounded IPNEG |
@@ -46,3 +46,5 @@ M08 preserves Gerber feature scope while partitioning conservative complete-sequ
 M08 legacy follow-up supports the complete Chapter8 command inventory: old G/M controls, image/device/name parameters, coordinate-only MI/SF versus whole-image OF/IR, rectangular holes/fixed rectangle sweeps, macro2/22/6, historical spelling/FS/SR conventions, modalD01, old attributes and future-only aperture replacement. L001–L026 were independently approved before geometry changes, with original-tool disagreements quarantined;49 dedicated tests,26 SVG comparisons and104 unrelated DXF reads pass. IPNEG requires an explicit finite world-mm frame; RS-274-D needs explicitly configured units/format/aperture wheel. Macro reassignment defaults allowed and can be disabled in gerber.config.json. Exact ICAS/sequence/explicit-decimal aliases are compatibility warnings, not valid modern syntax. Unknown geometry-changing commands stay fatal. No broad official corpus numerical conformance claim follows.
 
 Curved rectangle and anisotropic SF sweeps/regions are bounded approximations (centreline1µm plus beam1µm, grid1nm, <=998 sample segments); source/expanded/vertex limits still fail explicitly. Circular wide/overlapping-cap sweeps and enlargement of already approximated aperture blocks remain diagnosed limits. Actual in-app defaults/strict/context Worker and Canvas checks are recorded with hashed screenshots and independent negative-image pixel samples.
+
+Final follow-up: all15gates pass,263unit tests and53dedicatedlegacy tests. Existing completed tags and checkpoints retained; no official-PNG numerical or native-GUI HATCH claim.

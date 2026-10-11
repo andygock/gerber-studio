@@ -1,15 +1,15 @@
 # Project progress
 
-**Status:** M08_LEGACY_IN_PROGRESS
+**Status:** M08_LEGACY_COMPLETED
 **Active milestone:** M08
 **Last completed milestone:** M08
-**Current branch:** milestone/M08
+**Current branch:** main
 **Last verified tag:** milestone/M08
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
 
-Implement the authorised M08 legacy follow-up in docs/milestones/M08-LEGACY.md: all historical/deprecated Gerber syntax and configurable macro-variable reassignment, enabled by default. Preserve completed milestone/M08 and all prior checkpoints; use the existing ordinary branch, verify follow-up gates and fast-forward main. No M09 release work or LibreCAD launch.
+The requested legacy/configuration follow-up is complete. Fifteen guarded gates pass at3a02bb7, with263unit tests,53legacy tests,26independentSVG comparisons and104DXF readbacks. Reports/evidence are committed separately; main advances by fast-forward, preserving every checkpoint and the existing milestone/M08 tag. No M09 work was started. Recovery/future scope is in docs/LEGACY_IMPLEMENTATION_LEDGER.md.
 
 ## Implemented and verified
 
@@ -33,7 +33,7 @@ Zero-size apertures, deprecated macro primitives, unsupported legacy/image comma
 
 ## Next exact action
 
-Finish the scoped M08 compatibility/evidence checkpoint after the final production build/browser delta review, then run pnpm milestone:complete M08. If status is M08_COMPLETED and milestone/M08 exists, requested work is finished; stop. Never launch LibreCAD.
+Requested work is complete. Preserve the checkpoints and existing tags. Future numerical official-corpus/CAD/wide-sweep work is separately listed in the recovery ledger; do not rerun milestone:complete M08 or move its completed tag.
 
 ## Final identifier follow-up
 
@@ -78,3 +78,5 @@ Legacy final evidence: real default/strict/context Worker variants, originalpriv
 Final parser safety correction rejects ambiguous G40/G41/G42 comment-prefix controls, preserving valid aliases.52legacytests/exports/package/build and actualWorkerdelta pass. Firstguardinterrupteddespite261unitpasses; final15gaterestartrequired. Recoveryledgerhasprecisecommands/evidence.
 
 Omitted-axis MI/SF/OF identity grammar correction independently matchesF001/gerbv, passes53legacytests/exports/build andrealWorkercheck. Final15gatererun will verify thislastscopedcheckpoint; currentdetailsremaininrecoveryledger.
+
+Final legacy verification: all15gates pass with unchanged tested sources/main and approved reference hashes. Privateoriginal loads in actualWorker; default/strict/context variants and final syntax safety checks pass. Ownedservers/tabs closed; no LibreCAD or remote push.

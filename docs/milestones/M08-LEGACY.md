@@ -1,6 +1,6 @@
 # M08 follow-up: complete legacy Gerber compatibility
 
-**State:** IN_PROGRESS
+**State:** COMPLETED
 **Branch:** milestone/M08; one checkout/one writer
 **Base:** bd951d3 main / annotated milestone/M08; preserve tag and all existing commits
 **Authorised:** Andy requests all legacy/deprecated syntax, macro reassignment configurable and enabled by default.
@@ -21,7 +21,7 @@ Root gerber.config.json controls allowMacroVariableReassignment (default true); 
 - [x] Config/reassignment and typed parser/neutral legacy controls; buildable checkpoints f29d1d4 and following config commit.
 - [x] Coordinate-only transformations, negative finite-frame compositing, rectangular holes/strokes and old primitives; buildable checkpoint.
 - [x] Remaining SR/modal/headerless compatibility, regressions, documentation and real UI evidence; buildable checkpoint.
-- [ ] Full M08 follow-up checks plus dedicated legacy suite, source/log fingerprints and scoped commits; fast-forward main without moving milestone/M08.
+- [x] Full M08 follow-up checks plus dedicated legacy suite, source/log fingerprints and scoped commits; fast-forward main without moving milestone/M08.
 
 ## Verification
 
@@ -48,3 +48,7 @@ Aperture subsection: rectangular holes/strokes and primitives2/22/6 pass80 focus
 State section implements approved image transforms/framed negatives/legacy SR/modality/external wheel. All26 cases plus49 legacy tests/104 unrelated DXF reads and26 SVG comparisons pass;250 non-workflow tests pass. Full/browser follow-up remains required.
 
 Final browser/default/strict/context experiments pass, originalprivatefile loads on finalbuild, screenshots/image hashes and independentnegativeCanvas samples recorded.51dedicated legacy tests/104DXF/26SVG reads pass; production types/build/lint pass. Exact defaults restored; ownedprocessesclosed. Next: guarded fifteen-gate follow-up with frozen sources and scoped final integration.
+
+## Completion evidence
+
+All15guarded gates pass at3a02bb7:263unit tests,53dedicatedlegacy tests,26independentSVG and104DXF comparisons. Source fingerprint unchanged during verification; all log hashes checked. Versioned receipt: tests/compatibility/m08-legacy-verification.json. Final report-only commit advances main by fast-forward; all earlier checkpoints and completed tags remain unchanged. Future limits and recovery actions are in the ledger.

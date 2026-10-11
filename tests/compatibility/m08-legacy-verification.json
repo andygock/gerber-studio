@@ -1,0 +1,95 @@
+{
+  "tested_commit": "3a02bb7",
+  "source_fingerprint": "e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df",
+  "date": "2026-10-11",
+  "reviewer": "Codex",
+  "unit_tests": 263,
+  "legacy_tests": 53,
+  "svg_comparisons": 26,
+  "dxf_readbacks": 104,
+  "audit": {
+    "id": "M08",
+    "mode": "post-completion follow-up; existing tags preserved",
+    "main": "bd951d35cc2881a50b79e8c375946a1df77f33e0",
+    "fingerprint": "27129abf5d80c899657434b1b631bc0ec2a69628d1d70531d7ece93ddba69078",
+    "results": [
+      {
+        "name": "lint",
+        "exitCode": 0,
+        "logSha256": "9ab4f881dfbd34d972c6b023552b272347b787179624474a46869601a4fbaac8"
+      },
+      {
+        "name": "typecheck",
+        "exitCode": 0,
+        "logSha256": "9524e24b30fa690d95615a5280a07b39343aca996b61e478f32c5a168643eccb"
+      },
+      {
+        "name": "test:unit",
+        "exitCode": 0,
+        "logSha256": "7c27297947d77e638a3b7f95c5bcedd9773797af6af12b6883a0520ed1123903"
+      },
+      {
+        "name": "build",
+        "exitCode": 0,
+        "logSha256": "91ead850dc309432836c8c35803aefb6205cb571723b9dfefcad2ba3688fc374"
+      },
+      {
+        "name": "test:reference",
+        "exitCode": 0,
+        "logSha256": "85c4c50714ad302f36314c8752ec0fcb733b0b0ca5ece4f05a108e69a5935711"
+      },
+      {
+        "name": "test:parser-package",
+        "exitCode": 0,
+        "logSha256": "ceb87c2f1ade64aa7231d962e19b4ebfebddbafd4aa28c1c005a79f33df4cb7c"
+      },
+      {
+        "name": "test:layers",
+        "exitCode": 0,
+        "logSha256": "9859a0793d45ca5a38db4f32540b73ca034f10809197fdf7e65a0dc0e2a3b9af"
+      },
+      {
+        "name": "test:svg",
+        "exitCode": 0,
+        "logSha256": "def38cc328724f3c1e6222846fa5992db1109eb74df597f36c1a9e7ec700fed3"
+      },
+      {
+        "name": "test:dxf",
+        "exitCode": 0,
+        "logSha256": "4ee781075f15069753f3b1abb66d41019453845739d90598817e7207d4c12cbb"
+      },
+      {
+        "name": "test:geometry",
+        "exitCode": 0,
+        "logSha256": "f5032e274bf31de8cf621c415f4e07a09b2a8b123169fe1c32cd75b823dbd11b"
+      },
+      {
+        "name": "test:e2e",
+        "exitCode": 0,
+        "logSha256": "3ce4c3ec2ad2a3a998536947b9ca433bf8436b9030c48e0cf8b1a509209317dd"
+      },
+      {
+        "name": "test:advanced",
+        "exitCode": 0,
+        "logSha256": "fd4ce7d4649cb25b9a3b8a286f29dd30353c171cf016a5498749193b92bcbd45"
+      },
+      {
+        "name": "test:zip",
+        "exitCode": 0,
+        "logSha256": "1a5036cee525904954265997b442c4e8bdd5a5756431031aceac300f787cbc32"
+      },
+      {
+        "name": "test:hardening",
+        "exitCode": 0,
+        "logSha256": "720f540a79ed5f06a699fd04c8ac68f3691a46c1f3fdab327abd29f7d3e3bae4"
+      },
+      {
+        "name": "test:legacy",
+        "exitCode": 0,
+        "logSha256": "2d1343ce947fa67661cfb57817d2dff4e8708d240f6a5b3e56c3b86c3ee04138"
+      }
+    ],
+    "approvals": [],
+    "unchanged": true
+  }
+}

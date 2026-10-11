@@ -1,9 +1,9 @@
 # Legacy Gerber implementation and recovery ledger
 
 **Last updated:** 2026-10-11 (Australia/Sydney)
-**State:** LEGACY_IMPLEMENTED; export/browser/final follow-up verification in progress
+**State:** COMPLETED; all fifteen follow-up gates passed
 **Checkout:** S:/www.temp/gerber-studio — one checkout, one writing agent, no worktrees
-**Branch:** milestone/M08
+**Branch:** main (milestone/M08 checkpoint history retained)
 **Completed baseline:** bd951d3 on main, annotated milestone/M08
 **Active plan:** docs/milestones/M08-LEGACY.md
 
@@ -25,7 +25,7 @@
 6. Implementation checkpoints now exist for parser, config/reassignment, aperture geometry and image/state semantics. Review the newest evidence/checkpoint below; preserve every commit and keep unsupported geometry fatal.
 7. Refresh source-fingerprinted browser/tool evidence and run all existing M08 follow-up gates plus a new dedicated legacy suite. Use scripts/verify-milestone-follow-up.ts so completed tags stay unchanged; fast-forward main only after successful verification.
 
-**Immediate next action:** Complete final default-build browser delta evidence and fifteen guarded M08 follow-up gates. Default config is restored; owned server session34268 is starting3108. Stop only owned server/tabs afterwards. Fast-forward main after verified scoped commits; preserve completed tags.
+**Immediate next action:** Requested work is finished. Read the completion receipt and future-work section when resuming new work. Preserve all checkpoints and existing tags; no source implementation remains in this follow-up.
 
 ## Files already created/changed
 
@@ -225,3 +225,11 @@ Comment-alias safety correction is implemented: G40/G41/G42/G0040 rejected, unam
 All15guardedgates passed at a8f7e53 with262unit tests and unchangedsource/main. Beforefinalhandover, primarygrammar8.1.7/8.1.8/8.1.9 explicitly makes bothA/Bparts optional for MI/OF/SF. Parser had unnecessarily requiredatleastoneaxis. Next: allow those neutralomitted-axisforms, verifyidentityagainstapprovedF001/unrelatedgerbv, addregressions/browserdelta, then rerun15gates on a separatecheckpoint. Noapprovedtruthchanges.
 
 Omitted-axis MI/SF/OF forms nowacceptedwiththeiridentitydefaults, notunknowncommands.53dedicatedtests/26SVG/104DXFreads andproductionbuildpass. Independentgerbvvariant/flatSVGbyteidenticalSHA256d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15; actualfinalWorkerretainsF001pi/onecomponent/zero holes/exactbounds. EarlierrelativeCLIacquisitiondidnotproduceoutputs; rerunwithabsolutepathssucceeded. Newhashedscreenshot/fingerprintrecorded. Owned68438/tab11closed, viewportreset. Next: scopedneutralgrammarcheckpoint andfinal15gaterun; nofurtherfeatureexpansionduringverification.
+
+## Final completion and recovery receipt
+
+All15guarded gates pass at3a02bb7, with263unit tests,53legacy tests,26SVG comparisons and104DXF readbacks. Reference approvals, every verification-log SHA256 and unchanged-source/main guard were checked. Receipt saved at tests/compatibility/m08-legacy-verification.json. Final manufacturing/browser source fingerprint:e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df. No production source changes after verification; completion commit is reports/receipt only.
+
+Checkpoints retained: fc86e5d recovery inventory; f378a97 independent truth; f29d1d4 historical parser;83f3ae4 configuration/reassignment;40071f9 aperture geometry;4efd27d image/state;ad3c7ee Worker/config evidence;a8f7e53 unknown-control safety;3a02bb7 omitted-axis forms. Main advances by fast-forward. Annotated milestone/M08 still points to bd951d3; prior tags/commits are unchanged. No LibreCAD, worktrees, remote shell or push. All owned test processes/tabs closed; shippedtrue/null/null config restored.
+
+Future items remain explicitly separate above. In particular, this is not a numerical pass against every official-package PNG, nor a claim of native CAD GUI HATCH verification. Known unsupported wide circular caps and approximated-block enlargement remain fatal. Recovery ledger was updated and committed throughout this work.
