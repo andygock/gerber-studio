@@ -1,5 +1,11 @@
 # Project progress
 
+## Selection and pattern matching plan — 2026-10-11
+
+PLANNED only. Andy requested a plan for marquee/Shift/Ctrl selection and geometry-based matching for any supported aperture geometry at arbitrary rotation. The scoped ExecPlan is [docs/SELECTION_AND_MATCHING_PLAN.md](SELECTION_AND_MATCHING_PLAN.md). It defines resolved connected artwork as selection items, active-layer search, complete boundary/hole verification, symmetry/overlap handling, Worker cancellation, independent fixtures and acceptance checks. Pad modifications and future features are deferred until Andy decides the next scope.
+
+Documentation-only work: repository/source inspection and document/diff review; no implementation, reference approval or application/browser tests. Existing milestone completion states and coverage claims remain unchanged. Next: when implementation is requested, assign a separate milestone and independently validate the new fixtures before production changes.
+
 ## Deprecation warning display — 2026-10-11
 
 Completed requested app-only configuration follow-up. Root `gerber.config.json` adds `hideDeprecationWarnings: true` (also defaults true when omitted). The layer panel hides known historical syntax/format, deprecated attributes/rectangular strokes and aperture/macro reassignment warnings; false restores display. All errors and other warnings remain visible. Raw import diagnostics and export reports retain every diagnostic; parser/interpreter options exclude the display flag. No geometry/reference change. Existing user edit to AGENTS.md is preserved.

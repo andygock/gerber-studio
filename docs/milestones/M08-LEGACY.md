@@ -1,5 +1,9 @@
 # M08 follow-up: complete legacy Gerber compatibility
 
+## Selection and matching planning handover — 2026-10-11
+
+Andy requested a separate plan for geometry-based marquee/Shift/Ctrl selection and arbitrary-rotation matching. [Selection and matching ExecPlan](../SELECTION_AND_MATCHING_PLAN.md) is PLANNED only; no production changes, new fixture approvals or feature tests were performed. M08 legacy completion and its evidence remain unchanged. Future implementation needs an assigned milestone and independently reviewed fixtures; stop after selection/matching before considering modifications.
+
 ## Deprecation warning display — 2026-10-11
 
 Completed app-only `hideDeprecationWarnings` flag in root config, default true (including omission). A validated display flag filters known deprecation warnings in the layer panel only; false restores them. Other warnings and every error stay visible, and export reports retain full diagnostics. Interpreter/parser semantics and fixtures are unchanged. Configuration documentation records scope and rebuild/restart requirement.
