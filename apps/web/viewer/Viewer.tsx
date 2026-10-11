@@ -3,7 +3,6 @@
 import {
   containsPoint,
   type GeometryDocument,
-  itemBounds,
   marqueeItems,
   SelectionIndex,
   selectionItems,
@@ -80,11 +79,6 @@ export function Viewer({
     setMarquee(null);
   }, [session]);
   const bounds = board.boundsMm;
-  const minX = bounds?.min.x,
-    minY = bounds?.min.y,
-    maxX = bounds?.max.x,
-    maxY = bounds?.max.y;
-  const { width, height } = viewport;
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -94,15 +88,6 @@ export function Viewer({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    const stableBounds =
-      minX === undefined || minY === undefined || maxX === undefined || maxY === undefined
-        ? null
-        : { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
-    const fit = fitCamera(stableBounds, { width, height });
-    setCamera(fit);
-    setCursor(fit.centre);
-  }, [minX, minY, maxX, maxY, width, height]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -431,29 +416,20 @@ export function Viewer({
             }
           }}
         />
-        {mode === 'select' && (
-          <PatternPanel
-            key={activeLayerId}
-            items={session.items}
-            name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
-            error={session.error}
-            selection={selection}
-            onFocus={(index) => {
-              const match = selection.result?.matches[index];
-              if (!match) return;
-              const ids = new Set(match.itemIds),
-                items = session.items.filter((item) => ids.has(item.id)),
-                bounds = itemBounds(items);
-              if (!bounds) return;
-              const view = fitCamera(bounds, viewport);
-              selection.focus(index);
-              setCamera(view);
-              setCursor(
-                items.find((item) => item.id === match.correspondence[0])?.centre ?? view.centre,
-              );
-            }}
-          />
-        )}
+        <PatternPanel
+          key={activeLayerId}
+          items={session.items}
+          name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
+          error={session.error}
+          selection={selection}
+          onFocus={(index) => {
+            const match = selection.result?.matches[index];
+            if (!match) return;
+            selection.focus(index);
+            const point = session.items.find((item) => item.id === match.correspondence[0])?.centre;
+            if (point) setCursor(point);
+          }}
+        />
       </div>
       <div className={styles.readout}>
         <span>

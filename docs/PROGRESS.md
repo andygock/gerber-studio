@@ -1,5 +1,9 @@
 # Project progress
 
+## User-controlled viewport — 2026-10-11
+
+Removed automatic camera fitting on match focus, geometry/import changes and canvas resize. The pattern dock remains visible in every mode so tool changes do not resize or shift the canvas. Match focus still highlights and updates coordinates. Only explicit Fit all/F, zoom and pan controls change the camera; imports now require an explicit fit when desired. PASS: 23 focused selection/import/viewer tests, web TypeScript and production build. Actual production in-app F045 returned six matches; import, result focus and all four tool changes retained exact camera attributes, with identical canvas bounds across modes. Explicit manual pan/zoom worked. Fresh scoped screenshots and independent ring probes recorded; broad engine/cancellation receipts remain historical. No full milestone rerun. Existing M10 tag retained. Next: scoped commit and local fast-forward to master, then stop.
+
 ## Match navigation and default tolerance — 2026-10-11
 
 Clicking a result retains its cyan highlight, fits the camera to the complete matched geometry and updates the cursor/readout to that result's reference coordinates. Default matching tolerance doubled to 0.010 mm (10 µm); geometry/import/export tolerances and approved fixtures stay unchanged. PASS:22focused viewer/DOM tests, web TypeScript and production build. Actual in-app F045 finds6matches at the new default; clicking37.5° result frames it at95.40px/mm and updates the readout to X67.000/Y5.000. Scoped screenshots/fingerprint refreshed; hole sampling avoids the new coordinate crosshair. Broader matching-engine receipts remain historical. No full milestone rerun. Preserve the user-renamed master branch and existing M10 tag; next: scoped commit and local fast-forward, then stop.

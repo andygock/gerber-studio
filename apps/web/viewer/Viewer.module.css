@@ -37,12 +37,10 @@
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  /* A stable dock keeps tool changes from resizing or shifting the preview. */
+  grid-template-columns: minmax(0, 1fr) 260px;
   min-height: 0;
   min-width: 0;
-}
-.workspace[data-selecting="true"] {
-  grid-template-columns: minmax(0, 1fr) 260px;
 }
 .readout {
   display: flex;

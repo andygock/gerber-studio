@@ -4,7 +4,7 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import { findPatternMatches, type MatchingResult } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Viewer } from '../../apps/web/viewer/Viewer.js';
@@ -14,6 +14,11 @@ const delayed = vi.hoisted(() => ({
   resolve: null as null | ((result: MatchingResult & { processingMs: number }) => void),
 }));
 const drawing = vi.hoisted(() => ({ fills: [] as string[] }));
+const viewport = vi.hoisted(() => ({
+  width: 850,
+  height: 550,
+  notify: null as null | (() => void),
+}));
 vi.mock('../../apps/web/viewer/matching-worker', () => ({
   searchInWorker: vi.fn((items, ids, tolerance) =>
     delayed.active
@@ -31,7 +36,9 @@ beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(private callback: () => void) {}
+      constructor(private callback: () => void) {
+        viewport.notify = callback;
+      }
       observe() {
         this.callback();
       }
@@ -40,11 +47,11 @@ beforeAll(() => {
   );
   Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', {
     configurable: true,
-    get: () => 850,
+    get: () => viewport.width,
   });
   Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', {
     configurable: true,
-    get: () => 550,
+    get: () => viewport.height,
   });
   HTMLCanvasElement.prototype.setPointerCapture = () => {};
   HTMLCanvasElement.prototype.hasPointerCapture = () => false;
@@ -74,6 +81,9 @@ afterEach(() => {
   delayed.active = false;
   delayed.resolve = null;
   drawing.fills = [];
+  viewport.width = 850;
+  viewport.height = 550;
+  viewport.notify = null;
 });
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
@@ -114,6 +124,7 @@ function click(x: number, y: number, modifiers = {}) {
   fireEvent.pointerUp(canvas(), { ...at, ...modifiers });
 }
 function marquee(reverse = false) {
+  fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
   const a = point(reverse ? 2 : -4, reverse ? 10 : 4),
     b = point(reverse ? -4 : 2, reverse ? 4 : 10);
   fireEvent.pointerDown(canvas(), a);
@@ -121,6 +132,37 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('never refits on import bounds, mode changes or canvas resizing', () => {
+    const initial = board(),
+      props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };
+    const view = render(createElement(Viewer, props));
+    const camera = () => [
+      canvas().dataset.centreX,
+      canvas().dataset.centreY,
+      canvas().dataset.scale,
+    ];
+    expect(camera()).toEqual(['0', '0', '1']);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const before = camera();
+    for (const mode of ['Select', 'Measure', 'Inspect', 'Pan']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${mode}$`) }));
+      expect(camera()).toEqual(before);
+    }
+    act(() => {
+      viewport.width = 650;
+      viewport.height = 450;
+      viewport.notify?.();
+    });
+    expect(camera()).toEqual(before);
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: { ...initial, boundsMm: { min: { x: -100, y: -100 }, max: { x: 100, y: 100 } } },
+      }),
+    );
+    expect(camera()).toEqual(before);
+  });
   it('ends middle-button panning when another held mouse button is released last', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
@@ -180,8 +222,8 @@ describe('selection and matching viewer flows', () => {
     );
     expect(drawing.fills).toContain('#67e8f9');
     expect(canvas().dataset.selectedCount).toBe('3');
-    expect(Number(canvas().dataset.scale)).toBeGreaterThan(previousScale);
-    expect(canvas().dataset.centreX).not.toBe(previousCentre);
+    expect(Number(canvas().dataset.scale)).toBe(previousScale);
+    expect(canvas().dataset.centreX).toBe(previousCentre);
     expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
       target: { value: '0.02' },

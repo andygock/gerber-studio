@@ -1,6 +1,6 @@
 {
   "browser": "Codex in-app browser",
-  "source_fingerprint": "8349afd15e8ee3601f37ad4d87b62c45260b6b04ca9a9f3ad882e10540777906",
+  "source_fingerprint": "9df67ba60d675557683fbdcaeaf25405352fd96755938d0c0ffd3460c5b01c75",
   "reviewer": "Codex",
   "reviewed_at": "2026-10-11 Australia/Sydney",
   "checks": [
@@ -58,13 +58,13 @@
   "screenshots": [
     {
       "path": "tests/e2e/screenshots/selection-overview.jpg",
-      "sha256": "fb8b7053da0a8a4ebe048d2365ab16bc76022416089df7c3e969751d1a09883d",
+      "sha256": "d9b9192038b6710676389be4e1d81f056eeec0635b5bbc87080305af5aa1e10d",
       "width": 1200,
       "height": 640
     },
     {
       "path": "tests/e2e/screenshots/selection-focus.jpg",
-      "sha256": "9e07338bb9480697d9d5d7764976c91d1c103ee4ee15028cb90eea8b3d54fc77",
+      "sha256": "4f492c7bfe94b2286819b5cc3f597a86999a9d08cffe6d114f5fd22cde1d4e9d",
       "width": 1200,
       "height": 640
     },
@@ -77,11 +77,11 @@
   ],
   "focused_camera": {
     "canvas": [300, 72, 640, 512],
-    "centre": [67.7598710598389, 6.78942583507281],
-    "scale": 95.4032261747576
+    "centre": [67.18611089040053, 5.030927136376995],
+    "scale": 113.6872256615434
   },
   "historical": "M04-M08 receipts preserved as historical; fresh M10 evidence covers changed selection/viewer sources without reasserting old configuration variants",
-  "refresh": "Scoped match navigation and doubled default tolerance; new screenshots/current fingerprint, earlier broad matching cases explicitly historical.",
+  "refresh": "Scoped user-controlled camera follow-up; import/match/mode checks refreshed. Broad engine and cancellation cases remain historical.",
   "viewer_follow_up": {
     "predecessor_fingerprint": "72ecc65fb05d3ac8d22ff23f5bd7449a39898d8738e3bae3a6b5e77e97daaa97",
     "reviewer": "Codex",
@@ -96,5 +96,12 @@
     "scope": "Fresh viewer/default-tolerance check only; broader unchanged-engine and cancellation cases remain historical",
     "tests": "22 focused tests/web TypeScript/production build PASS",
     "observed": "Default0.010mm; F0456matches; result37.5degrees frames complete geometry at95.40px/mm and readoutX67.000Y5.000; source3items preserved"
+  },
+  "manual_viewport_follow_up": {
+    "predecessor_fingerprint": "8349afd15e8ee3601f37ad4d87b62c45260b6b04ca9a9f3ad882e10540777906",
+    "date": "2026-10-11 Australia/Sydney",
+    "tests": "23 focused DOM/viewer/import tests, web types and production build PASS",
+    "observed": "Import retained camera(0,0)/1px per mm. After explicit fit, match4 and all four modes preserved centre(40.88553890352136,14.95), scale6.65384768389463 and canvas[300,72,640,512]. Explicit manual pan/zoom then match4 retained camera again. No console warnings/errors.",
+    "scope": "Supersedes automatic framing in navigation_follow_up; earlier broad-engine evidence remains historical."
   }
 }

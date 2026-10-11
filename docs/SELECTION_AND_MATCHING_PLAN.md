@@ -163,3 +163,7 @@ Decisions: resolved connected geometry defines items; search the active layer; a
 Implemented under M10 with approved F045/F046 and actual production browser evidence. All14 verification gates pass; final guarded Git completion is tracked in M10. Existing input/geometry support limits apply. Selection supports10000connected items/layer and patterns of2–64items; searches stop explicitly at10000results,100000correspondences,5million work steps or15seconds. Approximation uncertainty is conservatively document-wide because current contours have no individual error provenance. A result establishes geometry equivalence, not component identity or stencil suitability.
 
 Stopping rule: follow the guarded M10 completion status and stop once complete, before modification features. See docs/milestones/M10.md for checkpoint evidence and precise recovery.
+
+## Viewport policy
+
+Match focus changes highlights and coordinate readout only. Preserve the user’s camera across mode changes, imports and resizing. Keep the pattern dock stable across modes; fit, zoom and pan require explicit user input.
