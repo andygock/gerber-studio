@@ -1,0 +1,31 @@
+.menu {
+  position: fixed;
+  z-index: 6;
+  min-width: 190px;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  padding: var(--spacing-1);
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+}
+.menu button[role] {
+  display: flex;
+  gap: var(--spacing-2);
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--colour-foreground);
+}
+.menu button span {
+  width: 12px;
+}
+.menu button:hover:not(:disabled) {
+  background: var(--colour-border);
+}
+.menu button:disabled {
+  color: var(--colour-muted);
+  opacity: 0.5;
+}

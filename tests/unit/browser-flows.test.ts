@@ -166,7 +166,8 @@ describe('DOM picker/drop and desktop controls', () => {
       scale = Number(canvas.getAttribute('data-scale'));
     fireEvent.keyDown(canvas, { key: '+' });
     expect(Number(canvas.getAttribute('data-scale'))).toBeCloseTo(scale * 1.5, 8);
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Measure' }));
     const point = (x: string, y: string) => {
       fireEvent.change(screen.getByLabelText('Measure X (mm)'), { target: { value: x } });
       fireEvent.change(screen.getByLabelText('Measure Y (mm)'), { target: { value: y } });

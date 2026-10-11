@@ -122,6 +122,15 @@ function board(): BoardDocument<GeometryDocument> {
   };
   return { id: 'board', worldUnits: 'mm', layers: [layer], boundsMm: geometry.boundsMm };
 }
+function contextAction(label: string) {
+  fireEvent.contextMenu(canvas(), { clientX: 400, clientY: 200 });
+  fireEvent.click(
+    screen.getByRole(
+      ['Fit all', 'Zoom in', 'Zoom out'].includes(label) ? 'menuitem' : 'menuitemcheckbox',
+      { name: label },
+    ),
+  );
+}
 function canvas(): HTMLCanvasElement {
   return screen.getByLabelText(/Gerber canvas/) as HTMLCanvasElement;
 }
@@ -138,7 +147,7 @@ function click(x: number, y: number, modifiers = {}) {
   fireEvent.pointerUp(canvas(), { ...at, ...modifiers });
 }
 function marquee(reverse = false) {
-  fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+  contextAction('Fit all');
   const a = point(reverse ? 2 : -4, reverse ? 10 : 4),
     b = point(reverse ? -4 : 2, reverse ? 4 : 10);
   fireEvent.pointerDown(canvas(), a);
@@ -146,10 +155,40 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('opens canvas actions by right click and keyboard without changing camera or selection', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    expect(screen.queryByRole('toolbar', { name: 'Viewer tools' })).toBeNull();
+    const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+    fireEvent.pointerDown(canvas(), { button: 2, clientX: 400, clientY: 200 });
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 400,
+      clientY: 200,
+    });
+    fireEvent(canvas(), event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Fit all' }));
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Canvas actions' }), { key: 'End' });
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitemcheckbox', { name: 'Crosshair' }),
+    );
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(canvas());
+    fireEvent.keyDown(canvas(), { key: 'F10', shiftKey: true });
+    expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+      before,
+    );
+    expect(canvas().dataset.selectedCount).toBe('0');
+  });
   it('highlights related source D-codes without starting geometry matching or moving the camera', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    contextAction('Fit all');
+    contextAction('Inspect');
     expect(document.activeElement).toBe(canvas());
     const scale = canvas().dataset.scale;
     click(1, 5);
@@ -167,8 +206,8 @@ describe('selection and matching viewer flows', () => {
     const view = render(
       createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect: () => {} }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    contextAction('Fit all');
+    contextAction('Measure');
     fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
     click(-3, 5);
     click(1, 5);
@@ -177,9 +216,9 @@ describe('selection and matching viewer flows', () => {
       target: { value: 'Pad pitch' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Clear measurement' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Pan' }));
+    contextAction('Pan');
     expect(drawing.labels.at(-1)).toEqual({ text: 'Pad pitch', transform: [1, 0, 0, 1, 0, 0] });
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    contextAction('Measure');
     expect(screen.getByLabelText('Pinned measurements').textContent).toContain('4.000000 mm');
     view.rerender(
       createElement(Viewer, {
@@ -192,8 +231,8 @@ describe('selection and matching viewer flows', () => {
   });
   it('measures the independently specified 2.8 mm F045 pad gap and draws closest endpoints', async () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    contextAction('Fit all');
+    contextAction('Measure');
     fireEvent.change(screen.getByLabelText('Measurement method'), {
       target: { value: 'clearance' },
     });
@@ -208,8 +247,8 @@ describe('selection and matching viewer flows', () => {
   });
   it('measures snapped and centre distances without altering selection or camera', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    contextAction('Fit all');
+    contextAction('Measure');
     fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
     const scale = canvas().dataset.scale;
     click(-3, 5);
@@ -230,8 +269,8 @@ describe('selection and matching viewer flows', () => {
     const view = render(
       createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    contextAction('Fit all');
+    contextAction('Inspect');
     const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
     click(1, 5);
     expect(screen.getByLabelText('Item inspector').textContent).toContain('Resolved artwork');
@@ -257,11 +296,11 @@ describe('selection and matching viewer flows', () => {
       canvas().dataset.scale,
     ];
     expect(camera()).toEqual(['0', '0', '1']);
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    contextAction('Fit all');
+    contextAction('Zoom in');
     const before = camera();
     for (const mode of ['Select', 'Measure', 'Inspect', 'Pan']) {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${mode}$`) }));
+      contextAction(mode);
       expect(camera()).toEqual(before);
     }
     act(() => {
@@ -280,7 +319,7 @@ describe('selection and matching viewer flows', () => {
   });
   it('ends middle-button panning when another held mouse button is released last', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    contextAction('Select');
     fireEvent.pointerDown(canvas(), { button: 1, clientX: 200, clientY: 200 });
     fireEvent.pointerMove(canvas(), { buttons: 6, clientX: 260, clientY: 230 });
     fireEvent.pointerUp(canvas(), { button: 2, buttons: 0, clientX: 260, clientY: 230 });
@@ -293,9 +332,9 @@ describe('selection and matching viewer flows', () => {
     (mode) => {
       const onInspect = vi.fn();
       render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect }));
-      fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+      contextAction('Select');
       marquee();
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${mode}$`) }));
+      contextAction(mode);
       const element = canvas(),
         before = Number(element.dataset.centreX),
         scale = Number(element.dataset.scale);
@@ -310,7 +349,7 @@ describe('selection and matching viewer flows', () => {
   );
   it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    contextAction('Select');
     marquee();
     expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
       '0.010',
@@ -349,9 +388,9 @@ describe('selection and matching viewer flows', () => {
     const initial = board(),
       props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };
     const view = render(createElement(Viewer, props));
-    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    contextAction('Select');
     marquee();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    contextAction('Zoom in');
     expect(canvas().dataset.selectedCount).toBe('3');
     view.rerender(
       createElement(Viewer, {
@@ -374,7 +413,7 @@ describe('selection and matching viewer flows', () => {
   it('ignores a late search result after selection changes and supports keyboard item selection', async () => {
     delayed.active = true;
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
-    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    contextAction('Select');
     fireEvent.click(screen.getByLabelText('Select item-0'));
     fireEvent.click(screen.getByLabelText('Select item-2'));
     fireEvent.click(screen.getByLabelText('Select item-3'));

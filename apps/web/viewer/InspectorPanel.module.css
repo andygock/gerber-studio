@@ -80,3 +80,18 @@
   border-color: var(--colour-accent);
   color: var(--colour-accent);
 }
+
+.coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: 4px 0;
+}
+.coordinates label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.coordinates input {
+  width: 75px;
+}

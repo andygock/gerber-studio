@@ -1,3 +1,5 @@
+import type { PointMm } from '@gerber-studio/shared';
+import { CoordinateField } from './CoordinateField';
 import type { ClearanceResult } from './clearance';
 import styles from './InspectorPanel.module.css';
 import type { InspectionLayer } from './inspection';
@@ -7,6 +9,9 @@ import type { PinnedMeasurement } from './pinned-measurements';
 
 export type MeasurementKind = 'point' | 'centre' | 'clearance';
 export function MeasurementPanel({
+  cursor,
+  onCursor,
+  onAddPoint,
   kind,
   onKind,
   layers,
@@ -24,6 +29,9 @@ export function MeasurementPanel({
   onRenamePin,
   onClearPins,
 }: {
+  cursor: PointMm;
+  onCursor: (point: PointMm) => void;
+  onAddPoint: () => void;
   kind: MeasurementKind;
   onKind: (kind: MeasurementKind) => void;
   layers: readonly InspectionLayer[];
@@ -93,6 +101,15 @@ export function MeasurementPanel({
             Snap to geometry
           </label>
         </p>
+      )}
+      {kind === 'point' && (
+        <div className={styles.coordinates}>
+          <CoordinateField axis="X" value={cursor.x} onChange={(x) => onCursor({ ...cursor, x })} />
+          <CoordinateField axis="Y" value={cursor.y} onChange={(y) => onCursor({ ...cursor, y })} />
+          <button type="button" title="Coordinate entry uses exact values" onClick={onAddPoint}>
+            Add point
+          </button>
+        </div>
       )}
       <output aria-label="Measurement target">{hover?.label ?? 'Move over artwork'}</output>
       {targets.map((target, index) => (

@@ -9,7 +9,7 @@ import {
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CoordinateField } from './CoordinateField';
+import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
   fitCamera,
@@ -54,6 +54,11 @@ export function Viewer({
   const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
   const [crosshair, setCrosshair] = useState(true);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeContextMenu = (restoreFocus: boolean) => {
+    setContextMenu(null);
+    if (restoreFocus) canvas.current?.focus();
+  };
   const [targets, setTargets] = useState<readonly SnapTarget[]>([]);
   const points = useMemo(() => targets.map((target) => target.point), [targets]);
   const [measurementKind, setMeasurementKind] = useState<MeasurementKind>('point');
@@ -450,6 +455,7 @@ export function Viewer({
                 run: () => setCamera(fitCamera(bounds, viewport)),
                 disabled: !bounds,
               },
+              { label: 'Pan', run: () => activateTool('pan') },
               { label: 'Zoom in', run: () => zoom(1.5) },
               { label: 'Zoom out', run: () => zoom(1 / 1.5) },
               { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
@@ -512,78 +518,50 @@ export function Viewer({
           },
         ]}
       />
-      <div className={styles.toolbar} role="toolbar" aria-label="Viewer tools">
-        <button type="button" onClick={() => setCamera(fitCamera(bounds, viewport))}>
-          Fit all
-        </button>
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.5)}>
-          +
-        </button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.5)}>
-          −
-        </button>
-        {(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => (
-          <button
-            key={tool}
-            type="button"
-            aria-pressed={mode === tool}
-            onClick={() => {
-              activateTool(tool);
-            }}
-          >
-            {tool === 'pan'
-              ? 'Pan'
-              : tool === 'measure'
-                ? 'Measure'
-                : tool === 'select'
-                  ? 'Select'
-                  : 'Inspect'}
-          </button>
-        ))}
-        <label>
-          <input
-            type="checkbox"
-            checked={crosshair}
-            onChange={(e) => setCrosshair(e.target.checked)}
-          />
-          Crosshair
-        </label>
-        {mode === 'measure' && (
-          <>
-            <CoordinateField
-              axis="X"
-              value={cursor.x}
-              onChange={(x) => setCursor({ ...cursor, x })}
-            />
-            <CoordinateField
-              axis="Y"
-              value={cursor.y}
-              onChange={(y) => setCursor({ ...cursor, y })}
-            />
-            <button
-              type="button"
-              title="Coordinate entry uses exact values in Point distance mode"
-              onClick={() => commitPoint(cursor, false)}
-            >
-              Add point
-            </button>
-            <button type="button" onClick={clearMeasurement}>
-              Clear
-            </button>
-          </>
-        )}
-      </div>
+      {contextMenu && (
+        <ContextMenu
+          position={contextMenu}
+          onClose={closeContextMenu}
+          actions={[
+            {
+              label: 'Fit all',
+              run: () => setCamera(fitCamera(bounds, viewport)),
+              disabled: !bounds,
+            },
+            { label: 'Zoom in', run: () => zoom(1.5) },
+            { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+            ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
+              label:
+                tool === 'pan'
+                  ? 'Pan'
+                  : tool === 'measure'
+                    ? 'Measure'
+                    : tool === 'inspect'
+                      ? 'Inspect'
+                      : 'Select',
+              checked: mode === tool,
+              run: () => activateTool(tool),
+            })),
+            { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
+          ]}
+        />
+      )}
       <div className={styles.workspace} data-selecting={mode === 'select'}>
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Gerber canvas: middle-button drag pans in every mode; arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
+          aria-label="Gerber canvas: right click or Shift+F10 opens actions; middle-button drag pans in every mode; arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
           data-draw-ms={drawMs}
           data-selected-count={selection.ids.length}
           data-match-count={selection.result?.matches.length ?? 0}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            if (drag.current || selectionDrag.current) return;
+            setContextMenu({ x: event.clientX, y: event.clientY });
+          }}
           onPointerDown={(event) => {
             if ((event.button !== 0 && event.button !== 1) || drag.current) return;
             event.currentTarget.focus();
@@ -662,6 +640,12 @@ export function Viewer({
             if (event.button === 1) event.preventDefault();
           }}
           onKeyDown={(event) => {
+            if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+              event.preventDefault();
+              const rect = event.currentTarget.getBoundingClientRect();
+              setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+              return;
+            }
             const delta = event.shiftKey ? 1 : 20;
             const x = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0,
               y = event.key === 'ArrowUp' ? -delta : event.key === 'ArrowDown' ? delta : 0;
@@ -697,6 +681,9 @@ export function Viewer({
         />
         {mode === 'measure' ? (
           <MeasurementPanel
+            cursor={cursor}
+            onCursor={setCursor}
+            onAddPoint={() => commitPoint(cursor, false)}
             kind={measurementKind}
             onKind={changeMeasurement}
             layers={inspection}
