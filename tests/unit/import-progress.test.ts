@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('real import progress', () => {
-  it('counts overlap comparisons and disjoint groups without changing geometry', () => {
+  it('counts bounds queries and disjoint groups without changing geometry', () => {
     const exposures = Array.from({ length: 130 }, (_, index) => ({
       polarity: 'dark' as const,
       shape: { kind: 'rectangle' as const, centre: { x: index * 2, y: 0 }, width: 1, height: 1 },
@@ -19,8 +19,16 @@ describe('real import progress', () => {
     const geometry = resolveExposures(exposures, undefined, (progress) => updates.push(progress));
     expect(geometry).toEqual(resolveExposures(exposures));
     expect(geometry.areaMm2).toBe(130);
-    expect(updates).toContainEqual({ stage: 'Checking overlaps', completed: 2080, total: 8385 });
-    expect(updates).toContainEqual({ stage: 'Checking overlaps', completed: 8385, total: 8385 });
+    expect(updates).toContainEqual({
+      stage: 'Checking operation overlaps',
+      completed: 65,
+      total: 130,
+    });
+    expect(updates).toContainEqual({
+      stage: 'Checking operation overlaps',
+      completed: 130,
+      total: 130,
+    });
     expect(updates.at(-1)).toEqual({
       stage: 'Resolving geometry groups',
       completed: 130,

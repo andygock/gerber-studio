@@ -1,5 +1,6 @@
 import type { BoundsMm, ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
 import Clipper from 'clipper-lib';
+import { interactionRoots } from './interactions.js';
 
 export type Vertex = readonly [number, number, number];
 export type Contour =
@@ -542,50 +543,13 @@ export function resolveExposures(
   }
   if (exposures.length < 2) return resolveInteraction(exposures, onProgress);
   const bounds = exposures.map((exposure) => shapeBounds(exposure.shape));
-  const parent = exposures.map((_, i) => i);
-  const root = (index: number): number => {
-    let current = index;
-    while (parent[current] !== current) {
-      const next = parent[current];
-      if (next === undefined) throw new Error('Missing interaction group.');
-      current = next;
-    }
-    while (index !== current) {
-      const next = parent[index];
-      parent[index] = current;
-      if (next === undefined) throw new Error('Missing interaction group.');
-      index = next;
-    }
-    return current;
-  };
   const margin = 2 / INTEGER_SCALE;
-  const comparisons = (bounds.length * (bounds.length - 1)) / 2;
-  onProgress?.({ stage: 'Checking overlaps', completed: 0, total: comparisons });
-  for (const [i, a] of bounds.entries()) {
-    for (let j = 0; j < i; j++) {
-      const b = bounds[j];
-      if (
-        b &&
-        a.min.x <= b.max.x + margin &&
-        a.max.x + margin >= b.min.x &&
-        a.min.y <= b.max.y + margin &&
-        a.max.y + margin >= b.min.y
-      ) {
-        const left = root(i),
-          right = root(j);
-        parent[Math.max(left, right)] = Math.min(left, right);
-      }
-    }
-    if (i % 64 === 0 || i === bounds.length - 1)
-      onProgress?.({
-        stage: 'Checking overlaps',
-        completed: (i * (i + 1)) / 2,
-        total: comparisons,
-      });
-  }
+  const roots = interactionRoots(bounds, margin, (completed) =>
+    onProgress?.({ stage: 'Checking operation overlaps', completed, total: bounds.length }),
+  );
   const groups = new Map<number, Exposure[]>();
   for (const [i, exposure] of exposures.entries()) {
-    const key = root(i),
+    const key = roots[i] ?? i,
       group = groups.get(key) ?? [];
     group.push(exposure);
     groups.set(key, group);

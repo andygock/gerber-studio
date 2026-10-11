@@ -1,5 +1,11 @@
 # Project progress
 
+## Conservative spatial grouping — 2026-10-12
+
+Replaced every-pair bounds scanning with a balanced bounds tree that prunes only impossible candidates. Exact inclusive source-bound tests retain the same 2 nm clipping-grid margin and minimum-index component identity; complete source order, clear operands and later bridges remain intact. Progress now counts completed input bounds queries (known total), rather than an obsolete all-pairs comparison count. Local isolated medians: sparse/10000 squares 905.69→573.63 ms (baseline→spatial); F042 124.13 ms, F044 82.22 ms, plane/600 holes 85.68 ms. Evidence: artifacts/import-performance/spatial.json.
+
+PASS: package builds/root types; 124 focused geometry/progress tests, including 300 fixed-seed independently computed all-pairs graph comparisons and exact margin/bridge checks; scoped lint after correcting a test forEach return; independent M03/arc/contact SVG and DXF reads; both whole-project formatters/checks and diff review. Original partition comment remains accurate and preserved. No frozen fixture, accuracy, parser or coverage change. Application/browser/full milestone reruns skipped for the internal grouping checkpoint. Next: reuse prepared paths/index contour lookup, then bounded parallel imports and percentage progress.
+
 ## Compatible Boolean batching — 2026-10-12
 
 Batches up to 2048 consecutive same-polarity positive single-contour operands under NonZero fill. Polarity changes flush the batch; EvenOdd regions and signed/multi-contour compounds still resolve independently. Existing input/output budgets, clipping grid, tolerance, exact source-curve recovery, immutable provenance and frozen fixtures remain. Counts now advance when a batch is actually applied. Local isolated three-run medians: plane/600 holes 14564.81→81.76 ms (~178×); sparse/10000 squares 905.69→826.21 ms. This is synthetic local Node evidence, not a private-file/browser guarantee; artifacts/import-performance/batched-isolated.json.
