@@ -1,0 +1,130 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { isDiagnosticVisible } from '../import/config';
+import styles from './DiagnosticsDialog.module.css';
+import type { Layer } from './order';
+
+export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const copyText = useRef<HTMLTextAreaElement>(null);
+  const title = useId();
+  const [copyStatus, setCopyStatus] = useState('');
+  const [manualCopy, setManualCopy] = useState(false);
+  const diagnostics = layer.diagnostics.filter((diagnostic) => isDiagnosticVisible(diagnostic));
+  const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error').length;
+  const report = [
+    `Layer: ${layer.displayName}`,
+    `Source: ${layer.sourceName}`,
+    ...(layer.archivePath ? [`Archive path: ${layer.archivePath}`] : []),
+    `State: ${layer.state}`,
+    '',
+    ...diagnostics.map(
+      (diagnostic) =>
+        `${diagnostic.severity.toUpperCase()} ${diagnostic.code}${diagnostic.span ? ` · ${diagnostic.span.startLine}:${diagnostic.span.startColumn}` : ''}: ${diagnostic.message}`,
+    ),
+    ...(diagnostics.length ? [] : ['No errors or warnings reported.']),
+  ].join('\n');
+  useEffect(() => {
+    const element = dialog.current;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  useEffect(() => {
+    if (manualCopy) {
+      copyText.current?.focus();
+      copyText.current?.select();
+    }
+  }, [manualCopy]);
+  const dismiss = () => {
+    dialog.current?.close();
+    if (opener.current?.isConnected) opener.current.focus();
+    onClose();
+  };
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+    >
+      <header className={styles.header}>
+        <h2 id={title}>Layer diagnostics</h2>
+        <button type="button" onClick={dismiss} aria-label="Close layer diagnostics">
+          ×
+        </button>
+      </header>
+      <div className={styles.body}>
+        <strong className={styles.name}>{layer.displayName}</strong>
+        <p className={styles.source}>
+          {layer.sourceName}
+          {layer.archivePath ? ` · ${layer.archivePath}` : ''}
+        </p>
+        <p>
+          {errors} {errors === 1 ? 'error' : 'errors'} · {diagnostics.length - errors}{' '}
+          {diagnostics.length - errors === 1 ? 'warning' : 'warnings'}
+        </p>
+        {diagnostics.length ? (
+          <ol className={styles.diagnostics}>
+            {diagnostics.map((diagnostic, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: Immutable import diagnostics can repeat at identical source spans.
+              <li key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${index}`}>
+                <div className={styles.metadata}>
+                  <strong data-severity={diagnostic.severity}>
+                    {diagnostic.severity === 'error' ? 'Error' : 'Warning'}
+                  </strong>
+                  <code>{diagnostic.code}</code>
+                  {diagnostic.span && (
+                    <span>
+                      Line {diagnostic.span.startLine}, column {diagnostic.span.startColumn}
+                    </span>
+                  )}
+                </div>
+                <p>{diagnostic.message}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>No errors or warnings reported.</p>
+        )}
+        {manualCopy && (
+          <textarea
+            ref={copyText}
+            className={styles.copyText}
+            aria-label="Diagnostics to copy"
+            readOnly
+            value={report}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        )}
+      </div>
+      <footer className={styles.footer}>
+        <output aria-live="polite">{copyStatus}</output>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+              await navigator.clipboard.writeText(report);
+              setManualCopy(false);
+              setCopyStatus('Copied to clipboard.');
+            } catch {
+              setManualCopy(true);
+              setCopyStatus('Clipboard unavailable. Select and copy the text above.');
+            }
+          }}
+        >
+          Copy to clipboard
+        </button>
+        <button type="button" onClick={dismiss}>
+          Close
+        </button>
+      </footer>
+    </dialog>
+  );
+}

@@ -5,6 +5,7 @@ import { layerKinds } from '../import/classification';
 import { isDiagnosticVisible } from '../import/config';
 import { ContextMenu } from '../viewer/ContextMenu';
 import type { MenuAction } from '../viewer/MenuBar';
+import { DiagnosticsDialog } from './DiagnosticsDialog';
 import styles from './LayersPanel.module.css';
 import type { Layer, LayerDrop } from './order';
 
@@ -37,6 +38,8 @@ export function LayersPanel({
   const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
   const [drop, setDrop] = useState<LayerDrop | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [diagnosticId, setDiagnosticId] = useState<string | null>(null);
+  const diagnosticLayer = layers.find((layer) => layer.id === diagnosticId);
   const dragId = useRef<string | null>(null);
   const list = useRef<HTMLElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -113,6 +116,7 @@ export function LayersPanel({
           },
         },
         { label: 'Layer details', run: showDetails },
+        { label: 'Layer diagnostics…', run: () => setDiagnosticId(menuLayer.id) },
         {
           label: 'Export layer SVG',
           disabled: !menuLayer.geometry?.boundsMm,
@@ -370,7 +374,7 @@ export function LayersPanel({
                   title="Show layer diagnostics"
                   onClick={() => {
                     onSelect(layer.id);
-                    showDetails();
+                    setDiagnosticId(layer.id);
                   }}
                 >
                   !
@@ -433,6 +437,13 @@ export function LayersPanel({
             setMenu(null);
             if (restore) focusLayer(menu.id);
           }}
+        />
+      )}
+      {diagnosticLayer && (
+        <DiagnosticsDialog
+          key={diagnosticLayer.id}
+          layer={diagnosticLayer}
+          onClose={() => setDiagnosticId(null)}
         />
       )}
     </section>

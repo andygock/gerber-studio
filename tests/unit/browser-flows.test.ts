@@ -26,6 +26,19 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
   };
 });
 beforeAll(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+      this.querySelector<HTMLButtonElement>('button')?.focus();
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    },
+  });
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -95,6 +108,40 @@ function dragAt(
 }
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('opens layer errors in a modal from the badge and context menu, with clipboard and fallback', async () => {
+    render(createElement(Home));
+    picker([{ name: 'bad.gbr', size: 4, text: async () => 'M02*' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    const badge = screen.getByTitle('Show layer diagnostics');
+    badge.focus();
+    fireEvent.click(badge);
+    let dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(within(dialog).getByText('MISSING_STATE')).toBeTruthy();
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }));
+      await waitFor(() => expect(within(dialog).getByText('Copied to clipboard.')).toBeTruthy());
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('ERROR MISSING_STATE'));
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Source: bad.gbr'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(badge);
+      layerAction(1, 'Layer diagnostics…');
+      dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+      writeText.mockRejectedValue(new Error('Denied'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }));
+      const manual = await within(dialog).findByLabelText('Diagnostics to copy');
+      expect((manual as HTMLTextAreaElement).value).toContain('ERROR MISSING_STATE');
+      fireEvent(dialog, new Event('cancel', { cancelable: true }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
   it('uses a compact topmost-first stack, shared controls and keyboard layer actions', async () => {
     render(createElement(Home));
     picker([mm(), { ...inch(), name: 'top.gbr' }]);
@@ -231,6 +278,12 @@ describe('DOM picker/drop and desktop controls', () => {
       renameLayer(1, 'Paste');
       fireEvent.click(within(layer).getByRole('checkbox'));
       expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      fireEvent.click(screen.getByTitle('Show layer diagnostics'));
+      expect(
+        within(screen.getByRole('dialog', { name: 'Layer diagnostics' })).getAllByText(
+          'MACRO_VARIABLE_REASSIGNMENT',
+        ),
+      ).toHaveLength(4);
       expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
