@@ -16,7 +16,7 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
     ...original,
     processInWorker: vi.fn(
       (source: string, signal: AbortSignal, onProgress: (message: string) => void) => {
-        onProgress('Parsing and resolving geometry');
+        onProgress('Combining geometry operations: 64/128');
         if (workerMode.delay)
           return new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(original.abortError()), { once: true }),
@@ -529,8 +529,12 @@ describe('DOM picker/drop and desktop controls', () => {
     picker([inch()]);
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
-        'Parsing and resolving geometry',
+        'Combining geometry operations: 64/128',
       ),
+    );
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain('File 1/1');
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+      '0 s elapsed',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull());

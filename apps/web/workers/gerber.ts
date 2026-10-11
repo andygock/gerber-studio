@@ -7,10 +7,26 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
 };
 scope.onmessage = (event) => {
-  scope.postMessage({ kind: 'progress', message: 'Parsing and resolving geometry' });
   const start = performance.now();
+  let lastStage = '',
+    lastSent = -Infinity;
   try {
-    const interpretation = interpretGerber(event.data.source, gerberOptions);
+    const interpretation = interpretGerber(event.data.source, gerberOptions, (progress) => {
+      const now = performance.now();
+      // Keep real stage transitions and final counts; bound intermediate message traffic.
+      if (
+        progress.stage !== lastStage ||
+        progress.completed === progress.total ||
+        now - lastSent >= 100
+      ) {
+        scope.postMessage({
+          kind: 'progress',
+          message: `${progress.stage}: ${progress.completed.toLocaleString('en-AU')}/${progress.total.toLocaleString('en-AU')}`,
+        });
+        lastStage = progress.stage;
+        lastSent = now;
+      }
+    });
     scope.postMessage({ kind: 'result', interpretation, processingMs: performance.now() - start });
   } catch (error) {
     scope.postMessage({

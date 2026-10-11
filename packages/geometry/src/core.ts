@@ -327,11 +327,26 @@ function immutable<T>(value: T): T {
   }
   return value;
 }
-function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
+export interface ProcessingProgress {
+  readonly stage: string;
+  readonly completed: number;
+  readonly total: number;
+}
+export type ProgressReporter = (progress: ProcessingProgress) => void;
+
+function resolveInteraction(
+  exposures: readonly Exposure[],
+  onProgress?: ProgressReporter,
+): GeometryDocument {
   let paths: Clipper.Paths = [];
   const originals: { contour: Contour; path: Clipper.Path }[] = [];
   let tree = new Clipper.PolyTree();
-  for (const exposure of exposures) {
+  for (const [index, exposure] of exposures.entries()) {
+    onProgress?.({
+      stage: 'Combining geometry operations',
+      completed: index,
+      total: exposures.length,
+    });
     const contours = shapeContours(exposure.shape);
     const operand = contours.map(integerPath);
     originals.push(...contours.map((contour, i) => ({ contour, path: operand[i] ?? [] })));
@@ -348,6 +363,12 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
     if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
       throw new Error('Resolved artwork exceeds 200000 vertices.');
   }
+  onProgress?.({
+    stage: 'Combining geometry operations',
+    completed: exposures.length,
+    total: exposures.length,
+  });
+  onProgress?.({ stage: 'Reconstructing contours', completed: 0, total: tree.Total() });
   let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
   const contours: Contour[] = [];
   const contourParents: (number | null)[] = [];
@@ -355,6 +376,7 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   const visit = (node: Clipper.PolyNode, depth: number, parent: number | null) => {
     const path = node.Contour();
     const index = contours.length;
+    onProgress?.({ stage: 'Reconstructing contours', completed: index, total: tree.Total() });
     contourParents.push(parent);
     boundaries.push({ path, depth, parent });
     const original = originals.find((o) => samePath(path, o.path))?.contour;
@@ -386,6 +408,11 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
     for (const child of node.Childs()) visit(child, depth + 1, index);
   };
   for (const child of tree.Childs()) visit(child, 0, null);
+  onProgress?.({
+    stage: 'Reconstructing contours',
+    completed: contours.length,
+    total: contours.length,
+  });
   const owners = new Map<string, number>();
   const contacts = new Map<string, number[]>();
   for (const [i, { path }] of boundaries.entries())
@@ -457,19 +484,27 @@ export const DEFAULT_MAX_EXPANDED_EXPOSURES = 10_000;
 export function resolveExposures(
   exposures: readonly Exposure[],
   maxExposures = DEFAULT_MAX_EXPANDED_EXPOSURES,
+  onProgress?: ProgressReporter,
 ): GeometryDocument {
   if (!Number.isSafeInteger(maxExposures) || maxExposures < 1)
     throw new Error('Exposure limit must be a positive safe integer.');
   if (exposures.length > maxExposures)
     throw new Error(`At most ${maxExposures} exposures are supported per layer.`);
   let inputVertices = 0;
-  for (const exposure of exposures)
+  onProgress?.({ stage: 'Checking geometry operations', completed: 0, total: exposures.length });
+  for (const [index, exposure] of exposures.entries()) {
     for (const contour of shapeContours(exposure.shape)) {
       inputVertices += tessellate(contour).length;
       if (inputVertices > 200_000)
         throw new Error('Input artwork exceeds 200000 tessellated vertices.');
     }
-  if (exposures.length < 2) return resolveInteraction(exposures);
+    onProgress?.({
+      stage: 'Checking geometry operations',
+      completed: index + 1,
+      total: exposures.length,
+    });
+  }
+  if (exposures.length < 2) return resolveInteraction(exposures, onProgress);
   const bounds = exposures.map((exposure) => shapeBounds(exposure.shape));
   const parent = exposures.map((_, i) => i);
   const root = (index: number): number => {
@@ -488,7 +523,9 @@ export function resolveExposures(
     return current;
   };
   const margin = 2 / INTEGER_SCALE;
-  for (const [i, a] of bounds.entries())
+  const comparisons = (bounds.length * (bounds.length - 1)) / 2;
+  onProgress?.({ stage: 'Checking overlaps', completed: 0, total: comparisons });
+  for (const [i, a] of bounds.entries()) {
     for (let j = 0; j < i; j++) {
       const b = bounds[j];
       if (
@@ -503,6 +540,13 @@ export function resolveExposures(
         parent[Math.max(left, right)] = Math.min(left, right);
       }
     }
+    if (i % 64 === 0 || i === bounds.length - 1)
+      onProgress?.({
+        stage: 'Checking overlaps',
+        completed: (i * (i + 1)) / 2,
+        total: comparisons,
+      });
+  }
   const groups = new Map<number, Exposure[]>();
   for (const [i, exposure] of exposures.entries()) {
     const key = root(i),
@@ -510,16 +554,31 @@ export function resolveExposures(
     group.push(exposure);
     groups.set(key, group);
   }
-  if (groups.size === 1) return resolveInteraction(exposures);
+  if (groups.size === 1) return resolveInteraction(exposures, onProgress);
   const resolved: GeometryDocument[] = [];
   let outputVertices = 0;
+  onProgress?.({ stage: 'Resolving geometry groups', completed: 0, total: groups.size });
   for (const group of groups.values()) {
-    const geometry = resolveInteraction(group);
+    const geometry = resolveInteraction(
+      group,
+      onProgress && group.length > 1
+        ? (progress) =>
+            onProgress({
+              ...progress,
+              stage: `Geometry group ${resolved.length + 1}/${groups.size} · ${progress.stage}`,
+            })
+        : undefined,
+    );
     for (const contour of geometry.contours) {
       outputVertices += tessellate(contour).length;
       if (outputVertices > 200_000) throw new Error('Resolved artwork exceeds 200000 vertices.');
     }
     resolved.push(geometry);
+    onProgress?.({
+      stage: 'Resolving geometry groups',
+      completed: resolved.length,
+      total: groups.size,
+    });
   }
   const contours = resolved.flatMap((geometry) => geometry.contours);
   const contourParents: (number | null)[] = [];

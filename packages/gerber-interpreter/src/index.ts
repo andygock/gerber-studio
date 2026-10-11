@@ -3,6 +3,7 @@ import {
   type Exposure,
   freezeGeometry,
   type GeometryDocument,
+  type ProgressReporter,
   resolveExposures,
   type Shape,
   type Vertex,
@@ -55,12 +56,16 @@ export interface Interpretation {
 export function interpretGerber(
   source: GerberSource,
   options: InterpretationOptions = {},
+  onProgress?: ProgressReporter,
 ): Interpretation {
+  const sourceLength = source.length;
+  onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
   const parseResult = parseGerber(source, {
     maxSourceLength: 1_000_000,
     maxCommands: 20_000,
     allowLegacySyntax: options.allowLegacySyntax !== false,
   });
+  onProgress?.({ stage: 'Parsing source', completed: sourceLength, total: sourceLength });
   const diagnostics = [...parseResult.diagnostics];
   try {
     validateInterpretationOptions(options);
@@ -215,7 +220,14 @@ export function interpretGerber(
         );
     point = null;
   };
-  for (const command of parseResult.commands) {
+  let commandsProcessed = 0;
+  for (const [index, command] of parseResult.commands.entries()) {
+    if (index % 64 === 0)
+      onProgress?.({
+        stage: 'Interpreting commands',
+        completed: index,
+        total: parseResult.commands.length,
+      });
     const error = (code: string, message: string) => fail(code, message, command.span);
     if (
       exposures.length > maxExpandedExposures ||
@@ -224,6 +236,7 @@ export function interpretGerber(
       error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
       break;
     }
+    commandsProcessed = index + 1;
     if (command.kind === 'unknown') {
       error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
       continue;
@@ -782,6 +795,11 @@ export function interpretGerber(
       code: 'UNCLOSED_BLOCK',
       message: 'An aperture block or repeat remains unclosed.',
     });
+  onProgress?.({
+    stage: 'Interpreting commands',
+    completed: commandsProcessed,
+    total: parseResult.commands.length,
+  });
   let geometry: GeometryDocument | null = null;
   if (!diagnostics.some((d) => d.severity === 'error')) {
     try {
@@ -793,7 +811,7 @@ export function interpretGerber(
               shape: transformShape(transformShape(e.shape, identity, imageOffset), postTransform),
             }))
           : exposures;
-      geometry = resolveExposures(transformed, maxExpandedExposures);
+      geometry = resolveExposures(transformed, maxExpandedExposures, onProgress);
       if (negativeImage) {
         const frame = options.negativeImageBoundsMm;
         if (!frame) {
@@ -822,7 +840,7 @@ export function interpretGerber(
               },
               polarity: 'clear',
             });
-          geometry = resolveExposures(operations);
+          geometry = resolveExposures(operations, undefined, onProgress);
         }
       }
       if (geometry)

@@ -36,6 +36,7 @@ export default function Home() {
   const [selected, setSelected] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [importSeconds, setImportSeconds] = useState(0);
   const [status, setStatus] = useState('Choose or drop Gerber files.');
   const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>('artwork');
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
@@ -54,6 +55,16 @@ export default function Home() {
     generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const names = useRef<readonly string[]>([]);
+  useEffect(() => {
+    setImportSeconds(0);
+    if (!busy) return;
+    const started = performance.now();
+    const timer = setInterval(
+      () => setImportSeconds(Math.floor((performance.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [busy]);
   useEffect(
     () => () => {
       generation.current++;
@@ -85,7 +96,7 @@ export default function Home() {
         });
         const chosen = expanded.slice(0, capacity),
           omitted = expanded.length - chosen.length + files.length - candidates.length;
-        let currentName = '';
+        let currentFile = '';
         const duplicate = chosen.filter(
           (file, index) =>
             names.current.includes(file.name) ||
@@ -95,12 +106,12 @@ export default function Home() {
           const layers = await importFiles(chosen, () => crypto.randomUUID(), layerCount.current, {
             signal: abort.signal,
             onProgress: (completed, total, name) => {
-              currentName = name;
-              setStatus(`${completed}/${total} · Reading ${name}`);
+              currentFile = `File ${completed + 1}/${total} · ${name}`;
+              setStatus(`${currentFile} · Reading source`);
             },
             process: (source) =>
               processInWorker(source, abort.signal, (message) =>
-                setStatus(`${currentName} · ${message}`),
+                setStatus(`${currentFile} · ${message}`),
               ),
           });
           if (token !== generation.current) return;
@@ -445,6 +456,7 @@ export default function Home() {
         <span>{status}</span>
         {(busy || exporting) && (
           <div className={styles.activity}>
+            {busy && <span>{importSeconds} s elapsed</span>}
             <progress aria-label={busy ? 'Import progress' : 'Export progress'} />
             {busy && (
               <button type="button" onClick={cancel}>
