@@ -162,6 +162,19 @@ export function contourCentroid(contour: Contour): PointMm {
 }
 
 export function selectionItems(document: GeometryDocument): readonly SelectionItem[] {
+  if (
+    document.contourParents &&
+    (document.contourParents.length !== document.contours.length ||
+      document.contourParents.some((parent, index) =>
+        parent === null
+          ? document.contours[index]?.depth !== 0
+          : !Number.isSafeInteger(parent) ||
+            parent < 0 ||
+            parent >= index ||
+            document.contours[parent]?.depth !== (document.contours[index]?.depth ?? 0) - 1,
+      ))
+  )
+    throw new Error('Invalid resolved contour parent topology.');
   const outers = document.contours
     .map((contour, index) => ({ contour, index }))
     .filter(({ contour }) => contour.depth % 2 === 0);
@@ -169,14 +182,16 @@ export function selectionItems(document: GeometryDocument): readonly SelectionIt
   return Object.freeze(
     outers.map(({ contour, index }) => {
       const holes = document.contours.filter(
-        (hole) =>
+        (hole, holeIndex) =>
           hole.depth === contour.depth + 1 &&
-          contourContains(
-            contour,
-            hole.kind === 'circle'
-              ? hole.centre
-              : { x: hole.vertices[0]?.[0] ?? 0, y: hole.vertices[0]?.[1] ?? 0 },
-          ),
+          (document.contourParents
+            ? document.contourParents[holeIndex] === index
+            : contourContains(
+                contour,
+                hole.kind === 'circle'
+                  ? hole.centre
+                  : { x: hole.vertices[0]?.[0] ?? 0, y: hole.vertices[0]?.[1] ?? 0 },
+              )),
       );
       const contours: Contour[] = [
         { ...contour, depth: 0 },
@@ -205,6 +220,7 @@ export function selectionItems(document: GeometryDocument): readonly SelectionIt
       const geometry: GeometryDocument = Object.freeze({
         shapes: [],
         contours: Object.freeze(contours),
+        contourParents: Object.freeze(contours.map((_, i) => (i === 0 ? null : 0))),
         boundsMm: bounds,
         areaMm2: area,
         holes: holes.length,

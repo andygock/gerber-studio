@@ -42,6 +42,8 @@ export interface GeometryDocument {
   /** Source primitives are provenance only; resolved contours are the artwork authority. */
   readonly shapes: readonly Shape[];
   readonly contours: readonly Contour[];
+  /** Parent contour indices from the resolved clipping tree; null denotes a root. */
+  readonly contourParents?: readonly (number | null)[];
   readonly boundsMm: BoundsMm | null;
   readonly areaMm2: number;
   readonly holes: number;
@@ -348,9 +350,12 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   }
   let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
   const contours: Contour[] = [];
-  const boundaries: { path: Clipper.Path; depth: number; parent: Clipper.PolyNode }[] = [];
-  const visit = (node: Clipper.PolyNode, depth: number, parent: Clipper.PolyNode) => {
+  const contourParents: (number | null)[] = [];
+  const boundaries: { path: Clipper.Path; depth: number; parent: number | null }[] = [];
+  const visit = (node: Clipper.PolyNode, depth: number, parent: number | null) => {
     const path = node.Contour();
+    const index = contours.length;
+    contourParents.push(parent);
     boundaries.push({ path, depth, parent });
     const original = originals.find((o) => samePath(path, o.path))?.contour;
     if (original) {
@@ -378,9 +383,9 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
         depth,
       });
     }
-    for (const child of node.Childs()) visit(child, depth + 1, node);
+    for (const child of node.Childs()) visit(child, depth + 1, index);
   };
-  for (const child of tree.Childs()) visit(child, 0, tree);
+  for (const child of tree.Childs()) visit(child, 0, null);
   const owners = new Map<string, number>();
   for (const [i, { path, depth, parent }] of boundaries.entries())
     for (const p of path) {
@@ -404,6 +409,7 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   return immutable({
     shapes: JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[],
     contours,
+    contourParents,
     boundsMm: unionBounds(contours.map(contourBounds)),
     areaMm2: contours.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
     holes: contours.filter((c) => c.depth % 2 === 1).length,
@@ -485,9 +491,17 @@ export function resolveExposures(
     resolved.push(geometry);
   }
   const contours = resolved.flatMap((geometry) => geometry.contours);
+  const contourParents: (number | null)[] = [];
+  let offset = 0;
+  for (const geometry of resolved) {
+    for (const parent of geometry.contourParents ?? [])
+      contourParents.push(parent === null ? null : parent + offset);
+    offset += geometry.contours.length;
+  }
   return immutable({
     shapes: JSON.parse(JSON.stringify(exposures.map((exposure) => exposure.shape))) as Shape[],
     contours,
+    contourParents,
     boundsMm: unionBounds(contours.map(contourBounds)),
     areaMm2: contours.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
     holes: contours.filter((c) => c.depth % 2 === 1).length,
