@@ -22,22 +22,49 @@ export const emptyBoard: BoardDocument<GeometryDocument> = {
 const colours = ['#8ee1bf', '#e5bc74', '#8ab6ed', '#e49bc8', '#c6b7ed'];
 export const importLimits = { files: 32, bytes: 1_000_000, totalBytes: 8_000_000 } as const;
 
+export function importConcurrency(logicalProcessors: number): number {
+  return Number.isFinite(logicalProcessors)
+    ? Math.max(1, Math.min(4, Math.floor(logicalProcessors) - 1))
+    : 2;
+}
+
 export async function importFiles(
   files: readonly ImportFile[],
   makeId: () => string,
   firstIndex = 0,
   options: {
     readonly signal?: AbortSignal;
-    readonly process?: (source: string) => Promise<Interpretation & { processingMs?: number }>;
-    readonly onProgress?: (completed: number, total: number, name: string) => void;
+    readonly process?: (
+      source: string,
+      file: ImportFile,
+      index: number,
+    ) => Promise<Interpretation & { processingMs?: number }>;
+    readonly concurrency?: number;
+    readonly onProgress?: (completed: number, total: number, name: string, index: number) => void;
+    readonly onSettled?: (completed: number, total: number, index: number) => void;
   } = {},
 ): Promise<readonly BoardLayer<GeometryDocument>[]> {
   let total = 0;
-  const layers: BoardLayer<GeometryDocument>[] = [];
-  for (const file of files) {
+  const concurrency = options.concurrency ?? 1;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4)
+    throw new Error('Import concurrency must be an integer from 1 to 4.');
+  // Reserve IDs, colours, row capacity and cumulative bytes in source order before
+  // any parallel reads. Completion order must not decide which files fit the limits.
+  const plans = files.map((file, index) => {
+    total += file.size;
+    return { file, index, totalBytes: total, id: makeId() };
+  });
+  let completed = 0,
+    next = 0;
+  const layers: BoardLayer<GeometryDocument>[] = new Array(files.length);
+  const read = async ({
+    file,
+    index,
+    totalBytes,
+    id,
+  }: (typeof plans)[number]): Promise<BoardLayer<GeometryDocument>> => {
     if (options.signal?.aborted) throw abortError();
-    options.onProgress?.(layers.length, files.length, file.name);
-    const id = makeId();
+    options.onProgress?.(completed, files.length, file.name, index);
     const base = {
       id,
       sourceName: file.name,
@@ -45,7 +72,7 @@ export async function importFiles(
       displayName: file.name,
       visible: true,
       opacity: 1,
-      colour: colours[(firstIndex + layers.length) % colours.length] ?? '#8ee1bf',
+      colour: colours[(firstIndex + index) % colours.length] ?? '#8ee1bf',
       attributes: {},
       ...classifyLayer(file.name, {}),
       source: '',
@@ -54,41 +81,37 @@ export async function importFiles(
       geometry: null,
       boundsMm: null,
     };
-    total += file.size;
     const reject = (code: string, message: string): BoardLayer<GeometryDocument> => ({
       ...base,
       state: 'error',
       diagnostics: [{ severity: 'error', code, message }],
     });
-    if (file.failure) layers.push(reject('ARCHIVE_FAILED', file.failure));
+    if (file.failure) return reject('ARCHIVE_FAILED', file.failure);
     else if (
-      firstIndex + layers.length >= importLimits.files ||
+      firstIndex + index >= importLimits.files ||
       file.size > importLimits.bytes ||
-      total > importLimits.totalBytes
+      totalBytes > importLimits.totalBytes
     )
-      layers.push(reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.'));
+      return reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.');
     else if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
-      layers.push(
-        reject(
-          'UNSUPPORTED_FILE',
-          /\.zip$/i.test(file.name)
-            ? 'Expand ZIP archives before Gerber interpretation.'
-            : 'This file type is not supported.',
-        ),
+      return reject(
+        'UNSUPPORTED_FILE',
+        /\.zip$/i.test(file.name)
+          ? 'Expand ZIP archives before Gerber interpretation.'
+          : 'This file type is not supported.',
       );
     else {
       try {
         const source = await file.text();
         if (options.signal?.aborted) throw abortError();
         if (source.length > importLimits.bytes || source.startsWith('PK\x03\x04')) {
-          layers.push(reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.'));
-          continue;
+          return reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.');
         }
         const interpreted = options.process
-          ? await options.process(source)
+          ? await options.process(source, file, index)
           : interpretGerber(source, gerberOptions);
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
-        layers.push({
+        return {
           ...base,
           source,
           sourceUnits,
@@ -110,13 +133,25 @@ export async function importFiles(
           ...('processingMs' in interpreted && typeof interpreted.processingMs === 'number'
             ? { processingMs: interpreted.processingMs }
             : {}),
-        });
+        };
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') throw error;
-        layers.push(reject('READ_FAILED', 'Unable to read this file.'));
+        return reject('READ_FAILED', 'Unable to read this file.');
       }
     }
-  }
+  };
+  const consume = async () => {
+    while (next < plans.length) {
+      if (options.signal?.aborted) throw abortError();
+      const plan = plans[next++];
+      if (!plan) throw new Error('Missing import reservation.');
+      layers[plan.index] = await read(plan);
+      if (options.signal?.aborted) throw abortError();
+      completed++;
+      options.onSettled?.(completed, files.length, plan.index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, consume));
   return layers;
 }
 export function withLayers(

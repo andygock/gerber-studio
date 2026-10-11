@@ -12,6 +12,7 @@ import { extractInWorker } from '../import/archive-worker';
 import {
   emptyBoard,
   type ImportFile,
+  importConcurrency,
   importFiles,
   importLimits,
   selectedFiles,
@@ -96,7 +97,17 @@ export default function Home() {
         });
         const chosen = expanded.slice(0, capacity),
           omitted = expanded.length - chosen.length + files.length - candidates.length;
-        let currentFile = '';
+        const active = new Map<number, { name: string; message: string }>();
+        let completedFiles = 0;
+        const report = () => {
+          if (token !== generation.current) return;
+          const index = Math.min(...active.keys()),
+            current = active.get(index);
+          if (current)
+            setStatus(
+              `File ${index + 1}/${chosen.length} · ${current.name} · ${current.message} · ${completedFiles}/${chosen.length} files complete · ${active.size} active`,
+            );
+        };
         const duplicate = chosen.filter(
           (file, index) =>
             names.current.includes(file.name) ||
@@ -105,14 +116,22 @@ export default function Home() {
         try {
           const layers = await importFiles(chosen, () => crypto.randomUUID(), layerCount.current, {
             signal: abort.signal,
-            onProgress: (completed, total, name) => {
-              currentFile = `File ${completed + 1}/${total} · ${name}`;
-              setStatus(`${currentFile} · Reading source`);
+            concurrency: importConcurrency(navigator.hardwareConcurrency ?? 4),
+            onProgress: (_completed, _total, name, index) => {
+              active.set(index, { name, message: 'Reading source' });
+              report();
             },
-            process: (source) =>
-              processInWorker(source, abort.signal, (message) =>
-                setStatus(`${currentFile} · ${message}`),
-              ),
+            onSettled: (completed, _total, index) => {
+              completedFiles = completed;
+              active.delete(index);
+              report();
+            },
+            process: (source, file, index) =>
+              processInWorker(source, abort.signal, (message) => {
+                if (!active.has(index)) return;
+                active.set(index, { name: file.name, message });
+                report();
+              }),
           });
           if (token !== generation.current) return;
           layerCount.current += layers.length;

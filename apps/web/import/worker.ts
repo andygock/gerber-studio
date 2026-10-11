@@ -21,6 +21,7 @@ export function processInWorker(
 ): Promise<Interpretation & { processingMs: number }> {
   if (signal.aborted) return Promise.reject(abortError());
   return new Promise((resolve, reject) => {
+    let active = true;
     let worker: WorkerTransport;
     try {
       worker = makeWorker();
@@ -29,6 +30,7 @@ export function processInWorker(
       return;
     }
     const clean = () => {
+      active = false;
       signal.removeEventListener('abort', cancel);
       worker.terminate();
       worker.onmessage = null;
@@ -40,10 +42,12 @@ export function processInWorker(
     };
     signal.addEventListener('abort', cancel, { once: true });
     worker.onerror = (event) => {
+      if (!active) return;
       clean();
       reject(new Error(event.message || 'Worker failed.'));
     };
     worker.onmessage = (event) => {
+      if (!active) return;
       const response = event.data;
       if (response.kind === 'progress') onProgress(response.message);
       else if (response.kind === 'error') {
