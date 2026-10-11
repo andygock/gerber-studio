@@ -53,7 +53,9 @@ describe('independently specified numeric/modal state', () => {
       { length: 1001 },
       (_, index) => `X${index * 1_000_000}Y0D03*`,
     ).join('');
-    const result = interpretGerber(`%FSLAX46Y46*%%MOMM*%%ADD10C,.01*%D10*${operations}M02*`);
+    const result = interpretGerber(`%FSLAX46Y46*%%MOMM*%%ADD10C,.01*%D10*${operations}M02*`, {
+      maxExpandedExposures: 1000,
+    });
     expect(result.geometry).toBeNull();
     expect(result.diagnostics.some((d) => d.code === 'RESOURCE_LIMIT')).toBe(true);
     expect(interpretGerber(' '.repeat(1_000_001)).geometry).toBeNull();

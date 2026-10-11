@@ -1,5 +1,9 @@
 # Project progress
 
+## Compatibility work — resource regression checkpoint, 2026-10-12
+
+Andy authorised rounded-arc/established-reader compatibility fixes with separate commits. Full-unit verification exposed a pre-existing parser-contract regression that still expected 1001 exposures to fail after HEAD raised the default to 10000. The test now supplies its intended 1000 limit explicitly; production defaults are unchanged. PASS: 61 parser-contract tests, both whole-project formatters and format checks. Initial broad run's obsolete assertion failed; that run is still pending, not claimed green. Arc compatibility code and independently approved F047–F050 are in progress and excluded from this checkpoint. Next: finish arc/export checks and commit the radius reconstruction separately; then address bounded G74 recovery and unambiguous legacy field ordering.
+
 ## Configurable expanded exposure budget — 2026-10-12
 
 Andy requested a 10,000 default and file-based adjustment. Root `gerber.config.json` now sets `maxExpandedExposures: 10000`; omitted interpreter/geometry limits also default to 10,000. Positive-safe-integer validation rejects invalid settings. Interpreter layer/frame totals, aperture-block expansion, repeat copy/operand expansion and final geometry resolution use the configured limit. The redundant private interaction-group exposure cap was removed after enforcing the limit at the public resolver boundary. Other macro, source/command, coordinate and input/output vertex budgets remain unchanged. Existing comments and approved fixture bytes are preserved; analytical disjoint-square grid regressions establish count, area, bounds and topology independently without claiming new fixture approval.
