@@ -49,6 +49,11 @@
   margin: 12px 0 0;
   padding: 0;
 }
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
 .diagnostics li {
   border-top: 1px solid var(--colour-border);
   padding: 8px 0;

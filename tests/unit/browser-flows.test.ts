@@ -5,8 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
-import type { ImportFile } from '../../apps/web/import/board.js';
+import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
+import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
 
 const workerMode = vi.hoisted(() => ({ delay: false }));
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
@@ -171,6 +172,63 @@ describe('DOM picker/drop and desktop controls', () => {
       expect((manual as HTMLTextAreaElement).value).toContain('ERROR MISSING_STATE');
       fireEvent(dialog, new Event('cancel', { cancelable: true }));
       expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+  it('filters diagnostics by severity and copies only matching messages', async () => {
+    const [base] = await importFiles([mm()], () => 'diagnostic-test');
+    if (!base) throw new Error('Missing test layer');
+    const layer = {
+      ...base,
+      diagnostics: [
+        { severity: 'error' as const, code: 'TEST_ERROR', message: 'Error detail' },
+        { severity: 'warning' as const, code: 'TEST_WARNING', message: 'Warning detail' },
+        { severity: 'warning' as const, code: 'LEGACY_SYNTAX', message: 'Hidden warning' },
+      ],
+    };
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const view = render(createElement(DiagnosticsDialog, { layer, onClose: vi.fn() }));
+      const filter = screen.getByRole('combobox', { name: 'Diagnostic severity' });
+      expect(screen.getByRole('option', { name: 'All (2)' })).toBeTruthy();
+      expect(screen.getByText('Error detail')).toBeTruthy();
+      expect(screen.getByText('Warning detail')).toBeTruthy();
+      expect(screen.queryByText('Hidden warning')).toBeNull();
+      fireEvent.change(filter, { target: { value: 'error' } });
+      expect(screen.getByText('Error detail')).toBeTruthy();
+      expect(screen.queryByText('Warning detail')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+      await waitFor(() => expect(screen.getByText('Copied to clipboard.')).toBeTruthy());
+      expect(writeText.mock.calls[0]?.[0]).toContain('ERROR TEST_ERROR');
+      expect(writeText.mock.calls[0]?.[0]).not.toContain('TEST_WARNING');
+      fireEvent.change(filter, { target: { value: 'warning' } });
+      expect(screen.queryByText('Copied to clipboard.')).toBeNull();
+      expect(screen.queryByText('Error detail')).toBeNull();
+      expect(screen.getByText('Warning detail')).toBeTruthy();
+      writeText.mockRejectedValue(new Error('Denied'));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+      const manual = (await screen.findByLabelText('Diagnostics to copy')) as HTMLTextAreaElement;
+      expect(manual.value).toContain('WARNING TEST_WARNING');
+      expect(manual.value).not.toContain('TEST_ERROR');
+      fireEvent.change(filter, { target: { value: 'all' } });
+      expect(screen.queryByLabelText('Diagnostics to copy')).toBeNull();
+      expect(screen.getByText('Error detail')).toBeTruthy();
+      expect(screen.getByText('Warning detail')).toBeTruthy();
+      view.rerender(
+        createElement(DiagnosticsDialog, {
+          layer: {
+            ...layer,
+            diagnostics: layer.diagnostics.filter((item) => item.severity === 'error'),
+          },
+          onClose: vi.fn(),
+        }),
+      );
+      fireEvent.change(filter, { target: { value: 'warning' } });
+      expect(screen.getByText('No diagnostics match this filter.')).toBeTruthy();
     } finally {
       if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');

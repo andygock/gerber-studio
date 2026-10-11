@@ -1,5 +1,11 @@
 # Project progress
 
+## Layer diagnostic severity filters — 2026-10-12
+
+Added a compact All / Errors / Warnings selector with counts to Layer diagnostics. All is the initial view; counts and filtering respect the existing deprecation-warning visibility setting. Copy to clipboard and its manual fallback use the filtered list and record the selected filter. Changing filters clears stale copy feedback/fallback; an empty severity result is distinguished from a layer without diagnostics. Existing comments preserved.
+
+PASS: pnpm exec vitest run tests/unit/browser-flows.test.ts (12 tests), root/web TypeScript, pnpm build, scoped Biome check, pnpm check:styles, whole-project pnpm format/format:check, Python ruff format/check and git diff HEAD --check. Initial lint warning from a new test non-null assertion was corrected. Full pnpm lint remains blocked by the pre-existing apps/web/app/icon.svg missing SVG title error; five existing informational suggestions remain. Browser review and full milestone gates skipped for this small presentation-only follow-up; completed receipts/tags remain historical. Next: review/save these scoped filters on master; resolve the existing favicon lint error separately.
+
 ## SVG favicon — 2026-10-12
 
 Added `apps/web/app/icon.svg`: a compact circuit-trace G with copper-coloured pads on a dark background, discovered through the existing Next.js app icon convention. No SEO changes. Checks, tests and browser review skipped at Andy's explicit request. Next: save the scoped favicon change on master.
