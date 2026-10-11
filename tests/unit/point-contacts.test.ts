@@ -23,7 +23,7 @@ const square = (x: number, y: number, size: number): Shape => ({
 });
 
 describe('independently approved point-contact artwork', () => {
-  for (const n of [53, 54, 55, 57]) {
+  for (const n of [53, 54, 55, 56, 57]) {
     it(`F0${n} preserves exact material, closed contours, selection items and export availability`, () => {
       const expected = JSON.parse(
         readFileSync(`tests/fixtures/point-contacts/f0${n}.json`, 'utf8'),
@@ -61,6 +61,12 @@ describe('independently approved point-contact artwork', () => {
           [3, 3, true],
           [5, 5, true],
         ],
+        56: [
+          [1, 1, true],
+          [3, 2, false],
+          [3.9, 0.5, true],
+          [4, 2, false],
+        ],
         57: [
           [0.5, 0.5, true],
           [2, 2, false],
@@ -94,18 +100,10 @@ describe('independently approved point-contact artwork', () => {
     expect(containsPoint(nested, { x: 1.5, y: 1.5 })).toBe(false);
   });
 
-  it('F056 rejects outer/hole contact with physical coordinates, identities and grid', () => {
+  it('F056 retains a touching hole with its actual parent', () => {
     const result = interpretGerber(source(56));
-    expect(result.geometry).toBeNull();
-    expect(result.diagnostics).toEqual([
-      expect.objectContaining({
-        code: 'GEOMETRY_FAILURE',
-        severity: 'error',
-        message: expect.stringMatching(
-          /point tangency at \(4, 2\) mm between resolved contours 1 \(depth 0\) and 2 \(depth 1\).*clipping grid 0\.000001 mm/,
-        ),
-      }),
-    ]);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.geometry?.contourParents).toEqual([null, 0]);
   });
 
   it('rejects contacts between holes rather than admitting every sibling loop', () => {
@@ -127,7 +125,7 @@ describe('independently approved point-contact artwork', () => {
     expect(containsPoint(cut, { x: 2, y: 2 })).toBe(false);
   });
 
-  it('imports separate aligned layers, renders each closed subpath and preserves rejected layers', async () => {
+  it('imports separate aligned layers and renders each closed subpath including touching holes', async () => {
     let id = 0;
     const layers = await importFiles(
       [53, 54, 56].map((n) => ({
@@ -138,7 +136,7 @@ describe('independently approved point-contact artwork', () => {
       () => String(++id),
     );
     const board = withLayers(layers);
-    expect(board.layers.map((layer) => layer.geometry !== null)).toEqual([true, true, false]);
+    expect(board.layers.map((layer) => layer.geometry !== null)).toEqual([true, true, true]);
     const geometry = board.layers[1]?.geometry;
     if (!geometry) throw new Error('Missing ring geometry');
     const context = {

@@ -11,6 +11,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def canonical(points):
     vertices = [(round(x, 7), round(y, 7)) for x, y in points]
+    # Clipping may insert the contact on an otherwise straight edge. Compare
+    # geometric boundaries, not a particular segmentation of that edge.
+    simplified = []
+    for i, b in enumerate(vertices):
+        a, c = vertices[i - 1], vertices[(i + 1) % len(vertices)]
+        cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        between = (b[0] - a[0]) * (b[0] - c[0]) + (b[1] - a[1]) * (b[1] - c[1])
+        if abs(cross) > 1e-10 or between > 0:
+            simplified.append(b)
+    vertices = simplified
+    assert len(vertices) >= 3
     return min(tuple(vertices[i:] + vertices[:i]) for i in range(len(vertices)))
 
 
@@ -18,11 +29,10 @@ def shape(points):
     return min(canonical(points), canonical(list(reversed(points))))
 
 
-for n in [53, 54, 55, 57]:
+for n in range(53, 63):
     stem = f"f0{n}"
-    expected = json.loads(
-        (ROOT / f"tests/fixtures/point-contacts/{stem}.json").read_text()
-    )
+    folder = "touching-holes" if n >= 58 else "point-contacts"
+    expected = json.loads((ROOT / f"tests/fixtures/{folder}/{stem}.json").read_text())
     boundaries = sorted(shape(p) for p, _ in expected["boundaries"])
     for units in ["mm", "in"]:
         scale = 25.4 if units == "in" else 1
@@ -76,5 +86,5 @@ for n in [53, 54, 55, 57]:
             )
             assert abs(signed_area - expected["area_mm2"]) < 1e-7, (path, signed_area)
 print(
-    "PASS: 16 point-contact DXF mm/in outline/HATCH readbacks, closed exact boundaries, signed areas, units and zero-error/fix AUDITs"
+    "PASS: 40 point-contact/touching-hole DXF mm/in outline/HATCH readbacks, closed exact boundaries, signed areas, units and zero-error/fix AUDITs"
 )

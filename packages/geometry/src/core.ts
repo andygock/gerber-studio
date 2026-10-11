@@ -387,25 +387,48 @@ function resolveInteraction(exposures: readonly Exposure[]): GeometryDocument {
   };
   for (const child of tree.Childs()) visit(child, 0, null);
   const owners = new Map<string, number>();
-  for (const [i, { path, depth, parent }] of boundaries.entries())
+  const contacts = new Map<string, number[]>();
+  for (const [i, { path }] of boundaries.entries())
     for (const p of path) {
       const key = `${p.X},${p.Y}`;
       const owner = owners.get(key);
       if (owner !== undefined) {
-        const previous = boundaries[owner];
-        // Clipper's strictly simple sibling outer loops can share vertices while
-        // retaining distinct material interiors. Hole/ancestor contacts remain unsafe.
-        if (
-          owner === i ||
-          depth % 2 !== 0 ||
-          previous?.depth !== depth ||
-          previous.parent !== parent
-        )
-          throw new Error(
-            `Non-manifold point tangency at (${p.X / INTEGER_SCALE}, ${p.Y / INTEGER_SCALE}) mm between resolved contours ${owner + 1} (depth ${previous?.depth}) and ${i + 1} (depth ${depth}) cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm). Only separate sibling outer contours support point contact.`,
-          );
+        const group = contacts.get(key) ?? [owner];
+        group.push(i);
+        contacts.set(key, group);
       } else owners.set(key, i);
     }
+  for (const [key, indices] of contacts) {
+    const outers = indices.filter((i) => (boundaries[i]?.depth ?? 1) % 2 === 0);
+    const holes = indices.filter((i) => (boundaries[i]?.depth ?? 0) % 2 === 1);
+    const outer = boundaries[outers[0] ?? -1];
+    const hole = boundaries[holes[0] ?? -1];
+    const siblings =
+      outer !== undefined &&
+      outers.every(
+        (i) => boundaries[i]?.depth === outer.depth && boundaries[i]?.parent === outer.parent,
+      );
+    // A complete contact group can include a parent/hole and a sibling outer at
+    // the same corner. Retain the simple loops and tree ownership without a bridge.
+    const parentHole =
+      holes.length === 1 &&
+      hole !== undefined &&
+      outer !== undefined &&
+      hole.depth === outer.depth + 1 &&
+      hole.parent !== null &&
+      outers.includes(hole.parent);
+    if (
+      new Set(indices).size !== indices.length ||
+      !siblings ||
+      !(holes.length === 0 || parentHole)
+    ) {
+      const [x = 0, y = 0] = key.split(',').map(Number);
+      const identities = indices.map((i) => `${i + 1} (depth ${boundaries[i]?.depth})`).join(', ');
+      throw new Error(
+        `Non-manifold point tangency at (${x / INTEGER_SCALE}, ${y / INTEGER_SCALE}) mm involving resolved contours ${identities} cannot produce safe closed outlines (clipping grid ${1 / INTEGER_SCALE} mm). Supported contacts are sibling outer contours or one hole contacting its parent outer boundary.`,
+      );
+    }
+  }
   return immutable({
     shapes: JSON.parse(JSON.stringify(exposures.map((e) => e.shape))) as Shape[],
     contours,

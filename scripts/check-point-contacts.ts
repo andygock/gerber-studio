@@ -9,13 +9,14 @@ import { pythonExecutable } from './python.js';
 
 const output = resolve('artifacts/point-contacts');
 mkdirSync(output, { recursive: true });
-for (const n of [53, 54, 55, 57]) {
+for (const n of [53, 54, 55, 56, 57, 58, 59, 60, 61, 62]) {
   const stem = `f0${n}`;
+  const folder = n >= 58 ? 'touching-holes' : 'point-contacts';
   const geometry = interpretGerber(
-    readFileSync(`tests/fixtures/point-contacts/${stem}.gbr`, 'utf8'),
+    readFileSync(`tests/fixtures/${folder}/${stem}.gbr`, 'utf8'),
   ).geometry;
   if (!geometry) throw new Error(`Missing ${stem} geometry`);
-  const reference = readFileSync(`tests/fixtures/point-contacts/${stem}-reference.svg`);
+  const reference = readFileSync(`tests/fixtures/${folder}/${stem}-reference.svg`);
   const raster = async (svg: Buffer) =>
     sharp(svg, { density: 254 })
       .flatten({ background: '#ffffff' })
@@ -47,5 +48,5 @@ execFileSync(
   { stdio: 'inherit', windowsHide: true },
 );
 console.log(
-  'PASS: four approved point-contact SVGs in mm/in exactly match independent artwork rasters',
+  'PASS: ten approved point-contact/touching-hole SVGs in mm/in exactly match independent artwork rasters',
 );
