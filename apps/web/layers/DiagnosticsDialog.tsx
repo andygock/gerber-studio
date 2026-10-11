@@ -12,14 +12,16 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
   const title = useId();
   const [copyStatus, setCopyStatus] = useState('');
   const [manualCopy, setManualCopy] = useState(false);
-  const [severity, setSeverity] = useState('all');
+  const [severity, setSeverity] = useState('error');
   const diagnostics = layer.diagnostics.filter((diagnostic) => isDiagnosticVisible(diagnostic));
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error').length;
   const filtered = diagnostics.filter(
     (diagnostic) => severity === 'all' || diagnostic.severity === severity,
   );
   const emptyMessage = diagnostics.length
-    ? 'No diagnostics match this filter.'
+    ? severity === 'error'
+      ? 'No errors reported.'
+      : 'No diagnostics match this filter.'
     : 'No errors or warnings reported.';
   const report = [
     `Layer: ${layer.displayName}`,
@@ -88,9 +90,9 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
               setManualCopy(false);
             }}
           >
-            <option value="all">All ({diagnostics.length})</option>
             <option value="error">Errors ({errors})</option>
             <option value="warning">Warnings ({diagnostics.length - errors})</option>
+            <option value="all">All ({diagnostics.length})</option>
           </select>
         </label>
         {filtered.length ? (

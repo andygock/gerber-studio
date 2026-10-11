@@ -148,6 +148,8 @@ describe('DOM picker/drop and desktop controls', () => {
     picker([{ name: 'bad.gbr', size: 4, text: async () => 'M02*' }]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     const badge = screen.getByTitle('Show layer diagnostics');
+    expect(badge.getAttribute('data-error')).toBe('true');
+    expect(badge.querySelector('svg circle')).not.toBeNull();
     badge.focus();
     fireEvent.click(badge);
     let dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
@@ -166,6 +168,10 @@ describe('DOM picker/drop and desktop controls', () => {
       expect(document.activeElement).toBe(badge);
       layerAction(1, 'Layer diagnostics…');
       dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+      expect(
+        (within(dialog).getByRole('combobox', { name: 'Diagnostic severity' }) as HTMLSelectElement)
+          .value,
+      ).toBe('error');
       writeText.mockRejectedValue(new Error('Denied'));
       fireEvent.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }));
       const manual = await within(dialog).findByLabelText('Diagnostics to copy');
@@ -195,12 +201,10 @@ describe('DOM picker/drop and desktop controls', () => {
       const view = render(createElement(DiagnosticsDialog, { layer, onClose: vi.fn() }));
       const filter = screen.getByRole('combobox', { name: 'Diagnostic severity' });
       expect(screen.getByRole('option', { name: 'All (2)' })).toBeTruthy();
-      expect(screen.getByText('Error detail')).toBeTruthy();
-      expect(screen.getByText('Warning detail')).toBeTruthy();
-      expect(screen.queryByText('Hidden warning')).toBeNull();
-      fireEvent.change(filter, { target: { value: 'error' } });
+      expect((filter as HTMLSelectElement).value).toBe('error');
       expect(screen.getByText('Error detail')).toBeTruthy();
       expect(screen.queryByText('Warning detail')).toBeNull();
+      expect(screen.queryByText('Hidden warning')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
       await waitFor(() => expect(screen.getByText('Copied to clipboard.')).toBeTruthy());
       expect(writeText.mock.calls[0]?.[0]).toContain('ERROR TEST_ERROR');
@@ -238,6 +242,7 @@ describe('DOM picker/drop and desktop controls', () => {
     render(createElement(Home));
     picker([mm(), { ...inch(), name: 'top.gbr' }]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    expect(screen.queryByTitle('Show layer diagnostics')).toBeNull();
     const stack = screen.getByRole('region', { name: 'Layer stack: topmost first' });
     const rows = within(stack).getAllByRole('button', { name: /^Select layer/ });
     expect(rows.map((row) => row.textContent)).toEqual(['top.gbr', 'board.gbr']);
@@ -370,7 +375,19 @@ describe('DOM picker/drop and desktop controls', () => {
       renameLayer(1, 'Paste');
       fireEvent.click(within(layer).getByRole('checkbox'));
       expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
-      fireEvent.click(screen.getByTitle('Show layer diagnostics'));
+      const warningBadge = screen.getByTitle('Show layer diagnostics');
+      expect(warningBadge.getAttribute('data-error')).toBe('false');
+      expect(warningBadge.querySelector('svg')).not.toBeNull();
+      expect(warningBadge.querySelector('svg circle')).toBeNull();
+      fireEvent.click(warningBadge);
+      const diagnosticDialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+      expect(within(diagnosticDialog).getByText('No errors reported.')).toBeTruthy();
+      fireEvent.change(
+        within(diagnosticDialog).getByRole('combobox', { name: 'Diagnostic severity' }),
+        {
+          target: { value: 'warning' },
+        },
+      );
       expect(
         within(screen.getByRole('dialog', { name: 'Layer diagnostics' })).getAllByText(
           'MACRO_VARIABLE_REASSIGNMENT',

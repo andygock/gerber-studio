@@ -236,6 +236,7 @@ export function LayersPanel({
             isDiagnosticVisible(diagnostic),
           );
           const errors = diagnostics.filter((item) => item.severity === 'error').length;
+          const hasErrors = errors > 0 || layer.state === 'error';
           return (
             <section
               key={layer.id}
@@ -370,14 +371,26 @@ export function LayersPanel({
                   type="button"
                   className={styles.issue}
                   aria-label={`Layer ${index + 1}: ${errors ? `${errors} errors` : diagnostics.length ? `${diagnostics.length} warnings` : layer.state}`}
-                  data-error={errors > 0 || layer.state === 'error'}
+                  data-error={hasErrors}
                   title="Show layer diagnostics"
                   onClick={() => {
                     onSelect(layer.id);
                     setDiagnosticId(layer.id);
                   }}
                 >
-                  !
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    {hasErrors ? (
+                      <>
+                        <circle cx="8" cy="8" r="6" />
+                        <path d="M5.5 5.5 10.5 10.5 M10.5 5.5 5.5 10.5" />
+                      </>
+                    ) : (
+                      <>
+                        <path d="M8 1.5 15 14.5 H1 Z" />
+                        <path d="M8 5.5 V9 M8 11 V12" />
+                      </>
+                    )}
+                  </svg>
                 </button>
               )}
             </section>
