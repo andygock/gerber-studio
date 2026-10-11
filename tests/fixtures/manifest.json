@@ -868,6 +868,91 @@
       "review_sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
       "licence": "Project-authored CC0",
       "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; near-90 G74 compatibility exception independently evidenced before implementation"
+    },
+    {
+      "id": "F053",
+      "source_file": "point-contacts/f053.gbr",
+      "source_sha256": "3a0c181436f7f664fa18ac877c73630cc6b4048ad9bca599d10eb9b9ade7e7b0",
+      "expected_file": "point-contacts/f053.json",
+      "expected_sha256": "d15ae0a832e86fc3a5edfa2ec6a351df87e0cd28d7e8121f3322ee42c2286ddc",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F054",
+      "source_file": "point-contacts/f054.gbr",
+      "source_sha256": "26b20785eb190adcec2b26030a534637f159722c45fe27183bfb23950d8bf643",
+      "expected_file": "point-contacts/f054.json",
+      "expected_sha256": "6d91cc1474f37ac1193e0a914c2ce5c5561c932d59f765b03c783ea27da16393",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F055",
+      "source_file": "point-contacts/f055.gbr",
+      "source_sha256": "aa3b3ab84cd9912b3d3c84cbb2dee67c8de9c9936e943a42216fef673ab08573",
+      "expected_file": "point-contacts/f055.json",
+      "expected_sha256": "2d43b389ff7f902194ade89af41f27ec1b5edad1d45773e878da2e33f50b24fb",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F056",
+      "source_file": "point-contacts/f056.gbr",
+      "source_sha256": "e829df2fe79debab682c7df46feac9d16d1a2df0cd834d7f41e8d78a04feb9e1",
+      "expected_file": "point-contacts/f056.json",
+      "expected_sha256": "82249c9622e113f94442587970ffef69f35d20a28ce1b1cd15069db06bd3c4e4",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F057",
+      "source_file": "point-contacts/f057.gbr",
+      "source_sha256": "8cca84f19f9fa55289d01fac0a38cd4828b9eb62328f2fe6c3b7c51ba7e1e57c",
+      "expected_file": "point-contacts/f057.json",
+      "expected_sha256": "a07e7fcff817e1a26a5337ace6fb813d6db12a8aab014b8abf8f17fbea1af51f",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
     }
   ],
   "assemblies": [
@@ -4061,6 +4146,106 @@
       "path": "syntax/field-order-reference/review.json",
       "sha256": "782d79c568e636d4f6b8a42fdfeae3b3b19657ede504cf53885452ef3889284f",
       "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-gerbv.png",
+      "sha256": "f6f29d3adf93e83057a2ed9a0a3b224ada907f92d327f30754474973aef6d9d4",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-gerbv.svg",
+      "sha256": "d491199231bd447cd327d448a3bb1fb4c2dfb53e80b0f2beb2b4a92fabb0aa85",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-reference.dxf",
+      "sha256": "36f1334d42a82a1234aafba0e6dbf5c2779f1d0659c8e6b109ff5d735faa23a3",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-reference.svg",
+      "sha256": "8bf3705525b6f98ab9a51eb271af47d81cde847a08687edec48ee4bdac0ed1cc",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-gerbv.png",
+      "sha256": "71f2441f214926460bc3148e1f8703241ac7b265e7a5d5933bd00eb6755ab7cb",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-gerbv.svg",
+      "sha256": "b7e3dc69c27b7e7db661ad9d3a70b83dbc1542f265f691475feb4bbfd091ddd8",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-reference.dxf",
+      "sha256": "f320a622938d1c94135bd6542ce34a300860b77a5e7dee1f3d93aa3ece52fa29",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-reference.svg",
+      "sha256": "5b80dbbb42cbc8c6dc970268f2ea03d962c1d376b4fc94a2022f8333fb0f12f5",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-gerbv.png",
+      "sha256": "ce76cbd7b72edb2fa6df6712c69c72c783ca1854a9acf1ea24da2caeafb1bdd8",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-gerbv.svg",
+      "sha256": "2d892bdff38db0e7624cd0c47e12a4801fae8c444873c9eb0bb70c7f2e1f984a",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-reference.dxf",
+      "sha256": "dad83be4312738babf94df1369e373da47fe2fc503b9a07d7c62cefea5bbf744",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-reference.svg",
+      "sha256": "05f3863449d4e311495da24a5b727b3a64176c33c5c8a5689e159851acef3eaf",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-gerbv.png",
+      "sha256": "26deb47f3c799566b4e261a202dfde1efbca6d2263c4f2c1ed263db6dec02175",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-gerbv.svg",
+      "sha256": "3d3448f0e27b14b0e7f53a160afe6cb6c255daac1cc97bba139f80e8d0e2e63d",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-reference.dxf",
+      "sha256": "06bfd73a777f877da2abf319ced8efc394cab6f6ad0c7bf16997b47087c86094",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-reference.svg",
+      "sha256": "f3cb868226f1278a0f9f8d3935ac2008c4fa8f63cb60972846854ee7533557f9",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-gerbv.png",
+      "sha256": "6d95a9efc682d9e3e73409a38a17cd9ffcb95e244137748f6a0ac9e55655a888",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-gerbv.svg",
+      "sha256": "248942d97562701aed519d1b337de471325624082727e0838b90db448f039d64",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-reference.dxf",
+      "sha256": "b5bd57a140524fa6bd7d21bb1a553cfe7e134208b3288cc83f3b19fd85c47e42",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-reference.svg",
+      "sha256": "33bbae4e08dccf7d03ec7e3cf7c4a750797fc0ea8e9df13f1f9a959cb3873fcb",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
     }
   ]
 }
