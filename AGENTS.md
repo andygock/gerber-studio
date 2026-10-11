@@ -37,7 +37,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 
 ## Milestone completion and Git safety
 
-- Milestone helpers must follow the `master`-only policy. The existing `milestone:start` and `milestone:complete` helpers create or switch branches; do not run them until they are updated to work entirely on `master`.
+- Use the milestone helpers on `master` only. They must refuse other branches or detached HEAD and must never create/switch branches or perform an integration merge. Completed-milestone follow-up verification also runs directly on `master` without moving existing tags.
 - Verification, report update and scoped staging must precede completion.
 - Preserve every separate buildable checkpoint directly on `master`; never squash or rewrite prior commits. After successful milestone verification, create an annotated `milestone/Mxx` tag without branch switching or an integration merge.
 - Stop safely on conflicts, dirty unrelated changes or failed checks. Never force reset/checkout, amend published commits, bypass hooks, force push or push remotely without explicit approval.

@@ -94,49 +94,32 @@ export class MilestoneWorkflow {
   }
   clean(): void {
     if (this.git('status', '--porcelain'))
-      throw new Error('Working tree must be clean; preserve changes on the milestone branch.');
+      throw new Error('Working tree must be clean; preserve changes on master.');
   }
   base(id: string): string {
     const recorded = this.git('config', '--get', `milestone.${id}.baseMain`);
     return this.git('rev-parse', `${recorded}^{commit}`);
   }
-  integrationBranch(id: string): string {
-    let configured = '';
-    try {
-      configured = this.git('config', '--get', `milestone.${id}.integrationBranch`);
-    } catch {
-      /* Older milestones only recorded the base commit. */
-    }
-    const branch = configured || (this.git('branch', '--list', 'main') ? 'main' : 'master');
-    if (!this.git('branch', '--list', branch))
-      throw new Error(`Missing integration branch: ${branch}`);
-    return branch;
+  assertMaster(): void {
+    if (this.git('branch', '--show-current') !== 'master')
+      throw new Error('Expected master branch; no branches will be created or switched.');
   }
   guard(id: string): void {
     this.id(id);
-    if (this.git('branch', '--show-current') !== `milestone/${id}`)
-      throw new Error(`Expected milestone/${id} branch.`);
+    this.assertMaster();
     if (this.git('tag', '--list', `milestone/${id}`))
       throw new Error(`Existing milestone/${id} tag.`);
-    const integration = this.integrationBranch(id);
-    if (this.git('rev-parse', integration) !== this.base(id))
-      throw new Error(
-        `${integration} moved since milestone start. Stop and reconcile without overwriting work.`,
-      );
-    this.git('merge-base', '--is-ancestor', integration, 'HEAD');
+    this.git('merge-base', '--is-ancestor', this.base(id), 'HEAD');
     this.assertScoped();
   }
   start(id: string): void {
     this.id(id);
+    this.assertMaster();
     this.clean();
-    const integration = this.integrationBranch(id);
-    if (this.git('branch', '--show-current') !== integration)
-      throw new Error(`Start from ${integration}.`);
-    if (
-      this.git('tag', '--list', `milestone/${id}`) ||
-      this.git('branch', '--list', `milestone/${id}`)
-    )
-      throw new Error('Milestone branch/tag already exists; resume it explicitly.');
+    if (this.git('tag', '--list', `milestone/${id}`))
+      throw new Error('Milestone tag already exists.');
+    if (this.git('config', '--default', '', '--get', `milestone.${id}.baseMain`))
+      throw new Error('Milestone already started; resume it without starting again.');
     if (id !== 'M00') {
       const previous =
         id === 'M10'
@@ -147,12 +130,10 @@ export class MilestoneWorkflow {
         this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag'
       )
         throw new Error(`Missing annotated prerequisite: ${previous}`);
-      this.git('merge-base', '--is-ancestor', `refs/tags/${previous}^{commit}`, integration);
+      this.git('merge-base', '--is-ancestor', `refs/tags/${previous}^{commit}`, 'HEAD');
     }
-    const base = this.git('rev-parse', integration);
-    this.git('switch', '-c', `milestone/${id}`);
+    const base = this.git('rev-parse', 'HEAD');
     this.git('config', `milestone.${id}.baseMain`, base);
-    this.git('config', `milestone.${id}.integrationBranch`, integration);
     const plan = resolve(this.root, `docs/milestones/${id}.md`);
     writeFileSync(
       plan,
@@ -163,7 +144,7 @@ export class MilestoneWorkflow {
       progress,
       readFileSync(progress, 'utf8')
         .replace(/\*\*Active milestone:\*\* .*/, `**Active milestone:** ${id}`)
-        .replace(/\*\*Current branch:\*\* .*/, `**Current branch:** milestone/${id}`),
+        .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** master'),
     );
   }
   fingerprint(): string {
@@ -218,6 +199,7 @@ export class MilestoneWorkflow {
     const directory = resolve(this.root, `artifacts/milestones/${id}`);
     mkdirSync(directory, { recursive: true });
     const before = this.fingerprint();
+    const head = this.git('rev-parse', 'HEAD');
     const results: CheckResult[] = [];
     for (const check of this.checks(id)) {
       console.log(`Verifying ${check.name}…`);
@@ -302,6 +284,7 @@ export class MilestoneWorkflow {
     writeFileSync(resolve(directory, 'verification.json'), JSON.stringify(audit, null, 2) + '\n');
     if (before !== after)
       throw new Error('Checks modified source files; inspect changes and verify again.');
+    this.assertVerifiedHead(head);
     if (results.some((r) => r.exitCode !== 0) || approvals.length)
       throw new Error(`Milestone gates failed. See ${directory}. ${approvals.join('; ')}`);
   }
@@ -313,12 +296,20 @@ export class MilestoneWorkflow {
     const files = this.assertScoped();
     if (!files.length) throw new Error('No milestone changes to checkpoint.');
     this.git('add', '--', ...files);
+    const targetTree = this.git('write-tree');
     this.git('commit', '-m', message);
+    this.assertMaster();
     this.clean();
+    if (this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
+      throw new Error('Commit hook changed verified tree; inspect changes before continuing.');
+  }
+  assertVerifiedHead(head: string): void {
+    this.assertMaster();
+    if (this.git('rev-parse', 'HEAD') !== head)
+      throw new Error('HEAD changed during verification; inspect changes and verify again.');
   }
   complete(id: string): void {
     this.guard(id);
-    const integration = this.integrationBranch(id);
     this.verify(id);
     this.guard(id);
     const directory = resolve(this.root, `artifacts/milestones/${id}`);
@@ -358,7 +349,7 @@ export class MilestoneWorkflow {
       readFileSync(progressPath, 'utf8')
         .replace(/\*\*Status:\*\* .*/, `**Status:** ${id}_COMPLETED`)
         .replace(/\*\*Last completed milestone:\*\* .*/, `**Last completed milestone:** ${id}`)
-        .replace(/\*\*Current branch:\*\* .*/, `**Current branch:** ${integration}`)
+        .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** master')
         .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`),
     );
     try {
@@ -380,8 +371,6 @@ export class MilestoneWorkflow {
       const targetTree = this.git('rev-parse', 'HEAD^{tree}');
       this.guard(id);
       this.clean();
-      this.git('switch', integration);
-      this.git('merge', '--ff-only', `refs/heads/milestone/${id}`);
       if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
         throw new Error('Commit hook changed verified tree; no tag created.');
       this.git(
@@ -391,11 +380,9 @@ export class MilestoneWorkflow {
         '-m',
         `${id}: mandatory checks and independently reviewed fixtures verified`,
       );
-      console.log(
-        `Completed ${id} on ${integration} with annotated milestone/${id}; no remote push.`,
-      );
+      console.log(`Completed ${id} on master with annotated milestone/${id}; no remote push.`);
     } catch (error) {
-      // Preserve all Git state; make the handover truthful when a hook or integration step fails.
+      // Preserve all Git state; make the handover truthful when a hook or tagging step fails.
       writeFileSync(
         planPath,
         readFileSync(planPath, 'utf8')

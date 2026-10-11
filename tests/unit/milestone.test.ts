@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { allowedPath, type CheckRunner, MilestoneWorkflow } from '../../scripts/milestone.js';
 import { sha256 } from '../../scripts/reference/verify.js';
+import { verifyMilestoneFollowUp } from '../../scripts/verify-milestone-follow-up.js';
 
 const pass: CheckRunner = () => ({
   exitCode: 0,
@@ -14,7 +15,7 @@ function repository(runner: CheckRunner = pass) {
   const root = mkdtempSync(resolve(tmpdir(), 'gerber-milestone-'));
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).trim();
-  git('init', '-b', 'main');
+  git('init', '-b', 'master');
   git('config', 'user.name', 'Workflow Test');
   git('config', 'user.email', 'test@example.invalid');
   git('config', 'core.autocrlf', 'false');
@@ -51,11 +52,17 @@ function repository(runner: CheckRunner = pass) {
   );
   writeFileSync(
     resolve(root, 'docs/PROGRESS.md'),
-    '**Status:** IN_PROGRESS\n**Active milestone:** M00\n**Last completed milestone:** None\n**Current branch:** main\n**Last verified tag:** None\n',
+    '**Status:** IN_PROGRESS\n**Active milestone:** M00\n**Last completed milestone:** None\n**Current branch:** master\n**Last verified tag:** None\n',
   );
   git('add', '.');
   git('commit', '-m', 'baseline');
   const workflow = new MilestoneWorkflow(root, runner);
+  const originalGit = workflow.git.bind(workflow);
+  workflow.git = (...args) => {
+    expect(['switch', 'checkout', 'merge', 'worktree']).not.toContain(args[0]);
+    if (args[0] === 'branch') expect(args).toEqual(['branch', '--show-current']);
+    return originalGit(...args);
+  };
   workflow.start('M00');
   return { root, git, workflow };
 }
@@ -100,7 +107,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     git('add', 'docs');
     git('commit', '-m', 'synthetic plans');
     for (const id of ['M01', 'M02']) {
-      const base = git('rev-parse', 'main');
+      const base = git('rev-parse', 'master');
       workflow.start(id);
       if (id === 'M02') {
         const hook = resolve(root, '.git/hooks/pre-commit');
@@ -114,7 +121,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
       }
       checks.length = 0;
       workflow.complete(id);
-      expect(git('rev-list', '--count', `${base}..main`)).toBe('1');
+      expect(git('rev-list', '--count', `${base}..master`)).toBe('1');
       expect(git('log', '-1', '--format=%s')).toMatch(
         new RegExp(`^feat\\(${id.toLowerCase()}\\):`),
       );
@@ -136,17 +143,17 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     }
     expect(git('status', '--porcelain')).toBe('');
   });
-  it('preserves separate checkpoints on main and creates an annotated tag', () => {
+  it('preserves separate checkpoints on master and creates an annotated tag', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);
     workflow.checkpoint('M00');
     const checkpoint = git('rev-parse', 'HEAD');
     writeFileSync(resolve(root, 'README.md'), 'M00 synthetic implementation\n');
-    const baseline = git('rev-parse', 'main');
+    const baseline = git('rev-parse', 'master');
     workflow.complete('M00');
-    expect(git('branch', '--show-current')).toBe('main');
-    expect(git('rev-list', '--count', `${baseline}..main`)).toBe('2');
-    expect(git('merge-base', '--is-ancestor', checkpoint, 'main')).toBe('');
+    expect(git('branch', '--show-current')).toBe('master');
+    expect(git('rev-list', '--count', `${baseline}..master`)).toBe('1');
+    expect(git('merge-base', '--is-ancestor', checkpoint, 'master')).toBe('');
     expect(git('cat-file', '-t', 'refs/tags/milestone/M00')).toBe('tag');
     expect(git('status', '--porcelain')).toBe('');
     expect(readFileSync(resolve(root, 'docs/milestones/M00.md'), 'utf8')).toContain('COMPLETED');
@@ -158,7 +165,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     const { root, git, workflow } = repository();
     writeFileSync(resolve(root, 'README.md'), 'pending\n');
     expect(() => workflow.complete('M00')).toThrow('Independent approval pending');
-    expect(git('branch', '--show-current')).toBe('milestone/M00');
+    expect(git('branch', '--show-current')).toBe('master');
     expect(git('tag', '--list')).toBe('');
     expect(readFileSync(resolve(root, 'README.md'), 'utf8')).toBe('pending\n');
   });
@@ -169,40 +176,69 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     }));
     syntheticApprovals(root);
     expect(() => workflow.complete('M00')).toThrow('Milestone gates failed');
-    expect(git('branch', '--show-current')).toBe('milestone/M00');
+    expect(git('branch', '--show-current')).toBe('master');
     expect(readFileSync(resolve(root, 'artifacts/milestones/M00/build.log'), 'utf8')).toContain(
       'intentional failure',
     );
   });
-  it('rejects moved main, wrong branch and existing tag', () => {
+  it('rejects wrong branches and detached HEAD for every action without switching', () => {
     const { git, workflow } = repository();
-    const base = git('rev-parse', 'main');
-    git('commit', '--allow-empty', '-m', 'checkpoint');
-    git('branch', '-f', 'main', 'HEAD');
-    expect(() => workflow.guard('M00')).toThrow('main moved');
-    git('branch', '-f', 'main', base);
+    git('add', '.');
+    git('commit', '--allow-empty', '-m', 'started');
+    for (const branch of ['other', '--detach']) {
+      if (branch === '--detach') git('switch', '--detach');
+      else git('switch', '-c', branch);
+      const head = git('rev-parse', 'HEAD');
+      const refs = git('show-ref');
+      for (const action of ['start', 'checkpoint', 'verify', 'complete'] as const)
+        expect(() => workflow[action]('M00')).toThrow('Expected master branch');
+      expect(git('rev-parse', 'HEAD')).toBe(head);
+      expect(git('show-ref')).toBe(refs);
+    }
+  });
+  it('rejects existing tags and repeated starts without replacing the base', () => {
+    const { git, workflow } = repository();
+    git('add', '.');
+    git('commit', '--allow-empty', '-m', 'started');
+    const base = workflow.base('M00');
+    expect(() => workflow.start('M00')).toThrow('already started');
+    expect(workflow.base('M00')).toBe(base);
     git('tag', '-a', 'milestone/M00', '-m', 'synthetic');
     expect(() => workflow.guard('M00')).toThrow('Existing');
-    git('switch', 'main');
-    expect(() => workflow.guard('M00')).toThrow('Expected milestone/M00 branch');
   });
-  it('preserves checkpoints and completes on a recorded master integration branch', () => {
+  it('ignores historical integration settings and never creates or switches branches', () => {
     const { root, git, workflow } = repository();
-    git('branch', '-m', 'main', 'master');
-    git('config', 'milestone.M00.integrationBranch', 'master');
+    git('config', 'milestone.M00.integrationBranch', 'main');
     syntheticApprovals(root);
-    writeFileSync(resolve(root, 'README.md'), 'Synthetic checkpoint\n');
-    git('add', '.');
-    git('commit', '-m', 'preserved checkpoint');
+    workflow.checkpoint('M00');
     const checkpoint = git('rev-parse', 'HEAD');
+    const originalGit = workflow.git.bind(workflow);
+    workflow.git = (...args) => {
+      expect(['switch', 'checkout', 'merge', 'worktree']).not.toContain(args[0]);
+      if (args[0] === 'branch') expect(args).toEqual(['branch', '--show-current']);
+      return originalGit(...args);
+    };
     workflow.complete('M00');
     expect(git('branch', '--show-current')).toBe('master');
     expect(git('merge-base', '--is-ancestor', checkpoint, 'HEAD')).toBe('');
-    expect(git('branch', '--list', 'main')).toBe('');
+    expect(git('branch', '--format=%(refname:short)')).toBe('master');
     expect(git('cat-file', '-t', 'refs/tags/milestone/M00')).toBe('tag');
     expect(readFileSync(resolve(root, 'docs/PROGRESS.md'), 'utf8')).toContain(
       '**Current branch:** master',
     );
+  });
+  it('rejects HEAD movement during verification even with unchanged source bytes', () => {
+    const { root, git, workflow } = repository((_check, directory) => {
+      execFileSync('git', ['commit', '--allow-empty', '-m', 'concurrent change'], {
+        cwd: directory,
+        windowsHide: true,
+      });
+      return { exitCode: 0, output: 'synthetic PASS' };
+    });
+    syntheticApprovals(root);
+    expect(() => workflow.complete('M00')).toThrow('HEAD changed during verification');
+    expect(git('branch', '--show-current')).toBe('master');
+    expect(git('tag', '--list')).toBe('');
   });
   it('assigns fresh inspection evidence to M11 while retaining physical and parser gates', () => {
     const workflow = new MilestoneWorkflow(process.cwd());
@@ -212,6 +248,26 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     expect(names).toContain('test:svg');
     expect(names).toContain('test:dxf');
     expect(names).not.toContain('test:e2e');
+  });
+  it('verifies completed milestone follow-ups on master while preserving tags and commits', () => {
+    const { root, git, workflow } = repository();
+    syntheticApprovals(root);
+    expect(() => verifyMilestoneFollowUp('M00', workflow)).toThrow();
+    workflow.complete('M00');
+    const refs = git('show-ref');
+    writeFileSync(resolve(root, 'README.md'), 'follow-up work\n');
+    verifyMilestoneFollowUp('M00', workflow);
+    expect(git('show-ref')).toBe(refs);
+    expect(git('branch', '--show-current')).toBe('master');
+    expect(readFileSync(resolve(root, 'README.md'), 'utf8')).toBe('follow-up work\n');
+    const audit = JSON.parse(
+      readFileSync(resolve(root, 'artifacts/milestones/M00/follow-up/verification.json'), 'utf8'),
+    );
+    expect(audit.branch).toBe('master');
+    expect(audit.head).toBe(git('rev-parse', 'HEAD'));
+    git('switch', '-c', 'other');
+    expect(() => verifyMilestoneFollowUp('M00', workflow)).toThrow('Expected master branch');
+    expect(git('branch', '--show-current')).toBe('other');
   });
   it('rejects unrelated and sensitive files without staging', () => {
     const { root, git, workflow } = repository();
@@ -228,7 +284,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     syntheticApprovals(root);
     writeFileSync(resolve(root, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     expect(() => workflow.complete('M00')).toThrow();
-    expect(git('branch', '--show-current')).toBe('milestone/M00');
+    expect(git('branch', '--show-current')).toBe('master');
     expect(git('tag', '--list')).toBe('');
     expect(git('diff', '--cached', '--name-only')).not.toBe('');
     expect(readFileSync(resolve(root, 'docs/milestones/M00.md'), 'utf8')).toContain(
@@ -243,7 +299,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     syntheticApprovals(root);
     expect(() => workflow.verify('M00')).toThrow('Checks modified source');
   });
-  it('refuses tampered verification logs before integration', () => {
+  it('refuses tampered verification logs before completion', () => {
     const { root, git, workflow } = repository((check, directory) => {
       if (check.name === 'test:dxf')
         writeFileSync(resolve(directory, 'artifacts/milestones/M00/lint.log'), 'tampered');
@@ -251,7 +307,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     });
     syntheticApprovals(root);
     expect(() => workflow.complete('M00')).toThrow('Verification log mismatch');
-    expect(git('branch', '--show-current')).toBe('milestone/M00');
+    expect(git('branch', '--show-current')).toBe('master');
     expect(git('tag', '--list')).toBe('');
   });
 });

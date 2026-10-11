@@ -176,12 +176,12 @@ Suggested scripts once implemented: `pnpm lint`, `pnpm typecheck`, `pnpm test:un
 - Save checkpoint commits directly on **`master`** as needed. These are allowed to be incomplete and may fail tests, but the progress report must say so.
 - A completion command reruns mandatory checks, validates notes, stages only project paths, creates a final checkpoint on `master` while preserving every separate buildable checkpoint, and creates an annotated tag `milestone/Mxx`. It must not create or switch branches or perform an integration merge. Never push by default.
 - If verification fails, stop completion, keep changes and failure details on `master`. Never force checkout, reset, rebase or force-push to make automation pass. If repository state changes unexpectedly, abort and record the blocker.
-- The M00 scripts implemented the historical milestone branch workflow. Update their guards and Git actions for the `master`-only policy before using them for new milestones; validate the revised workflow against a disposable repository.
+- Milestone helpers enforce the `master`-only policy. Disposable repository tests cover start/checkpoint/verification/completion and completed-milestone follow-ups without branch creation/switching or integration merges. Existing baseMain metadata remains compatible as a starting-commit ancestry check; historical integrationBranch settings are ignored.
 - After each session, record tests that ran, tests not run, exact failures, modified modules, fixture status and first next action. An agent restart must not require conversation history.
 
-### Local milestone commands (require workflow migration)
+### Local milestone commands
 
-The existing helpers still enforce the historical milestone branch workflow. Do not run `milestone:start`, `milestone:checkpoint`, `milestone:verify` or `milestone:complete` until the relevant helper supports working entirely on `master`. Run the underlying verification commands directly when needed.
+All helpers require `master` and refuse other branches or detached HEAD without switching. Start records the starting commit and updates reports; checkpoints and completion commit directly on `master`. Verification refuses source or HEAD changes during checks. Completed-milestone follow-ups use `pnpm exec tsx scripts/verify-milestone-follow-up.ts Mxx` and preserve existing tags.
 
     pnpm milestone:start M03
     pnpm milestone:checkpoint M03
