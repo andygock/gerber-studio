@@ -16,6 +16,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 - **Styling is CSS Modules only**, using shared CSS custom properties from a small base `globals.css`. No Tailwind CSS, `@tailwind`, utility-class frameworks or CSS-in-JS. Read `docs/STYLING.md` before editing frontend UI.
 
 - Use TypeScript, pnpm and Next.js. Maintain `@gerber-studio/gerber-parser` as a **standalone reusable package** independent of the interpreter, geometry, web app and exporters. Read `docs/PARSER_LIBRARY.md` when changing parser code.
+- Before every commit, run `pnpm format` from the repository root, covering the application, all workspace packages and sub-libraries, examples, scripts and tests. Format all project Python files with `ruff format .` as well. Verify both formatters pass before staging and committing; do not omit sub-libraries or Python files.
 - Work in **one Git working directory** with **one writing agent at a time**. **Do not create or use Git worktrees**.
 - Use a normal `milestone/Mxx` branch. Intermediate checkpoints are permitted on that branch only.
 - For geometry changes, **design and independently validate the reference fixture first**, record mathematical expectations and provenance, then implement against it.
