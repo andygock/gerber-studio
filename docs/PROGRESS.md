@@ -1,9 +1,9 @@
 # Project progress
 
 **Status:** M07_COMPLETED
-**Active milestone:** M07
+**Active milestone:** M08
 **Last completed milestone:** M07
-**Current branch:** main
+**Current branch:** milestone/M08
 **Last verified tag:** milestone/M07
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
@@ -42,3 +42,7 @@ M06 completion succeeded at 3c876d9 with twelve passing gates and 167 tests. A f
 ## M07 verified sections
 
 fb6390d secures ZIP decoding and common import Workers with independent references; 1dbe000 adds attributes-first classification, overrides and cancellable batch exports. Final section fixes stale preset labels, adds six Worker lifecycle regressions and actual in-app evidence. Production build/types/lint and 32 focused tests passed; actual nested/malicious archive import, aligned mm/in/negative-coordinate layers, diagnostic report and independent downloaded XML/ezdxf read-backs pass. F013 pixels are refreshed. Full 13-gate completion is next, followed by M08. Geometry stress baseline still 30.32 s and is M08's measured optimisation target.
+
+## M08 start
+
+M07 completed e19dd9d with all 13 gates and annotated milestone/M07; checkpoints retained. Active M08 begins with independently reviewed F042-F044 stress/polarity references. Inkscape 1.4.4, Firefox 157.0.1 and OpenSCAD 2021.01 are available; no LibreCAD launch. Profile target is the recorded 30.32 s disjoint-grid Worker bottleneck. Next: partition conservative interaction groups and verify independent fixtures, then compatibility/property/resource/licence gates.

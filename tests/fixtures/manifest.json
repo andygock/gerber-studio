@@ -2047,6 +2047,101 @@
       "path": "m07/negative-gerbv.svg",
       "sha256": "ef4cbd7e3e87017131f5f3024a66929b76aa1f592d6e580bc2718041aadb480e",
       "origin": "Independent gerbv CLI render; Codex 2026-10-11 centre/radius inch rounding checked against analytical negative circle. No production converter used."
+    },
+    {
+      "path": "m08/f042-analytical.dxf",
+      "sha256": "600041944a89b9bcad6c980d006c9375bd3b8f75d112aa9e6fdcdffd791ed448",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f042-analytical.svg",
+      "sha256": "af95355efabf654337480360064b252d3700b48f2e59bea784db3723cdd2e675",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f042-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f042-gerbv.svg",
+      "sha256": "013b166b211e2488ed62ed793ac720672891bb6f461fabdef6690668054cf5b7",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f042.gbr",
+      "sha256": "94aae45d1685b5983064670136988906819195f4caaf55bd68e396187c1f0129",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f042.json",
+      "sha256": "903c24b14800fccc120ea984ac1a5f9cd77a376e45d01c0f0b362899fe582d1f",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043-analytical.dxf",
+      "sha256": "ce611007fea88e00deddfa5a9539073038fb9fc0ec1b9defd3a1280d9b7dc952",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043-analytical.svg",
+      "sha256": "516576db78bd6560b50e93e461276db1de97f25a13a7d62f6c07f1cc95dc5fba",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043-gerbv.svg",
+      "sha256": "70b19cb13def613049110d988b5ad77f9b053b2cf388b715e9b944681bc5d18d",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043.gbr",
+      "sha256": "3bc3a469540a3e76621fe31be8df6f06e015bee89584659cc3a4263e37159330",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f043.json",
+      "sha256": "6104dd391aef0bd0548f36d593d6c216345d1df2c64ea390e0c42a9c245a4dd7",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044-analytical.dxf",
+      "sha256": "d89892b4da76b87e5242291e9e44aa7478974f000d7ee8d587df5c669603675b",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044-analytical.svg",
+      "sha256": "e5462bfc291f0fb69d6508963c9b138446b6d0ab68ba1f334e633535a7e25aca",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044-gerbv.svg",
+      "sha256": "21dcabafea1257c8247cbdedae14f59d9d43611538283675aad8fd9d152f1dd2",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044.gbr",
+      "sha256": "9327f9ca2926989c10a8af632c0f2443c1c33ddece5b60ea7eaddd2c2997ec79",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/f044.json",
+      "sha256": "787ff2410c36af9111cfb71da7455682230918f8eccf7546d2a086a17a043390",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
+    },
+    {
+      "path": "m08/review.json",
+      "sha256": "722c4b8e61ced4935e1d66ccdbfceceea31777525f4eaa3b353b0b6f18221bbb",
+      "origin": "Codex independent analytical/ezdxf/gerbv review before production optimisation, 2026-10-11; authored CC0"
     }
   ]
 }
