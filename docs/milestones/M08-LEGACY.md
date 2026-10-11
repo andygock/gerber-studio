@@ -1,5 +1,9 @@
 # M08 follow-up: complete legacy Gerber compatibility
 
+## Formatting maintenance — 2026-10-11
+
+User requested a separate instruction commit followed by repository formatting and a second commit. AGENTS.md now requires root `pnpm format`, including all workspace sub-libraries, and Ruff formatting for Python before every commit. Biome found all 117 files already formatted; Ruff 0.17.0 reformatted 21 tracked Python scripts. PASS: lint, both formatting checks, independent AST equality/compilation for all tracked Python files, reference manifest/checksum and analytical reproducibility checks, and diff whitespace checks. No fixture or Python behaviour changed. Full milestone/browser gates were not rerun for formatting alone. Next: commit this maintenance checkpoint and fast-forward main without changing tags; legacy scope remains complete.
+
 **State:** COMPLETED
 **Branch:** milestone/M08; one checkout/one writer
 **Base:** bd951d3 main / annotated milestone/M08; preserve tag and all existing commits

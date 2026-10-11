@@ -1,5 +1,11 @@
 # Project progress
 
+## Repository formatting — 2026-10-11
+
+Committed the requested AGENTS.md formatting rule first. Root `pnpm format` checked the application, workspace sub-libraries, examples, scripts and tests: 117 files already formatted. `.venv/Scripts/ruff.exe format .` reformatted all 21 tracked Python scripts. Ruff 0.17.0 was installed into the ignored local virtual environment with `uv pip install --python .venv/Scripts/python.exe ruff` because it was absent. Approved fixtures were unchanged.
+
+PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
+
 **Status:** M08_LEGACY_COMPLETED
 **Active milestone:** M08
 **Last completed milestone:** M08
