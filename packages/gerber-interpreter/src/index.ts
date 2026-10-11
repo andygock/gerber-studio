@@ -754,7 +754,11 @@ export function interpretGerber(
             transformed.map((exposure, index) => {
               const metadata = sourceRecords[index];
               if (!metadata) throw new Error('Missing resolved source provenance.');
-              return Object.freeze({ shape: exposure.shape, metadata });
+              return Object.freeze({
+                shape: exposure.shape,
+                metadata,
+                polarity: exposure.polarity,
+              });
             }),
           ),
         });

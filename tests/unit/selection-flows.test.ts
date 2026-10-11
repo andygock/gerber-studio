@@ -69,8 +69,8 @@ beforeAll(() => {
         rect() {},
         stroke() {},
         closePath() {},
-        fill() {
-          drawing.fills.push(this.fillStyle);
+        fill(this: CanvasRenderingContext2D) {
+          drawing.fills.push(String(this.fillStyle));
         },
         setLineDash() {},
       }) as unknown as CanvasRenderingContext2D,
@@ -132,6 +132,29 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('pins item inspection, cycles source operands and clears removed-layer details without moving camera', () => {
+    const initial = board(),
+      onInspect = vi.fn();
+    const view = render(
+      createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+    click(1, 5);
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('Resolved artwork');
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('D11');
+    click(1, 5);
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('Source operand');
+    expect(onInspect).toHaveBeenCalledWith('paste');
+    expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+      before,
+    );
+    view.rerender(
+      createElement(Viewer, { board: { ...initial, layers: [] }, activeLayerId: null, onInspect }),
+    );
+    expect(screen.getByLabelText('Item inspector').textContent).not.toContain('D11');
+  });
   it('never refits on import bounds, mode changes or canvas resizing', () => {
     const initial = board(),
       props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };

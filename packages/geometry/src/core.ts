@@ -52,6 +52,7 @@ export interface GeometryDocument {
   readonly sourceOperations?: readonly {
     readonly shape: Shape;
     readonly metadata: ObjectAttributeSnapshot;
+    readonly polarity: 'dark' | 'clear';
   }[];
   readonly negativeImage?: boolean;
 }

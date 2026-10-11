@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  containsPoint,
   type GeometryDocument,
   marqueeItems,
   SelectionIndex,
@@ -21,6 +20,8 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { InspectorPanel } from './InspectorPanel';
+import { type InspectPick, inspectionHits, inspectionLayers } from './inspection';
 import { MenuBar } from './MenuBar';
 import { PatternPanel } from './PatternPanel';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
@@ -44,6 +45,22 @@ export function Viewer({
   const [crosshair, setCrosshair] = useState(true);
   const [points, setPoints] = useState<readonly PointMm[]>([]);
   const [drawMs, setDrawMs] = useState(0);
+  const inspection = useMemo(() => inspectionLayers(board), [board]);
+  const [inspected, setInspected] = useState<{
+    key: string;
+    geometry: GeometryDocument | null;
+  } | null>(null);
+  const [inspectPoint, setInspectPoint] = useState<PointMm | null>(null);
+  const inspectHits = inspectPoint ? inspectionHits(inspection, inspectPoint) : [];
+  const inspectedPick =
+    inspection
+      .flatMap((layer) => [...layer.artwork, ...layer.sources])
+      .find((pick) => pick.key === inspected?.key && pick.layer.geometry === inspected.geometry) ??
+    null;
+  const pickInspection = (pick: InspectPick) => {
+    setInspected({ key: pick.key, geometry: pick.layer.geometry });
+    onInspect(pick.layer.id);
+  };
   const drag = useRef<{ start: PointMm; camera: Camera } | null>(null);
   const selectionDrag = useRef<{
     start: PointMm;
@@ -156,6 +173,14 @@ export function Viewer({
       );
     }
     context.setLineDash?.([]);
+    if (inspectedPick && mode === 'inspect') {
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      context.setLineDash?.(
+        inspectedPick.metadata ? [4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm] : [],
+      );
+      strokeGeometry(context, inspectedPick.geometry, '#67e8f9');
+      context.setLineDash?.([]);
+    }
     context.lineWidth = 1;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.globalAlpha = 1;
@@ -213,6 +238,8 @@ export function Viewer({
     selection.result,
     selection.focused,
     marquee,
+    inspectedPick,
+    mode,
   ]);
   const screen = (event: { clientX: number; clientY: number }): PointMm => {
     const rect = canvas.current?.getBoundingClientRect();
@@ -222,10 +249,15 @@ export function Viewer({
     if (mode === 'measure')
       setPoints((current) => (current.length === 1 ? [current[0] as PointMm, point] : [point]));
     if (mode === 'inspect') {
-      const layer = [...board.layers]
-        .reverse()
-        .find((l) => l.visible && l.opacity > 0 && l.geometry && containsPoint(l.geometry, point));
-      if (layer) onInspect(layer.id);
+      const hits = inspectionHits(inspection, point);
+      const repeat =
+        inspectPoint &&
+        Math.hypot(point.x - inspectPoint.x, point.y - inspectPoint.y) * camera.pixelsPerMm <= 4;
+      const index = repeat ? hits.findIndex((pick) => pick.key === inspectedPick?.key) : -1;
+      const pick = hits[(index + 1) % hits.length];
+      setInspectPoint(point);
+      if (pick) pickInspection(pick);
+      else setInspected(null);
     }
   };
   const zoom = (factor: number) =>
@@ -256,6 +288,24 @@ export function Viewer({
             label: 'Inspect',
             actions: [
               { label: 'Inspect artwork', run: () => setMode('inspect') },
+              {
+                label: 'Next overlapping item',
+                disabled: inspectHits.length < 2,
+                run: () => {
+                  const next =
+                    inspectHits[
+                      (inspectHits.findIndex((pick) => pick.key === inspectedPick?.key) + 1) %
+                        inspectHits.length
+                    ];
+                  if (next) pickInspection(next);
+                  setMode('inspect');
+                },
+              },
+              {
+                label: 'Clear inspection',
+                disabled: !inspectedPick,
+                run: () => setInspected(null),
+              },
               { label: 'Select pattern', run: () => setMode('select') },
             ],
           },
@@ -440,6 +490,7 @@ export function Viewer({
                 } else if (selection.status === 'Searching') selection.cancel();
                 else if (mode === 'select' || selection.ids.length || selection.result)
                   selection.clear();
+                else if (mode === 'inspect') setInspected(null);
                 else setPoints([]);
               } else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
@@ -448,20 +499,32 @@ export function Viewer({
             }
           }}
         />
-        <PatternPanel
-          key={activeLayerId}
-          items={session.items}
-          name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
-          error={session.error}
-          selection={selection}
-          onFocus={(index) => {
-            const match = selection.result?.matches[index];
-            if (!match) return;
-            selection.focus(index);
-            const point = session.items.find((item) => item.id === match.correspondence[0])?.centre;
-            if (point) setCursor(point);
-          }}
-        />
+        {mode === 'inspect' ? (
+          <InspectorPanel
+            pick={inspectedPick}
+            hits={inspectHits}
+            layers={inspection}
+            onPick={pickInspection}
+            onClear={() => setInspected(null)}
+          />
+        ) : (
+          <PatternPanel
+            key={activeLayerId}
+            items={session.items}
+            name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
+            error={session.error}
+            selection={selection}
+            onFocus={(index) => {
+              const match = selection.result?.matches[index];
+              if (!match) return;
+              selection.focus(index);
+              const point = session.items.find(
+                (item) => item.id === match.correspondence[0],
+              )?.centre;
+              if (point) setCursor(point);
+            }}
+          />
+        )}
       </div>
       <div className={styles.readout}>
         <span>
