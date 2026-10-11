@@ -2,7 +2,43 @@ import { readFileSync } from 'node:fs';
 import { interpretGerber, validateInterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 import { importFiles } from '../../apps/web/import/board';
-import { gerberOptions } from '../../apps/web/import/config';
+import {
+  gerberOptions,
+  hideDeprecationWarnings,
+  isDiagnosticVisible,
+  validateGerberConfiguration,
+} from '../../apps/web/import/config';
+
+describe('deprecation warning display configuration', () => {
+  it('defaults to hidden, accepts false and keeps display settings out of interpreter options', () => {
+    expect(hideDeprecationWarnings).toBe(true);
+    expect(validateGerberConfiguration({}).hideDeprecationWarnings).toBe(true);
+    const configured = validateGerberConfiguration({ hideDeprecationWarnings: false });
+    expect(configured.hideDeprecationWarnings).toBe(false);
+    expect(configured.gerberOptions).not.toHaveProperty('hideDeprecationWarnings');
+    expect(() => validateGerberConfiguration({ hideDeprecationWarnings: 'true' })).toThrow();
+    expect(() => validateGerberConfiguration({ hideDeprecationWarning: true })).toThrow('Unknown');
+  });
+  it('hides only known deprecation warnings and always shows errors', () => {
+    for (const code of [
+      'LEGACY_SYNTAX',
+      'LEGACY_FORMAT',
+      'LEGACY_ATTRIBUTE',
+      'LEGACY_RECTANGULAR_STROKE',
+      'APERTURE_REASSIGNMENT',
+      'MACRO_VARIABLE_REASSIGNMENT',
+    ]) {
+      const warning = { severity: 'warning', code, message: 'Deprecated' } as const;
+      expect(isDiagnosticVisible(warning)).toBe(false);
+      expect(isDiagnosticVisible(warning, false)).toBe(true);
+      expect(isDiagnosticVisible({ ...warning, severity: 'error' })).toBe(true);
+    }
+    for (const code of ['ARC_ROUNDING', 'STANDARD_GERBER_CONTEXT', 'FUTURE_WARNING'])
+      expect(isDiagnosticVisible({ severity: 'warning', code, message: 'Keep visible' })).toBe(
+        true,
+      );
+  });
+});
 
 const source = readFileSync('tests/fixtures/legacy/l001.gbr', 'utf8');
 describe('configured macro reassignment', () => {

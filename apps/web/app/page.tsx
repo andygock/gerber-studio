@@ -17,6 +17,7 @@ import {
   withLayers,
 } from '../import/board';
 import { layerKinds } from '../import/classification';
+import { isDiagnosticVisible } from '../import/config';
 import { processInWorker } from '../import/worker';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
@@ -486,17 +487,19 @@ export default function Home() {
                   Remove
                 </button>
               </div>
-              {layer.diagnostics.map((diagnostic, diagnosticIndex) => (
-                <p
-                  // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
-                  key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnosticIndex}`}
-                >
-                  {diagnostic.span
-                    ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
-                    : ''}
-                  {diagnostic.code}: {diagnostic.message}
-                </p>
-              ))}
+              {layer.diagnostics
+                .filter((diagnostic) => isDiagnosticVisible(diagnostic))
+                .map((diagnostic, diagnosticIndex) => (
+                  <p
+                    // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
+                    key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnosticIndex}`}
+                  >
+                    {diagnostic.span
+                      ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
+                      : ''}
+                    {diagnostic.code}: {diagnostic.message}
+                  </p>
+                ))}
               <div className={styles.row}>
                 <button
                   type="button"

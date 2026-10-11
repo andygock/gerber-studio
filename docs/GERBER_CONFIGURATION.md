@@ -4,6 +4,7 @@ Edit `gerber.config.json` at the repository root, then rebuild/restart the app. 
 
 ```json
 {
+  "hideDeprecationWarnings": true,
   "allowMacroVariableReassignment": true,
   "negativeImageBoundsMm": null,
   "standardGerber": null
@@ -12,7 +13,9 @@ Edit `gerber.config.json` at the repository root, then rebuild/restart the app. 
 
 Macro-variable reassignment is allowed by default. Each assignment evaluates its right-hand side using the previous values, then replaces the variable. Reassignment produces a warning with the source span. Set `allowMacroVariableReassignment` to `false` to reject it. This includes modifier variables and local variables previously assigned in the macro.
 
-The standalone interpreter accepts the same typed per-call options; it does not read files or depend on the app. The standalone syntax parser has a separate `allowLegacySyntax: false` option for modern-only consumers. Unknown geometry-changing commands remain errors.
+`hideDeprecationWarnings` defaults to `true`, including when omitted. It hides historical syntax/format, deprecated attributes/rectangular strokes and aperture/macro-variable reassignment warnings in the layer panel. Set it to `false` to show them. Other warnings and all errors remain visible; full diagnostics remain available in export reports. This is an app display setting and does not change parsing or geometry.
+
+The standalone interpreter accepts the interpretation options above, excluding the app-only `hideDeprecationWarnings`; it does not read files or depend on the app. The standalone syntax parser has a separate `allowLegacySyntax: false` option for modern-only consumers. Unknown geometry-changing commands remain errors.
 
 `negativeImageBoundsMm` supplies a finite export frame in world millimetres for IPNEG, whose original background is unbounded. Without it conversion fails with a bounds-required diagnostic. The image is complemented and cropped to this frame after all image transforms:
 

@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
 import type { ImportFile } from '../../apps/web/import/board.js';
+import * as config from '../../apps/web/import/config.js';
 
 const workerMode = vi.hoisted(() => ({ delay: false }));
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
@@ -67,7 +68,22 @@ const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('hides G54 deprecation warnings by default while retaining source diagnostics', async () => {
+    const source = readFileSync(
+      'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr',
+      'utf8',
+    ).replace('D10*', 'G54D10*');
+    expect(interpretGerber(source).diagnostics.some((d) => d.code === 'LEGACY_SYNTAX')).toBe(true);
+    render(createElement(Home));
+    picker([{ name: 'legacy.gbr', size: source.length, text: async () => source }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    expect(screen.queryByText(/LEGACY_SYNTAX:/)).toBeNull();
+  });
   it('renders repeated macro warnings without duplicate keys through layer updates', async () => {
+    const originalVisibility = config.isDiagnosticVisible;
+    const visibility = vi
+      .spyOn(config, 'isDiagnosticVisible')
+      .mockImplementation((d) => originalVisibility(d, false));
     const source = readFileSync('tests/fixtures/legacy/l001.gbr', 'utf8').replace(
       '%ADD10Mutable,2*%',
       '%ADD10Mutable,2*%%ADD11Mutable,3*%',
@@ -85,6 +101,7 @@ describe('DOM picker/drop and desktop controls', () => {
       expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
+      visibility.mockRestore();
     }
   });
   it('shows preserved file and object attributes from the interpreted Worker result', async () => {

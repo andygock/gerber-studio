@@ -1,5 +1,11 @@
 # M08 follow-up: complete legacy Gerber compatibility
 
+## Deprecation warning display — 2026-10-11
+
+Completed app-only `hideDeprecationWarnings` flag in root config, default true (including omission). A validated display flag filters known deprecation warnings in the layer panel only; false restores them. Other warnings and every error stay visible, and export reports retain full diagnostics. Interpreter/parser semantics and fixtures are unchanged. Configuration documentation records scope and rebuild/restart requirement.
+
+PASS: focused config/DOM suites (15 tests), web TypeScript check, lint and scoped Biome formatting. Browser smoke checks, production build and full milestone gates NOT_RUN for this local presentation change. Next: rebuild/restart for bundled settings. Preserve existing AGENTS.md user edit and completed tags; no additional implementation required.
+
 ## Formatting maintenance — 2026-10-11
 
 User requested a separate instruction commit followed by repository formatting and a second commit. AGENTS.md now requires root `pnpm format`, including all workspace sub-libraries, and Ruff formatting for Python before every commit. Biome found all 117 files already formatted; Ruff 0.17.0 reformatted 21 tracked Python scripts. PASS: lint, both formatting checks, independent AST equality/compilation for all tracked Python files, reference manifest/checksum and analytical reproducibility checks, and diff whitespace checks. No fixture or Python behaviour changed. Full milestone/browser gates were not rerun for formatting alone. Next: commit this maintenance checkpoint and fast-forward main without changing tags; legacy scope remains complete.

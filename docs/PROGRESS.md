@@ -1,5 +1,11 @@
 # Project progress
 
+## Deprecation warning display — 2026-10-11
+
+Completed requested app-only configuration follow-up. Root `gerber.config.json` adds `hideDeprecationWarnings: true` (also defaults true when omitted). The layer panel hides known historical syntax/format, deprecated attributes/rectangular strokes and aperture/macro reassignment warnings; false restores display. All errors and other warnings remain visible. Raw import diagnostics and export reports retain every diagnostic; parser/interpreter options exclude the display flag. No geometry/reference change. Existing user edit to AGENTS.md is preserved.
+
+PASS: `pnpm exec vitest run tests/unit/legacy-config.test.ts tests/unit/browser-flows.test.ts` (15 tests), `pnpm exec tsc -p apps/web/tsconfig.json --noEmit`, `pnpm lint`, and scoped `pnpm exec biome check apps/web/import/config.ts apps/web/app/page.tsx tests/unit/legacy-config.test.ts tests/unit/browser-flows.test.ts --write`. Browser smoke checks, production build and full milestone gates were not run for this local display change. Next: rebuild/restart the app to load the bundled config; no further implementation remains. Existing milestone tags remain unchanged.
+
 ## Repository formatting — 2026-10-11
 
 Committed the requested AGENTS.md formatting rule first. Root `pnpm format` checked the application, workspace sub-libraries, examples, scripts and tests: 117 files already formatted. `.venv/Scripts/ruff.exe format .` reformatted all 21 tracked Python scripts. Ruff 0.17.0 was installed into the ignored local virtual environment with `uv pip install --python .venv/Scripts/python.exe ruff` because it was absent. Approved fixtures were unchanged.

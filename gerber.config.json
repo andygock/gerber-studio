@@ -1,4 +1,5 @@
 {
+  "hideDeprecationWarnings": true,
   "allowMacroVariableReassignment": true,
   "negativeImageBoundsMm": null,
   "standardGerber": null
