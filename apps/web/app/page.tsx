@@ -331,7 +331,13 @@ export default function Home() {
             <div className={styles.row}>
               <select
                 aria-label="Export preset"
-                defaultValue="custom"
+                value={
+                  batchFormat === 'svg' && svgUnits === 'mm'
+                    ? `svg-${svgMode}`
+                    : batchFormat === 'dxf' && dxfUnits === 'mm'
+                      ? `dxf-${dxfMode}`
+                      : 'custom'
+                }
                 onChange={(e) => {
                   if (e.target.value === 'svg-artwork') {
                     setBatchFormat('svg');

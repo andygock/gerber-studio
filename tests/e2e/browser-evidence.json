@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "2d256c06104f5a481fbb43d72852c7e173fed458acf177a436711f32a63b02b8",
+  "source_fingerprint": "e0aa1881d24a3a006d5faac3c278b975f61bf3c84021e8ac7d11552458da43f6",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -94,6 +94,16 @@
       "name": "large-macro-identifiers",
       "status": "PASS",
       "evidence": "Actual Worker distinguishes 9007199254740992 and 9007199254740993; undefined latter equals zero, 2 mm circle matches independent approved F001 geometry. No console errors."
+    },
+    {
+      "name": "zip-import-classification",
+      "status": "PASS",
+      "evidence": "Real nested-deflated.zip + traversal.zip picker: 4 ready, 3 rejected, 2 duplicates. Bounds (-4,-3)-(28.4,15.24), separate mm/in; override Copper bottom preserved metadata."
+    },
+    {
+      "name": "batch-zip-download",
+      "status": "PASS",
+      "evidence": "Actual individual SVG and grouped inch HATCH ZIP downloads read by Python zipfile/XML/ezdxf with distinct layers, INSUNITS 1 and no auditor errors. report.json covers every source. Corrected preset returns Current settings after units change."
     }
   ],
   "screenshots": [
@@ -131,7 +141,15 @@
     },
     {
       "path": "tests/e2e/screenshots/two-hole-preview.jpg",
-      "sha256": "5aaa4a730e40c98c13aff264424eb815d6e6db97aac7e6356da85fa64e1146de"
+      "sha256": "e6c060a3b2acf70ce6268197d8213e9682a0534d4c59bb0c1da9f64ae80a4f54"
+    },
+    {
+      "path": "tests/e2e/screenshots/m07-zip.jpg",
+      "sha256": "78f5368d849b675358e4a61fb57961966f9d325c9f2af73078fbbe532c4687bb"
+    },
+    {
+      "path": "tests/e2e/screenshots/m07-batch.jpg",
+      "sha256": "f18bab85a4bebcb2486b1748b87fe5dc4de40dd8b659c0d5a3eab55709affdd8"
     }
   ],
   "metrics": {
@@ -149,5 +167,6 @@
   "previous_source_fingerprint": "e95a4d4755965bd3bccf28270dff9c48956b53a2d20cc211257931fa09577180",
   "milestone": "M06",
   "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed.",
-  "follow_up_review": "Macro identifiers now use exact normalised decimal strings rather than Number keys. Real final production Worker regression matches approved F001: 2 x 2 mm, area pi, (4,3)-(6,5), one component/no holes. Prior valid source/camera/Worker profile evidence is unchanged by identifier-key representation; all authored macro cases rerun."
+  "follow_up_review": "Macro identifiers now use exact normalised decimal strings rather than Number keys. Real final production Worker regression matches approved F001: 2 x 2 mm, area pi, (4,3)-(6,5), one component/no holes. Prior valid source/camera/Worker profile evidence is unchanged by identifier-key representation; all authored macro cases rerun.",
+  "m07_delta_review": "Final production build: actual nested ZIP plus hostile sibling, four aligned ready layers/three diagnostics/two extra duplicate names, attrs-first type/override, individual SVG and grouped inch HATCH ZIP, corrected preset units, responsive zoom/cancel, 1200x640 screenshot, refreshed F013 physical holes and negative 3-4-5 measurement after zoom. Earlier unchanged geometry/thermal/performance checks retained as baseline, not newly timed."
 }

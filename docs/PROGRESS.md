@@ -1,6 +1,6 @@
 # Project progress
 
-**Status:** M06_COMPLETED
+**Status:** M07_VERIFIED_PENDING_COMPLETION
 **Active milestone:** M07
 **Last completed milestone:** M06
 **Current branch:** milestone/M07
@@ -38,3 +38,7 @@ Verify and commit the secure ZIP/import section, then implement attributes-first
 ## Final identifier follow-up
 
 M06 completion succeeded at 3c876d9 with twelve passing gates and 167 tests. A final numeric-boundary probe discovered aliasing of distinct macro variable IDs above 2^53. The separate follow-up uses exact decimal string identity, adds a regression tied to approved F001 truth and passes real Worker/browser verification. The tag and earlier commits remain unchanged. All twelve follow-up gates pass, including 168 unit tests, unchanged tested sources, independent references and final fingerprinted browser evidence. The verified correction is committed separately and main advances by fast-forward. Existing tags and prior checkpoints remain unchanged. Authorised M05/M06 work is complete; stop.
+
+## M07 verified sections
+
+fb6390d secures ZIP decoding and common import Workers with independent references; 1dbe000 adds attributes-first classification, overrides and cancellable batch exports. Final section fixes stale preset labels, adds six Worker lifecycle regressions and actual in-app evidence. Production build/types/lint and 32 focused tests passed; actual nested/malicious archive import, aligned mm/in/negative-coordinate layers, diagnostic report and independent downloaded XML/ezdxf read-backs pass. F013 pixels are refreshed. Full 13-gate completion is next, followed by M08. Geometry stress baseline still 30.32 s and is M08's measured optimisation target.
