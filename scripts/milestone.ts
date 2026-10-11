@@ -123,7 +123,10 @@ export class MilestoneWorkflow {
     )
       throw new Error('Milestone branch/tag already exists; resume it explicitly.');
     if (id !== 'M00') {
-      const previous = `milestone/M${String(Number(id.slice(1)) - 1).padStart(2, '0')}`;
+      const previous =
+        id === 'M10'
+          ? 'milestone/M08'
+          : `milestone/M${String(Number(id.slice(1)) - 1).padStart(2, '0')}`;
       if (
         !this.git('tag', '--list', previous) ||
         this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag'
@@ -165,7 +168,7 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08'].includes(id))
+    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M10'].includes(id))
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
@@ -174,10 +177,12 @@ export class MilestoneWorkflow {
     const names = ['lint', 'typecheck', 'test:unit', 'build', 'test:reference'];
     if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
-    if (Number(id.slice(1)) >= 4) names.push('test:e2e');
+    // M10 records fresh selection/viewer evidence separately; old browser receipts stay historical.
+    if (Number(id.slice(1)) >= 4 && id !== 'M10') names.push('test:e2e');
     if (Number(id.slice(1)) >= 6) names.push('test:advanced');
     if (Number(id.slice(1)) >= 7) names.push('test:zip');
     if (id === 'M08') names.push('test:hardening', 'test:legacy');
+    if (id === 'M10') names.push('test:legacy', 'test:selection');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -258,6 +263,13 @@ export class MilestoneWorkflow {
         JSON.stringify(review.fixtures) !== JSON.stringify(['F042', 'F043', 'F044'])
       )
         approvals.push('M08 independent geometry approval is incomplete.');
+    }
+    if (id === 'M10') {
+      const review = JSON.parse(
+        readFileSync(resolve(this.root, 'tests/fixtures/selection/review.json'), 'utf8'),
+      );
+      if (review.status !== 'approved' || !review.reviewer)
+        approvals.push('M10 independent selection/matching approval is incomplete.');
     }
     const audit = {
       id,
@@ -341,6 +353,7 @@ export class MilestoneWorkflow {
         M06: 'feat(m06): complete verified advanced Gerber coverage',
         M07: 'feat(m07): complete verified ZIP imports and batch exports',
         M08: 'feat(m08): complete verified compatibility and performance hardening',
+        M10: 'feat(m10): complete verified geometry selection and pattern matching',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
       this.checkpoint(id, message);

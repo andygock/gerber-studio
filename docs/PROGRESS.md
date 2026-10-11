@@ -1,5 +1,9 @@
 # Project progress
 
+## M10 reference checkpoint — 2026-10-11
+
+Selection/matching implementation is authorised, with useful progress commits. Active branch milestone/M10 preserves M08 follow-ups; M09 release scope remains deferred. F045/F046 independent mathematical/DXF/flat-render review completed and approved before production geometry changes. Frozen hashes include the1µm coordinate allowance and quarantined original Gerbv LR disagreement. PASS: generator, analytical area checks, reference hashes/manifest, `pnpm test:reference`, lint and both formatters. Workflow regression suite is in progress. Next: fixture checkpoint, then geometry selection/matching. No modification features.
+
 ## Selection and pattern matching plan — 2026-10-11
 
 PLANNED only. Andy requested a plan for marquee/Shift/Ctrl selection and geometry-based matching for any supported aperture geometry at arbitrary rotation. The scoped ExecPlan is [docs/SELECTION_AND_MATCHING_PLAN.md](SELECTION_AND_MATCHING_PLAN.md). It defines resolved connected artwork as selection items, active-layer search, complete boundary/hole verification, symmetry/overlap handling, Worker cancellation, independent fixtures and acceptance checks. Pad modifications and future features are deferred until Andy decides the next scope.

@@ -3684,6 +3684,76 @@
       "path": "legacy/viewer-review.json",
       "sha256": "48721b73c1b01118c4bdb306129e4ef00de522742e9503d2d931df7238f6baa5",
       "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "selection/f045-analytical.dxf",
+      "sha256": "e2bd067c8548e69b673ffaf1614eba43159b240cb88d3bbc9bdf8c8e81b1ad56",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-flat.gbr",
+      "sha256": "e66b1ec35b6cde188f3b57f71646b4c0004b43cdafd91c6d6a9a79a4833ca7db",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-gerbv.png",
+      "sha256": "c9e94405527852b70bdce2cdea723a4ac35977633da030df421359ded860bd8f",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-original-gerbv.png",
+      "sha256": "753f64ec16aa4b7526cb5eb0253ecc1164d31e90c829c675d584c9bdec982593",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045.gbr",
+      "sha256": "6a976d7272c8d180d831860a035179ccce5e9dda62174575b247b4e14544fd34",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045.json",
+      "sha256": "d70ffb1ee232495f3a6d4767f0b764825b6086a3e9bfa970b261bd5a74c6739f",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-analytical.dxf",
+      "sha256": "e6910cbc03eadc7d01e907ed6fbc508fc21ae45064b25f622d770e4324f6ef43",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-flat.gbr",
+      "sha256": "34c73989fc759c37a3f910d7f3332e01ed7732f49c58c8323c13ca5ddf7d7d63",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-gerbv.png",
+      "sha256": "36ec362dd77f4c4085163a9dd404d55c5253089999a9ee0f2a8c939cb6c721ff",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046.gbr",
+      "sha256": "34c73989fc759c37a3f910d7f3332e01ed7732f49c58c8323c13ca5ddf7d7d63",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046.json",
+      "sha256": "7800aff89b5f6fa84a14cc0c8fa0f5d802791199cca263823ed405bcf0ff2722",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/review.json",
+      "sha256": "74a8b8d4c8419b954b417f1c9e3960b707db0547116cf0f54319432e6332c656",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
     }
   ]
 }

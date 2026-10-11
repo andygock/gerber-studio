@@ -1,6 +1,6 @@
 # Geometry selection and pattern matching
 
-**State:** PLANNED; implementation has not started.  
+**State:** IN_PROGRESS; assigned to milestone/M10.
 **Requested by:** Andy, 2026-10-11 (Australia/Sydney).  
 **Delivery boundary:** Select artwork, find geometrically matching arrangements at any rotation, and inspect highlighted results. Stop here; Andy will decide future features separately.
 
