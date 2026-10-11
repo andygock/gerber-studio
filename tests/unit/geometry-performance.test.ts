@@ -13,6 +13,65 @@ const rectangle = (x: number, y: number, width: number, height: number): Shape =
   height,
 });
 describe('analytical clipping optimisation regressions', () => {
+  it('batches strictly convex rectangular regions with unchanged area and hole topology', () => {
+    const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
+    try {
+      const geometry = resolveExposures([
+        { polarity: 'dark', shape: rectangle(40, 15, 80, 30) },
+        ...Array.from({ length: 600 }, (_, i) => {
+          const x = (i % 40) * 2 + 1,
+            y = Math.floor(i / 40) * 2 + 1;
+          return {
+            polarity: 'clear' as const,
+            shape: {
+              kind: 'region' as const,
+              contours: [
+                [
+                  [x - 0.3, y - 0.3, 0],
+                  [x + 0.3, y - 0.3, 0],
+                  [x + 0.3, y + 0.3, 0],
+                  [x - 0.3, y + 0.3, 0],
+                ],
+              ] as const,
+            },
+          };
+        }),
+      ]);
+      expect(geometry.areaMm2).toBeCloseTo(2400 - 600 * 0.6 ** 2, 7);
+      expect(geometry.holes).toBe(600);
+      expect(geometry.components).toBe(1);
+      expect(geometry.approximated).toBe(false);
+      expect(execute.mock.calls.length).toBeLessThan(10);
+    } finally {
+      execute.mockRestore();
+    }
+  });
+
+  it('keeps concave EvenOdd regions independently evaluated', () => {
+    const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
+    try {
+      const shape: Shape = {
+        kind: 'region',
+        contours: [
+          [
+            [0, 0, 0],
+            [4, 0, 0],
+            [1, 1, 0],
+            [0, 4, 0],
+          ],
+        ],
+      };
+      const geometry = resolveExposures([
+        { polarity: 'dark', shape },
+        { polarity: 'dark', shape },
+      ]);
+      expect(geometry.areaMm2).toBe(4);
+      expect(geometry.components).toBe(1);
+      expect(execute.mock.calls.length).toBe(2);
+    } finally {
+      execute.mockRestore();
+    }
+  });
   it('keeps isolated convex pads exact without invoking Boolean clipping', () => {
     const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
     try {

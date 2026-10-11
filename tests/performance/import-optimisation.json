@@ -50,5 +50,35 @@
     "baseline_ms": [5610.999900000001, 5846.2803, 5570.4707],
     "cold_indexed_ms": [118.7897999999999, 77.71569999999997, 56.220600000000104],
     "cached_ms": [0.04079999999999018, 0.01710000000002765, 0.02250000000003638]
+  },
+  "convex_region_600": {
+    "baseline_engine_commit": "d182d28",
+    "optimisation": "This commit: strictly convex straight quadrilateral regions with equivalent fills in source/grid space",
+    "source_sha256": "9f3b4000c849b066134ad41bd1781cde7310975c5b8e1d205d8cdf7b0a8c7f74",
+    "baseline_ms": [1902.3795, 1843.7677999999999, 1801.2224000000006],
+    "optimised_ms": [192.92489999999998, 114.97839999999997, 59.9987000000001],
+    "expected_area_mm2": 2184,
+    "expected_holes": 600,
+    "expected_components": 1
+  },
+  "native_region_2400": {
+    "scope": "One production in-app Worker processing observation per implementation; same analytical source, 1200x640 viewport. Excludes startup/disk/transfer/preview; not a universal latency guarantee.",
+    "baseline_worker_ms": 27706,
+    "optimised_worker_ms": 218,
+    "source_sha256": "59526a56c97b15cc36c7d449bdf747985366a2d4c2d97de1ebc26765d6316e2a",
+    "expected_area_mm2": 8736,
+    "expected_holes": 2400,
+    "expected_components": 1
+  },
+  "native_checks": {
+    "parallel_input_count": 6,
+    "maximum_observed_active_jobs": 4,
+    "cancel_preserved_layers": 6,
+    "live_counter": [1226, 2401],
+    "stage_percent": 51,
+    "bar_value": 51,
+    "bar_max": 100,
+    "percentage_screenshot_sha256": "93d3832712aebfd987c3819a11555d01ea5027d46fff40ff99dfdaf06e98fd03",
+    "region_screenshot_sha256": "82b9547f1133370e33eab44844260a54b5fee1be3ce81c4ff117cefc98f95b42"
   }
 }

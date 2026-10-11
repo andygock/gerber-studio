@@ -359,6 +359,34 @@ function pathKey(path: Clipper.Path): string {
   return `${path.length}:${minX}:${minY}:${maxX}:${maxY}`;
 }
 
+function convexQuadrilateral(points: readonly PointMm[]): boolean {
+  if (points.length !== 4) return false;
+  let direction = 0;
+  for (const [index, a] of points.entries()) {
+    const b = points[(index + 1) % 4],
+      c = points[(index + 2) % 4];
+    if (!b || !c) return false;
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (!Number.isFinite(cross) || cross === 0) return false;
+    const turn = Math.sign(cross);
+    if (direction && direction !== turn) return false;
+    direction = turn;
+  }
+  return true;
+}
+
+function batchableRegion(contour: Contour | undefined, path: Clipper.Path | undefined): boolean {
+  return (
+    contour?.kind === 'path' &&
+    !!path &&
+    contour.vertices.length === 4 &&
+    path.length === 4 &&
+    contour.vertices.every((v) => v[2] === 0) &&
+    convexQuadrilateral(contour.vertices.map(([x, y]) => ({ x, y }))) &&
+    convexQuadrilateral(path.map(({ X, Y }) => ({ x: X, y: Y })))
+  );
+}
+
 function resolveInteraction(
   exposures: readonly Exposure[],
   prepared: ReadonlyMap<Shape, PreparedShape>,
@@ -443,10 +471,13 @@ function resolveInteraction(
       candidates.push(original);
       originalsByBounds.set(key, candidates);
     }
-    // Positive single-contour operands can share a NonZero union. Regions and signed
-    // compounds retain their own fill evaluation; polarity transitions remain ordered.
+    // A strictly convex straight quadrilateral has equivalent EvenOdd/NonZero fill
+    // in both source and grid space. Other regions and signed compounds keep their
+    // own fill evaluation; positive single contours can share an ordered NonZero union.
     const compatible =
-      exposure.shape.kind !== 'region' && contours.length === 1 && contours[0]?.depth === 0;
+      contours.length === 1 &&
+      contours[0]?.depth === 0 &&
+      (exposure.shape.kind !== 'region' || batchableRegion(contours[0], operand[0]));
     if (!compatible || pendingPolarity !== exposure.polarity || pending.length >= 2048) flush();
     if (!paths.length && !pending.length && exposure.polarity === 'clear') {
       completed++;

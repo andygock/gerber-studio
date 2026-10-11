@@ -59,12 +59,13 @@ describe('conservative interaction bounds index', () => {
   it('retains 2 nm margin contacts, inclusive edges and later bridges in original groups', () => {
     const bounds = [
       { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } },
-      { min: { x: 1.000000002, y: 1 }, max: { x: 2, y: 2 } },
+      { min: { x: 1.000002, y: 1 }, max: { x: 2, y: 2 } },
       { min: { x: 4, y: 0 }, max: { x: 5, y: 1 } },
       { min: { x: 1, y: 0 }, max: { x: 4, y: 1 } },
       { min: { x: 10, y: 0 }, max: { x: 11, y: 1 } },
     ];
-    expect(interactionRoots(bounds, 2e-9)).toEqual([0, 0, 0, 0, 4]);
+    expect(interactionRoots(bounds, 2e-6)).toEqual([0, 0, 0, 0, 4]);
+    expect(interactionRoots(bounds.slice(0, 2), 2e-6)).toEqual([0, 0]);
     expect(interactionRoots(bounds.slice(0, 2), 0)).toEqual([0, 1]);
   });
 });

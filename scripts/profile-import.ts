@@ -11,11 +11,31 @@ const coordinate = (n: number) => Math.round(n * 1_000_000);
 const sparse = `${prefix}%ADD10R,1X1*%D10*${Array.from({ length: 10_000 }, (_, i) => `X${coordinate((i % 100) * 2)}Y${coordinate(Math.floor(i / 100) * 2)}D03*`).join('')}M02*`;
 // Independent analytical workload: 80 × 30 mm plane minus 600 disjoint radius-0.3 mm holes.
 const plane = `${prefix}%ADD10R,80X30*%%ADD11C,0.6*%D10*X40000000Y15000000D03*%LPC*%D11*${Array.from({ length: 600 }, (_, i) => `X${coordinate((i % 40) * 2 + 1)}Y${coordinate(Math.floor(i / 40) * 2 + 1)}D03*`).join('')}M02*`;
+const regions = `${prefix}%ADD10R,80X30*%D10*X40000000Y15000000D03*%LPC*%${Array.from(
+  { length: 600 },
+  (_, i) => {
+    const x = (i % 40) * 2 + 1,
+      y = Math.floor(i / 40) * 2 + 1;
+    return `G36*${[
+      [x - 0.3, y - 0.3],
+      [x + 0.3, y - 0.3],
+      [x + 0.3, y + 0.3],
+      [x - 0.3, y + 0.3],
+      [x - 0.3, y - 0.3],
+    ]
+      .map(
+        ([a = 0, b = 0], index) =>
+          `X${coordinate(a)}Y${coordinate(b)}D${index === 0 ? '02' : '01'}*`,
+      )
+      .join('')}G37*`;
+  },
+).join('')}M02*`;
 const cases = [
   { name: 'approved-grid', source: readFileSync('tests/fixtures/m08/f042.gbr', 'utf8') },
   { name: 'approved-annuli', source: readFileSync('tests/fixtures/m08/f044.gbr', 'utf8') },
   { name: 'sparse-10000-squares', source: sparse },
   { name: 'plane-600-holes', source: plane },
+  { name: 'plane-600-rectangular-regions', source: regions },
 ];
 const results = [];
 for (const { name, source } of cases) {
@@ -44,6 +64,12 @@ for (const { name, source } of cases) {
         Math.abs(result.geometry.areaMm2 - (2400 - 600 * Math.PI * 0.3 ** 2)) > 1e-7)
     )
       throw new Error('Plane workload differs from independently calculated hole count/area.');
+    if (
+      name === 'plane-600-rectangular-regions' &&
+      (result.geometry.holes !== 600 ||
+        Math.abs(result.geometry.areaMm2 - (2400 - 600 * 0.6 ** 2)) > 1e-7)
+    )
+      throw new Error('Region workload differs from independently calculated hole count/area.');
     const itemsStart = performance.now();
     const items = selectionItems(result.geometry);
     samples.push({
