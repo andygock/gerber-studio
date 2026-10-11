@@ -1038,6 +1038,108 @@
       "review_file": "touching-holes/approval.json",
       "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
       "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F063",
+      "source_file": "hole-contacts/f063.gbr",
+      "source_sha256": "9a0190d3291b5bd2817eda1467a8e23d1f39e0cf7aae0c3b70121e4f539ab06c",
+      "expected_file": "hole-contacts/f063.json",
+      "expected_sha256": "f1a6f354cde0359fed07a3b552129731243f07146912bb2f56c3f6089c85d152",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F064",
+      "source_file": "hole-contacts/f064.gbr",
+      "source_sha256": "311c3e2adc02d6745bae2882ddcd42d697a166a44bb169aa03fef3b1611e881f",
+      "expected_file": "hole-contacts/f064.json",
+      "expected_sha256": "338a94860f7de0f013425f378f54d0221b44039ba7323d1b2e818daa839f9971",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F065",
+      "source_file": "hole-contacts/f065.gbr",
+      "source_sha256": "b454c250aeed76063629752d6a28ffca018c3d7c35a559aacac3d4b536b4376f",
+      "expected_file": "hole-contacts/f065.json",
+      "expected_sha256": "db2ad2ab033c7432ad5c289910a2881390f38172feef0623611764dedf9aad90",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F066",
+      "source_file": "hole-contacts/f066.gbr",
+      "source_sha256": "0770d7228c08775c81b0de11eb599b244b664f2fd4e82952f8f1cc76cd562c5d",
+      "expected_file": "hole-contacts/f066.json",
+      "expected_sha256": "3c72290a18fe48f68acb73f5dfb0f962fe5d9fbb6bb03141d838fca34513486c",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F067",
+      "source_file": "hole-contacts/f067.gbr",
+      "source_sha256": "c27f4ccf9b3d45bdd17bcbb64f3016a3937704b4677c5b729ca12be8f32777a3",
+      "expected_file": "hole-contacts/f067.json",
+      "expected_sha256": "d3f4c716d3a4f691e740f57c6839c6504396d0af926de344b99146d4f4f91f09",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F068",
+      "source_file": "hole-contacts/f068.gbr",
+      "source_sha256": "3bb631df68ec6e79d1f7c793ea20abab5e01098bb31cc2e33ccd6e80385da1cf",
+      "expected_file": "hole-contacts/f068.json",
+      "expected_sha256": "a2da9c5a6caf613a232e22593d711190f3c67141aaf77984bdad3c7dea4d2e32",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
     }
   ],
   "assemblies": [
@@ -4431,6 +4533,126 @@
       "path": "touching-holes/f062-reference.svg",
       "sha256": "99db99ad00e570017f6d9a7dd88b3fa58d2edcac8df54ca2c15e6e7af8c33676",
       "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-gerbv.png",
+      "sha256": "65928d4db8cb0f2e0a5a7d7e0464ee55bee03e925ecded240a3a8ba5be7b0d00",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-gerbv.svg",
+      "sha256": "6f0ff90a46b8612a8340361a4c7b2b2fa30cf0181912a4bb980927005b0cf738",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-reference.dxf",
+      "sha256": "4158467fb1a17f149da9b0eb3c32077d7b8c39e9745b2a184a6f7adee9e78edc",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-reference.svg",
+      "sha256": "3291d5aad7301054ebb9aab79cd1eb55478e90512161572a72ee19deb0ede462",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-gerbv.png",
+      "sha256": "efc128e3a1cf90f4086521b516971713804c2e39ab691e109d8fea3aff54c698",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-gerbv.svg",
+      "sha256": "4c67c3e892720bdc8617802e47e491e6720eee29ce89c7e3398b9c13ddedb555",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-reference.dxf",
+      "sha256": "619a5d3d92efd03adaa7a9276dba8a0e0e2937e3cf266cb7599d19bf846dfe9d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-reference.svg",
+      "sha256": "bb7f954eb323458cd948322d19fceb70ade8cdbbd12ccfb883065b56374a07b7",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-gerbv.png",
+      "sha256": "b6460d99e3a9f543d7bf83c419685b97c00b1ae9aa4183f409a378e1ac0d91e2",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-gerbv.svg",
+      "sha256": "fd7ad7af28f1980398f0691233e1f293933fce696e4a607cc2c20fec14fbef1d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-reference.dxf",
+      "sha256": "08fe6ea1b80462ec24814029d710341b50e77bf1bb0dd9e236724aec7147e290",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-reference.svg",
+      "sha256": "80445923262ae8e28045a1ac93e0764f492ec9e0d390974b4e038263255a232c",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-gerbv.png",
+      "sha256": "65928d4db8cb0f2e0a5a7d7e0464ee55bee03e925ecded240a3a8ba5be7b0d00",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-gerbv.svg",
+      "sha256": "7aca5197cbd94e185ca123a339f3b9dee0df77bf06412fcab9ec5e7da4554128",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-reference.dxf",
+      "sha256": "3339149ca606c9c215430b5f53fc5608d3ee4b52c99384e8739a10dd4b0d293d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-reference.svg",
+      "sha256": "988977311791a61805a026815053b0b9c1af3d961063860e0a57d46e4792da93",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-gerbv.png",
+      "sha256": "a9467f5379619e031b975ac281380463402bd2bb835fc5bd6238bca240c504aa",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-gerbv.svg",
+      "sha256": "89df89855f5f3aeb059ab17b1564fe604aaf92112560d4f1fd97ef29aebc0e2b",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-reference.dxf",
+      "sha256": "c7582a5d09e104f359c2f4a584c47db098d36bd1e5eccbb2b81c717f26569d04",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-reference.svg",
+      "sha256": "d1ff037fc9376b5146ca2a22c10eee962cfda2e26c369510582e25471e7ec756",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-gerbv.png",
+      "sha256": "d840df9e095fedc7cda4f637aee51f1c14fd35645ba978d254de905e33838b8e",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-gerbv.svg",
+      "sha256": "bbcd4b39f5b629bee1ef4e2b30fa0fdd1f1c96c7c89d532710e4270e695e4851",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-reference.dxf",
+      "sha256": "b7009f7df0794b9278c47a27b4c2b80aba70eaf95a3f5aa212fa01654601f78f",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-reference.svg",
+      "sha256": "1ca82c5e7b0edfc4fa820751a9d09203e7fa9d0978c9ec9c2624e02698c64829",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
     }
   ]
 }

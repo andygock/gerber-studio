@@ -1,0 +1,6 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "decision": "approved",
+  "evidence": "docs/reference-fixtures/HOLE-CONTACTS.md; independent Decimal areas, ezdxf construction/readback/AUDIT and reviewed gerbv 2.13.0 images before production edits"
+}
