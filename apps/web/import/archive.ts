@@ -31,6 +31,7 @@ export async function expandArchives(
       if (options.signal?.aborted) throw abortError();
       if (bytes.length !== file.size) throw new Error('Archive file size mismatch.');
       const entries = options.extract ? await options.extract(bytes) : extractZip(bytes);
+      if (options.signal?.aborted) throw abortError();
       if (!entries.length) throw new Error('Archive contains no files.');
       const size = entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
       if (expandedBytes + size > importLimits.totalBytes)

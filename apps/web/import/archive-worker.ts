@@ -15,8 +15,13 @@ export function extractInWorker(
     const clean = () => {
       signal.removeEventListener('abort', cancel);
       worker.terminate();
+      worker.onmessageerror = () => {
+        clean();
+        reject(new Error('Archive response could not be read.'));
+      };
       worker.onmessage = null;
       worker.onerror = null;
+      worker.onmessageerror = null;
     };
     const cancel = () => {
       clean();
@@ -26,6 +31,10 @@ export function extractInWorker(
     worker.onerror = (event) => {
       clean();
       reject(new Error(event.message || 'Archive worker failed.'));
+    };
+    worker.onmessageerror = () => {
+      clean();
+      reject(new Error('Archive response could not be read.'));
     };
     worker.onmessage = (event: MessageEvent<ZipResponse>) => {
       if (event.data.kind === 'progress') progress(event.data.message);

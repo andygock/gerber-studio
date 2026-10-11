@@ -52,7 +52,12 @@ function pathName(bytes: Uint8Array, utf8: boolean): string {
     !name ||
     name.length > 512 ||
     Array.from(name).some(
-      (c) => c === ':' || c === '\\' || c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+      (c) =>
+        c === ':' ||
+        c === '\\' ||
+        c.charCodeAt(0) < 32 ||
+        (c.charCodeAt(0) >= 127 && c.charCodeAt(0) <= 159) ||
+        /[\u202a-\u202e\u2066-\u2069]/.test(c),
     ) ||
     name.startsWith('/')
   )

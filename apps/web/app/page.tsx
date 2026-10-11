@@ -5,6 +5,7 @@ import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
+import { exportInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
 import {
@@ -15,11 +16,12 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
+import { layerKinds } from '../import/classification';
 import { processInWorker } from '../import/worker';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
 
-function download(data: string, name: string, type: string) {
+function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement('a');
   link.href = url;
@@ -37,6 +39,10 @@ export default function Home() {
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
   const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>('outlines');
   const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>('mm');
+  const [exporting, setExporting] = useState(false);
+  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf'>('svg');
+  const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
+  const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const queue = useRef(Promise.resolve());
   const layerCount = useRef(0),
@@ -48,6 +54,7 @@ export default function Home() {
     () => () => {
       generation.current++;
       controller.current?.abort();
+      exportController.current?.abort();
     },
     [],
   );
@@ -110,7 +117,14 @@ export default function Home() {
           if (controller.current === abort) controller.current = null;
         }
       })
-      .catch((error) => setStatus(`Import failed: ${String(error)}`))
+      .catch((error) => {
+        if (token === generation.current)
+          setStatus(
+            error instanceof Error && error.name === 'AbortError'
+              ? 'Import cancelled; existing layers retained.'
+              : `Import failed: ${String(error)}`,
+          );
+      })
       .finally(() => {
         pending.current--;
         setBusy(pending.current > 0);
@@ -175,6 +189,44 @@ export default function Home() {
         );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
+    }
+  };
+  const saveZip = async () => {
+    const abort = new AbortController();
+    exportController.current = abort;
+    setExporting(true);
+    try {
+      const bytes = await exportInWorker(
+        {
+          layers: board.layers.map((layer) => ({
+            ...layer,
+            source: '',
+            parseResult: null,
+            objectMetadata: [],
+          })),
+          options: { format: batchFormat, arrangement, svg: settings, dxf: dxfSettings },
+        },
+        abort.signal,
+        setStatus,
+      );
+      if (abort.signal.aborted) return;
+      download(
+        Uint8Array.from(bytes),
+        `board-${arrangement}-${batchFormat}.zip`,
+        'application/zip',
+      );
+      setStatus('ZIP exported; report.json includes every layer and diagnostic.');
+    } catch (error) {
+      setStatus(
+        error instanceof Error && error.name === 'AbortError'
+          ? 'Export cancelled.'
+          : error instanceof Error
+            ? error.message
+            : 'Export failed.',
+      );
+    } finally {
+      if (exportController.current === abort) exportController.current = null;
+      setExporting(false);
     }
   };
   const inspected = board.layers.find((l) => l.id === selected),
@@ -274,6 +326,70 @@ export default function Home() {
       </header>
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <div className={styles.layers}>
+          <section className={styles.batch} aria-label="Batch export">
+            <h2>Batch export</h2>
+            <div className={styles.row}>
+              <select
+                aria-label="Export preset"
+                defaultValue="custom"
+                onChange={(e) => {
+                  if (e.target.value === 'svg-artwork') {
+                    setBatchFormat('svg');
+                    setSvgMode('artwork');
+                    setSvgUnits('mm');
+                  } else if (e.target.value === 'svg-outlines') {
+                    setBatchFormat('svg');
+                    setSvgMode('outlines');
+                    setSvgUnits('mm');
+                  } else if (e.target.value === 'dxf-outlines') {
+                    setBatchFormat('dxf');
+                    setDxfMode('outlines');
+                    setDxfUnits('mm');
+                  } else if (e.target.value === 'dxf-filled') {
+                    setBatchFormat('dxf');
+                    setDxfMode('filled');
+                    setDxfUnits('mm');
+                  }
+                }}
+              >
+                <option value="custom">Current settings</option>
+                <option value="svg-artwork">SVG artwork · mm</option>
+                <option value="svg-outlines">SVG outlines · mm</option>
+                <option value="dxf-outlines">DXF outlines · mm</option>
+                <option value="dxf-filled">DXF filled · mm</option>
+              </select>
+            </div>
+            <div className={styles.row}>
+              <select
+                aria-label="Batch format"
+                value={batchFormat}
+                onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
+              >
+                <option value="svg">SVG</option>
+                <option value="dxf">DXF</option>
+              </select>
+              <select
+                aria-label="Batch arrangement"
+                value={arrangement}
+                onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
+              >
+                <option value="individual">Individual</option>
+                <option value="grouped">Grouped</option>
+              </select>
+              <button
+                type="button"
+                disabled={exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
+                onClick={saveZip}
+              >
+                Export ZIP
+              </button>
+            </div>
+            {exporting && (
+              <button type="button" onClick={() => exportController.current?.abort()}>
+                Cancel export
+              </button>
+            )}
+          </section>
           <h2>Layers ({board.layers.length})</h2>
           {board.layers.map((layer, index) => (
             <section
@@ -300,6 +416,25 @@ export default function Home() {
               <span>
                 {layer.sourceUnits ?? '—'} · {layer.state} · {layer.sourceName}
               </span>
+              <div className={styles.row}>
+                <select
+                  aria-label={`Type of layer ${index + 1}`}
+                  value={layer.classification ?? 'Unknown'}
+                  onChange={(e) =>
+                    updateLayer(layer.id, {
+                      classification: e.target.value,
+                      classificationSource: 'manual',
+                    })
+                  }
+                >
+                  {layerKinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kind}
+                    </option>
+                  ))}
+                </select>
+                <span>{layer.classificationSource ?? 'unknown'}</span>
+              </div>
               <div className={styles.row}>
                 <input
                   type="color"

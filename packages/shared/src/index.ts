@@ -27,6 +27,8 @@ export interface BoardLayer<Geometry> {
   readonly id: string;
   readonly sourceName: string;
   readonly archivePath?: string;
+  readonly classification?: string;
+  readonly classificationSource?: 'attribute' | 'filename' | 'manual' | 'unknown';
   readonly displayName: string;
   readonly source: GerberSource;
   readonly sourceUnits: 'mm' | 'in' | null;

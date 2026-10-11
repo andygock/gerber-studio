@@ -1,6 +1,7 @@
 import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { classifyLayer } from './classification';
 import { abortError } from './worker';
 
 export interface ImportFile {
@@ -45,6 +46,7 @@ export async function importFiles(
       opacity: 1,
       colour: colours[(firstIndex + layers.length) % colours.length] ?? '#8ee1bf',
       attributes: {},
+      ...classifyLayer(file.name, {}),
       source: '',
       sourceUnits: null,
       parseResult: null,
@@ -99,6 +101,7 @@ export async function importFiles(
               ]),
             ),
           ),
+          ...classifyLayer(file.name, interpreted.fileAttributes),
           objectMetadata: interpreted.objects,
           geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,
