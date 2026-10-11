@@ -20,22 +20,22 @@
 1. Read AGENTS.md, docs/PROGRESS.md, this ledger and docs/milestones/M08-LEGACY.md.
 2. Inspect `git status --short --branch`, `git log -8 --oneline` and the annotated milestone/M08 tag. Preserve unrelated changes.
 3. Continue on milestone/M08. This is a follow-up to the completed milestone, not M09 release work.
-4. Inspect scripts/reference/legacy-fixtures.py and tests/fixtures/legacy. They contain 26 **draft**, independent references. Do not treat their generated values as production output or automatically approve them.
-5. Review external-renderer discrepancies below; add independent flat-equivalent sources where needed, then record approvals/date/hashes in the fixture manifest **before production geometry changes**.
-6. Implement config/reassignment and typed legacy parsing with safe neutral handlers, then geometry semantics and remaining state conventions. Commit only buildable sections; unimplemented geometry-changing parameters must remain explicit failures during intermediate checkpoints.
+4. Inspect scripts/reference/legacy-fixtures.py and tests/fixtures/legacy. They contain26 approved, hash-frozen independent references. Their truth predates geometry implementation; approval/quarantines are recorded in legacy/review.json.
+5. Keep external-renderer disagreements quarantined. Approved flat equivalents and mathematical references are frozen; do not rebaseline against production.
+6. Implementation checkpoints now exist for parser, config/reassignment, aperture geometry and image/state semantics. Review the newest evidence/checkpoint below; preserve every commit and keep unsupported geometry fatal.
 7. Refresh source-fingerprinted browser/tool evidence and run all existing M08 follow-up gates plus a new dedicated legacy suite. Use scripts/verify-milestone-follow-up.ts so completed tags stay unchanged; fast-forward main only after successful verification.
 
-**Immediate next action:** Finish independent fixture review/approval (especially transform, negative-plane, moire, elliptical/rectangular arc cases), then implement the config/parser section. No production source has been changed yet.
+**Immediate next action:** Complete final default-build browser delta evidence and fifteen guarded M08 follow-up gates. Default config is restored; owned server session34268 is starting3108. Stop only owned server/tabs afterwards. Fast-forward main after verified scoped commits; preserve completed tags.
 
 ## Files already created/changed
 
 | File | Purpose/status |
 | --- | --- |
-| docs/milestones/M08-LEGACY.md | Living follow-up ExecPlan; implementation pending. |
+| docs/milestones/M08-LEGACY.md | Living follow-up ExecPlan; implementation complete, verification in progress. |
 | docs/PROGRESS.md | Marks active legacy follow-up and ordinary milestone branch. |
 | scripts/reference/legacy-fixtures.py | Independent authoring/calculation/ezdxf/gerbv generator, no production imports; refuses overwriting registered references. |
-| tests/fixtures/legacy/l001–l026.* | Draft sources, analytical facts/SVG, unrelated DXF where exact contours are available, gerbv originals/flat variants and logs. |
-| tests/fixtures/legacy/viewer-review.json | External run results, currently REVIEW_PENDING; exit code zero is not numerical approval. |
+| tests/fixtures/legacy/l001–l026.* | Approved sources, analytical facts/SVG, unrelated DXF where exact contours are available, gerbv originals/flat variants and logs. |
+| tests/fixtures/legacy/viewer-review.json | External run results, acquisition statuses remain historical REVIEW_PENDING; final approval is separate legacy/review.json. Exit code zero alone is never approval. |
 | artifacts/spec.txt | Ignored local extracted primary Ucamco specification, revision 2026.05. |
 | artifacts/inspect-pasted-gerber.ts | Ignored diagnostic script for the user's private supplied board. |
 | artifacts/pasted-paste-compatible.gbr | Ignored diagnostic normalisation copy; original private attachment untouched. |
@@ -48,34 +48,34 @@ Primary specification: Ucamco Gerber Layer Format 2026.05, local verified PDF/ex
 
 | Feature to implement/check | Required semantics | Primary lines | Status |
 | --- | --- | --- | --- |
-| G54 | Optional aperture-selection prefix; no geometry effect. | 6868–6870 | Pending |
-| G55 | Optional flash prefix; no geometry effect. | 6872–6874 | Pending |
-| G70 / G71 | Inch / mm unit state; dimensions/coordinates must retain physical meaning. | 6876–6879 | Pending |
-| G90 / G91 | Absolute / incremental coordinate state. | 6881–6885 | Pending |
-| G74 | Existing partial support; quarter-arcs, least-residual centre choice, coincident endpoints mean 0 degrees rather than 360. | 7266–7440 | Audit/improve |
-| M00 / M01 | M00 ends like M02; M01 is optional stop with no image effect. | 6892–6899 | Pending |
-| ASAXBY / ASAYBX | Output-device axis mapping only; **no change to computer-to-computer data-axis artwork**. Preserve metadata/warning. | 6944–6976 | Pending |
-| IN / LN | Image/section names; metadata only, no geometry effect. IN once initially; LN may recur. | 6985–7013,7096–7125 | Pending |
-| IPPOS / IPNEG | Whole-image positive/complement polarity. NEG initially dark infinite background, dark/clear effects toggle; first graphical object must be dark. | 7016–7051 | Pending; explicit finite export frame needed |
-| IR0/90/180/270 | Rotate **all** image objects counterclockwise around origin, including apertures. | 7058–7088 | Pending |
-| MI A/B | Mirror coordinate data only, not aperture dimensions/local geometry or SR distances. | 7127–7169 | Pending |
-| SF A/B | Independently scale coordinate data only; apertures/SR distances unchanged. Factors 0.0001–999.99999. | 7219–7258 | Pending |
-| OF A/B | Whole-image translation in source units; omitted axes zero; offsets at most ±99999.99999. | 7177–7210 | Pending |
-| Transform ordering | MI → SF → OF → IR → AS, independent of textual order. AS remains device metadata for exchanged image geometry. | 6944–6951 and repeated command sections | Pending |
-| Trailing zeros / incremental FS / older precision | Already partly supported; independently verify physical coordinates and changing modal state. | 7448–7506 | Verify/extend |
-| Rectangular standard-aperture holes | Extra width/height modifiers for C/R/O/P; positive contained hole, not rotated by polygon's primitive rotation modifier. Confirm loaded-transform interactions independently. | 7508–7548 | Pending |
-| Solid rectangular-aperture D01 | Fixed aperture orientation, not aligned to stroke direction. Support linear and arc sweeps. | 7550–7576 | Pending |
-| Macro primitive 2 | Identical to vector line code 20. | 7578–7581 | Pending |
-| Macro primitive 22 | Lower-left rectangle, then rotation about macro origin. | 7582–7614 | Pending |
-| Macro primitive 6 | Exposed moire: concentric rings, possible final disc, crosshairs, rotation about macro origin; zero suppresses components. | 7618–7672 | Pending |
-| Combined G01/G02/G03 and D01 | Change state before same-word coordinates; already partly supported. | 7680–7694 | Verify |
-| Modal D01 | Only D01 persists; after D02/D03/aperture selection bare coordinate operation is undefined. Current interpreter appears too permissive here; review before changing tests. | 7696–7719 | Pending audit |
-| Historical G spelling | G1, lowercase g01, G001: recognise with compatibility diagnostic, preserve raw spelling/span. | 7721–7724 | Pending |
-| Historical SR | Header 1x1 no-op; 1x1 close marker; subsequent SR closes/restarts prior; M02/M00 implicitly closes active SR. | 7730–7741 | Pending |
-| Deprecated .AperFunction values | Drawing, CutOut, Slot, Cavity; preserve source values and diagnose compatibility usage. | 7744–7756 | Pending |
-| Standard Gerber / RS-274-D | Missing format/units/aperture wheel cannot be guessed. Provide explicit config/API context and precise missing-context errors. External wheel file syntax was never standardised. | 7762–7795 | Pending |
-| Aperture ID reassignment | Preserve earlier exposures; replacement affects later uses only. Revoked in 2013; compatibility warning. | 1822–1843,8234–8236 | Pending |
-| Macro reassignment | Evaluate RHS with prior values, then replace variable; default enabled; false flag restores strict rejection. Exact string IDs must retain M06 >2^53 fix. | 2740–2770 | Pending |
+| G54 | Optional aperture-selection prefix; no geometry effect. | 6868–6870 | Implemented; verified by legacy suite |
+| G55 | Optional flash prefix; no geometry effect. | 6872–6874 | Implemented; verified by legacy suite |
+| G70 / G71 | Inch / mm unit state; dimensions/coordinates must retain physical meaning. | 6876–6879 | Implemented; verified by legacy suite |
+| G90 / G91 | Absolute / incremental coordinate state. | 6881–6885 | Implemented; verified by legacy suite |
+| G74 | Existing partial support; quarter-arcs, least-residual centre choice, coincident endpoints mean 0 degrees rather than 360. | 7266–7440 | Corrected; least-residual/zero-degree semantics |
+| M00 / M01 | M00 ends like M02; M01 is optional stop with no image effect. | 6892–6899 | Implemented; verified by legacy suite |
+| ASAXBY / ASAYBX | Output-device axis mapping only; **no change to computer-to-computer data-axis artwork**. Preserve metadata/warning. | 6944–6976 | Implemented; verified by legacy suite |
+| IN / LN | Image/section names; metadata only, no geometry effect. IN once initially; LN may recur. | 6985–7013,7096–7125 | Implemented; verified by legacy suite |
+| IPPOS / IPNEG | Whole-image positive/complement polarity. NEG initially dark infinite background, dark/clear effects toggle; first graphical object must be dark. | 7016–7051 | Implemented; explicit finite export frame required |
+| IR0/90/180/270 | Rotate **all** image objects counterclockwise around origin, including apertures. | 7058–7088 | Implemented; verified by legacy suite |
+| MI A/B | Mirror coordinate data only, not aperture dimensions/local geometry or SR distances. | 7127–7169 | Implemented; verified by legacy suite |
+| SF A/B | Independently scale coordinate data only; apertures/SR distances unchanged. Factors 0.0001–999.99999. | 7219–7258 | Implemented; verified by legacy suite |
+| OF A/B | Whole-image translation in source units; omitted axes zero; offsets at most ±99999.99999. | 7177–7210 | Implemented; verified by legacy suite |
+| Transform ordering | MI → SF → OF → IR → AS, independent of textual order. AS remains device metadata for exchanged image geometry. | 6944–6951 and repeated command sections | Implemented; verified by legacy suite |
+| Trailing zeros / incremental FS / older precision | Already partly supported; independently verify physical coordinates and changing modal state. | 7448–7506 | Verified numeric compatibility; source limits retained |
+| Rectangular standard-aperture holes | Extra width/height modifiers for C/R/O/P; positive contained hole, not rotated by polygon's primitive rotation modifier. Confirm loaded-transform interactions independently. | 7508–7548 | Implemented; verified by legacy suite |
+| Solid rectangular-aperture D01 | Fixed aperture orientation, not aligned to stroke direction. Support linear and arc sweeps. | 7550–7576 | Implemented; verified by legacy suite |
+| Macro primitive 2 | Identical to vector line code 20. | 7578–7581 | Implemented; verified by legacy suite |
+| Macro primitive 22 | Lower-left rectangle, then rotation about macro origin. | 7582–7614 | Implemented; verified by legacy suite |
+| Macro primitive 6 | Exposed moire: concentric rings, possible final disc, crosshairs, rotation about macro origin; zero suppresses components. | 7618–7672 | Implemented; verified by legacy suite |
+| Combined G01/G02/G03 and D01 | Change state before same-word coordinates; already partly supported. | 7680–7694 | Verified |
+| Modal D01 | Only D01 persists; after D02/D03/aperture selection bare coordinate operation is undefined. Current interpreter appears too permissive here; review before changing tests. | 7696–7719 | Corrected; only D01 is modal |
+| Historical G spelling | G1, lowercase g01, G001: recognise with compatibility diagnostic, preserve raw spelling/span. | 7721–7724 | Implemented; verified by legacy suite |
+| Historical SR | Header 1x1 no-op; 1x1 close marker; subsequent SR closes/restarts prior; M02/M00 implicitly closes active SR. | 7730–7741 | Implemented; verified by legacy suite |
+| Deprecated .AperFunction values | Drawing, CutOut, Slot, Cavity; preserve source values and diagnose compatibility usage. | 7744–7756 | Implemented; verified by legacy suite |
+| Standard Gerber / RS-274-D | Missing format/units/aperture wheel cannot be guessed. Provide explicit config/API context and precise missing-context errors. External wheel file syntax was never standardised. | 7762–7795 | Implemented; verified by legacy suite |
+| Aperture ID reassignment | Preserve earlier exposures; replacement affects later uses only. Revoked in 2013; compatibility warning. | 1822–1843,8234–8236 | Implemented; verified by legacy suite |
+| Macro reassignment | Evaluate RHS with prior values, then replace variable; default enabled; false flag restores strict rejection. Exact string IDs must retain M06 >2^53 fix. | 2740–2770 | Implemented; verified by legacy suite |
 
 ## Invalid historical constructs: handle explicitly, never guess
 
@@ -83,9 +83,9 @@ Primary specification: Ucamco Gerber Layer Format 2026.05, local verified PDF/ex
 - FS `D` and `N2` are listed as invalid in current Gerber (6738–6744). Some historical exporters use explicit decimal coordinates/sequence metadata. Any compatibility aliases must have unambiguous documented decoding and a warning; do not silently assume leading/trailing omission for ambiguous data.
 - Unknown geometry-changing commands remain fatal. Supporting known historical syntax is not a licence to discard arbitrary transforms.
 
-## Configuration/API design decisions pending implementation
+## Implemented configuration/API
 
-Proposed root **gerber.config.json**:
+Root **gerber.config.json**:
 
 - `allowMacroVariableReassignment: true` — requested flag, default allowed.
 - `negativeImageBoundsMm: null` — optional explicit finite world-mm frame for converting unbounded IPNEG to SVG/DXF. If absent, give a bounds-required diagnostic; do not invent manufacturing extents or silently crop.
@@ -105,7 +105,7 @@ Standalone parser/interpreter must not import app config or file-system APIs. In
 8. **Modal state:** change interpretation state before plotting; avoid synthesising an unintended draw when processing state-only words. Preserve coordinate increments/source units independently from global image transforms.
 9. **Resource bounds:** 1000 exposures, 200000 input/output vertices, source/command limits and cancellation stay enforced; added sampled sweeps must remain bounded.
 
-## Draft reference cases (production untouched)
+## Approved reference cases (truth authored before geometry changes)
 
 | ID | Feature/truth |
 | --- | --- |
@@ -132,7 +132,7 @@ Standalone parser/interpreter must not import app config or file-system APIs. In
 
 The draft generator's L003 area was initially written pi/2; unrelated ezdxf summation caught it. Corrected to pi/8 **before registration/approval or production changes**. No approved fixture was changed.
 
-## External-renderer review findings (not yet approved)
+## Original-renderer disagreements (quarantined; approved flats/math are authoritative)
 
 - gerbv2.13.0 CLI ran without GUI for originals/available flat equivalents; logs and SVGs are in tests/fixtures/legacy. Successful exit alone is not proof.
 - **L004–L006:** gerbv SVG visibly applies image scale/mirroring to aperture geometry as well. Primary spec expressly excludes apertures/repeat distances. Quarantine original transform images; independently derived flat equivalents must establish numerical truth.
@@ -144,15 +144,15 @@ The draft generator's L003 area was initially written pi/2; unrelated ezdxf summ
 - **L025:** original rejected as unknown file type; current-spec flat equivalent plus explicit compatibility policy is needed.
 - **L026:** gerbv emits a zero-radius arc path, not a normal area disc. Resolve intended zero-length sweep semantics with primary spec and flat equivalent; keep disputed until decided.
 
-Do not claim any of these originals independently agree yet. Generated viewer-review.json still says REVIEW_PENDING.
+Do not claim these originals agree. viewer-review.json preserves acquisition status; final approved review.json identifies quarantines and independent flat evidence.
 
 ## Verification and checkpoints
 
 Baseline all fourteen M08 gates passed at bd951d3; parser0.2.0, Next16.3.8, Node22.23.1, pnpm12.3.4; earlier history/tags preserved. This follow-up must add test:legacy and verify new config/parser/package/geometry/Worker paths. Necessary real in-app original-board loading is authorised; do not use LibreCAD. Preserve source fingerprints and actual pass/fail/skipped outcomes. Use separate scoped checkpoint commits, then follow-up verification and ff-only main advance; do not run normal milestone:complete again for an existing tag.
 
-**Production changes so far:** typed historical parser and neutral G/M/name controls implemented in working tree; geometry-changing legacy parameters remain explicit failures until the next section.
-**Checks so far:** independent generator/ezdxf mathematical read-backs and gerbv original/flat acquisition; no new production tests yet.
-**Next checkpoint:** review/approve/hash independent references, then config/parser section.
+**Production changes so far:** full inventory implemented in separate parser/config/aperture/image-state checkpoints. Missing physical context, ambiguous coordinates, resource limits and unsupported wide circular caps fail explicitly.
+**Checks so far:**51 dedicated legacy tests,26 SVG comparisons,104 independent DXF readbacks,250 earlier non-workflow tests and224 prior full-unit tests; production builds/types/lint and real Worker/default/strict/context browser checks. Final15-gate run pending.
+**Next checkpoint:** finish current default browser/evidence checks and source validation, then all15 guarded follow-up gates and ff-only integration.
 
 ## Recovery update: independent reference checkpoint
 
@@ -195,3 +195,21 @@ Legacy SR identity/transition/EOF closure, future-only aperture replacement, G74
 Remaining limitation: native circular sweeps with radius wider than the centreline or overlapping caps remain explicit failures, as before; this is future geometry work, not falsely claimed legacy syntax support. Nonuniform SF/rectangle arcs use bounded approximation. Resource limits remain explicit. Next: production types/build, separate state checkpoint, real in-app Worker/original-file/controls/export checks and all15 guarded follow-up gates; ff-only main after verified commits without moving tags.
 
 State section final `pnpm build`, `pnpm typecheck`, `pnpm lint` pass;250 non-workflow tests and full dedicated exports pass. Next exact action: commit current image/state/export-gate section, start owned production server3108 (do not stop user dev server), perform actual in-app delta checks, refresh evidence source fingerprints, run guarded15 gates, then ff-only main.
+
+Browser recovery update: production3108 loaded unmodified private board (51.30ms,244components/6holes), rendered expected annular/pad layout and downloaded SVG; private screenshot stays ignored. Default Worker loaded23 legacy references and clearly rejected3 requiring configured negativeframe/externalwheel. Header-order review removed premature G90/G91 error before FS (later FS wins), with regression. Next: temporary config false+frame+wheel browser checks, restore exact shipped defaults, rebuild/reload, current screenshot/control checks and15-gate follow-up. Owned server session54612; user dev process untouched.
+
+Temporary browser-config experiment active: shipped root bytes backed up at ignored artifacts/gerber-default-config.json. Root currently false reassignment plus approved L022frame/L024externalwheel; restore backup before any checkpoint/final gate. JSON-context review found TypeScript literal inference required runtime unknown-input validation, now fixed with malformed/unknown-option regressions.51 legacy tests plus104 DXF/26 SVG reads pass. Next: build/start3108/verify25ready+L001failure, enabletrue in samecontext/verifyall26ready, then restore defaults exactly/rebuild/reload. Do not commit temporary config.
+
+Temporary config experiment completed: strict false+explicit contexts25loaded/1reassignedmacro rejected; allowed true+samecontexts26loaded/0rejected. Actual negativeisland L02390.575222mm²/2components/1hole and externalwheel L024pi/1component verified in inspector. Moire L017eight holes/16.478101mm² within approved0.06 tolerance, actualCanvas reviewed. Root default bytes restored exactly from backup. Next: rebuild/restart final default3108, complete controls/exports/delta evidence, all15gates. No temporaryconfig is staged.
+
+## Future work and explicit unclaimed scope
+
+- Independently compare the official package's numerical geometry/topology with its eight reference PNGs. The recorded eleven-file acceptance audit is not a full official correctness pass; keep licence-restricted inputs/images ignored until redistribution is resolved.
+- Implement and independently reference native wide/overlapping-cap circular sweeps; current resolver fails explicitly. Do not replace analytical expectations to make those pass.
+- Validate filled HATCH in another native CAD GUI if required; ezdxf audit/read-back passes, OpenSCAD outlines work but HATCH is unsupported there. Never launch LibreCAD.
+- Keep already approximated aperture-block enlargement fatal until a scaling-aware reference/tolerance design exists.
+- No universal external-aperture-wheel file syntax exists; the implemented explicit config/API context is supported. Vendor-specific wheel readers would be separately scoped future adapters.
+
+Final browser recovery update: shipped-default build rerun confirms privateoriginal244components/6holes with noerrors; screenshot remains ignored. Fresh baseline picker/alignment/duplicate-error/removal/rename/reorder/visibility/opacity50%, keyboardfocus/pan/zoom/fit and(-3,-4)→(0,0)5mmmeasure checks pass; groupedinchSVGindependentXMLpasses. Actualcancelretainedoldlayer; subsequent1000componentF042Worker98.40ms. Nativecolour DOMfill didn't alter nativewell; retain earlier unchanged nativepicker evidence, do not claim a new colour-change check. IndependentCanvasnegativepixel samples pass; context/moire/ellipse/alignedscreenshots saved. Ownedserver34268/tab9 closed, viewportreset; userdevserveruntouched. Exact next action: record current fingerprints/evidence, scoped safety/evidence commit, freeze source and run all15follow-up gates; after pass update reports, commit and ff-only main without moving tags.
+
+Final safety/evidence checkpoint validation: production default build, strict types and51dedicatedlegacy tests/104DXF/26SVG reads pass. `pnpm test:e2e` passes12DOM/viewer tests plus recorded source/image/physicalpixel checks including new configurednegativeplane. Temporarycontexts are documented evidence only; root gerber.config.json has no diff from shippedtrue/null/null. Next exact action: commit this buildable source/config/browser-evidence section, freeze source and run scripts/verify-milestone-follow-up.ts M08. Do not edit during guarded run.

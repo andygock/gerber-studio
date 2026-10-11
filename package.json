@@ -24,7 +24,7 @@
     "test:parser-package": "tsx scripts/check-parser-package.ts",
     "test:layers": "pnpm build:packages && vitest run tests/unit/vertical-slice.test.ts",
     "test:geometry": "pnpm build:packages && vitest run tests/unit/geometry.test.ts && tsx scripts/check-geometry.ts",
-    "test:e2e": "pnpm build:packages && vitest run tests/unit/browser-flows.test.ts tests/unit/viewer.test.ts && tsx scripts/check-browser-evidence.ts && tsx scripts/check-browser-pixels.ts && tsx scripts/check-advanced-browser-pixels.ts",
+    "test:e2e": "pnpm build:packages && vitest run tests/unit/browser-flows.test.ts tests/unit/viewer.test.ts && tsx scripts/check-browser-evidence.ts && tsx scripts/check-browser-pixels.ts && tsx scripts/check-advanced-browser-pixels.ts && tsx scripts/check-legacy-browser-evidence.ts",
     "milestone:start": "tsx scripts/milestone.ts start",
     "milestone:checkpoint": "tsx scripts/milestone.ts checkpoint",
     "milestone:verify": "tsx scripts/milestone.ts verify",

@@ -409,11 +409,7 @@ export function interpretGerber(
       else if (g === 70 || g === 71) units = g === 70 ? 'in' : 'mm';
       else if (g === 90 || g === 91) {
         if (format) format = { ...format, notation: g === 90 ? 'absolute' : 'incremental' };
-        else
-          error(
-            'MISSING_STATE',
-            'G90/G91 requires a coordinate format or Standard Gerber context.',
-          );
+        // Historical headers may set notation before FS; the later FS declaration wins.
       } else if (g === 74 || g === 75) quadrant = g;
       else if (g === 36) {
         if (region) error('INVALID_REGION', 'Nested regions are invalid.');

@@ -26,13 +26,30 @@ export interface InterpretationOptions {
 }
 
 /** Validate file-supplied options as well as JS callers; never guess missing physical context. */
-export function validateInterpretationOptions(
-  options: InterpretationOptions,
-): InterpretationOptions {
+export function validateInterpretationOptions(input: unknown): InterpretationOptions {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('Gerber configuration must be an object.');
+  const options = input as InterpretationOptions;
+  for (const key of Object.keys(options))
+    if (
+      ![
+        'allowLegacySyntax',
+        'allowMacroVariableReassignment',
+        'negativeImageBoundsMm',
+        'standardGerber',
+      ].includes(key)
+    )
+      throw new Error(`Unknown Gerber configuration option: ${key}.`);
   for (const value of [options.allowLegacySyntax, options.allowMacroVariableReassignment])
     if (value !== undefined && typeof value !== 'boolean')
       throw new Error('Compatibility flags must be booleans.');
   const bounds = options.negativeImageBoundsMm;
+  if (
+    bounds !== undefined &&
+    bounds !== null &&
+    (typeof bounds !== 'object' || Array.isArray(bounds))
+  )
+    throw new Error('negativeImageBoundsMm must be an object or null.');
   if (
     bounds &&
     (!bounds.min ||
@@ -47,6 +64,12 @@ export function validateInterpretationOptions(
       'negativeImageBoundsMm requires finite ordered min/max coordinates within ±100000 mm.',
     );
   const standard = options.standardGerber;
+  if (
+    standard !== undefined &&
+    standard !== null &&
+    (typeof standard !== 'object' || Array.isArray(standard))
+  )
+    throw new Error('standardGerber must be an object or null.');
   if (standard) {
     const format = standard.format;
     if (
@@ -67,7 +90,12 @@ export function validateInterpretationOptions(
       )
     )
       throw new Error('standardGerber requires units and an explicit valid coordinate format.');
-    if (!standard.apertures || Object.keys(standard.apertures).length > 1000)
+    if (
+      !standard.apertures ||
+      typeof standard.apertures !== 'object' ||
+      Array.isArray(standard.apertures) ||
+      Object.keys(standard.apertures).length > 1000
+    )
       throw new Error('External aperture wheel is missing or exceeds 1000 definitions.');
     for (const [id, aperture] of Object.entries(standard.apertures))
       if (

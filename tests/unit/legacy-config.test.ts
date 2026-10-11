@@ -56,9 +56,17 @@ describe('configured macro reassignment', () => {
     );
     expect(bad[0]?.state).toBe('error');
   });
+  it('validates JSON-file contexts without relying on compile-time literal types', () => {
+    const facts = JSON.parse(readFileSync('tests/fixtures/legacy/l024.json', 'utf8'));
+    expect(validateInterpretationOptions(facts.options).standardGerber?.format.x).toEqual([2, 3]);
+    expect(() => validateInterpretationOptions({ allowMacroVariableReassignement: false })).toThrow(
+      'Unknown',
+    );
+    expect(() => validateInterpretationOptions({ standardGerber: false })).toThrow();
+  });
   it('rejects malformed configuration instead of weakening flags or guessing extents', () => {
     expect(() =>
-      validateInterpretationOptions({ allowMacroVariableReassignment: 'yes' } as never),
+      validateInterpretationOptions({ allowMacroVariableReassignment: 'yes' }),
     ).toThrow();
     expect(
       interpretGerber(source, { allowMacroVariableReassignment: 'yes' } as never).geometry,

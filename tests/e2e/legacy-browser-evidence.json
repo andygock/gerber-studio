@@ -1,0 +1,138 @@
+{
+  "browser": "Codex in-app browser",
+  "date": "2026-10-11",
+  "reviewer": "Codex",
+  "source_fingerprint": "631806685259806a2eb10c3a60f5aa542d296227ee0fd17f1b1ca3ff866e0862",
+  "configuration_contexts": {
+    "strict": {
+      "allowMacroVariableReassignment": false,
+      "negativeImageBoundsMm": {
+        "min": {
+          "x": -5,
+          "y": -5
+        },
+        "max": {
+          "x": 5,
+          "y": 5
+        }
+      },
+      "standardGerber": {
+        "units": "mm",
+        "format": {
+          "zeroSuppression": "leading",
+          "notation": "absolute",
+          "x": [2, 3],
+          "y": [2, 3]
+        },
+        "apertures": {
+          "10": {
+            "template": "C",
+            "modifiers": [2]
+          }
+        }
+      }
+    },
+    "allowed": {
+      "allowMacroVariableReassignment": true,
+      "negativeImageBoundsMm": {
+        "min": {
+          "x": -5,
+          "y": -5
+        },
+        "max": {
+          "x": 5,
+          "y": 5
+        }
+      },
+      "standardGerber": {
+        "units": "mm",
+        "format": {
+          "zeroSuppression": "leading",
+          "notation": "absolute",
+          "x": [2, 3],
+          "y": [2, 3]
+        },
+        "apertures": {
+          "10": {
+            "template": "C",
+            "modifiers": [2]
+          }
+        }
+      }
+    }
+  },
+  "configuration_sha256": {
+    "strict": "1a6a760ab1882d10844d11208d8f566245e0111ebc26da8a524c704814c14bca",
+    "allowed": "a32ac7e6b7c0357c431546c4a7c1c0e13caf9861912c0616e27c4be56d280903"
+  },
+  "checks": [
+    {
+      "name": "original-private-file",
+      "status": "PASS",
+      "evidence": "Unmodified supplied .txt accepted on final default build:244components,6holes,760.603252mm\u00b2,155.20ms. Private source/screenshot remain outside Git; downloaded SVG physical extents validated."
+    },
+    {
+      "name": "default-context-errors",
+      "status": "PASS",
+      "evidence": "23/26ready;L022/L023requireexplicitframe,L024requiresexternalwheel; actionable errors."
+    },
+    {
+      "name": "strict-reassignment",
+      "status": "PASS",
+      "evidence": "Temporary explicit frame/wheel plus false flag:25/26ready, L001reassignment fatal."
+    },
+    {
+      "name": "configured-legacy-contexts",
+      "status": "PASS",
+      "evidence": "Same explicit contexts with true flag:26/26ready. L02390.575222mm\u00b2/2components/1hole; L024pi/1component."
+    },
+    {
+      "name": "moire-ellipse-preview",
+      "status": "PASS",
+      "evidence": "L0178holes/16.478101mm\u00b2 within0.06mm\u00b2 approvedtol; L0135.626852mm\u00b2 within0.03mm\u00b2. ActualCanvas reviewed."
+    },
+    {
+      "name": "aligned-controls-export",
+      "status": "PASS",
+      "evidence": "A001mixedunits, repeatedpickerduplicate/error retained and removed; rename/reorder/visibility/50%opacity, keyboardfocus/pan/zoom/fit, negative-entry5mmmeasurementinvariantafterzoom; groupedinchSVGdownload6.05x5.13mm/two layers. Nativecolour DOMfill did not alter colour; prior unchanged nativepicker evidence retained, no fresh change claim."
+    },
+    {
+      "name": "cancel-performance",
+      "status": "PASS",
+      "evidence": "CancelledactualimportretainedL013; nextF042Worker98.40ms/1000components/zero holes/785.398163mm\u00b2; no console warnings/errors observed."
+    },
+    {
+      "name": "defaults-restored",
+      "status": "PASS",
+      "evidence": "Exact backed-up rootdefault bytes restored and production app rebuilt/reloaded. Ownedserver andtab closed; viewportreset; userdevserveruntouched."
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/legacy-negative.jpg",
+      "sha256": "22dde1c303f3d004709342ebdb71ce45bf2c05149a2fb00eea5bee99042b1f3b"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-moire.jpg",
+      "sha256": "983d894800b5ce53628040aa79c5e4f182aea7b264d4d671d9c00bebb30944ec"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-ellipse.jpg",
+      "sha256": "4a65464fc3c4fecc66c40cfdfe8a0e1b76d8f7446e7d4b953d0943e4a1e89e78"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-aligned.jpg",
+      "sha256": "013945a98c89d822a57036a85165a64119b217995bcbf578a893d8027c5c5591"
+    }
+  ],
+  "camera": {
+    "scale": 22.75641025641026,
+    "centre": [9.22, 5.12],
+    "canvas": [300, 72, 900, 512]
+  },
+  "metrics": {
+    "worker_ms": 98.4,
+    "draw_ms": 0,
+    "stress_shapes": 1000
+  }
+}

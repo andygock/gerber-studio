@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "1bdb4211ca010aa96e6521790e0ec6b92b80d3f98c2f7b2ad30ccd7471f18013",
+  "source_fingerprint": "631806685259806a2eb10c3a60f5aa542d296227ee0fd17f1b1ca3ff866e0862",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -176,11 +176,27 @@
     {
       "path": "tests/e2e/screenshots/m08-final.jpg",
       "sha256": "0c27968c1061ea9d20886342290ff7f1ab4d215d349c058caa0cf31467bd7334"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-negative.jpg",
+      "sha256": "22dde1c303f3d004709342ebdb71ce45bf2c05149a2fb00eea5bee99042b1f3b"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-moire.jpg",
+      "sha256": "983d894800b5ce53628040aa79c5e4f182aea7b264d4d671d9c00bebb30944ec"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-ellipse.jpg",
+      "sha256": "4a65464fc3c4fecc66c40cfdfe8a0e1b76d8f7446e7d4b953d0943e4a1e89e78"
+    },
+    {
+      "path": "tests/e2e/screenshots/legacy-aligned.jpg",
+      "sha256": "013945a98c89d822a57036a85165a64119b217995bcbf578a893d8027c5c5591"
     }
   ],
   "metrics": {
-    "draw_ms": 0.0,
-    "worker_ms": 108.7,
+    "draw_ms": 0,
+    "worker_ms": 98.4,
     "stress_shapes": 1000,
     "baseline_worker_ms": 30319.9
   },
@@ -196,5 +212,6 @@
   "review_scope": "M06 core/metadata rechecked using real thermal, transformed block and attributed source Workers, grouped inch HATCH download, active cancellation, complete 1000-flash profile and minimum 1200x640 F013 holes. Unchanged camera/measurement and legacy handler evidence is inherited with passing property/DOM regressions; no OS drag or reduced-motion preference emulation claimed.",
   "follow_up_review": "Macro identifiers now use exact normalised decimal strings rather than Number keys. Real final production Worker regression matches approved F001: 2 x 2 mm, area pi, (4,3)-(6,5), one component/no holes. Prior valid source/camera/Worker profile evidence is unchanged by identifier-key representation; all authored macro cases rerun.",
   "m07_delta_review": "Final production build: actual nested ZIP plus hostile sibling, four aligned ready layers/three diagnostics/two extra duplicate names, attrs-first type/override, individual SVG and grouped inch HATCH ZIP, corrected preset units, responsive zoom/cancel, 1200x640 screenshot, refreshed F013 physical holes and negative 3-4-5 measurement after zoom. Earlier unchanged geometry/thermal/performance checks retained as baseline, not newly timed.",
-  "m08_delta_review": "Final geometry build: F042 Worker 108.70 ms exact 1000 circles; F044 78.90 ms exact 500 holes; observed-camera thermal/annulus samples, refreshed F013 hole image, actual ZIP append and grouped inch download. Final transport-prefix delta checked with real forty-file picker: 32 retained/8 skipped; later ZIP in full workspace starts no read or Worker. No production source changed after this review; earlier unaffected interaction checks retained."
+  "m08_delta_review": "Final geometry build: F042 Worker 108.70 ms exact 1000 circles; F044 78.90 ms exact 500 holes; observed-camera thermal/annulus samples, refreshed F013 hole image, actual ZIP append and grouped inch download. Final transport-prefix delta checked with real forty-file picker: 32 retained/8 skipped; later ZIP in full workspace starts no read or Worker. No production source changed after this review; earlier unaffected interaction checks retained.",
+  "legacy_follow_up": "Current actual Worker/default/strict/context, alignment/controls/export/cancel/performance checks recorded in legacy-browser-evidence.json. Prior unchanged native colour-picker, pointer-drag, legacy-reference pixel/CAD/ZIP checks are retained as historical evidence; no fresh native colour-change claim. No UI renderer/CSS/control code changed."
 }

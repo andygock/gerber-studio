@@ -20,6 +20,11 @@ describe('legacy physical state and fail-closed context', () => {
         .geometry,
     ).toBeNull();
   });
+  it('allows legacy notation controls before the format declaration', () => {
+    const result = interpretGerber(`G90*${header}X0Y0D03*M02*`);
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI / 4, 10);
+  });
   it('requires explicit external units/format/apertures for Standard Gerber', () => {
     const result = interpretGerber(readFileSync('tests/fixtures/legacy/l024.gbr', 'utf8'));
     expect(result.geometry).toBeNull();
