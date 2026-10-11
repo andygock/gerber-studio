@@ -3,7 +3,7 @@
   "date": "2026-10-11",
   "reviewer": "Codex",
   "production_build": "Next.js 16.3.8, Node 22.23.1, Windows",
-  "source_fingerprint": "062a4ad0c4de9b5ff812f2aed44f4d4086fcc3096ea7369726a8e33a5450378e",
+  "source_fingerprint": "941572b746e7fcb4294f595543dad6e8594099ef688218d4d512ac6a2f86a70d",
   "checks": [
     {
       "name": "mixed-unit-picker",
@@ -223,5 +223,7 @@
   "m08_delta_review": "Final geometry build: F042 Worker 108.70 ms exact 1000 circles; F044 78.90 ms exact 500 holes; observed-camera thermal/annulus samples, refreshed F013 hole image, actual ZIP append and grouped inch download. Final transport-prefix delta checked with real forty-file picker: 32 retained/8 skipped; later ZIP in full workspace starts no read or Worker. No production source changed after this review; earlier unaffected interaction checks retained.",
   "legacy_follow_up": "Current actual Worker/default/strict/context, alignment/controls/export/cancel/performance checks recorded in legacy-browser-evidence.json. Prior unchanged native colour-picker, pointer-drag, legacy-reference pixel/CAD/ZIP checks are retained as historical evidence; no fresh native colour-change claim. No UI renderer/CSS/control code changed.",
   "diagnostic_key_previous_fingerprint": "e829de84c39b12a340f0af307001c9c88f852ba48bb68f51d0ab5c183f6af6df",
-  "diagnostic_key_review": "2026-10-11: only diagnostic JSX keys changed, using occurrence index within the immutable per-import list. Real production Worker imports corrected private sample:1ready/0rejected,244components/6holes,760.603252mm²,50.00ms. Both identical reassignment warnings remain visible after rename and visibility updates; no console warning/error. Private screenshot stays ignored at artifacts/diagnostic-keys-browser.png. DOM regression independently exercises four repeated warnings in React development mode and asserts no console errors. Prior unchanged geometry/configuration/controls/pixel evidence retained as historical; not rerun in full."
+  "diagnostic_key_review": "2026-10-11: only diagnostic JSX keys changed, using occurrence index within the immutable per-import list. Real production Worker imports corrected private sample:1ready/0rejected,244components/6holes,760.603252mm²,50.00ms. Both identical reassignment warnings remain visible after rename and visibility updates; no console warning/error. Private screenshot stays ignored at artifacts/diagnostic-keys-browser.png. DOM regression independently exercises four repeated warnings in React development mode and asserts no console errors. Prior unchanged geometry/configuration/controls/pixel evidence retained as historical; not rerun in full.",
+  "leading_star_previous_fingerprint": "062a4ad0c4de9b5ff812f2aed44f4d4086fcc3096ea7369726a8e33a5450378e",
+  "leading_star_review": "2026-10-11: isolated parser delta accepts only a leading empty * as an inert compatibility warning. Actual production Worker used project-local original bottom-paste backup (unchanged SHA7bc3e9e76bb08d74393905490a929347401b802d1eb9b21715b9971e6c60c3e7):374components/0holes,459.600365mm²,54.00ms. Leading-star approved F001 retains(4,3)-(6,5)mm,pi area,1component/0holes,6.70ms. Missing-comment terminator sibling remains rejected with disabled layer exports;2ready/1error; no console warnings/errors. Private screenshot remains ignored at artifacts/leading-star-browser.png. Earlier unaffected geometry/config/control evidence retained as historical, not claimed freshly rerun."
 }

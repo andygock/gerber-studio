@@ -1,9 +1,54 @@
+import { readFileSync } from 'node:fs';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { parseGerber } from '@gerber-studio/gerber-parser';
 import { describe, expect, it } from 'vitest';
+import { importFiles } from '../../apps/web/import/board.js';
 
 const header = '%FSLAX36Y36*%%MOMM*%%ADD10C,2*%D10*';
 describe('explicit historical syntax', () => {
+  it('accepts a standalone leading delimiter with lossless spans and unchanged F001 geometry', async () => {
+    const reference = readFileSync('tests/fixtures/gerber/f001-circle-flash.gbr', 'utf8');
+    for (const prefix of ['*\n', ' \r\n*\r\n', '*\r', '*']) {
+      const source = prefix + reference;
+      for (const input of [source, new TextEncoder().encode(source)]) {
+        const parsed = parseGerber(input);
+        expect(parsed.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+        expect(parsed.diagnostics[0]).toMatchObject({ code: 'LEGACY_SYNTAX', severity: 'warning' });
+        expect(parsed.commands[0]).toMatchObject({ kind: 'comment', text: '', raw: '*' });
+        for (const command of parsed.commands)
+          expect(source.slice(command.span.startOffset, command.span.endOffset)).toBe(command.raw);
+      }
+      expect(interpretGerber(source).geometry).toEqual(interpretGerber(reference).geometry);
+      const [layer] = await importFiles(
+        [{ name: 'leading-star.gbr', size: source.length, text: async () => source }],
+        () => 'leading-star',
+      );
+      expect(layer?.state).toBe('ready');
+      expect(layer?.geometry?.areaMm2).toBeCloseTo(Math.PI, 10);
+      expect(layer?.boundsMm).toEqual({ min: { x: 4, y: 3 }, max: { x: 6, y: 5 } });
+      expect(parseGerber(source, { allowLegacySyntax: false }).diagnostics[0]?.severity).toBe(
+        'error',
+      );
+    }
+  });
+  it('still rejects missing comment terminators and empty commands away from the start', () => {
+    for (const source of [
+      `*\nG04 missing\n${header}X0Y0D03*M02*`,
+      '*\nG04 missing',
+      `${header}*X0Y0D03*M02*`,
+      `${header}X0Y0D03*M02**`,
+      '*',
+    ]) {
+      const result = interpretGerber(source);
+      expect(result.geometry).toBeNull();
+      expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);
+    }
+    expect(
+      parseGerber(`*${header}X0Y0D03*M02*`, { maxCommands: 1 }).diagnostics.some(
+        (d) => d.code === 'RESOURCE_LIMIT' && d.severity === 'error',
+      ),
+    ).toBe(true);
+  });
   it('retains typed image parameters, raw spelling and spans', () => {
     const source =
       '%ICAS*%%ASAYBX*%%INboard*%%LNpads*%%IPNEG*%%IR90*%%MIA1B0*%%SFA2B3*%%OFA1B-2*%M00*';

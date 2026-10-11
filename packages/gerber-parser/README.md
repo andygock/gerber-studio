@@ -37,3 +37,5 @@ AB exposes action and optional aperture ID; SR exposes counts and source-unit de
 ## Historical syntax
 
 Version 0.3.0 accepts known legacy/deprecated syntax with diagnostics by default. Set `allowLegacySyntax: false` to reject historical forms. Typed AS/IN/IP/IR/LN/MI/OF/SF parameters, M00/M01 and historical G controls preserve their source. Known ICAS and sequence metadata are named compatibility aliases; arbitrary unknown commands are never silently accepted. Coordinate numbers remain lexemes, including explicit decimals. FS no-suppression is `none`. Parsing does not implement image geometry.
+
+A standalone `*` before the first command is accepted as an inert compatibility exception with a `LEGACY_SYNTAX` warning and a lossless empty comment AST entry. It is not valid current Gerber syntax (§3.3 requires non-empty words); `allowLegacySyntax: false` rejects it. Empty commands elsewhere and comments missing their terminating `*` remain errors.

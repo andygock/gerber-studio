@@ -411,6 +411,11 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     const raw = text.slice(start, offset);
     const location = span(start, offset);
     if (ended) report('AFTER_EOF', 'Command after M02.', location);
+    if (raw === '*' && commands.length === 0) {
+      compatibility('Ignored standalone leading *; empty command has no image effect.', location);
+      commands.push({ kind: 'comment', text: '', raw, span: location });
+      continue;
+    }
     if (extended) {
       const body = text.slice(start + 1, end);
       if (!body.trimEnd().endsWith('*')) {

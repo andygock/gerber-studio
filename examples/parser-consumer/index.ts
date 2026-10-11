@@ -11,6 +11,14 @@ const unknown = parseGerber('%ZZunknown*%M02*', { strict: false });
 if (unknown.commands[0]?.kind !== 'unknown' || unknown.diagnostics[0]?.code !== 'UNKNOWN_COMMAND')
   throw new Error('Lossless unknown handling failed.');
 parseGerber('invalid*');
+const leading = parseGerber(`*\n${source}`);
+if (
+  leading.commands[0]?.raw !== '*' ||
+  leading.diagnostics[0]?.severity !== 'warning' ||
+  leading.diagnostics.some((diagnostic) => diagnostic.severity === 'error') ||
+  parseGerber(`*\n${source}`, { allowLegacySyntax: false }).diagnostics[0]?.severity !== 'error'
+)
+  throw new Error('Leading empty-command compatibility failed.');
 if (JSON.stringify(parseGerber(source)) !== JSON.stringify(result))
   throw new Error('Parser state leakage.');
 console.log(`PASS: independent parser consumer, ${commands.length} commands.`);

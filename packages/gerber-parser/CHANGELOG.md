@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Accept a standalone leading `*` as an inert, warned compatibility exception. Modern-only mode rejects it; comments still require their terminator and later empty commands remain errors.
+
 ## 0.3.0
 
 - Add typed historical image parameters, M00/M01 and G54/G55/G70/G71/G90/G91 syntax with explicit compatibility warnings.

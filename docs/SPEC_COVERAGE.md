@@ -48,3 +48,6 @@ M08 legacy follow-up supports the complete Chapter8 command inventory: old G/M c
 Curved rectangle and anisotropic SF sweeps/regions are bounded approximations (centreline1µm plus beam1µm, grid1nm, <=998 sample segments); source/expanded/vertex limits still fail explicitly. Circular wide/overlapping-cap sweeps and enlargement of already approximated aperture blocks remain diagnosed limits. Actual in-app defaults/strict/context Worker and Canvas checks are recorded with hashed screenshots and independent negative-image pixel samples.
 
 Final follow-up: all15gates pass,263unit tests and53dedicatedlegacy tests. Existing completed tags and checkpoints retained; no official-PNG numerical or native-GUI HATCH claim.
+
+
+Leading empty `*`: supported only as a compatibility exception before the first command, with LEGACY_SYNTAX warning and lossless inert AST entry. It is not valid current syntax (Ucamco2026.05 §3.3 requires non-empty words). Modern-only mode rejects it. Missing comment terminators and empty commands elsewhere remain errors; approved F001 verifies unchanged geometry.
