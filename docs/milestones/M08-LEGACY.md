@@ -42,3 +42,5 @@ Maintain docs/LEGACY_IMPLEMENTATION_LEDGER.md at each checkpoint, stopping point
 Reference checkpoint: L001–L026 approved with independent mathematics/ezdxf/gerbv flat expansions and quarantines; manifest check passes. Parser/neutral code verification in progress; see recovery ledger.
 
 Config checkpoint: build/types/lint and 67 focused tests pass; original private input loads in CLI. Geometry semantics and full/browser follow-up still outstanding.
+
+Aperture subsection: rectangular holes/strokes and primitives2/22/6 pass80 focused tests plus production build/types. Shared legacy coordinate helper prepared, but image coordinate mapping has not yet been enabled. Next image/state section remains incomplete.

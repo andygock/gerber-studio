@@ -147,6 +147,7 @@ describe('independently approved advanced geometry', () => {
   ])('invalid/legacy/overflow state explicitly blocks geometry: %s', (body) => {
     const result = interpretGerber(`${header}${body}M02*`, {
       allowMacroVariableReassignment: false,
+      allowLegacySyntax: false,
     });
     expect(result.geometry).toBeNull();
     expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);

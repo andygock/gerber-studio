@@ -171,3 +171,15 @@ Reference checkpoint f378a97 and typed parser checkpoint f29d1d4 are committed. 
 Full-unit review found disposable milestone tests rewriting expected review metadata without refreshing a duplicate reference-file hash. Test-only sandbox helper corrected; approved project fixtures unchanged. Full types/build and unit verification rerun before checkpoint. Remaining legacy geometry/state work is still pending.
 
 Config checkpoint validation: `pnpm build`, `pnpm typecheck`, `pnpm lint` pass; 67 focused tests pass. Full unit run is still active; outcome must be recorded before final verification. Exact next action: implement approved rectangular holes/primitives/strokes, then coordinate/image semantics and legacy SR/state; preserve separate commits.
+
+## Recovery update: aperture geometry section
+
+Config checkpoint83f3ae4 passes all224 unit tests, production build/types/lint. Approved L007–L012/L015–L019 now pass physical area/bounds/topology: C/R/O/P rectangular holes, fixed rectangle linear/arc sweep, primitives2/22/6, intrinsic moire local union, zero omitted components/apertures. Negative dimensions/uncontained holes still fail. Strict modern-only option rejects old primitives/rectangular strokes.
+
+Implementation uses exact convex hull for linear rectangle sweeps; curved fixed rectangles and non-circular coordinate-scaled circle beams use bounded sampled centrelines. Centreline chord budget1µm + fine beam boundary1µm + nanometre integer grid stays below5µm. Curves are explicitly approximated and bounded to998 sample segments/200000 aggregate vertices. No golden values changed. Eighty focused geometry/advanced tests pass; build/types follow before checkpoint.
+
+A historical rectangular hole is fixed against the standard polygon rotation modifier. Modern loaded LM/LR/LS transforms apply the whole defined aperture, consistent with their later semantics. This distinction must remain documented/tested.
+
+Next: coordinate-only MI/SF before aperture placement and SR offsets, whole-image OF/IR afterwards; IPNEG frame complement; G74 least-residual/zero sweep; legacy SR/modal/external-wheel states. Browser/follow-up gates still pending.
+
+Aperture section final build/type checks pass. Committing separately before image/state work; approved fixture bytes unchanged.

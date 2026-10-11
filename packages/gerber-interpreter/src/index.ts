@@ -27,6 +27,7 @@ import {
   transformShape,
 } from './apertures.js';
 
+import { apertureSweep } from './legacy.js';
 import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
 
 export {
@@ -163,11 +164,6 @@ export function interpretGerber(
           if (macros.has(p.name)) throw new Error('Macro name already defined.');
           macros.set(p.name, p.statements);
         } else if (p.code === 'AD') {
-          if (
-            ['C', 'R', 'O', 'P'].includes(p.template) &&
-            p.modifiers.length > (p.template === 'C' ? 2 : p.template === 'P' ? 4 : 3)
-          )
-            throw new Error('Legacy rectangular holes have not yet been implemented.');
           const number = Number(p.aperture),
             values = p.modifiers.map(Number);
           if (
@@ -510,31 +506,27 @@ export function interpretGerber(
             );
           }
         } else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
-        else if (aperture.strokeRadius === undefined)
-          error(
-            'UNSUPPORTED_STROKE',
-            'Ucamco 2026.05 permits only solid standard circular apertures for D01.',
-          );
-        else if (interpolation !== 1) {
-          if (arc)
-            shape = {
-              kind: 'arcStroke',
-              centre: arc.centre,
-              trackRadius: arc.radius,
-              startAngle: arc.startAngle,
-              sweep: arc.sweep,
-              radius: aperture.strokeRadius * transform.scale,
-            };
-        } else
-          shape =
-            point.x === x && point.y === y
-              ? { kind: 'circle', centre: next, radius: aperture.strokeRadius * transform.scale }
-              : {
-                  kind: 'capsule',
-                  start: point,
-                  end: next,
-                  radius: aperture.strokeRadius * transform.scale,
-                };
+        else {
+          try {
+            if (aperture.simple?.kind === 'rectangle') {
+              if (options.allowLegacySyntax === false)
+                throw new Error('Legacy rectangular strokes disabled.');
+              diagnostics.push({
+                severity: 'warning',
+                code: 'LEGACY_RECTANGULAR_STROKE',
+                message: 'Deprecated fixed-orientation rectangle sweep.',
+                span: command.span,
+              });
+            }
+            shape =
+              apertureSweep(aperture, transform, point, next, arc, { x: 1, y: 1 }) ?? undefined;
+          } catch (cause) {
+            error(
+              'UNSUPPORTED_STROKE',
+              cause instanceof Error ? cause.message : 'Invalid aperture sweep.',
+            );
+          }
+        }
         if (shape) {
           try {
             append([{ shape, polarity }], [metadata(selected)]);
