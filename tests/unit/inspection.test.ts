@@ -8,6 +8,25 @@ import {
   sourcesInBounds,
   sourceText,
 } from '../../apps/web/viewer/inspection.js';
+import { centreHit, snapPoint } from '../../apps/web/viewer/measurements.js';
+
+it('snaps mixed-unit layers in world millimetres and permits an explicit lower-layer centre', async () => {
+  const layers = inspectionLayers(
+    await seed(['f005-layer-mm-rectangle.gbr', 'f006-layer-inch-circle.gbr']),
+  );
+  const snap = snapPoint(layers, { x: 25.41, y: 12.71 }, 0.05);
+  expect(snap.point.x).toBeCloseTo(25.4, 10);
+  expect(snap.point.y).toBeCloseTo(12.7, 10);
+  expect(snap.pick?.layer.id).toBe('layer-1');
+  expect(
+    centreHit(
+      layers.filter(({ layer }) => layer.id === 'layer-0'),
+      { x: 25.4, y: 12.7 },
+      0.05,
+    )?.pick?.layer.id,
+  ).toBe('layer-0');
+  expect(snapPoint(layers, { x: 100, y: 100 }, 0.05).label).toBe('Free point');
+});
 
 async function seed(names: string[]) {
   let id = 0;

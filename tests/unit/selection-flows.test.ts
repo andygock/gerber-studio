@@ -132,6 +132,24 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('measures snapped and centre distances without altering selection or camera', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
+    const scale = canvas().dataset.scale;
+    click(-3, 5);
+    click(1, 5);
+    expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('0.000°');
+    expect(canvas().dataset.scale).toBe(scale);
+    expect(canvas().dataset.selectedCount).toBe('0');
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'point' } });
+    click(-3.01, 5.01);
+    click(1.01, 5.01);
+    expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Centroid');
+  });
   it('pins item inspection, cycles source operands and clears removed-layer details without moving camera', () => {
     const initial = board(),
       onInspect = vi.fn();

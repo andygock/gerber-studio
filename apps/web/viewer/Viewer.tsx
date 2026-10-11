@@ -22,7 +22,9 @@ import {
 } from './camera';
 import { InspectorPanel } from './InspectorPanel';
 import { type InspectPick, inspectionHits, inspectionLayers } from './inspection';
+import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { MenuBar } from './MenuBar';
+import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PatternPanel } from './PatternPanel';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
 import { usePatternSelection } from './usePatternSelection';
@@ -43,9 +45,50 @@ export function Viewer({
   const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
   const [crosshair, setCrosshair] = useState(true);
-  const [points, setPoints] = useState<readonly PointMm[]>([]);
+  const [targets, setTargets] = useState<readonly SnapTarget[]>([]);
+  const points = useMemo(() => targets.map((target) => target.point), [targets]);
+  const [measurementKind, setMeasurementKind] = useState<MeasurementKind>('point');
+  const [snapping, setSnapping] = useState(true);
+  const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
   const inspection = useMemo(() => inspectionLayers(board), [board]);
+  const measurementLayers = useMemo(
+    () => (targetLayer ? inspection.filter(({ layer }) => layer.id === targetLayer) : inspection),
+    [inspection, targetLayer],
+  );
+  const measurementTarget = useMemo(
+    () =>
+      mode === 'measure'
+        ? measurementKind === 'point'
+          ? snapping
+            ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm)
+            : { point: cursor, label: 'Free point', pick: null }
+          : centreHit(measurementLayers, cursor, 8 / camera.pixelsPerMm)
+        : null,
+    [mode, measurementKind, snapping, measurementLayers, cursor, camera.pixelsPerMm],
+  );
+  useEffect(() => {
+    setTargets((current) =>
+      current.some(
+        (target) =>
+          target.pick &&
+          !inspection.some(
+            ({ layer }) =>
+              layer.id === target.pick?.layer.id && layer.geometry === target.pick.layer.geometry,
+          ),
+      )
+        ? []
+        : current,
+    );
+    if (targetLayer && !inspection.some(({ layer }) => layer.id === targetLayer))
+      setTargetLayer('');
+  }, [inspection, targetLayer]);
+  const clearMeasurement = () => setTargets([]);
+  const changeMeasurement = (kind: MeasurementKind) => {
+    setMeasurementKind(kind);
+    clearMeasurement();
+    setMode('measure');
+  };
   const [inspected, setInspected] = useState<{
     key: string;
     geometry: GeometryDocument | null;
@@ -197,7 +240,7 @@ export function Viewer({
       );
       context.stroke();
     }
-    const position = worldToScreen(cursor, camera, viewport);
+    const position = worldToScreen(measurementTarget?.point ?? cursor, camera, viewport);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
     if (crosshair) {
@@ -212,7 +255,7 @@ export function Viewer({
       const first = points[0];
       if (first) {
         const a = worldToScreen(first, camera, viewport),
-          b = worldToScreen(points[1] ?? cursor, camera, viewport);
+          b = worldToScreen(points[1] ?? measurementTarget?.point ?? cursor, camera, viewport);
         context.strokeStyle = '#ffffff';
         context.beginPath();
         context.arc(a.x, a.y, 4, 0, 2 * Math.PI);
@@ -240,14 +283,25 @@ export function Viewer({
     marquee,
     inspectedPick,
     mode,
+    measurementTarget?.point,
   ]);
   const screen = (event: { clientX: number; clientY: number }): PointMm => {
     const rect = canvas.current?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
   };
   const commitPoint = (point: PointMm) => {
-    if (mode === 'measure')
-      setPoints((current) => (current.length === 1 ? [current[0] as PointMm, point] : [point]));
+    if (mode === 'measure') {
+      const target =
+        measurementKind === 'point'
+          ? snapping
+            ? snapPoint(measurementLayers, point, 8 / camera.pixelsPerMm)
+            : { point, label: 'Free point', pick: null }
+          : centreHit(measurementLayers, point, 8 / camera.pixelsPerMm);
+      if (target)
+        setTargets((current) =>
+          current.length === 1 && current[0] ? [current[0], target] : [target],
+        );
+    }
     if (mode === 'inspect') {
       const hits = inspectionHits(inspection, point);
       const repeat =
@@ -312,8 +366,10 @@ export function Viewer({
           {
             label: 'Measure',
             actions: [
-              { label: 'Point distance', run: () => setMode('measure') },
-              { label: 'Clear measurement', run: () => setPoints([]), disabled: !points.length },
+              { label: 'Point distance', run: () => changeMeasurement('point') },
+              { label: 'Centre distance', run: () => changeMeasurement('centre') },
+              { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
+              { label: 'Clear measurement', run: clearMeasurement, disabled: !points.length },
             ],
           },
         ]}
@@ -371,7 +427,7 @@ export function Viewer({
             <button type="button" onClick={() => commitPoint(cursor)}>
               Add point
             </button>
-            <button type="button" onClick={() => setPoints([])}>
+            <button type="button" onClick={clearMeasurement}>
               Clear
             </button>
           </>
@@ -491,7 +547,7 @@ export function Viewer({
                 else if (mode === 'select' || selection.ids.length || selection.result)
                   selection.clear();
                 else if (mode === 'inspect') setInspected(null);
-                else setPoints([]);
+                else clearMeasurement();
               } else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
                 selection.select(hit ? [hit.id] : [], selectionOperation(event));
@@ -499,7 +555,20 @@ export function Viewer({
             }
           }}
         />
-        {mode === 'inspect' ? (
+        {mode === 'measure' ? (
+          <MeasurementPanel
+            kind={measurementKind}
+            onKind={changeMeasurement}
+            layers={inspection}
+            targetLayer={targetLayer}
+            onLayer={setTargetLayer}
+            snapping={snapping}
+            onSnapping={setSnapping}
+            targets={targets}
+            hover={measurementTarget}
+            onClear={clearMeasurement}
+          />
+        ) : mode === 'inspect' ? (
           <InspectorPanel
             pick={inspectedPick}
             hits={inspectHits}

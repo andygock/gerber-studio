@@ -35,6 +35,10 @@
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+.panel select {
+  max-width: 100%;
+  font: inherit;
+}
 .panel summary {
   cursor: pointer;
 }
