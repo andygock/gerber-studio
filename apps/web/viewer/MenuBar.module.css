@@ -4,7 +4,7 @@
   gap: var(--spacing-1);
   padding: 0 var(--spacing-2);
   background: var(--colour-surface);
-  border-bottom: 1px solid var(--colour-border);
+  min-height: 26px;
   z-index: 5;
 }
 .group {
@@ -13,14 +13,15 @@
 .bar button {
   font: inherit;
 }
-.group > button {
+.bar .group > button {
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--colour-foreground);
   padding: 2px 8px;
 }
-.group > button:hover,
-.group > button[aria-expanded="true"] {
+.bar .group > button:hover,
+.bar .group > button[aria-expanded="true"] {
   background: var(--colour-border);
 }
 .menu {
@@ -32,24 +33,25 @@
   border: 1px solid var(--colour-border);
   background: var(--colour-surface);
 }
-.menu button {
+.bar .menu button {
   display: flex;
   gap: var(--spacing-2);
   width: 100%;
   padding: 4px 8px;
   border: 0;
+  border-radius: 0;
   text-align: left;
   white-space: nowrap;
   background: transparent;
   color: var(--colour-foreground);
 }
-.menu button span {
+.bar .menu button span {
   width: 12px;
 }
-.menu button:hover:not(:disabled) {
+.bar .menu button:hover:not(:disabled) {
   background: var(--colour-border);
 }
-.menu button:disabled {
+.bar .menu button:disabled {
   color: var(--colour-muted);
   opacity: 0.5;
 }

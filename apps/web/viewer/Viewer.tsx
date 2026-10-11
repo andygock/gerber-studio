@@ -30,7 +30,7 @@ import {
   relatedValue,
 } from './inspection';
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
-import { MenuBar } from './MenuBar';
+import { type MenuAction, MenuBar } from './MenuBar';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
@@ -43,10 +43,14 @@ export function Viewer({
   board,
   onInspect,
   activeLayerId = null,
+  menuHost,
+  applicationMenus = [],
 }: {
   board: BoardDocument<GeometryDocument>;
   onInspect: (id: string) => void;
   activeLayerId?: string | null;
+  menuHost?: HTMLElement | null;
+  applicationMenus?: readonly { label: string; actions: readonly MenuAction[] }[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
@@ -444,9 +448,11 @@ export function Viewer({
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
   return (
-    <div className={styles.viewer}>
+    <div className={styles.viewer} data-external-menus={!!menuHost}>
       <MenuBar
+        host={menuHost ?? null}
         menus={[
+          ...applicationMenus,
           {
             label: 'View',
             actions: [

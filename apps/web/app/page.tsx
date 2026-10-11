@@ -5,6 +5,7 @@ import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
+import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
@@ -40,6 +41,8 @@ export default function Home() {
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
   const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>('outlines');
   const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>('mm');
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf'>('svg');
   const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
@@ -251,9 +254,7 @@ export default function Home() {
     <main className={styles.workspace}>
       <header className={styles.header}>
         <h1>Gerber Studio</h1>
-        <button type="button" onClick={() => input.current?.click()}>
-          Choose files
-        </button>
+        <div ref={setMenuHost} className={styles.menuHost} />
         <input
           ref={input}
           className={styles.fileInput}
@@ -265,140 +266,24 @@ export default function Home() {
             event.target.value = '';
           }}
         />
-        <button type="button" disabled={!busy} onClick={cancel}>
-          Cancel import
-        </button>
-        <label>
-          SVG{' '}
-          <select
-            aria-label="SVG mode"
-            value={svgMode}
-            onChange={(e) => setSvgMode(e.target.value as 'artwork' | 'outlines')}
-          >
-            <option value="artwork">Artwork</option>
-            <option value="outlines">Outlines</option>
-          </select>
-        </label>
-        <label>
-          Units{' '}
-          <select
-            aria-label="SVG units"
-            value={svgUnits}
-            onChange={(e) => setSvgUnits(e.target.value as 'mm' | 'in')}
-          >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-          onClick={() => saveBoard('svg')}
-        >
-          Export visible SVG
-        </button>
-        <label>
-          DXF{' '}
-          <select
-            aria-label="DXF mode"
-            value={dxfMode}
-            onChange={(e) => setDxfMode(e.target.value as 'outlines' | 'filled')}
-          >
-            <option value="outlines">Outlines</option>
-            <option value="filled">Filled HATCH</option>
-          </select>
-        </label>
-        <label>
-          Units{' '}
-          <select
-            aria-label="DXF units"
-            value={dxfUnits}
-            onChange={(e) => setDxfUnits(e.target.value as 'mm' | 'in')}
-          >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-          onClick={() => saveBoard('dxf')}
-        >
-          Export visible DXF
-        </button>
-        <button type="button" popoverTarget="zip-export" aria-haspopup="dialog">
-          ZIP export
-        </button>
-        <section id="zip-export" popover="auto" className={styles.batch} aria-label="Batch export">
-          <div className={styles.row}>
-            <select
-              aria-label="Export preset"
-              value={
-                batchFormat === 'svg' && svgUnits === 'mm'
-                  ? `svg-${svgMode}`
-                  : batchFormat === 'dxf' && dxfUnits === 'mm'
-                    ? `dxf-${dxfMode}`
-                    : 'custom'
-              }
-              onChange={(e) => {
-                if (e.target.value === 'svg-artwork') {
-                  setBatchFormat('svg');
-                  setSvgMode('artwork');
-                  setSvgUnits('mm');
-                } else if (e.target.value === 'svg-outlines') {
-                  setBatchFormat('svg');
-                  setSvgMode('outlines');
-                  setSvgUnits('mm');
-                } else if (e.target.value === 'dxf-outlines') {
-                  setBatchFormat('dxf');
-                  setDxfMode('outlines');
-                  setDxfUnits('mm');
-                } else if (e.target.value === 'dxf-filled') {
-                  setBatchFormat('dxf');
-                  setDxfMode('filled');
-                  setDxfUnits('mm');
-                }
-              }}
-            >
-              <option value="custom">Current settings</option>
-              <option value="svg-artwork">SVG artwork · mm</option>
-              <option value="svg-outlines">SVG outlines · mm</option>
-              <option value="dxf-outlines">DXF outlines · mm</option>
-              <option value="dxf-filled">DXF filled · mm</option>
-            </select>
-          </div>
-          <div className={styles.row}>
-            <select
-              aria-label="Batch format"
-              value={batchFormat}
-              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
-            >
-              <option value="svg">SVG</option>
-              <option value="dxf">DXF</option>
-            </select>
-            <select
-              aria-label="Batch arrangement"
-              value={arrangement}
-              onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
-            >
-              <option value="individual">Individual</option>
-              <option value="grouped">Grouped</option>
-            </select>
-            <button
-              type="button"
-              disabled={exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-              onClick={saveZip}
-            >
-              Export ZIP
-            </button>
-          </div>
-          {exporting && (
-            <button type="button" onClick={() => exportController.current?.abort()}>
-              Cancel export
-            </button>
-          )}
-        </section>
       </header>
+      {settingsOpen && (
+        <ExportSettingsDialog
+          svgMode={svgMode}
+          setSvgMode={setSvgMode}
+          svgUnits={svgUnits}
+          setSvgUnits={setSvgUnits}
+          dxfMode={dxfMode}
+          setDxfMode={setDxfMode}
+          dxfUnits={dxfUnits}
+          setDxfUnits={setDxfUnits}
+          batchFormat={batchFormat}
+          setBatchFormat={setBatchFormat}
+          arrangement={arrangement}
+          setArrangement={setArrangement}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <LayersPanel
           layers={board.layers}
@@ -509,7 +394,37 @@ export default function Home() {
           importBatch(selectedFiles(event.dataTransfer.files));
         }}
       >
-        <Viewer board={board} onInspect={setSelected} activeLayerId={selected} />
+        <Viewer
+          board={board}
+          onInspect={setSelected}
+          activeLayerId={selected}
+          menuHost={menuHost}
+          applicationMenus={[
+            { label: 'File', actions: [{ label: 'Open…', run: () => input.current?.click() }] },
+            {
+              label: 'Export',
+              actions: [
+                {
+                  label: 'Export visible SVG',
+                  run: () => saveBoard('svg'),
+                  disabled: !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible DXF',
+                  run: () => saveBoard('dxf'),
+                  disabled: !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export ZIP',
+                  run: saveZip,
+                  disabled:
+                    exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                { label: 'Export settings…', run: () => setSettingsOpen(true) },
+              ],
+            },
+          ]}
+        />
         {(!board.layers.length || dragActive) && (
           <button
             type="button"
@@ -528,6 +443,21 @@ export default function Home() {
         aria-busy={busy}
       >
         <span>{status}</span>
+        {(busy || exporting) && (
+          <div className={styles.activity}>
+            <progress aria-label={busy ? 'Import progress' : 'Export progress'} />
+            {busy && (
+              <button type="button" onClick={cancel}>
+                Cancel import
+              </button>
+            )}
+            {exporting && (
+              <button type="button" onClick={() => exportController.current?.abort()}>
+                Cancel export
+              </button>
+            )}
+          </div>
+        )}
         {bounds && (
           <span>
             Bounds: ({bounds.min.x.toFixed(3)}, {bounds.min.y.toFixed(3)})–(

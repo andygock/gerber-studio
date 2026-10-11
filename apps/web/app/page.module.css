@@ -4,7 +4,7 @@
   height: 100dvh;
   display: grid;
   grid-template-columns: 260px 1fr;
-  grid-template-rows: 36px 1fr 28px;
+  grid-template-rows: 28px 1fr 28px;
 }
 .header {
   grid-column: 1 / -1;
@@ -119,19 +119,15 @@
   overflow-x: auto;
 }
 
-.batch {
-  position: fixed;
-  right: 8px;
-  top: 36px;
-  left: auto;
-  bottom: auto;
-  margin: 0;
-  z-index: 7;
-  padding: var(--spacing-2);
-  border: 1px solid var(--colour-border);
-  background: var(--colour-surface);
-  white-space: nowrap;
+.menuHost {
+  flex: 1;
 }
-.batch select {
-  min-width: 0;
+.activity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.activity progress {
+  width: 100px;
+  height: 8px;
 }

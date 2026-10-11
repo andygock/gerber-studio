@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './MenuBar.module.css';
 
 export interface MenuAction {
@@ -11,7 +12,9 @@ export interface MenuAction {
 }
 export function MenuBar({
   menus,
+  host,
 }: {
+  host?: HTMLElement | null;
   menus: readonly { label: string; actions: readonly MenuAction[] }[];
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -35,10 +38,10 @@ export function MenuBar({
     triggers.current.get(next.label)?.focus();
     setOpen(expand ? next.label : null);
   };
-  return (
+  const bar = (
     <nav
       className={styles.bar}
-      aria-label="Viewer menus"
+      aria-label={host ? 'Application menus' : 'Viewer menus'}
       ref={root}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(null);
@@ -133,4 +136,5 @@ export function MenuBar({
       ))}
     </nav>
   );
+  return host ? createPortal(bar, host) : bar;
 }

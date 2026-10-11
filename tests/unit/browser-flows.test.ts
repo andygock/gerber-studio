@@ -108,6 +108,40 @@ function dragAt(
 }
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('places all menus at the top and retains settings through modal dismissal', () => {
+    render(createElement(Home));
+    const menus = screen.getByRole('navigation', { name: 'Application menus' });
+    expect(menus.closest('header')).toBeTruthy();
+    expect(
+      within(menus)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['File', 'Export', 'View', 'Inspect', 'Measure']);
+    expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
+    const input = screen.getByLabelText('Choose Gerber files');
+    const open = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open…' }));
+    expect(open).toHaveBeenCalledOnce();
+    const exportMenu = screen.getByRole('button', { name: 'Export menu' });
+    fireEvent.click(exportMenu);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export visible SVG' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export settings' });
+    fireEvent.change(within(dialog).getByLabelText('SVG units'), { target: { value: 'in' } });
+    fireEvent.change(within(dialog).getByLabelText('Batch arrangement'), {
+      target: { value: 'grouped' },
+    });
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(exportMenu);
+    fireEvent.click(exportMenu);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    expect((screen.getByLabelText('SVG units') as HTMLSelectElement).value).toBe('in');
+    expect((screen.getByLabelText('Batch arrangement') as HTMLSelectElement).value).toBe('grouped');
+  });
   it('opens layer errors in a modal from the badge and context menu, with clipboard and fallback', async () => {
     render(createElement(Home));
     picker([{ name: 'bad.gbr', size: 4, text: async () => 'M02*' }]);
@@ -424,11 +458,7 @@ describe('DOM picker/drop and desktop controls', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Cancel import' }).hasAttribute('disabled')).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull());
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
       'Import cancelled; existing layers retained',
