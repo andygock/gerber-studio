@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
+import type { ImportFile } from '../../apps/web/import/board.js';
 
 const workerMode = vi.hoisted(() => ({ delay: false }));
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
@@ -62,7 +63,7 @@ const file = (name: string, fixture: string) => {
 };
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
-const picker = (files: ReturnType<typeof mm>[]) =>
+const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
 describe('DOM picker/drop and desktop controls', () => {
