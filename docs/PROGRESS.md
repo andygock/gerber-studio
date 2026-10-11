@@ -66,3 +66,5 @@ See docs/LEGACY_IMPLEMENTATION_LEDGER.md for the full inventory/status and exact
 ## Legacy recovery/reference checkpoint
 
 L001–L026 approved before new geometry, with flat equivalents, independent ezdxf/math, inspected gerbv imagery and recorded original disagreements. Recovery inventory is in docs/LEGACY_IMPLEMENTATION_LEDGER.md; active follow-up ExecPlan docs/milestones/M08-LEGACY.md. Parser/neutral section passes focused tests/standalone consumer; implementation remains incomplete. Next: config/reassignment and legacy geometry; no completed tag is moved.
+
+Legacy config section: default-enabled reassignment plus file config shared with Worker/direct importer; private original file succeeds in CLI with warnings. Browser checks and remaining image/aperture/repeat legacy semantics remain pending. Recovery ledger records exact evidence and next actions.

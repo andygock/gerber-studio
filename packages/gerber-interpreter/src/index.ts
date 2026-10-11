@@ -27,6 +27,14 @@ import {
   transformShape,
 } from './apertures.js';
 
+import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
+
+export {
+  type CoordinateFormat,
+  type InterpretationOptions,
+  validateInterpretationOptions,
+} from './options.js';
+
 export interface Interpretation {
   readonly parseResult: GerberParseResult;
   readonly diagnostics: readonly GerberDiagnostic[];
@@ -35,9 +43,25 @@ export interface Interpretation {
   readonly fileAttributes: Attributes;
   readonly objects: readonly ObjectMetadata[];
 }
-export function interpretGerber(source: GerberSource): Interpretation {
-  const parseResult = parseGerber(source, { maxSourceLength: 1_000_000, maxCommands: 20_000 });
+export function interpretGerber(
+  source: GerberSource,
+  options: InterpretationOptions = {},
+): Interpretation {
+  const parseResult = parseGerber(source, {
+    maxSourceLength: 1_000_000,
+    maxCommands: 20_000,
+    allowLegacySyntax: options.allowLegacySyntax !== false,
+  });
   const diagnostics = [...parseResult.diagnostics];
+  try {
+    validateInterpretationOptions(options);
+  } catch (cause) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'INVALID_CONFIGURATION',
+      message: cause instanceof Error ? cause.message : 'Invalid configuration.',
+    });
+  }
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
   let units: 'mm' | 'in' | null = null;
@@ -159,7 +183,20 @@ export function interpretGerber(source: GerberSource): Interpretation {
           apertures.set(
             number,
             macro
-              ? macroAperture(macro, values, scale, attributes)
+              ? macroAperture(
+                  macro,
+                  values,
+                  scale,
+                  attributes,
+                  options.allowMacroVariableReassignment !== false,
+                  (span) =>
+                    diagnostics.push({
+                      severity: 'warning',
+                      code: 'MACRO_VARIABLE_REASSIGNMENT',
+                      message: 'Historical macro variable reassignment allowed by configuration.',
+                      span,
+                    }),
+                )
               : standardAperture(p.template, values, scale, attributes),
           );
         } else if (p.code === 'LP') {

@@ -145,7 +145,9 @@ describe('independently approved advanced geometry', () => {
     '%ADD10R,2X1*%D10*X0Y0D02*X1000000Y0D01*',
     '%ADD10C,1*%D10*%ABD11*%X0Y0D03*%AB*%D10*X1000000D03*',
   ])('invalid/legacy/overflow state explicitly blocks geometry: %s', (body) => {
-    const result = interpretGerber(header + body + 'M02*');
+    const result = interpretGerber(`${header}${body}M02*`, {
+      allowMacroVariableReassignment: false,
+    });
     expect(result.geometry).toBeNull();
     expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);
   });

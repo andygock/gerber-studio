@@ -39,6 +39,9 @@ function repository(runner: CheckRunner = pass) {
     expected.review_status = 'draft';
     writeFileSync(expectedPath, JSON.stringify(expected));
     fixture.expected_sha256 = sha256(readFileSync(expectedPath));
+    // Disposable review metadata also appears in the registered reference-file list.
+    for (const reference of sandboxManifest.reference_files ?? [])
+      if (reference.path === fixture.expected_file) reference.sha256 = fixture.expected_sha256;
   }
   writeFileSync(sandboxManifestPath, JSON.stringify(sandboxManifest));
   writeFileSync(resolve(root, '.gitignore'), 'artifacts/\n');
@@ -74,6 +77,8 @@ function syntheticApprovals(root: string) {
     expected.review_status = 'approved';
     writeFileSync(expectedPath, JSON.stringify(expected));
     fixture.expected_sha256 = sha256(readFileSync(expectedPath));
+    for (const reference of manifest.reference_files ?? [])
+      if (reference.path === fixture.expected_file) reference.sha256 = fixture.expected_sha256;
   }
   writeFileSync(manifestPath, JSON.stringify(manifest));
 }

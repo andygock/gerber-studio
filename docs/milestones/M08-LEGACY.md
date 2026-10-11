@@ -18,7 +18,7 @@ Root gerber.config.json controls allowMacroVariableReassignment (default true); 
 
 ## Sections
 
-- [ ] Config/reassignment and typed parser/neutral legacy controls; buildable checkpoint.
+- [x] Config/reassignment and typed parser/neutral legacy controls; buildable checkpoints f29d1d4 and following config commit.
 - [ ] Coordinate-only transformations, negative finite-frame compositing, rectangular holes/strokes and old primitives; buildable checkpoint.
 - [ ] Remaining SR/modal/headerless compatibility, regressions, documentation and UI evidence; buildable checkpoint.
 - [ ] Full M08 follow-up checks plus dedicated legacy suite, source/log fingerprints and scoped commits; fast-forward main without moving milestone/M08.
@@ -40,3 +40,5 @@ Production unchanged. Next: author and independently validate reference cases, t
 Maintain docs/LEGACY_IMPLEMENTATION_LEDGER.md at each checkpoint, stopping point and material discovery. It records the complete command inventory, constraints, provisional configuration, all draft reference cases, external disagreements and precise recovery actions. Treat that ledger as the detailed resumable companion to this ExecPlan.
 
 Reference checkpoint: L001–L026 approved with independent mathematics/ezdxf/gerbv flat expansions and quarantines; manifest check passes. Parser/neutral code verification in progress; see recovery ledger.
+
+Config checkpoint: build/types/lint and 67 focused tests pass; original private input loads in CLI. Geometry semantics and full/browser follow-up still outstanding.

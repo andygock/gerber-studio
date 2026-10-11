@@ -161,3 +161,13 @@ L001–L026 are independently approved and hash-frozen; see docs/reference-fixtu
 Historical parser 0.3.0 is implemented with typed parameters/control/end codes, warnings and modern-only option. Neutral unit/notation/selection/name/stop markers work; unimplemented image transforms/rectangular holes/SR implicit close are guarded fatal. Seventy-six parser/AST/neutral tests and isolated package install/import/types/browser bundle checks pass. Next: commit parser section after full build/type checks; implement requested config/reassignment, then approved geometry families.
 
 Parser checkpoint verification: production `pnpm build` and `pnpm typecheck` pass; 76 focused tests plus isolated parser0.3.0 consumer pass. Existing G74 reference now carries a compatibility warning; its numerical expectations remain unchanged. Full unit rerun follows.
+
+## Recovery update: reassignment/config section
+
+Reference checkpoint f378a97 and typed parser checkpoint f29d1d4 are committed. Root gerber.config.json now sets allowMacroVariableReassignment=true; standalone per-call options validate flags/context and false restores rejection. RHS uses previous value; exact large variable IDs preserved. Direct importer and actual Worker share bundled config; changing file requires rebuild/restart. Valid .txt Gerber is now parsed, unrelated text still fails. Config included in source fingerprint/scoped root paths.
+
+67 focused tests pass. Unmodified private supplied board now succeeds in CLI: 293 commands, no syntax/errors, expected compatibility warnings, 244 components/6 holes, bounds (8.8,4.7)–(312.7,170.1493), area760.6032517377542. These measured production values are diagnostics, not independent golden truth. Actual browser verification pending.
+
+Full-unit review found disposable milestone tests rewriting expected review metadata without refreshing a duplicate reference-file hash. Test-only sandbox helper corrected; approved project fixtures unchanged. Full types/build and unit verification rerun before checkpoint. Remaining legacy geometry/state work is still pending.
+
+Config checkpoint validation: `pnpm build`, `pnpm typecheck`, `pnpm lint` pass; 67 focused tests pass. Full unit run is still active; outcome must be recorded before final verification. Exact next action: implement approved rectangular holes/primitives/strokes, then coordinate/image semantics and legacy SR/state; preserve separate commits.

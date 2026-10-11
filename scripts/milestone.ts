@@ -30,6 +30,7 @@ const rootFiles = new Set([
   'tsconfig.json',
   'tsconfig.base.json',
   'biome.json',
+  'gerber.config.json',
   'vitest.config.ts',
   'playwright.config.ts',
 ]);

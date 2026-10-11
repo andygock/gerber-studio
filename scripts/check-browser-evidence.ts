@@ -31,7 +31,11 @@ export function browserSourceFingerprint(root: string): string {
   };
   walk(resolve(root, 'apps'));
   walk(resolve(root, 'packages'));
-  files.push(resolve(root, 'pnpm-lock.yaml'), resolve(root, 'tsconfig.base.json'));
+  files.push(
+    resolve(root, 'pnpm-lock.yaml'),
+    resolve(root, 'tsconfig.base.json'),
+    resolve(root, 'gerber.config.json'),
+  );
   const hash = createHash('sha256');
   for (const file of files.sort())
     hash

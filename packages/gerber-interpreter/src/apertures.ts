@@ -283,6 +283,8 @@ export function macroAperture(
   modifiers: readonly number[],
   scale: number,
   attributes: Attributes,
+  allowReassignment = true,
+  onReassignment?: (span: SourceSpan) => void,
 ): Aperture {
   const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
@@ -290,7 +292,13 @@ export function macroAperture(
     if (statement.kind === 'comment') continue;
     if (statement.kind === 'assignment') {
       const key = statement.variable.replace(/^0+/, '');
-      if (variables.has(key)) throw new Error('Macro variables cannot be redefined.');
+      if (variables.has(key)) {
+        if (!allowReassignment)
+          throw new Error(
+            'Macro variables cannot be redefined when allowMacroVariableReassignment is false.',
+          );
+        onReassignment?.(statement.span);
+      }
       variables.set(key, evaluateExpression(statement.expression, variables));
       continue;
     }

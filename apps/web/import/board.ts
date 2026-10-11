@@ -2,6 +2,7 @@ import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-stud
 import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { classifyLayer } from './classification';
+import { gerberOptions } from './config';
 import { abortError } from './worker';
 
 export interface ImportFile {
@@ -66,7 +67,7 @@ export async function importFiles(
       total > importLimits.totalBytes
     )
       layers.push(reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.'));
-    else if (/\.(zip|drl|xln|txt|pdf|png|jpg)$/i.test(file.name))
+    else if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
       layers.push(
         reject(
           'UNSUPPORTED_FILE',
@@ -85,7 +86,7 @@ export async function importFiles(
         }
         const interpreted = options.process
           ? await options.process(source)
-          : interpretGerber(source);
+          : interpretGerber(source, gerberOptions);
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
         layers.push({
           ...base,
