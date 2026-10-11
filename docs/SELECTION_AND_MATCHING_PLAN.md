@@ -62,7 +62,7 @@ All matching uses millimetre world coordinates and the shared immutable resolved
 
 Use each item's material centroid as its reference point, calculated with hole subtraction and analytical circle/arc contributions. Unlike an axis-aligned bounding-box centre, this point transforms consistently under arbitrary rotation. Do not infer it from source aperture definitions.
 
-Proposed initial position and boundary tolerance: **0.005 mm (5 micrometres)**, displayed and adjustable in millimetres. Validate the default against independent fixtures before completion. Reject invalid values; never silently widen tolerance, scale geometry or merge holes to obtain a match.
+Default position and boundary tolerance: **0.010 mm (10 micrometres)**, doubled from 0.005 mm at Andy's request on 2026-10-11. It remains adjustable in millimetres. Independent fixtures retain their explicit test tolerances. Reject invalid values; never silently widen the chosen tolerance, scale geometry or merge holes to obtain a match.
 
 Track coordinate rounding, clipping precision and actual approximation bounds. Candidate filtering must include these uncertainties. If an existing approximation cannot establish equivalence at the requested tolerance, report **Unverified at this tolerance** rather than a verified match or definitive mismatch. Do not assign exact geometry the document's configured maximum approximation error automatically.
 

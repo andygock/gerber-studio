@@ -155,6 +155,9 @@ describe('selection and matching viewer flows', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
     marquee();
+    expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
+      '0.010',
+    );
     expect(canvas().dataset.selectedCount).toBe('3');
     click(-3.5, 5);
     expect(canvas().dataset.selectedCount).toBe('1');
@@ -169,14 +172,19 @@ describe('selection and matching viewer flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
     await waitFor(() => expect(canvas().dataset.matchCount).toBe('6'));
     expect(drawing.fills).toContain('#ff735a');
+    const previousScale = Number(canvas().dataset.scale),
+      previousCentre = canvas().dataset.centreX;
     fireEvent.click(screen.getByRole('button', { name: 'Focus match 1' }));
     expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     expect(drawing.fills).toContain('#67e8f9');
     expect(canvas().dataset.selectedCount).toBe('3');
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(previousScale);
+    expect(canvas().dataset.centreX).not.toBe(previousCentre);
+    expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
-      target: { value: '0.01' },
+      target: { value: '0.02' },
     });
     expect(canvas().dataset.matchCount).toBe('0');
   });

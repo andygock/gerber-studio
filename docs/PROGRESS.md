@@ -1,5 +1,9 @@
 # Project progress
 
+## Match navigation and default tolerance — 2026-10-11
+
+Clicking a result retains its cyan highlight, fits the camera to the complete matched geometry and updates the cursor/readout to that result's reference coordinates. Default matching tolerance doubled to 0.010 mm (10 µm); geometry/import/export tolerances and approved fixtures stay unchanged. PASS:22focused viewer/DOM tests, web TypeScript and production build. Actual in-app F045 finds6matches at the new default; clicking37.5° result frames it at95.40px/mm and updates the readout to X67.000/Y5.000. Scoped screenshots/fingerprint refreshed; hole sampling avoids the new coordinate crosshair. Broader matching-engine receipts remain historical. No full milestone rerun. Preserve the user-renamed master branch and existing M10 tag; next: scoped commit and local fast-forward, then stop.
+
 ## Match highlights and middle-button panning — 2026-10-11
 
 Matches now have a high-contrast orange fill, focused matches a cyan fill, and the source retains its yellow outline; holes remain empty and exports are unchanged. Middle-button drag pans in Select, Measure, Inspect and Pan without changing selections, measurement points or inspection. Default autoscroll is prevented and multi-button release cannot leave a stuck drag. PASS:22focused DOM/viewer/import tests, web TypeScript and production build. Actual production in-app F045 returned6matches; orange/cyan highlights and ring holes were reviewed at1200×640 with no console errors. New screenshots/fingerprint refresh the viewer delta; unchanged-engine matching/cancellation cases remain explicitly historical. Native held-middle drag is not exposed by this browser API, so its motion contract is verified by DOM pointer tests rather than a claimed native drag. No full milestone rerun or modification features; preserve milestone/M10 tag. Next: scoped follow-up commit and fast-forward main, then stop.

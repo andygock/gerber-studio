@@ -55,8 +55,9 @@ const { data, info } = await sharp('tests/e2e/screenshots/selection-focus.jpg')
   .raw()
   .toBuffer({ resolveWithObject: true });
 const { scale, centre, canvas } = evidence.focused_camera;
+// Sample inside the hole away from the focused coordinate crosshair.
 for (const [x, y, material] of [
-  [67, 5, false],
+  [67.1, 5.1, false],
   [67.4, 5, true],
   [67.9, 5, false],
 ] as const) {

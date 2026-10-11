@@ -439,10 +439,18 @@ export function Viewer({
             error={session.error}
             selection={selection}
             onFocus={(index) => {
+              const match = selection.result?.matches[index];
+              if (!match) return;
+              const ids = new Set(match.itemIds),
+                items = session.items.filter((item) => ids.has(item.id)),
+                bounds = itemBounds(items);
+              if (!bounds) return;
+              const view = fitCamera(bounds, viewport);
               selection.focus(index);
-              const ids = new Set(selection.result?.matches[index]?.itemIds ?? []),
-                bounds = itemBounds(session.items.filter((item) => ids.has(item.id)));
-              if (bounds) setCamera(fitCamera(bounds, viewport));
+              setCamera(view);
+              setCursor(
+                items.find((item) => item.id === match.correspondence[0])?.centre ?? view.centre,
+              );
             }}
           />
         )}

@@ -17,7 +17,7 @@ export function usePatternSelection(session: SelectionSession) {
     progress: number;
     focused: number | null;
   }>({ owner: session, ids: [], result: null, status: '', progress: 0, focused: null });
-  const [tolerance, setTolerance] = useState('0.005');
+  const [tolerance, setTolerance] = useState('0.010');
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0),
     currentSession = useRef(session);
