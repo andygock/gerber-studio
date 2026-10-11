@@ -13,7 +13,7 @@ const errors = (result: ReturnType<typeof interpretGerber>) =>
   result.diagnostics.filter((d) => d.severity === 'error');
 
 describe('independently approved source arc deviation', () => {
-  for (let n = 47; n <= 50; n++) {
+  for (let n = 47; n <= 52; n++) {
     const stem = `tests/fixtures/arc-compatibility/f${String(n).padStart(3, '0')}`;
     it(`F${n} retains physical bounds, area and topology`, () => {
       const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
@@ -30,11 +30,42 @@ describe('independently approved source arc deviation', () => {
       });
       expect(geometry.components).toBe(1);
       expect(geometry.holes).toBe(0);
-      expect(result.diagnostics.some((d) => d.code === 'ARC_ROUNDING')).toBe(true);
+      expect(
+        result.diagnostics.some(
+          (d) => d.code === (n > 50 ? 'ARC_QUADRANT_ROUNDING' : 'ARC_ROUNDING'),
+        ),
+      ).toBe(true);
       expect(exportSvg(geometry)).toContain('fill-rule="evenodd"');
       expect(exportDxf(geometry)).toContain('AC1027');
     });
   }
+
+  it.each([51, 52])(
+    'F%s warns on bounded legacy recovery and remains disabled in strict mode',
+    (n) => {
+      const source = readFileSync(
+        `tests/fixtures/arc-compatibility/f${String(n).padStart(3, '0')}.gbr`,
+        'utf8',
+      );
+      expect(interpretGerber(source, { allowLegacySyntax: false }).geometry).toBeNull();
+      const disabled = interpretGerber(source, { maxArcDeviationMm: 0 });
+      expect(disabled.geometry).toBeNull();
+      expect(disabled.diagnostics.find((d) => d.code === 'INVALID_ARC')?.message).toContain(
+        'quadrant limit',
+      );
+    },
+  );
+
+  it('rejects material quadrant violations and prefers a valid candidate without recovery warnings', () => {
+    for (const end of ['X-10000Y4000000', 'X-4000000Y0']) {
+      const source = `${header.replace('G75', 'G74')}G03${end}I4000000J0D01*M02*`;
+      expect(interpretGerber(source).geometry).toBeNull();
+    }
+    const source = `${header.replace('G75', 'G74')}G03X10Y4000000I4000000J0D01*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(result)).toEqual([]);
+    expect(result.diagnostics.some((d) => d.code === 'ARC_QUADRANT_ROUNDING')).toBe(false);
+  });
 
   it.each([1, -1])(
     'quarter and major reconstructions preserve endpoints and the entire radial band (%s)',

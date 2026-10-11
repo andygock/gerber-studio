@@ -586,33 +586,60 @@ export function interpretGerber(
         let nearestResidual = Infinity;
         let nearestSweep = 0;
         let reconstructionFailure = '';
+        let recoveredSweep = 0;
         // Bound source rounding independently of the viewer and clipping tolerances.
         const maxDeviation = options.maxArcDeviationMm ?? DEFAULT_MAX_ARC_DEVIATION_MM;
-        for (const [ox = 0, oy = 0] of candidates) {
-          const centre = { x: start.x + ox, y: start.y + oy };
-          const radius = Math.hypot(ox, oy);
-          const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
-          const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
-            endAngle = Math.atan2(y - centre.y, x - centre.x);
-          const direction = interpolation === 3 ? 1 : -1;
-          let sweep = directedSweep(startAngle, endAngle, direction);
-          if (sweep < 1e-12)
-            sweep = quadrant === 75 && start.x === x && start.y === y ? 2 * Math.PI : 0;
-          if (residual < nearestResidual) {
-            nearestResidual = residual;
-            nearestSweep = sweep;
-          }
-          if (residual > maxDeviation + 1e-10) continue;
-          if (quadrant === 74 && sweep > Math.PI / 2 + 1e-9) continue;
-          if (residual >= bestResidual) continue;
-          try {
-            arcs = reconstructArc(start, next, centre, direction * sweep);
-            bestResidual = residual;
-          } catch (cause) {
-            reconstructionFailure =
-              cause instanceof Error ? cause.message : 'Arc reconstruction failed.';
+        // Prefer a specification-eligible centre before considering rounded legacy quarters.
+        for (const recoverQuarter of [false, true]) {
+          if (
+            arcs ||
+            (recoverQuarter &&
+              (quadrant !== 74 || options.allowLegacySyntax === false || maxDeviation === 0))
+          )
+            break;
+          for (const [ox = 0, oy = 0] of candidates) {
+            const centre = { x: start.x + ox, y: start.y + oy };
+            const radius = Math.hypot(ox, oy);
+            const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
+            const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
+              endAngle = Math.atan2(y - centre.y, x - centre.x);
+            const direction = interpolation === 3 ? 1 : -1;
+            let sweep = directedSweep(startAngle, endAngle, direction);
+            if (sweep < 1e-12)
+              sweep = quadrant === 75 && start.x === x && start.y === y ? 2 * Math.PI : 0;
+            if (residual < nearestResidual) {
+              nearestResidual = residual;
+              nearestSweep = sweep;
+            }
+            if (residual > maxDeviation + 1e-10) continue;
+            const excess = sweep - Math.PI / 2;
+            if (quadrant === 74) {
+              if (!recoverQuarter && excess > 1e-9) continue;
+              if (
+                recoverQuarter &&
+                (excess <= 1e-9 ||
+                  excess > Math.min(Math.atan2(maxDeviation, radius), Math.PI / 180))
+              )
+                continue;
+            }
+            if (residual >= bestResidual) continue;
+            try {
+              arcs = reconstructArc(start, next, centre, direction * sweep);
+              bestResidual = residual;
+              recoveredSweep = recoverQuarter ? sweep : 0;
+            } catch (cause) {
+              reconstructionFailure =
+                cause instanceof Error ? cause.message : 'Arc reconstruction failed.';
+            }
           }
         }
+        if (arcs && recoveredSweep)
+          diagnostics.push({
+            severity: 'warning',
+            code: 'ARC_QUADRANT_ROUNDING',
+            message: `Legacy G74 quarter-arc recovery: directed sweep ${(recoveredSweep * 180) / Math.PI}° slightly exceeds 90°; bounded by the ${maxDeviation} mm source-deviation budget and 1° maximum excess. Exact endpoint preserved.`,
+            span: command.span,
+          });
         if (arcs && bestResidual > 1e-9)
           diagnostics.push({
             severity: 'warning',

@@ -834,6 +834,40 @@
       "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
       "licence": "Project-authored CC0",
       "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F051",
+      "source_file": "arc-compatibility/f051.gbr",
+      "source_sha256": "f76796884bd66cddca2a6754255553d01ed97e5a7de46de4eca0433d5d44eaf6",
+      "expected_file": "arc-compatibility/f051.json",
+      "expected_sha256": "4f671a19135d70857efc8073a8aac87c8a3b74ceeabff6c94472f1afb349d01e",
+      "status": "approved",
+      "analytical_basis": "Radius-4 quarter-circle with 10 nm tangential endpoint perturbation; sweep=pi/2+atan(0.00001/4); length*beam_width+pi*beam_radius^2. Non-standard G74 >90 recovery is explicitly compatibility-only.",
+      "independent_renderer": "gerbv v2.13.0-88-gb941a4a5 original/control programmes; independent trigonometry",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval-quadrants.json",
+      "review_sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; near-90 G74 compatibility exception independently evidenced before implementation"
+    },
+    {
+      "id": "F052",
+      "source_file": "arc-compatibility/f052.gbr",
+      "source_sha256": "d1db6b01d599e6970ec42e0807cb58fa1a566d00f49ee004e1f8a5a7ccf76a75",
+      "expected_file": "arc-compatibility/f052.json",
+      "expected_sha256": "d50a38cf47d26147462bfb7ec024687d5330df251b99ce99ace6ea0823f12846",
+      "status": "approved",
+      "analytical_basis": "Radius-4 quarter-circle with 10 nm tangential endpoint perturbation; sweep=pi/2+atan(0.00001/4); length*beam_width+pi*beam_radius^2. Non-standard G74 >90 recovery is explicitly compatibility-only.",
+      "independent_renderer": "gerbv v2.13.0-88-gb941a4a5 original/control programmes; independent trigonometry",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval-quadrants.json",
+      "review_sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; near-90 G74 compatibility exception independently evidenced before implementation"
     }
   ],
   "assemblies": [
@@ -3922,6 +3956,61 @@
       "path": "arc-compatibility/line-ending-review.json",
       "sha256": "c40335e8ef6f1b776d6b89cd5f36138875f6c3f6fca7a5d5c64eade00b98fae4",
       "origin": "Independent ezdxf re-audit of DXF-only line-ending conversion; approved Codex 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/approval-quadrants.json",
+      "sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-analytical.svg",
+      "sha256": "c838b46d4da4dec6919057982b468f7c4100a09d72acae1487048bf6b031783c",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-control-gerbv.svg",
+      "sha256": "97664607acabb6988958df4d5afae278d4bc677a3a5852be798f41ddd7f203ad",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-control.gbr",
+      "sha256": "81bbef28e255486e92b32b5cb5ab2413c178b891b8b22612179c7094b688c273",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-original-gerbv.svg",
+      "sha256": "62b8863b8ab92dccf6287d09c94b0b237cec39e0cd5c018c34adcfb9d4ffd19e",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-analytical.svg",
+      "sha256": "089e003f5438d23dcbd0687926864d05e3ebbb3d3a34f4f5d33feb8d68f76927",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-control-gerbv.svg",
+      "sha256": "da3dd8a5f053b6fe0fb6f9c84c17a5c09207c76f12f1e701578091509103c1e3",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-control.gbr",
+      "sha256": "9ff63694c5b98f46afd8a22805d901c71988cb107f1c7d9baa561a8515960dd9",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-original-gerbv.svg",
+      "sha256": "e741b8ef814da202d6f67ec4b8bb41c8cb90f6f2b7d1f03ce9ea05904c99b095",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/quadrant-evidence.json",
+      "sha256": "ee87dd275efc897d4f8f222badbbdcafbd939a21ef6aabc2d82f2ab4ea321c08",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/quadrant-review.png",
+      "sha256": "a889865b3b38e7f28bacfac0c69f01272a1b4253e98e4d41bcb2e31e6d8e0fc9",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
     }
   ]
 }

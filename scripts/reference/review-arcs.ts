@@ -3,14 +3,17 @@ import sharp from 'sharp';
 
 const directory = 'tests/fixtures/arc-compatibility';
 const tiles: { input: Buffer; left: number; top: number }[] = [];
-for (let n = 47; n <= 50; n++) {
+const quadrants = process.argv.includes('--quadrants');
+const first = quadrants ? 51 : 47;
+const last = quadrants ? 52 : 50;
+for (let n = first; n <= last; n++) {
   const stem = `f${String(n).padStart(3, '0')}`;
   const analytical = readFileSync(`${directory}/${stem}-analytical.svg`, 'utf8');
   const frame = analytical.match(/viewBox="([^"]+)"/)?.[1];
   if (!frame) throw new Error('Missing analytical physical frame');
-  for (const [column, suffix] of ['analytical', 'gerbv'].entries()) {
+  for (const [column, suffix] of ['analytical', quadrants ? 'original-gerbv' : 'gerbv'].entries()) {
     let svg = readFileSync(`${directory}/${stem}-${suffix}.svg`, 'utf8');
-    if (suffix === 'gerbv')
+    if (suffix.endsWith('gerbv'))
       svg = svg
         .replace(
           /width="[^"]+" height="[^"]+" viewBox="[^"]+"/,
@@ -22,17 +25,19 @@ for (let n = 47; n <= 50; n++) {
       .flatten({ background: '#ffffff' })
       .png()
       .toBuffer();
-    tiles.push({ input, left: column * 260, top: (n - 47) * 270 + 25 });
+    tiles.push({ input, left: column * 260, top: (n - first) * 270 + 25 });
   }
   tiles.push({
     input: Buffer.from(
       `<svg width="520" height="25"><text x="5" y="18" font-family="Arial" font-size="14">F${n}: analytical / gerbv (independent framing)</text></svg>`,
     ),
     left: 0,
-    top: (n - 47) * 270,
+    top: (n - first) * 270,
   });
 }
-await sharp({ create: { width: 520, height: 1080, channels: 3, background: '#ffffff' } })
+await sharp({
+  create: { width: 520, height: (last - first + 1) * 270, channels: 3, background: '#ffffff' },
+})
   .composite(tiles)
   .png()
-  .toFile(`${directory}/review.png`);
+  .toFile(`${directory}/${quadrants ? 'quadrant-review' : 'review'}.png`);

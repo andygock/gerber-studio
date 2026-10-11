@@ -8,7 +8,7 @@ import { pythonExecutable } from './python.js';
 
 const output = resolve('artifacts/arc-compatibility');
 mkdirSync(output, { recursive: true });
-for (let n = 47; n <= 50; n++) {
+for (let n = 47; n <= 52; n++) {
   const stem = `f${String(n).padStart(3, '0')}`;
   const result = interpretGerber(
     readFileSync(`tests/fixtures/arc-compatibility/${stem}.gbr`, 'utf8'),

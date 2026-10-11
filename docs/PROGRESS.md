@@ -1,5 +1,11 @@
 # Project progress
 
+## Bounded legacy quarter-arc recovery — 2026-10-12
+
+Independently prepared/reviewed F051/F052 before production changes: CW/CCW 10 nm tangential perturbations beyond 90°, explicit trigonometric expectations, gerbv original/G75-control agreement with exit 0/empty logs and reviewed physical-frame image. Recovery is deliberately a warned non-standard G74 compatibility exception. Eligible ≤90° candidates always win; only otherwise can legacy mode accept atan(maxArcDeviationMm/radius) excess, capped at 1°, preserving actual endpoints/direction. ARC_QUADRANT_ROUNDING remains visible; modern-only/zero-budget/large violations fail.
+
+PASS: package builds, 74 focused arc/geometry/legacy/config tests, root types, lint, reference hashes, six independent SVG mm/in dimension comparisons and 24 unrelated DXF outline/HATCH reads/AUDITs. Source/expected/older references unchanged; separate new approval/hashes recorded. Initial broad run completed with only the obsolete exposure assertion (already fixed separately); final broad rerun awaits the field-order change. Browser/full milestone gates not rerun. Next: save this separate G74 checkpoint, then independently validate legacy field ordering and final integrated checks.
+
 ## Arc reference byte normalisation — 2026-10-12
 
 Initial arc commit revealed ezdxf's new reference DXFs used CRLF despite Git's LF rule. Independently reviewed conversion preserves exact ARC centres/radii/angles/counts and clean ezdxf audits for F047–F050; recorded old/new hashes and approval in line-ending-review.json, updated manifest and generator. PASS: independent re-read/audit, manifest and both formatters. No source/expected/geometry change. Next: bounded G74 compatibility and safe legacy field ordering, then final integrated verification. Initial broad unit failure remains the separately fixed stale exposure assertion, not a new engine failure.

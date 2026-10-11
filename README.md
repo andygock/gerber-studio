@@ -70,3 +70,5 @@ M05 adds grouped/per-layer R2013 outlines and filled normal HATCH in mm/in with 
 `gerber.config.json` sets `maxArcDeviationMm` to `0.005` (5 µm). This is the accepted difference between the source arc's start/end radii, in physical millimetres, independent of its FS coordinate precision. Set it between `0` and `1` mm; `0` requires equal radii apart from floating-point noise. Rebuild/restart after editing the bundled configuration. Standalone interpreter callers can pass the same option.
 
 Accepted rounded arcs preserve exact endpoints and stay inside the source radial band. Warnings report the measured deviation; rejected arcs report the limit and directed sweep. This setting does not change the existing Boolean/export approximation budget or bypass unsupported geometry.
+
+Legacy mode also recovers quarter-arcs marginally beyond G74's 90° limit, within the source-deviation budget and a 1° maximum excess. `ARC_QUADRANT_ROUNDING` reports this non-standard recovery. A valid centre candidate always takes precedence. Set `allowLegacySyntax` to `false` or `maxArcDeviationMm` to `0` to disable this exception.

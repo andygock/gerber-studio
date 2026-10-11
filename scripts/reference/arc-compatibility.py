@@ -251,7 +251,7 @@ def verify_exports():
     from ezdxf.math import bulge_to_arc
 
     output = ROOT / "artifacts/arc-compatibility"
-    for n in range(47, 51):
+    for n in range(47, 53):
         stem = f"f{n:03}"
         expected = json.loads((OUT / f"{stem}.json").read_text(encoding="utf8"))
         for units in ["mm", "in"]:

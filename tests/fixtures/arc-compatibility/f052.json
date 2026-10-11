@@ -1,0 +1,19 @@
+{
+  "fixture_id": "F052",
+  "review_status": "approved",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.02,
+  "area_mm2": 0.6361735123519331,
+  "bounds_mm": [
+    -0.05001,
+    -4.05,
+    4.05,
+    0.05
+  ],
+  "components": 1,
+  "holes": 0,
+  "source_sweep": -1.5707988267948965,
+  "angular_excess": 2.4999999999053557e-06,
+  "tangential_excess_mm": 9.999999999621423e-06,
+  "derivation": "Radius-4 quarter-circle with 10 nm tangential endpoint perturbation; sweep=pi/2+atan(0.00001/4); length*beam_width+pi*beam_radius^2. Non-standard G74 >90 recovery is explicitly compatibility-only."
+}

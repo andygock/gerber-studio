@@ -27,3 +27,11 @@ The first save revealed that ezdxf emitted CRLF while Git stores DXFs as LF. Cod
 ## Implementation scope and limits
 
 The new source-deviation budget is an explicitly configurable project admission limit, not a Ucamco validity rule. Reconstructed pieces must preserve endpoints, directed traversal and the source radial band. Unstable or nonsensical centres, missing state, gross deviations beyond that budget and existing unsupported stroke/Boolean cases remain diagnosed failures. G74 recovery beyond 90° would be a warned legacy compatibility exception, not modern specification conformance.
+
+## Near-quarter legacy compatibility review, 2026-10-12
+
+F051/F052 independently specify counterclockwise/clockwise radius-4 mm strokes from (4,0) to (-0.00001,±4). Their angular excess is atan(0.00001/4), corresponding to 10 nm tangential displacement; radius deviation is approximately 0.0000000000125 mm. This isolates the former almost-exact 90° rejection from radius admission. Primary §8.1.10 still requires ≤90°: these sources are deliberately non-conforming compatibility examples, not normative G74 fixtures.
+
+Before production changes, `quadrant-fixtures.py prepare` derived sweep, area and bounds independently; original-source gerbv v2.13.0-88-gb941a4a5 returned exit 0/empty logs, as did explicit signed-offset G75 controls. Its rounded SVG paths agree up to signed zero. Reviewed `quadrant-review.png` in the same fixed millimetre frame: direction, quarter stroke shape and orientation agree with mathematical drawings. Raster/three-decimal SVGs do not establish sub-micron truth; exact endpoint/radial-band numerical tests do. Codex approves F051/F052 specifically as evidence for warned, bounded legacy recovery, with source/expectation/control/image/evidence hashes and separate approval-quadrants.json. Original F047–F050 remain frozen.
+
+Recovery policy: prefer a fully eligible ≤90° candidate; only if none exists, legacy mode can accept excess angular travel up to atan(maxArcDeviationMm/source radius), additionally capped at 1°. Preserve the endpoint and actual traversal rather than clamping to 90°. Emit ARC_QUADRANT_ROUNDING. Modern-only mode and a zero deviation budget do not enable this exception; large quadrant errors remain fatal.
