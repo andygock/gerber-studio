@@ -1,0 +1,84 @@
+{
+  "browser": "Codex in-app browser",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-11 (Australia/Sydney)",
+  "source_fingerprint": "9b7549add0ff649b56b5dd3ccfdef533d88002fcec7d1e8bb50b0cc5e43835e8",
+  "scope": "M11 inspection and measurement interaction evidence only. Earlier M04-M10 browser receipts remain historical. Numerical expectations reuse independently approved fixtures and a separately derived 3-4-5 triangle; screenshots are supplemental UI evidence.",
+  "checks": [
+    {
+      "name": "item-source-details",
+      "status": "PASS",
+      "evidence": "Fresh production F045 item-2: 1.200000 x 0.700000 mm, centroid (1,5), D11 R at line 8; readable definition, parameters, transform and source sections. Reviewed inspection-pad.jpg."
+    },
+    {
+      "name": "overlap-cycle",
+      "status": "PASS",
+      "evidence": "Repeated actual canvas click at (1,5) changed resolved artwork to source operand D11, line 8; artwork/source distinction and outline retained."
+    },
+    {
+      "name": "related-attributes",
+      "status": "PASS",
+      "evidence": "Actual F045 D11 query returned 8 source operands. Approved F037 .P U1 query returned 3 operands; .N N1 query returned 1. Missing attributes disable actions; queries preserve camera."
+    },
+    {
+      "name": "snap-centre",
+      "status": "PASS",
+      "evidence": "F045 centre distance from (-3,5) to (1,5) was 4.000 mm. Actual Point distance clicks near F037 (0,0)/(4,0) snapped to labelled centroids and read 4.000 mm."
+    },
+    {
+      "name": "clearance-worker",
+      "status": "PASS",
+      "evidence": "Actual production Worker for F045 ring/rectangle returned 2.800 mm and closest points (-2.4,5)/(0.4,5), separated, +/-0.000002 mm. Cancellation and late replies are unit/DOM evidence, not claimed native active-cancellation checks."
+    },
+    {
+      "name": "cross-layer",
+      "status": "PASS",
+      "evidence": "F005 rectangle targeted first, F006 inch circle targeted second at shared centre (25.4,12.7): 0.000 mm, with the first point retained through target-layer change."
+    },
+    {
+      "name": "exact-coordinate-entry",
+      "status": "PASS",
+      "evidence": "With snapping still enabled, exact Add point entries (0,0)/(3,4) read 5.000 mm, signed deltas (3,4), angle 53.130 degrees."
+    },
+    {
+      "name": "pins-copy-lifecycle",
+      "status": "PASS",
+      "evidence": "Pinned F045 clearance renamed Pad gap and copied: 2.800000 mm, closest points and uncertainty. Pin persisted through Pan/Measure. Removing F045 invalidated its pin while an unrelated free-coordinate 5 mm pin remained."
+    },
+    {
+      "name": "menu-keyboard-camera",
+      "status": "PASS",
+      "evidence": "ArrowDown opened View and focused Fit all; native Right switched to Inspect; Escape dismissed. Centre distance menu action focused canvas. Tool/query/measurement/import-removal actions preserved scale 6.65384768389463 and centre (40.88553890352136,14.25)."
+    },
+    {
+      "name": "desktop-layout",
+      "status": "PASS",
+      "evidence": "Reviewed fresh production at 1200x640. Canvas remained 640x486 across tools; menus/dropdowns fit, panels scroll independently, D-code and compact metrics are visible. Temporary viewport override reset after review."
+    },
+    {
+      "name": "console",
+      "status": "PASS",
+      "evidence": "Actual in-app production console error/warning log query returned []."
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/inspection-pad.jpg",
+      "sha256": "f049869eb651e3bd287bc9424bd6decbb5e5630c92ff574b5269a83b38746faa",
+      "width": 1200,
+      "height": 640
+    },
+    {
+      "path": "tests/e2e/screenshots/inspection-clearance.jpg",
+      "sha256": "35f6bc34df025e9dbc7287e52bf6e96813eae98f24e610f848d704c5860dde3e",
+      "width": 1200,
+      "height": 640
+    }
+  ],
+  "measurements": {
+    "centre_mm": 4,
+    "clearance_mm": 2.8,
+    "cross_layer_mm": 0,
+    "exact_points_mm": 5
+  }
+}

@@ -186,6 +186,33 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     git('switch', 'main');
     expect(() => workflow.guard('M00')).toThrow('Expected milestone/M00 branch');
   });
+  it('preserves checkpoints and completes on a recorded master integration branch', () => {
+    const { root, git, workflow } = repository();
+    git('branch', '-m', 'main', 'master');
+    git('config', 'milestone.M00.integrationBranch', 'master');
+    syntheticApprovals(root);
+    writeFileSync(resolve(root, 'README.md'), 'Synthetic checkpoint\n');
+    git('add', '.');
+    git('commit', '-m', 'preserved checkpoint');
+    const checkpoint = git('rev-parse', 'HEAD');
+    workflow.complete('M00');
+    expect(git('branch', '--show-current')).toBe('master');
+    expect(git('merge-base', '--is-ancestor', checkpoint, 'HEAD')).toBe('');
+    expect(git('branch', '--list', 'main')).toBe('');
+    expect(git('cat-file', '-t', 'refs/tags/milestone/M00')).toBe('tag');
+    expect(readFileSync(resolve(root, 'docs/PROGRESS.md'), 'utf8')).toContain(
+      '**Current branch:** master',
+    );
+  });
+  it('assigns fresh inspection evidence to M11 while retaining physical and parser gates', () => {
+    const workflow = new MilestoneWorkflow(process.cwd());
+    const names = workflow.checks('M11').map((check) => check.name);
+    expect(names).toContain('test:inspection');
+    expect(names).toContain('test:parser-package');
+    expect(names).toContain('test:svg');
+    expect(names).toContain('test:dxf');
+    expect(names).not.toContain('test:e2e');
+  });
   it('rejects unrelated and sensitive files without staging', () => {
     const { root, git, workflow } = repository();
     writeFileSync(resolve(root, 'unrelated.txt'), 'preserve\n');

@@ -50,16 +50,16 @@ Committed the requested AGENTS.md formatting rule first. Root `pnpm format` chec
 
 PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
 
-**Status:** M10_COMPLETED
-**Active milestone:** M10
+**Status:** M11_IN_PROGRESS
+**Active milestone:** M11
 **Last completed milestone:** M10
-**Current branch:** main
+**Current branch:** milestone/M11
 **Last verified tag:** milestone/M10
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
 
-The requested legacy/configuration follow-up is complete. Fifteen guarded gates pass at3a02bb7, with263unit tests,53legacy tests,26independentSVG comparisons and104DXF readbacks. Reports/evidence are committed separately; main advances by fast-forward, preserving every checkpoint and the existing milestone/M08 tag. No M09 work was started. Recovery/future scope is in docs/LEGACY_IMPLEMENTATION_LEDGER.md.
+Complete the authorised inspection and measurement scope in M11, with separate feature commits and guarded local integration into master. Stop after this milestone; M09 release work and artwork modifications remain deferred. Current feature outcomes and evidence are recorded in docs/milestones/M11.md.
 
 ## Implemented and verified
 
@@ -159,3 +159,6 @@ Final source fingerprint:941572b746e7fcb4294f595543dad6e8594099ef688218d4d512ac6
 
 ## M11 inspection — menu checkpoint, 2026-10-11
 Authorised inspection/measurement features underway on milestone/M11, with one writer and separate feature commits. Compact accessible viewer menus added; 11 focused DOM tests and web types PASS. See docs/milestones/M11.md. Next: accurate source provenance and item inspection. M10 tag unchanged; M09 deferred.
+
+## M11 inspection and measurement — 2026-10-11
+All requested features are implemented in separate commits: compact menus; explicit immutable source provenance; item/source inspection and overlap cycling; snapped/centre/cross-layer distances; bounded analytic clearance Worker; labelled copyable pins; related D-code/net/component operands. Numeric coordinate entry remains exact, camera/dock stable, long details expandable. Fresh production in-app review passed all 11 scoped checks at 1200×640, with 4/2.8/0/5mm independent dimensions, reviewed screenshots and no console errors. First broad unit run found three regressions; corrected and 32 affected tests/root types/build/lint PASS. Guarded M11 gates and local master integration are next; prior milestone browser receipts remain historical. No remote execution/push or worktrees.

@@ -100,23 +100,38 @@ export class MilestoneWorkflow {
     const recorded = this.git('config', '--get', `milestone.${id}.baseMain`);
     return this.git('rev-parse', `${recorded}^{commit}`);
   }
+  integrationBranch(id: string): string {
+    let configured = '';
+    try {
+      configured = this.git('config', '--get', `milestone.${id}.integrationBranch`);
+    } catch {
+      /* Older milestones only recorded the base commit. */
+    }
+    const branch = configured || (this.git('branch', '--list', 'main') ? 'main' : 'master');
+    if (!this.git('branch', '--list', branch))
+      throw new Error(`Missing integration branch: ${branch}`);
+    return branch;
+  }
   guard(id: string): void {
     this.id(id);
     if (this.git('branch', '--show-current') !== `milestone/${id}`)
       throw new Error(`Expected milestone/${id} branch.`);
     if (this.git('tag', '--list', `milestone/${id}`))
       throw new Error(`Existing milestone/${id} tag.`);
-    if (this.git('rev-parse', 'main') !== this.base(id))
+    const integration = this.integrationBranch(id);
+    if (this.git('rev-parse', integration) !== this.base(id))
       throw new Error(
-        'main moved since milestone start. Stop and reconcile without overwriting work.',
+        `${integration} moved since milestone start. Stop and reconcile without overwriting work.`,
       );
-    this.git('merge-base', '--is-ancestor', 'main', 'HEAD');
+    this.git('merge-base', '--is-ancestor', integration, 'HEAD');
     this.assertScoped();
   }
   start(id: string): void {
     this.id(id);
     this.clean();
-    if (this.git('branch', '--show-current') !== 'main') throw new Error('Start from main.');
+    const integration = this.integrationBranch(id);
+    if (this.git('branch', '--show-current') !== integration)
+      throw new Error(`Start from ${integration}.`);
     if (
       this.git('tag', '--list', `milestone/${id}`) ||
       this.git('branch', '--list', `milestone/${id}`)
@@ -132,11 +147,12 @@ export class MilestoneWorkflow {
         this.git('cat-file', '-t', `refs/tags/${previous}`) !== 'tag'
       )
         throw new Error(`Missing annotated prerequisite: ${previous}`);
-      this.git('merge-base', '--is-ancestor', `refs/tags/${previous}^{commit}`, 'main');
+      this.git('merge-base', '--is-ancestor', `refs/tags/${previous}^{commit}`, integration);
     }
-    const base = this.git('rev-parse', 'main');
+    const base = this.git('rev-parse', integration);
     this.git('switch', '-c', `milestone/${id}`);
     this.git('config', `milestone.${id}.baseMain`, base);
+    this.git('config', `milestone.${id}.integrationBranch`, integration);
     const plan = resolve(this.root, `docs/milestones/${id}.md`);
     writeFileSync(
       plan,
@@ -168,7 +184,7 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M10'].includes(id))
+    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M10', 'M11'].includes(id))
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
@@ -178,11 +194,13 @@ export class MilestoneWorkflow {
     if (id !== 'M00') names.push('test:parser-package', 'test:layers', 'test:svg', 'test:dxf');
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
     // M10 records fresh selection/viewer evidence separately; old browser receipts stay historical.
-    if (Number(id.slice(1)) >= 4 && id !== 'M10') names.push('test:e2e');
+    // M11 also records fresh inspection evidence; earlier browser receipts stay historical.
+    if (Number(id.slice(1)) >= 4 && id !== 'M10' && id !== 'M11') names.push('test:e2e');
     if (Number(id.slice(1)) >= 6) names.push('test:advanced');
     if (Number(id.slice(1)) >= 7) names.push('test:zip');
     if (id === 'M08') names.push('test:hardening', 'test:legacy');
     if (id === 'M10') names.push('test:legacy', 'test:selection');
+    if (id === 'M11') names.push('test:legacy', 'test:inspection');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -300,6 +318,7 @@ export class MilestoneWorkflow {
   }
   complete(id: string): void {
     this.guard(id);
+    const integration = this.integrationBranch(id);
     this.verify(id);
     this.guard(id);
     const directory = resolve(this.root, `artifacts/milestones/${id}`);
@@ -339,7 +358,7 @@ export class MilestoneWorkflow {
       readFileSync(progressPath, 'utf8')
         .replace(/\*\*Status:\*\* .*/, `**Status:** ${id}_COMPLETED`)
         .replace(/\*\*Last completed milestone:\*\* .*/, `**Last completed milestone:** ${id}`)
-        .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** main')
+        .replace(/\*\*Current branch:\*\* .*/, `**Current branch:** ${integration}`)
         .replace(/\*\*Last verified tag:\*\* .*/, `**Last verified tag:** milestone/${id}`),
     );
     try {
@@ -354,13 +373,14 @@ export class MilestoneWorkflow {
         M07: 'feat(m07): complete verified ZIP imports and batch exports',
         M08: 'feat(m08): complete verified compatibility and performance hardening',
         M10: 'feat(m10): complete verified geometry selection and pattern matching',
+        M11: 'feat(m11): complete verified artwork inspection and measurement',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
       this.checkpoint(id, message);
       const targetTree = this.git('rev-parse', 'HEAD^{tree}');
       this.guard(id);
       this.clean();
-      this.git('switch', 'main');
+      this.git('switch', integration);
       this.git('merge', '--ff-only', `refs/heads/milestone/${id}`);
       if (this.git('status', '--porcelain') || this.git('rev-parse', 'HEAD^{tree}') !== targetTree)
         throw new Error('Commit hook changed verified tree; no tag created.');
@@ -371,7 +391,9 @@ export class MilestoneWorkflow {
         '-m',
         `${id}: mandatory checks and independently reviewed fixtures verified`,
       );
-      console.log(`Completed ${id} on main with annotated milestone/${id}; no remote push.`);
+      console.log(
+        `Completed ${id} on ${integration} with annotated milestone/${id}; no remote push.`,
+      );
     } catch (error) {
       // Preserve all Git state; make the handover truthful when a hook or integration step fails.
       writeFileSync(

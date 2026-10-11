@@ -35,6 +35,7 @@
     "test:zip": "pnpm build:packages && vitest run tests/unit/zip.test.ts tests/unit/batch.test.ts tests/unit/archive-worker.test.ts",
     "test:legacy": "pnpm build:packages && vitest run tests/unit/legacy-parser.test.ts tests/unit/legacy-config.test.ts tests/unit/legacy-geometry.test.ts tests/unit/legacy-state.test.ts && tsx scripts/check-legacy.ts",
     "test:selection": "pnpm build:packages && tsx scripts/check-selection-references.ts && vitest run tests/unit/selection.test.ts tests/unit/matching.test.ts tests/unit/matching-worker.test.ts tests/unit/selection-flows.test.ts tests/unit/viewer.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-selection-browser.ts",
+    "test:inspection": "pnpm build:packages && tsx scripts/check-selection-references.ts && vitest run tests/unit/inspection-provenance.test.ts tests/unit/inspection.test.ts tests/unit/measurements.test.ts tests/unit/clearance.test.ts tests/unit/clearance-worker.test.ts tests/unit/pinned-measurements.test.ts tests/unit/menu-bar.test.ts tests/unit/selection-flows.test.ts tests/unit/viewer.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-inspection-browser.ts",
     "test:hardening": "pnpm build:packages && vitest run tests/unit/hardening.test.ts tests/unit/zip.test.ts && tsx scripts/check-hardening.ts && tsx scripts/prepare-compatibility.ts && tsx scripts/check-compatibility-evidence.ts && tsx scripts/check-hardening-browser-pixels.ts"
   },
   "devDependencies": {
