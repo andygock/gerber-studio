@@ -170,23 +170,25 @@ Suggested scripts once implemented: `pnpm lint`, `pnpm typecheck`, `pnpm test:un
 **Repository state on session start:** read `AGENTS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/PLANS.md`, active `docs/milestones/Mxx.md`, `docs/SPEC_COVERAGE.md`, `docs/REFERENCE_FIXTURES.md` if touching geometry/exports, then `git status --short --branch` and the last commits. Resume exactly the active milestone unless the plan says otherwise.
 
 - One active Codex session with write access at a time. **Do not use Git worktrees**, agent sub-worktrees, parallel branches or concurrent automated writers.
-- Use an ordinary milestone branch (`milestone/M03`) in the same working directory. Branch creation/checkout must abort if a dirty working tree would be overwritten. No worktree ever gets created.
+- Always edit and commit directly on `master` in the same working directory. Do not create or switch branches. If another branch is checked out, stop and report it rather than switching automatically. Andy's instruction of 2026-10-12 supersedes historical branch/integration instructions throughout the docs.
 - Keep `docs/milestones/Mxx.md` as the **living ExecPlan** and `docs/PROGRESS.md` as the concise handover summary. Each ExecPlan includes purpose, exact files/tasks, progress checkboxes, test evidence, surprises, decision log, residual risks and next executable action.
 - Work fixture-first for geometry changes: prepare independent expected facts and approval state before writing the production code, then implement and verify. Per Andy's 2026-10-11 instruction, Codex may approve fixtures after independent mathematical and unrelated-tool checks, recording evidence, reviewer, date and hashes without asking for routine approval. Production output must never establish reference truth.
-- Save checkpoint commits to the **milestone branch only** as needed. These are allowed to be incomplete and may fail tests, but the progress report must say so. No checkpoints on `main`.
-- A completion command reruns mandatory checks, validates notes, stages only project paths, creates a final branch checkpoint, checks `main` ancestry and cleanliness, then **fast-forwards `main` while preserving every separate buildable checkpoint** and creates an annotated tag `milestone/Mxx`. Never push by default.
-- If verification fails, stop completion, keep changes and failure details on the branch. Never force checkout, reset, rebase or force-push to make automation pass. Where merge conflict or moved main is detected, abort before changing `main` and record the blocker.
-- The M00 milestone should bootstrap the scripts and test their workflows against a disposable repository. A clean initial `main` commit is needed before starting the M00 milestone branch.
+- Save checkpoint commits directly on **`master`** as needed. These are allowed to be incomplete and may fail tests, but the progress report must say so.
+- A completion command reruns mandatory checks, validates notes, stages only project paths, creates a final checkpoint on `master` while preserving every separate buildable checkpoint, and creates an annotated tag `milestone/Mxx`. It must not create or switch branches or perform an integration merge. Never push by default.
+- If verification fails, stop completion, keep changes and failure details on `master`. Never force checkout, reset, rebase or force-push to make automation pass. If repository state changes unexpectedly, abort and record the blocker.
+- The M00 scripts implemented the historical milestone branch workflow. Update their guards and Git actions for the `master`-only policy before using them for new milestones; validate the revised workflow against a disposable repository.
 - After each session, record tests that ran, tests not run, exact failures, modified modules, fixture status and first next action. An agent restart must not require conversation history.
 
-### Proposed local commands (to implement in M00)
+### Local milestone commands (require workflow migration)
+
+The existing helpers still enforce the historical milestone branch workflow. Do not run `milestone:start`, `milestone:checkpoint`, `milestone:verify` or `milestone:complete` until the relevant helper supports working entirely on `master`. Run the underlying verification commands directly when needed.
 
     pnpm milestone:start M03
     pnpm milestone:checkpoint M03
     pnpm milestone:verify M03
     pnpm milestone:complete M03
 
-`milestone:complete` must ensure the current branch matches the milestone, manifests and tests are green, no unexpected untracked files are accidentally staged, the default branch has not moved unexpectedly and no previous tag exists. If any step fails, print a resumable error and leave work recoverable. No auto-push, no worktree, no destructive Git commands.
+`milestone:complete` must ensure the current branch is `master`, manifests and tests are green, no unexpected untracked files are accidentally staged, the verified checkpoint has not moved unexpectedly and no previous tag exists. If any step fails, print a resumable error and leave work recoverable. No branch creation/switching, integration merge, auto-push, worktree or destructive Git commands.
 
 ## 10. Release definition of done
 

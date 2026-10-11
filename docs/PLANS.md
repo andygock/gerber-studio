@@ -24,6 +24,6 @@ A milestone may only be marked completed when its listed applicable tests are **
 
 ## Git implementation
 
-The repository has **one checkout and one writing agent**. Only normal milestone branches are allowed; **Git worktrees are prohibited**. Allow checkpoint commits on the active milestone branch, but preserve separate checkpoint commits on `main` at successful completion (Andy’s standing instruction, 2026-10-11). Preserve current work on failure.
+The repository has **one checkout and one writing agent**, always working directly on `master`. **Do not create or switch branches; Git worktrees are prohibited.** Save and preserve separate checkpoint commits on `master`. Preserve current work on failure. Andy's instruction of 2026-10-12 supersedes historical milestone branch and integration instructions throughout the docs; historical receipts remain evidence of past actions only.
 
-Do not automatically continue into the next milestone if the previous milestone acceptance gates have failed. When gates pass, Codex may create the next normal milestone branch and continue from its ExecPlan, unless the user has requested a review stop.
+Do not automatically continue into the next milestone if the previous milestone acceptance gates have failed. When gates pass, Codex may continue from the next ExecPlan on `master`, unless the user has requested a review stop. Existing milestone helpers that require or switch branches must be updated before use.

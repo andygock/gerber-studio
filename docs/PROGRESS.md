@@ -1,5 +1,9 @@
 # Project progress
 
+## Branch policy correction — 2026-10-12
+
+Andy requires all edits and checkpoint commits directly on `master`, with no branch creation/switching. Updated AGENTS.md, IMPLEMENTATION_PLAN.md, PLANS.md and M09/M11 branch guidance. This supersedes historical milestone branch/integration instructions below; completed receipts/tags remain unchanged. Existing milestone helpers still enforce the old workflow and must be migrated before use; run underlying verification commands directly as needed. Git status confirmed `master`; documentation/diff review performed. Application tests skipped for documentation-only changes. No branch was created or switched. Next: continue requested work on `master`; migrate the helpers before invoking them.
+
 ## Menu stacking correction - 2026-10-12
 
 The top menu header now establishes a positioned stacking context at z-index 7, above the layers/preview content and existing z-index 6 context menus. The previous nav z-index alone did not protect its positioned descendants against later workspace content. Scoped in-app localhost screenshot confirms File > Open displays above the layers panel: artifacts/ui/menu-stacking.png. PASS: whole-project pnpm format/format:check, Python ruff format/check and git diff --check. No unit/build rerun for this two-line CSS correction; no existing comments removed. Next: save the scoped stacking fix on milestone/M11.
