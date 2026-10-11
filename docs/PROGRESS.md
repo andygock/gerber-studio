@@ -1,5 +1,9 @@
 # Project progress
 
+## Menu stacking correction - 2026-10-12
+
+The top menu header now establishes a positioned stacking context at z-index 7, above the layers/preview content and existing z-index 6 context menus. The previous nav z-index alone did not protect its positioned descendants against later workspace content. Scoped in-app localhost screenshot confirms File > Open displays above the layers panel: artifacts/ui/menu-stacking.png. PASS: whole-project pnpm format/format:check, Python ruff format/check and git diff --check. No unit/build rerun for this two-line CSS correction; no existing comments removed. Next: save the scoped stacking fix on milestone/M11.
+
 ## Desktop menu follow-up - 2026-10-12
 
 Replaced the header controls and separate viewer menu row with one 28px application menu at the top: File, Export, View, Inspect and Measure. File > Open uses the existing multiple-file picker. Export contains visible SVG/DXF, ZIP and Export settings. A dedicated native ExportSettingsDialog retains SVG/DXF mode/units, ZIP presets/format/arrangement in the existing controlled state, including per-layer export settings. Escape/Close restore focus to the Export trigger. The reusable MenuBar portals into the header while viewer actions retain their existing state; standalone Viewer keeps its own menu. Progress and Cancel import/export are shown in the status bar only while work is active. The preview gains the removed 26px menu row plus 8px header reduction; desktop minimum and camera behaviour remain intact. Existing comments are preserved.
