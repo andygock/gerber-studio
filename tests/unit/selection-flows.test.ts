@@ -13,6 +13,7 @@ const delayed = vi.hoisted(() => ({
   active: false,
   resolve: null as null | ((result: MatchingResult & { processingMs: number }) => void),
 }));
+const drawing = vi.hoisted(() => ({ fills: [] as string[] }));
 vi.mock('../../apps/web/viewer/matching-worker', () => ({
   searchInWorker: vi.fn((items, ids, tolerance) =>
     delayed.active
@@ -51,6 +52,7 @@ beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () =>
       ({
+        fillStyle: '',
         clearRect() {},
         setTransform() {},
         beginPath() {},
@@ -60,7 +62,9 @@ beforeAll(() => {
         rect() {},
         stroke() {},
         closePath() {},
-        fill() {},
+        fill() {
+          drawing.fills.push(this.fillStyle);
+        },
         setLineDash() {},
       }) as unknown as CanvasRenderingContext2D,
   );
@@ -69,6 +73,7 @@ afterEach(() => {
   cleanup();
   delayed.active = false;
   delayed.resolve = null;
+  drawing.fills = [];
 });
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
@@ -116,6 +121,36 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('ends middle-button panning when another held mouse button is released last', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    fireEvent.pointerDown(canvas(), { button: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas(), { buttons: 6, clientX: 260, clientY: 230 });
+    fireEvent.pointerUp(canvas(), { button: 2, buttons: 0, clientX: 260, clientY: 230 });
+    const centre = canvas().dataset.centreX;
+    fireEvent.pointerMove(canvas(), { buttons: 0, clientX: 300, clientY: 250 });
+    expect(canvas().dataset.centreX).toBe(centre);
+  });
+  it.each(['Select', 'Measure', 'Inspect', 'Pan'])(
+    'middle-button drag pans in %s without selecting or adding points',
+    (mode) => {
+      const onInspect = vi.fn();
+      render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect }));
+      fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+      marquee();
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${mode}$`) }));
+      const element = canvas(),
+        before = Number(element.dataset.centreX),
+        scale = Number(element.dataset.scale);
+      fireEvent.pointerDown(element, { button: 1, clientX: 200, clientY: 200 });
+      fireEvent.pointerMove(element, { buttons: 4, clientX: 260, clientY: 230 });
+      fireEvent.pointerUp(element, { button: 1, clientX: 260, clientY: 230 });
+      expect(Number(element.dataset.centreX)).toBeCloseTo(before - 60 / scale, 9);
+      expect(element.dataset.selectedCount).toBe('3');
+      expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
+      expect(onInspect).not.toHaveBeenCalled();
+    },
+  );
   it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByRole('button', { name: /^Select$/ }));
@@ -133,10 +168,12 @@ describe('selection and matching viewer flows', () => {
     expect(canvas().dataset.selectedCount).toBe('3');
     fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
     await waitFor(() => expect(canvas().dataset.matchCount).toBe('6'));
+    expect(drawing.fills).toContain('#ff735a');
     fireEvent.click(screen.getByRole('button', { name: 'Focus match 1' }));
     expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+    expect(drawing.fills).toContain('#67e8f9');
     expect(canvas().dataset.selectedCount).toBe('3');
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
       target: { value: '0.01' },

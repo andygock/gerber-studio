@@ -1,5 +1,9 @@
 # Project progress
 
+## Match highlights and middle-button panning — 2026-10-11
+
+Matches now have a high-contrast orange fill, focused matches a cyan fill, and the source retains its yellow outline; holes remain empty and exports are unchanged. Middle-button drag pans in Select, Measure, Inspect and Pan without changing selections, measurement points or inspection. Default autoscroll is prevented and multi-button release cannot leave a stuck drag. PASS:22focused DOM/viewer/import tests, web TypeScript and production build. Actual production in-app F045 returned6matches; orange/cyan highlights and ring holes were reviewed at1200×640 with no console errors. New screenshots/fingerprint refresh the viewer delta; unchanged-engine matching/cancellation cases remain explicitly historical. Native held-middle drag is not exposed by this browser API, so its motion contract is verified by DOM pointer tests rather than a claimed native drag. No full milestone rerun or modification features; preserve milestone/M10 tag. Next: scoped follow-up commit and fast-forward main, then stop.
+
 ## M10 final tolerance correction — 2026-10-11
 
 A final independent4.9µm three-circle case exposed a feasible translation missed by a mean fit. Fixed precision-budget translation discs and floating-point intersections; added regression, with35focused tests/root TypeScript/production build PASS. Rebuilt/reloaded production and repeated every M10browser check, including the exact tolerance case, all arbitrary-angle/geometry-family matches and active cancellation. Fresh fingerprint, screenshots and independent ring samples PASS. The earlier14-gate pass remains historical; final completion will rerun gates against this corrected source. Next: correction checkpoint and guarded M10 completion, then stop.

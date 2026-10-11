@@ -155,6 +155,8 @@ export function Viewer({
     context.globalAlpha = 1;
     for (const item of session.items) {
       if (!selected.has(item.id) && !matches.has(item.id)) continue;
+      if (matches.has(item.id) && !selected.has(item.id))
+        drawGeometry(context, item.geometry, focused.has(item.id) ? '#67e8f9' : '#ff735a');
       context.lineWidth = (focused.has(item.id) ? 3 : 2) / camera.pixelsPerMm;
       context.setLineDash?.(
         selected.has(item.id) || focused.has(item.id)
@@ -164,7 +166,7 @@ export function Viewer({
       strokeGeometry(
         context,
         item.geometry,
-        selected.has(item.id) ? '#ffd166' : focused.has(item.id) ? '#67e8f9' : '#86efac',
+        selected.has(item.id) ? '#ffd166' : focused.has(item.id) ? '#d5fcff' : '#ffe3c2',
       );
     }
     context.setLineDash?.([]);
@@ -312,7 +314,7 @@ export function Viewer({
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Gerber canvas: arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
+          aria-label="Gerber canvas: middle-button drag pans in every mode; arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
@@ -320,11 +322,15 @@ export function Viewer({
           data-selected-count={selection.ids.length}
           data-match-count={selection.result?.matches.length ?? 0}
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
+            if ((event.button !== 0 && event.button !== 1) || drag.current) return;
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (mode === 'pan') drag.current = { start: screen(event), camera };
-            if (mode === 'select' && selectableGeometry)
+            if (event.button === 1 || mode === 'pan') {
+              event.preventDefault();
+              selectionDrag.current = null;
+              setMarquee(null);
+              drag.current = { start: screen(event), camera };
+            } else if (mode === 'select' && selectableGeometry)
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
@@ -355,6 +361,14 @@ export function Viewer({
               });
           }}
           onPointerUp={(event) => {
+            if (drag.current) {
+              if (event.buttons !== 0) return;
+              drag.current = null;
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              return;
+            }
+            if (event.button !== 0) return;
             if (mode === 'select') {
               const gesture = selectionDrag.current;
               if (gesture) {
@@ -380,6 +394,9 @@ export function Viewer({
             drag.current = null;
             selectionDrag.current = null;
             setMarquee(null);
+          }}
+          onAuxClick={(event) => {
+            if (event.button === 1) event.preventDefault();
           }}
           onKeyDown={(event) => {
             const delta = event.shiftKey ? 1 : 20;

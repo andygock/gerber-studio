@@ -1,6 +1,6 @@
 {
   "browser": "Codex in-app browser",
-  "source_fingerprint": "72ecc65fb05d3ac8d22ff23f5bd7449a39898d8738e3bae3a6b5e77e97daaa97",
+  "source_fingerprint": "9f264157183b71238661a99a2a88102b20f7619b1e288eac05bc24a950e438df",
   "reviewer": "Codex",
   "reviewed_at": "2026-10-11 Australia/Sydney",
   "checks": [
@@ -58,13 +58,13 @@
   "screenshots": [
     {
       "path": "tests/e2e/screenshots/selection-overview.jpg",
-      "sha256": "79c11c644777953f38f73d4f0d8412b83b395d0e4216bac7ffcec7ab48bd50ed",
+      "sha256": "f05eb581495d9c86bec420c799717ff9a377d5b5a92df0d82e0c39c3dc601b92",
       "width": 1200,
       "height": 640
     },
     {
       "path": "tests/e2e/screenshots/selection-focus.jpg",
-      "sha256": "6fa70874dd17e3d32b189c7848156382e43761879a7a280d7c1e2a6ce94a3c80",
+      "sha256": "271d4f93b256a00a5c28c379698075b8f1dfa4f4d3f51419981ee6d71d6dda94",
       "width": 1200,
       "height": 640
     },
@@ -81,5 +81,13 @@
     "scale": 95.4032261747576
   },
   "historical": "M04-M08 receipts preserved as historical; fresh M10 evidence covers changed selection/viewer sources without reasserting old configuration variants",
-  "refresh": "Fresh rebuild/reload after precision-budget correction; F045six, all F046families, direct tolerance regression, F04247matches and active cancellation rechecked."
+  "refresh": "Viewer-only follow-up: fresh F0456matches, orange fill/cyan focus and hole samples. Prior matching-engine/geometry-bank/cancellation facts are historical unchanged-engine evidence, not fresh reruns.",
+  "viewer_follow_up": {
+    "predecessor_fingerprint": "72ecc65fb05d3ac8d22ff23f5bd7449a39898d8738e3bae3a6b5e77e97daaa97",
+    "reviewer": "Codex",
+    "date": "2026-10-11 Australia/Sydney",
+    "tests": "22 focused DOM/viewer tests PASS; middle-button pan in all4modes and multi-button release; web types and production build PASS",
+    "native_middle_drag": "NOT_RUN: browser API only exposes left-button drag; DOM pointer contracts verified instead",
+    "console": "Actual production tab: no warnings/errors"
+  }
 }

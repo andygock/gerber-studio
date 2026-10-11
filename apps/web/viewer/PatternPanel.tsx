@@ -65,6 +65,7 @@ export function PatternPanel({
         {busy ? `Searching ${Math.round(selection.progress * 100)}%` : selection.status}
       </output>
       {selection.ids.length > 0 && <p>Source pattern: {selection.ids.length} items</p>}
+      {matches.length > 0 && <p>Source: yellow outline · Matches: orange · Focus: cyan</p>}
       <details>
         <summary>Items ({items.length})</summary>
         <div className={styles.paging}>
