@@ -26,6 +26,7 @@ export interface ObjectAttributeSnapshot {
 export interface BoardLayer<Geometry> {
   readonly id: string;
   readonly sourceName: string;
+  readonly archivePath?: string;
   readonly displayName: string;
   readonly source: GerberSource;
   readonly sourceUnits: 'mm' | 'in' | null;

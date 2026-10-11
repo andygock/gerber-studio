@@ -7,6 +7,9 @@ export interface ImportFile {
   readonly name: string;
   readonly size: number;
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
+  readonly archivePath?: string;
+  readonly failure?: string;
 }
 export const emptyBoard: BoardDocument<GeometryDocument> = {
   id: 'board',
@@ -36,6 +39,7 @@ export async function importFiles(
     const base = {
       id,
       sourceName: file.name,
+      ...(file.archivePath ? { archivePath: file.archivePath } : {}),
       displayName: file.name,
       visible: true,
       opacity: 1,
@@ -53,19 +57,20 @@ export async function importFiles(
       state: 'error',
       diagnostics: [{ severity: 'error', code, message }],
     });
-    if (
+    if (file.failure) layers.push(reject('ARCHIVE_FAILED', file.failure));
+    else if (
       firstIndex + layers.length >= importLimits.files ||
       file.size > importLimits.bytes ||
       total > importLimits.totalBytes
     )
       layers.push(reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.'));
-    else if (/\.(zip|drl|xln)$/i.test(file.name))
+    else if (/\.(zip|drl|xln|txt|pdf|png|jpg)$/i.test(file.name))
       layers.push(
         reject(
           'UNSUPPORTED_FILE',
           /\.zip$/i.test(file.name)
             ? 'ZIP import requires M07.'
-            : 'Excellon import is not supported.',
+            : 'This file type is not supported.',
         ),
       );
     else {

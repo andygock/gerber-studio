@@ -1,0 +1,47 @@
+import { abortError } from './worker';
+import type { ZipEntry } from './zip';
+export type ZipResponse =
+  | { kind: 'progress'; message: string }
+  | { kind: 'result'; entries: ZipEntry[] }
+  | { kind: 'error'; message: string };
+export function extractInWorker(
+  bytes: Uint8Array,
+  signal: AbortSignal,
+  progress: (message: string) => void,
+): Promise<ZipEntry[]> {
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('../workers/zip.ts', import.meta.url), { type: 'module' });
+    const clean = () => {
+      signal.removeEventListener('abort', cancel);
+      worker.terminate();
+      worker.onmessage = null;
+      worker.onerror = null;
+    };
+    const cancel = () => {
+      clean();
+      reject(abortError());
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    worker.onerror = (event) => {
+      clean();
+      reject(new Error(event.message || 'Archive worker failed.'));
+    };
+    worker.onmessage = (event: MessageEvent<ZipResponse>) => {
+      if (event.data.kind === 'progress') progress(event.data.message);
+      else if (event.data.kind === 'error') {
+        clean();
+        reject(new Error(event.data.message));
+      } else {
+        clean();
+        resolve(event.data.entries);
+      }
+    };
+    try {
+      worker.postMessage(bytes, [bytes.buffer]);
+    } catch (error) {
+      clean();
+      reject(error);
+    }
+  });
+}

@@ -1,15 +1,15 @@
 # Project progress
 
 **Status:** M06_COMPLETED
-**Active milestone:** M06
+**Active milestone:** M07
 **Last completed milestone:** M06
-**Current branch:** main
+**Current branch:** milestone/M07
 **Last verified tag:** milestone/M06
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
 
-Finish authorised M05/M06 via guarded M06 completion. Preserve every buildable section commit and fast-forward main without squashing. M05 completed with eleven passing local gates: 927b168, ebe18c9, ed67780 and annotated milestone/M05. M06 checkpoints d09a584 (independent references/public parser) and d27b71d (advanced interpreter/metadata) are saved. The parser section was separately built/tested before its commit.
+Complete authorised M07/M08 in separate buildable sections, retaining prior commits without squashing or rewriting. M07 secure archive extraction is in progress on milestone/M07. Independently authored Python ZIP containers retain approved A001 geometry, add a translated analytical circle, duplicate paths and hostile archive cases. Decoder tests pass; Worker/import integration is being verified.
 
 ## Implemented and verified
 
@@ -33,7 +33,7 @@ Zero-size apertures, deprecated macro primitives, unsupported legacy/image comma
 
 ## Next exact action
 
-Save the final evidence checkpoint and run pnpm milestone:complete M06, which must pass all twelve mandatory gates and retain separate commits on main with annotated milestone/M06. If status is M06_COMPLETED, the requested scope is finished; stop. M07 requires a new instruction.
+Verify and commit the secure ZIP/import section, then implement attributes-first classification and bounded batch exports. Refresh real in-app evidence before M07 completion; continue M08 afterwards. Do not launch LibreCAD.
 
 ## Final identifier follow-up
 

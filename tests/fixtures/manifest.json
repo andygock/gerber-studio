@@ -1997,6 +1997,56 @@
       "path": "m06/large-variable-identifiers.gbr",
       "sha256": "e9e9aa52822af6e3c6da33cac3b68044470e6a6b42d3d9c2da164c4b78c53c42",
       "origin": "Codex independently reviewed regression 2026-10-11: distinct positive integer identifiers, undefined variable equals zero; image exactly matches approved F001 circle at (5,4), radius 1. Expected truth uses existing F001 mathematics/ezdxf/viewer, never production."
+    },
+    {
+      "path": "m07/absolute.zip",
+      "sha256": "f9148eca1a90fa75ce09400bbadef191253bd51b3ed5fb35321e3ce827e2a05a",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/corrupt.zip",
+      "sha256": "f0238e127c2a959023ee9d9e6bf3c1c7b32e38ca6a1a5b2b6ea32f360eee9bf0",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/high-ratio.zip",
+      "sha256": "f3c59c9c3c47c5bd8abf4ee16f9b1fe95a22b35e6e6b8360cd8c2e9ed6a2462f",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/negative-circle.gbr",
+      "sha256": "ceabbd1c4eb575c21fc325fb494611b8789a0969209bd408aadbe1a5f6a92b52",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/nested-archive.zip",
+      "sha256": "e9eab0aefd5abcc94e4e02f091e9ecc20206c287fc97942aeaae13e2a84a01ef",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/nested-deflated.zip",
+      "sha256": "79b6e94ee99a59f640f0e4b4377126bc58d6974372b368059dd9a446946eb3c6",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/nested-stored.zip",
+      "sha256": "7e5196adcda9dfce399cbc7512ad2f73de64e1085505286c5d5b40472d1dd67e",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/review.json",
+      "sha256": "d49f7c2496ed02aea5ecd0384e3b0fb59f80f06b6d90935ed3820d1bc4a2d6ac",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/traversal.zip",
+      "sha256": "fac24b2b1fe27c7f4380c229f8d191edfe8ea6d46089372c3a9cfc735566cd32",
+      "origin": "M07 independent archive/physical alignment reference; Codex approval 2026-10-11"
+    },
+    {
+      "path": "m07/negative-gerbv.svg",
+      "sha256": "ef4cbd7e3e87017131f5f3024a66929b76aa1f592d6e580bc2718041aadb480e",
+      "origin": "Independent gerbv CLI render; Codex 2026-10-11 centre/radius inch rounding checked against analytical negative circle. No production converter used."
     }
   ]
 }

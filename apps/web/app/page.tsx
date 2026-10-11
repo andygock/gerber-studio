@@ -5,6 +5,8 @@ import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
+import { expandArchives } from '../import/archive';
+import { extractInWorker } from '../import/archive-worker';
 import {
   emptyBoard,
   type ImportFile,
@@ -57,15 +59,19 @@ export default function Home() {
     queue.current = queue.current
       .then(async () => {
         if (token !== generation.current) return;
+        const abort = new AbortController();
+        controller.current = abort;
+        const expanded = await expandArchives(files, {
+          signal: abort.signal,
+          extract: (bytes) => extractInWorker(bytes, abort.signal, setStatus),
+        });
         const capacity = Math.max(0, importLimits.files - layerCount.current);
-        const chosen = files.slice(0, capacity),
-          omitted = files.length - chosen.length;
+        const chosen = expanded.slice(0, capacity),
+          omitted = expanded.length - chosen.length;
         if (!chosen.length) {
           setStatus('32 layer limit reached; remove layers before importing.');
           return;
         }
-        const abort = new AbortController();
-        controller.current = abort;
         let currentName = '';
         const duplicate = chosen.filter(
           (file, index) =>
@@ -368,6 +374,7 @@ export default function Home() {
           {inspected ? (
             <>
               <strong>{inspected.displayName}</strong>
+              {inspected.archivePath && <p>{inspected.archivePath}</p>}
               {inspected.boundsMm && (
                 <dl>
                   <dt>Bounds mm</dt>
