@@ -8,6 +8,8 @@ export interface CoordinateFormat {
 }
 export interface InterpretationOptions {
   readonly maxExpandedExposures?: number;
+  /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
+  readonly maxArcDeviationMm?: number;
   readonly allowLegacySyntax?: boolean;
   readonly allowMacroVariableReassignment?: boolean;
   readonly negativeImageBoundsMm?: BoundsMm | null;
@@ -35,6 +37,7 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
     if (
       ![
         'maxExpandedExposures',
+        'maxArcDeviationMm',
         'allowLegacySyntax',
         'allowMacroVariableReassignment',
         'negativeImageBoundsMm',
@@ -47,6 +50,13 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
     (!Number.isSafeInteger(options.maxExpandedExposures) || options.maxExpandedExposures < 1)
   )
     throw new Error('maxExpandedExposures must be a positive safe integer.');
+  if (
+    options.maxArcDeviationMm !== undefined &&
+    (!Number.isFinite(options.maxArcDeviationMm) ||
+      options.maxArcDeviationMm < 0 ||
+      options.maxArcDeviationMm > 1)
+  )
+    throw new Error('maxArcDeviationMm must be a finite number between 0 and 1 mm.');
   for (const value of [options.allowLegacySyntax, options.allowMacroVariableReassignment])
     if (value !== undefined && typeof value !== 'boolean')
       throw new Error('Compatibility flags must be booleans.');

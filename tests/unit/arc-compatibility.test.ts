@@ -1,0 +1,123 @@
+import { readFileSync } from 'node:fs';
+import { exportDxf } from '@gerber-studio/exporter-dxf';
+import { exportSvg } from '@gerber-studio/exporter-svg';
+import { bulgeArc, type Shape, shapeContours } from '@gerber-studio/geometry';
+import { interpretGerber, validateInterpretationOptions } from '@gerber-studio/gerber-interpreter';
+import { describe, expect, it } from 'vitest';
+import { importFiles } from '../../apps/web/import/board.js';
+import { validateGerberConfiguration } from '../../apps/web/import/config.js';
+import { reconstructArc } from '../../packages/gerber-interpreter/src/arcs.js';
+
+const header = '%FSLAX36Y36*%%MOMM*%%ADD10C,0.1*%D10*G75*X4000000Y0D02*';
+const errors = (result: ReturnType<typeof interpretGerber>) =>
+  result.diagnostics.filter((d) => d.severity === 'error');
+
+describe('independently approved source arc deviation', () => {
+  for (let n = 47; n <= 50; n++) {
+    const stem = `tests/fixtures/arc-compatibility/f${String(n).padStart(3, '0')}`;
+    it(`F${n} retains physical bounds, area and topology`, () => {
+      const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
+      const result = interpretGerber(readFileSync(`${stem}.gbr`, 'utf8'));
+      expect(errors(result)).toEqual([]);
+      const geometry = result.geometry;
+      if (!geometry?.boundsMm) throw new Error('Missing geometry');
+      expect(Math.abs(geometry.areaMm2 - expected.area_mm2)).toBeLessThan(
+        expected.area_tolerance_mm2,
+      );
+      const b = geometry.boundsMm;
+      [b.min.x, b.min.y, b.max.x, b.max.y].forEach((v, i) => {
+        expect(Math.abs(v - expected.bounds_mm[i])).toBeLessThan(expected.tolerance_mm);
+      });
+      expect(geometry.components).toBe(1);
+      expect(geometry.holes).toBe(0);
+      expect(result.diagnostics.some((d) => d.code === 'ARC_ROUNDING')).toBe(true);
+      expect(exportSvg(geometry)).toContain('fill-rule="evenodd"');
+      expect(exportDxf(geometry)).toContain('AC1027');
+    });
+  }
+
+  it.each([1, -1])(
+    'quarter and major reconstructions preserve endpoints and the entire radial band (%s)',
+    (direction) => {
+      for (const sweep of [Math.PI / 2, Math.PI, (3 * Math.PI) / 2, 2 * Math.PI - 0.000001]) {
+        const start = { x: 4, y: 0 };
+        const end = {
+          x: 4.00001 * Math.cos(direction * sweep),
+          y: 4.00001 * Math.sin(direction * sweep),
+        };
+        const pieces = reconstructArc(start, end, { x: 0, y: 0 }, direction * sweep);
+        expect(pieces[0]?.start).toEqual(start);
+        expect(pieces.at(-1)?.end).toEqual(end);
+        pieces.forEach((arc, index) => {
+          if (index) expect(arc.start).toEqual(pieces[index - 1]?.end);
+          expect(Math.sign(arc.sweep)).toBe(direction);
+          expect(Math.hypot(arc.end.x - arc.centre.x, arc.end.y - arc.centre.y)).toBeCloseTo(
+            arc.radius,
+            10,
+          );
+          for (let k = 0; k <= 1000; k++) {
+            const theta = arc.startAngle + (arc.sweep * k) / 1000;
+            const r = Math.hypot(
+              arc.centre.x + arc.radius * Math.cos(theta),
+              arc.centre.y + arc.radius * Math.sin(theta),
+            );
+            expect(r).toBeGreaterThanOrEqual(4 - 1e-9);
+            expect(r).toBeLessThanOrEqual(4.00001 + 1e-9);
+          }
+        });
+      }
+    },
+  );
+
+  it('strokes and region bulges use the same endpoint-preserving centreline', () => {
+    const operation = 'G03X0Y4000010I-4000000J0D01*';
+    const stroke = interpretGerber(`${header}${operation}M02*`).geometry?.shapes[0];
+    const region = interpretGerber(
+      `${header}G36*X4000000Y0D02*${operation}G01X0Y0D01*X4000000Y0D01*G37*M02*`,
+    ).geometry?.shapes[0];
+    if (stroke?.kind !== 'arcStroke' || !region) throw new Error('Missing reconstructed shapes');
+    const contour = shapeContours(region as Shape)[0];
+    if (contour?.kind !== 'path' || !contour.vertices[0] || !contour.vertices[1])
+      throw new Error('Missing contour');
+    const arc = bulgeArc(contour.vertices[0], contour.vertices[1]);
+    expect(arc.centre.x).toBeCloseTo(stroke.centre.x, 10);
+    expect(arc.centre.y).toBeCloseTo(stroke.centre.y, 10);
+    expect(arc.radius).toBeCloseTo(stroke.trackRadius, 10);
+    const endAngle = stroke.startAngle + stroke.sweep;
+    expect(stroke.centre.x + stroke.trackRadius * Math.cos(endAngle)).toBeCloseTo(0, 10);
+    expect(stroke.centre.y + stroke.trackRadius * Math.sin(endAngle)).toBeCloseTo(4.00001, 10);
+  });
+
+  it('uses a physical configurable limit and keeps unsafe arcs fatal', () => {
+    const source = `${header}G03X0Y4006000I-4000000J0D01*M02*`;
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(
+      interpretGerber(source).diagnostics.find((d) => d.code === 'INVALID_ARC')?.message,
+    ).toContain('limit 0.005 mm');
+    expect(errors(interpretGerber(source, { maxArcDeviationMm: 0.01 }))).toEqual([]);
+    expect(
+      interpretGerber(`${header}G03X0Y4000010I-4000000J0D01*M02*`, { maxArcDeviationMm: 0 })
+        .geometry,
+    ).toBeNull();
+    expect(interpretGerber(`${header}G03X4000010Y0I-4000000J0D01*M02*`).geometry).toBeNull();
+    expect(interpretGerber(`${header}G03X0Y4000000I0J0D01*M02*`).geometry).toBeNull();
+    expect(interpretGerber(`${header}G03X0Y5000000I-4000000J0D01*M02*`).geometry).toBeNull();
+  });
+
+  it('validates file/standalone configuration and imports approved rounded arcs', async () => {
+    for (const value of [-1, NaN, Infinity, '0.005', null, 1.01])
+      expect(() => validateInterpretationOptions({ maxArcDeviationMm: value })).toThrow(
+        'maxArcDeviationMm',
+      );
+    expect(
+      validateGerberConfiguration({ maxArcDeviationMm: 0.001 }).gerberOptions.maxArcDeviationMm,
+    ).toBe(0.001);
+    const text = readFileSync('tests/fixtures/arc-compatibility/f047.gbr', 'utf8');
+    const [layer] = await importFiles(
+      [{ name: 'rounded.gbr', size: text.length, text: async () => text }],
+      () => 'rounded',
+    );
+    expect(layer?.state).toBe('ready');
+    expect(layer?.geometry?.components).toBe(1);
+  });
+});

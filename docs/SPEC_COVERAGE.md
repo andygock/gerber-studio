@@ -1,5 +1,7 @@
 # Gerber specification coverage
 
+Arc-deviation follow-up: source start/end radii may differ within the configurable physical `maxArcDeviationMm` admission budget (default 0.005 mm). Exact endpoint-preserving circular pieces are checked against the complete source radial band; major rounded arcs are split into quadrant-sized pieces. Strokes and regions share that reconstruction, so preview/SVG/DXF retain consistent endpoints. Independently approved F047–F050 cover quarter/major/region/inch sources, with unrelated ezdxf construction/audit and gerbv visual checks. This project budget is not a normative Gerber validity limit. The existing 0.005 mm downstream Boolean approximation scope remains unchanged; full ±0.5 µm image-processing conformance is not claimed. Unstable/nonsensical centres, budget overflow and unsupported strokes remain fatal, with measured deviation and sweep diagnostics.
+
 Expanded exposure limits default to 10,000 and can be adjusted through `maxExpandedExposures` in `gerber.config.json` or standalone interpreter options. Layer totals, aperture frames, repeat expansion and final geometry resolution enforce this setting. Other source/command, macro and vertex budgets remain separate; this change does not expand syntax or geometry-family support.
 
 ## Geometry selection and matching

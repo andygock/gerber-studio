@@ -1,0 +1,6 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "decision": "approved",
+  "evidence": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent Python mathematics, ezdxf 1.4.3 three-point reconstruction/audit and reviewed gerbv 2.13.0 reference renders before implementation"
+}

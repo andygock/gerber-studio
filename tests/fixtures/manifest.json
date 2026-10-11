@@ -766,6 +766,74 @@
       "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
       "review_file": "legacy/review.json",
       "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "F047",
+      "source_file": "arc-compatibility/f047.gbr",
+      "source_sha256": "a1ec455b5fe7954e8254e207653cc7f6f147547431a15cc9938d9533c92c30a0",
+      "expected_file": "arc-compatibility/f047.json",
+      "expected_sha256": "fec952cf8d9d034deca087e4e8a90cc660e341fbd2e334834bb9480923f3df69",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F048",
+      "source_file": "arc-compatibility/f048.gbr",
+      "source_sha256": "81c31c740c9f19934d6ee3408c14801d21f984d2e8117384b3a5f265661aad5e",
+      "expected_file": "arc-compatibility/f048.json",
+      "expected_sha256": "e3f34965820eaea2260b2c014f0a7b0cbe2eca35040fa766bb759a3e6ec750ae",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F049",
+      "source_file": "arc-compatibility/f049.gbr",
+      "source_sha256": "dbec3cf875ce179d637f305fb349b474ab92504c34e0408daeb50654b7380197",
+      "expected_file": "arc-compatibility/f049.json",
+      "expected_sha256": "86216f7a50c4c971b347b1ad2f264983b35c4f8d4873019d2cc8e846b46a18b7",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F050",
+      "source_file": "arc-compatibility/f050.gbr",
+      "source_sha256": "bccbe598563ea821d35e8b2266c8dea2807501241a19240ad11f23a5344f6335",
+      "expected_file": "arc-compatibility/f050.json",
+      "expected_sha256": "055d1744699f36547d382dce28449e735d7ea81400af45e67a7694c91a704118",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
     }
   ],
   "assemblies": [
@@ -3754,6 +3822,101 @@
       "path": "selection/review.json",
       "sha256": "3710e2d4c362842e7395305e198339ba757833369996a40a974803e661f95f5d",
       "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "arc-compatibility/approval.json",
+      "sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/evidence.json",
+      "sha256": "2d290a3d41c828d5924edfe5d732def046805a4ac1d53d60b6b08f834de2bdae",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-analytical.svg",
+      "sha256": "d905a15125b49bb82fe7af404a509cb4245fb9e36441317f452e7ddd16f14519",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-centreline.dxf",
+      "sha256": "9380d2e2b8c89ab39416973b41eb4bebd454d720ad6f51114ced3d446319e3e3",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-gerbv.svg",
+      "sha256": "62b8863b8ab92dccf6287d09c94b0b237cec39e0cd5c018c34adcfb9d4ffd19e",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-analytical.svg",
+      "sha256": "577cdf21a2a17dfe90e1b9ce1456524ea48b6bd6f44272d81e2def8759e1ac34",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-centreline.dxf",
+      "sha256": "32f31658fa1a76f2464d28acc530e4deb534859f469098a1b718c674ed354c3c",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-gerbv.svg",
+      "sha256": "095e0a63e1da188d566d303a4a0254b462521fa2f0c476f03759c09c7ce92241",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-analytical.svg",
+      "sha256": "e547d79396671648c95b6fcde4c1f9aac44941f8c7f593e9c595081a9b2fec6f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-centreline.dxf",
+      "sha256": "f550f1fd96d38946c774f4b2a5c3a315b2b57c82b9d40101abe5dba4bfa3f130",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-gerbv.svg",
+      "sha256": "b653bce0006f5c13100c7c18bed6d53e8686e73de8be6cc9db05233c63115347",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-analytical.svg",
+      "sha256": "d5c635bd4b23658d8a76dd3d2c547b411802e7e4273ed59a88000a19fa9e0ba0",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-centreline.dxf",
+      "sha256": "da9853df1bab58037e08426e0fda2ea0b5b909fd37a152aa5d5a8ce65f7eddc0",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-gerbv.svg",
+      "sha256": "f5e7f7ad6455e517a8a339bcf6d1e3317c560c869183acc2ba01a05e8de94e0c",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/review.png",
+      "sha256": "037a42cab1dffe913e9a3eda4be1acd89bd9cbb62f5d5004eccd61a0eb74ce9f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
     }
   ]
 }

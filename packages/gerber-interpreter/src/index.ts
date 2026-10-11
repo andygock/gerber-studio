@@ -28,10 +28,16 @@ import {
   type Transform,
   transformShape,
 } from './apertures.js';
-
+import {
+  DEFAULT_MAX_ARC_DEVIATION_MM,
+  directedSweep,
+  type ResolvedArc,
+  reconstructArc,
+} from './arcs.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
 import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
 
+export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
 export {
   type CoordinateFormat,
   type InterpretationOptions,
@@ -556,7 +562,7 @@ export function interpretGerber(
       continue;
     }
     const next = { x, y };
-    let arc: { centre: PointMm; radius: number; startAngle: number; sweep: number } | null = null;
+    let arcs: readonly ResolvedArc[] | null = null;
     if (d === 1 && interpolation !== 1 && point) {
       const i = decode(command.coordinates.i, 'x', true),
         j = decode(command.coordinates.j, 'y', true);
@@ -577,34 +583,48 @@ export function interpretGerber(
                 [-Math.abs(i), -Math.abs(j)],
               ];
         let bestResidual = Infinity;
+        let nearestResidual = Infinity;
+        let nearestSweep = 0;
+        let reconstructionFailure = '';
+        // Bound source rounding independently of the viewer and clipping tolerances.
+        const maxDeviation = options.maxArcDeviationMm ?? DEFAULT_MAX_ARC_DEVIATION_MM;
         for (const [ox = 0, oy = 0] of candidates) {
           const centre = { x: start.x + ox, y: start.y + oy };
           const radius = Math.hypot(ox, oy);
-          // Bound source rounding independently of the viewer and clipping tolerances.
-          const resolution =
-            (units === 'in' ? 25.4 : 1) * 10 ** -Math.min(activeFormat.x[1], activeFormat.y[1]);
           const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
-          if (residual > Math.min(2 * resolution, 0.000005) + 1e-10) continue;
           const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
             endAngle = Math.atan2(y - centre.y, x - centre.x);
           const direction = interpolation === 3 ? 1 : -1;
-          let sweep =
-            (((direction * (endAngle - startAngle)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-          if (sweep < 1e-12) sweep = quadrant === 74 ? 0 : 2 * Math.PI;
+          let sweep = directedSweep(startAngle, endAngle, direction);
+          if (sweep < 1e-12)
+            sweep = quadrant === 75 && start.x === x && start.y === y ? 2 * Math.PI : 0;
+          if (residual < nearestResidual) {
+            nearestResidual = residual;
+            nearestSweep = sweep;
+          }
+          if (residual > maxDeviation + 1e-10) continue;
           if (quadrant === 74 && sweep > Math.PI / 2 + 1e-9) continue;
           if (residual >= bestResidual) continue;
-          bestResidual = residual;
-          arc = { centre, radius, startAngle, sweep: direction * sweep };
+          try {
+            arcs = reconstructArc(start, next, centre, direction * sweep);
+            bestResidual = residual;
+          } catch (cause) {
+            reconstructionFailure =
+              cause instanceof Error ? cause.message : 'Arc reconstruction failed.';
+          }
         }
-        if (arc && bestResidual > 1e-9)
+        if (arcs && bestResidual > 1e-9)
           diagnostics.push({
             severity: 'warning',
             code: 'ARC_ROUNDING',
-            message: `Arc endpoint radius differs by ${bestResidual} mm; bounded source rounding applied.`,
+            message: `Arc endpoint radius differs by ${bestResidual} mm (limit ${maxDeviation} mm); reconstructed ${arcs.length} endpoint-preserving arc segment(s) inside the source radial band.`,
             span: command.span,
           });
-        if (!arc)
-          error('INVALID_ARC', 'Arc endpoints do not agree with the centre/radius or quadrant.');
+        if (!arcs)
+          error(
+            'INVALID_ARC',
+            `Arc rejected: nearest radius deviation ${nearestResidual} mm (limit ${maxDeviation} mm), directed sweep ${(nearestSweep * 180) / Math.PI}° in G${quadrant}. ${reconstructionFailure || (nearestResidual > maxDeviation + 1e-10 ? 'Source deviation exceeds the configured budget.' : 'No centre candidate satisfies the quadrant limit.')}`,
+          );
       }
     } else if (
       d === 1 &&
@@ -621,18 +641,20 @@ export function interpretGerber(
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
-        const last = contour.at(-1);
-        if (last)
-          contour[contour.length - 1] = [last[0], last[1], arc ? Math.tan(arc.sweep / 4) : 0];
-        if (arc && Math.abs(arc.sweep) > Math.PI * 1.999999) {
-          const mid = {
-            x: arc.centre.x + arc.radius * Math.cos(arc.startAngle + arc.sweep / 2),
-            y: arc.centre.y + arc.radius * Math.sin(arc.startAngle + arc.sweep / 2),
-          };
-          if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 8)];
-          contour.push([mid.x, mid.y, Math.tan(arc.sweep / 8)]);
+        for (const arc of arcs ?? []) {
+          const last = contour.at(-1);
+          if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 4)];
+          if (Math.abs(arc.sweep) > Math.PI * 1.999999) {
+            const mid = {
+              x: arc.centre.x + arc.radius * Math.cos(arc.startAngle + arc.sweep / 2),
+              y: arc.centre.y + arc.radius * Math.sin(arc.startAngle + arc.sweep / 2),
+            };
+            if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 8)];
+            contour.push([mid.x, mid.y, Math.tan(arc.sweep / 8)]);
+          }
+          contour.push([arc.end.x, arc.end.y, 0]);
         }
-        contour.push([x, y, 0]);
+        if (!arcs) contour.push([x, y, 0]);
       }
     } else if (d !== 2) {
       if (!aperture) error('MISSING_APERTURE', 'Select a defined aperture before drawing.');
@@ -665,8 +687,36 @@ export function interpretGerber(
                 span: command.span,
               });
             }
-            shape =
-              apertureSweep(aperture, transform, point, next, arc, coordinateScale()) ?? undefined;
+            if (arcs && arcs.length > 1) {
+              const pieces: Exposure[] = arcs.flatMap((arc) => {
+                const shape = apertureSweep(
+                  aperture,
+                  transform,
+                  arc.start,
+                  arc.end,
+                  arc,
+                  coordinateScale(),
+                );
+                return shape ? [{ shape, polarity: 'dark' as const }] : [];
+              });
+              if (pieces.length) {
+                const resolved = resolveExposures(pieces);
+                shape = {
+                  kind: 'compound',
+                  contours: resolved.contours,
+                  approximated: resolved.approximated,
+                };
+              }
+            } else
+              shape =
+                apertureSweep(
+                  aperture,
+                  transform,
+                  point,
+                  next,
+                  arcs?.[0] ?? null,
+                  coordinateScale(),
+                ) ?? undefined;
           } catch (cause) {
             error(
               'UNSUPPORTED_STROKE',

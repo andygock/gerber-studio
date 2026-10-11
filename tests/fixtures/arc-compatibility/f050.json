@@ -1,0 +1,39 @@
+{
+  "fixture_id": "F050",
+  "name": "rounded-inch-stroke",
+  "review_status": "approved",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.508,
+  "area_mm2": 410.43356477694203,
+  "bounds_mm": [
+    -1.27,
+    -1.27,
+    102.86999999999999,
+    102.87025399999997
+  ],
+  "holes": 0,
+  "components": 1,
+  "start_radius_mm": 101.6,
+  "end_radius_mm": 101.60025399999998,
+  "source_sweep": 1.5707963267948966,
+  "pieces": [
+    {
+      "start": [
+        101.6,
+        0.0
+      ],
+      "end": [
+        6.221221292682902e-15,
+        101.60025399999998
+      ],
+      "centre": [
+        -0.00012699984124066942,
+        0.0001270001587402725
+      ],
+      "radius": 101.60012699992062,
+      "start_angle": -1.2499999999055593e-06,
+      "sweep": 1.5707963267980216
+    }
+  ],
+  "derivation": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps."
+}

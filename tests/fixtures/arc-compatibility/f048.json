@@ -1,0 +1,73 @@
+{
+  "fixture_id": "F048",
+  "name": "rounded-major-stroke",
+  "review_status": "approved",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.02,
+  "area_mm2": 1.8928119299825934,
+  "bounds_mm": [
+    -4.050009999999999,
+    -4.050009999999999,
+    4.05,
+    4.050009999999999
+  ],
+  "holes": 0,
+  "components": 1,
+  "start_radius_mm": 4,
+  "end_radius_mm": 4.00001,
+  "source_sweep": 4.71238898038469,
+  "pieces": [
+    {
+      "start": [
+        4.0,
+        0.0
+      ],
+      "end": [
+        2.4492956393727045e-16,
+        4.000003333333333
+      ],
+      "centre": [
+        -1.666665971900132e-06,
+        1.6666673607884418e-06
+      ],
+      "radius": 4.00000166666632,
+      "start_angle": -4.166666665860476e-07,
+      "sweep": 1.5707963267952436
+    },
+    {
+      "start": [
+        2.4492956393727045e-16,
+        4.000003333333333
+      ],
+      "end": [
+        -4.000006666666667,
+        4.898595360901407e-16
+      ],
+      "centre": [
+        -1.6666673614541117e-06,
+        -1.6666659725669582e-06
+      ],
+      "radius": 4.0000049999996525,
+      "start_angle": 1.570795910128577,
+      "sweep": 1.5707963267952436
+    },
+    {
+      "start": [
+        -4.000006666666667,
+        4.898595360901407e-16
+      ],
+      "end": [
+        -7.347899164586105e-16,
+        -4.00001
+      ],
+      "centre": [
+        1.6666659719015192e-06,
+        -1.6666673607875147e-06
+      ],
+      "radius": 4.000008333332986,
+      "start_angle": 3.141592236923821,
+      "sweep": 1.570796326795243
+    }
+  ],
+  "derivation": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps."
+}
