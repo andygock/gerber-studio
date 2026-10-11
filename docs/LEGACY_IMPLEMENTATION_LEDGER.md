@@ -1,7 +1,7 @@
 # Legacy Gerber implementation and recovery ledger
 
 **Last updated:** 2026-10-11 (Australia/Sydney)
-**State:** REFERENCES_APPROVED; parser/neutral-controls section under verification
+**State:** LEGACY_IMPLEMENTED; export/browser/final follow-up verification in progress
 **Checkout:** S:/www.temp/gerber-studio — one checkout, one writing agent, no worktrees
 **Branch:** milestone/M08
 **Completed baseline:** bd951d3 on main, annotated milestone/M08
@@ -183,3 +183,15 @@ A historical rectangular hole is fixed against the standard polygon rotation mod
 Next: coordinate-only MI/SF before aperture placement and SR offsets, whole-image OF/IR afterwards; IPNEG frame complement; G74 least-residual/zero sweep; legacy SR/modal/external-wheel states. Browser/follow-up gates still pending.
 
 Aperture section final build/type checks pass. Committing separately before image/state work; approved fixture bytes unchanged.
+
+## Recovery update: image/state implementation
+
+Aperture checkpoint40071f9 is committed and buildable. MI/SF now map source-coordinate placement/centrelines/regions only, excluding aperture-local/block geometry and repeat distances. OF/IR apply to expanded whole image in fixed order, independent of textual order. AS stays device metadata. IPNEG resolves the positive LP sequence then subtracts it from the explicit frame, which correctly crops even restored clear areas outside the frame and avoids adding a background to the source exposure budget. Missing frame is actionable/fatal. Failed final compositing sets geometry null.
+
+Legacy SR identity/transition/EOF closure, future-only aperture replacement, G74 best-residual/zero-degree handling, explicit external Standard Gerber context and obsolete attribute warnings are implemented. D01 modality ends on every other D code. Two old **draft** syntax inputs incorrectly relied on modal D03; independently corrected from primary Ucamco p206 and checksum updated, retaining numerical expectations. No approved truth changed.
+
+`pnpm test:legacy` passes49 tests,26 unrelated SVG XML/raster comparisons and104 ezdxf outline/HATCH/mm/in audit/area/topology readbacks. Nested moire HATCH uses Outermost flag only at depth1; deeper holes verified by signed winding, rather than treating every hole as Outermost. All250 non-workflow unit tests pass. The fifteen-gate M08 follow-up adds test:legacy.
+
+Remaining limitation: native circular sweeps with radius wider than the centreline or overlapping caps remain explicit failures, as before; this is future geometry work, not falsely claimed legacy syntax support. Nonuniform SF/rectangle arcs use bounded approximation. Resource limits remain explicit. Next: production types/build, separate state checkpoint, real in-app Worker/original-file/controls/export checks and all15 guarded follow-up gates; ff-only main after verified commits without moving tags.
+
+State section final `pnpm build`, `pnpm typecheck`, `pnpm lint` pass;250 non-workflow tests and full dedicated exports pass. Next exact action: commit current image/state/export-gate section, start owned production server3108 (do not stop user dev server), perform actual in-app delta checks, refresh evidence source fingerprints, run guarded15 gates, then ff-only main.

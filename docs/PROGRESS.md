@@ -70,3 +70,5 @@ L001–L026 approved before new geometry, with flat equivalents, independent ezd
 Legacy config section: default-enabled reassignment plus file config shared with Worker/direct importer; private original file succeeds in CLI with warnings. Browser checks and remaining image/aperture/repeat legacy semantics remain pending. Recovery ledger records exact evidence and next actions.
 
 Legacy aperture section passes80 focused tests against approved truth, with exact linear hulls and bounded curved sweeps; all224 preceding unit tests passed. Next: image transforms, negative frame, SR/modal/external wheel. Current details and checkpoints in recovery ledger.
+
+Legacy image/state section implemented:26 approved cases,49 legacy tests,104 ezdxf reads and26 SVG comparisons pass;250 non-workflow tests pass. Required production/build/browser and15 guarded follow-up gates pending. Recovery ledger records modal D03 draft correction and remaining explicit wide-cap limitation.

@@ -997,8 +997,8 @@
     },
     {
       "path": "syntax/m02-states.json",
-      "sha256": "7bcccf4232ac6b800711ee2a831c46cd984c0d2ceb77eb9d5c38941baca4acae",
-      "origin": "M02 manually specified draft syntax/arithmetic regressions; no new physical fixture approval"
+      "sha256": "0bd955bafd21a71b6f4d4c4dad907d9f17f2dfc276724a2b0f52285d11c1f60e",
+      "origin": "M02 manually specified draft syntax/arithmetic regressions; no new physical fixture approval; M08 draft-only modal correction from Ucamco p206; no approved numerical expectation changed"
     },
     {
       "path": "m03/approval.json",

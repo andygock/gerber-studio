@@ -177,7 +177,7 @@ export class MilestoneWorkflow {
     if (Number(id.slice(1)) >= 4) names.push('test:e2e');
     if (Number(id.slice(1)) >= 6) names.push('test:advanced');
     if (Number(id.slice(1)) >= 7) names.push('test:zip');
-    if (id === 'M08') names.push('test:hardening');
+    if (id === 'M08') names.push('test:hardening', 'test:legacy');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [

@@ -42,12 +42,6 @@ describe('explicit historical syntax', () => {
       ),
     ).toBe(true);
   });
-  it.each(['%IPNEG*%', '%IR90*%', '%MIA1B0*%', '%SFA2B1*%', '%OFA1B0*%'])(
-    'keeps unimplemented %s geometry fatal at this checkpoint',
-    (parameter) => {
-      expect(interpretGerber(`${parameter}${header}X0Y0D03*M02*`).geometry).toBeNull();
-    },
-  );
   it('does not broaden compatibility to arbitrary unknown transforms', () => {
     expect(interpretGerber(`%ICUNKNOWN*%${header}X0Y0D03*M02*`).geometry).toBeNull();
     expect(interpretGerber(`${header}G99X0Y0D03*M02*`).geometry).toBeNull();

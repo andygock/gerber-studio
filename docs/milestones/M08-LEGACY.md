@@ -19,8 +19,8 @@ Root gerber.config.json controls allowMacroVariableReassignment (default true); 
 ## Sections
 
 - [x] Config/reassignment and typed parser/neutral legacy controls; buildable checkpoints f29d1d4 and following config commit.
-- [ ] Coordinate-only transformations, negative finite-frame compositing, rectangular holes/strokes and old primitives; buildable checkpoint.
-- [ ] Remaining SR/modal/headerless compatibility, regressions, documentation and UI evidence; buildable checkpoint.
+- [x] Coordinate-only transformations, negative finite-frame compositing, rectangular holes/strokes and old primitives; buildable checkpoint.
+- [ ] Remaining SR/modal/headerless compatibility implemented and regressions passing; documentation/UI evidence finishing; buildable checkpoint.
 - [ ] Full M08 follow-up checks plus dedicated legacy suite, source/log fingerprints and scoped commits; fast-forward main without moving milestone/M08.
 
 ## Verification
@@ -44,3 +44,5 @@ Reference checkpoint: L001–L026 approved with independent mathematics/ezdxf/ge
 Config checkpoint: build/types/lint and 67 focused tests pass; original private input loads in CLI. Geometry semantics and full/browser follow-up still outstanding.
 
 Aperture subsection: rectangular holes/strokes and primitives2/22/6 pass80 focused tests plus production build/types. Shared legacy coordinate helper prepared, but image coordinate mapping has not yet been enabled. Next image/state section remains incomplete.
+
+State section implements approved image transforms/framed negatives/legacy SR/modality/external wheel. All26 cases plus49 legacy tests/104 unrelated DXF reads and26 SVG comparisons pass;250 non-workflow tests pass. Full/browser follow-up remains required.

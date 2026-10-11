@@ -177,7 +177,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           'LEGACY_FORMAT',
           'Compatibility format; current 2026.05 uses leading-zero absolute coordinates with six decimal places.',
           location,
-          'warning',
+          legacy ? 'warning' : 'error',
         );
       if (fs[1] === 'D' || /N\d/.test(value))
         compatibility('Historical explicit/no-suppression format or sequence metadata.', location);
@@ -450,15 +450,19 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       const sequence = originalValue.match(/^N\d+/i);
       const value = originalValue.replace(/^N\d+/i, '').toUpperCase();
       if (sequence) compatibility('Historical sequence number metadata.', location);
-      if (!/^G0?4/i.test(originalValue) && originalValue !== originalValue.toUpperCase())
+      if (!/^G0*4/i.test(originalValue) && originalValue !== originalValue.toUpperCase())
         compatibility('Historical lowercase command spelling.', location);
-      if (/^G0?4/.test(value))
+      if (/^G0*4/.test(value)) {
+        if (!/^G04/.test(originalValue.replace(/^N\d+/i, '')))
+          compatibility('Historical comment-code spelling.', location);
         commands.push({
           kind: 'comment',
-          text: originalValue.replace(/^G0?4\s?/i, ''),
+          text: originalValue.replace(/^N\d+/i, '').replace(/^G0*4\s?/i, ''),
           raw,
           span: location,
         });
+      } else if (sequence && value === '')
+        commands.push({ kind: 'comment', text: sequence[0], raw, span: location });
       else if (/^M0*(?:0|2)$/.test(value)) {
         const code = Number(value.slice(1)) === 0 ? 'M00' : 'M02';
         if (value !== 'M02') compatibility('Historical end-of-file spelling/control.', location);
@@ -528,6 +532,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           );
         if (dCode !== undefined && Number(dCode) >= 10 && Object.keys(coordinates).length)
           report('INVALID_SELECTION', 'Aperture selection cannot contain coordinates.', location);
+        if (dCode === undefined && Object.keys(coordinates).length)
+          compatibility('Deprecated coordinate word without explicit operation code.', location);
         commands.push({
           kind: 'operation',
           raw,

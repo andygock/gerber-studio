@@ -5,25 +5,28 @@ import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 
 describe('independently approved legacy aperture geometry', () => {
-  it.each([7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19])('L%03i matches frozen physical truth', (n) => {
-    const stem = `tests/fixtures/legacy/l${String(n).padStart(3, '0')}`;
-    const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
-    expect(expected.review_status).toBe('approved');
-    const result = interpretGerber(readFileSync(`${stem}.gbr`, 'utf8'), expected.options);
-    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    const geometry = result.geometry;
-    if (!geometry?.boundsMm) throw new Error('Missing geometry');
-    expect(Math.abs(geometry.areaMm2 - expected.area_mm2)).toBeLessThan(
-      expected.area_tolerance_mm2,
-    );
-    expect(geometry.components).toBe(expected.components);
-    expect(geometry.holes).toBe(expected.holes);
-    const b = geometry.boundsMm;
-    for (const [i, value] of [b.min.x, b.min.y, b.max.x, b.max.y].entries())
-      expect(Math.abs(value - expected.bounds_mm[i])).toBeLessThan(expected.tolerance_mm);
-    expect(exportSvg(geometry)).toContain('fill-rule="evenodd"');
-    expect(exportDxf(geometry, { mode: 'filled' })).toContain('HATCH');
-  });
+  it.each(Array.from({ length: 26 }, (_, i) => i + 1))(
+    'L%03i matches frozen physical truth',
+    (n) => {
+      const stem = `tests/fixtures/legacy/l${String(n).padStart(3, '0')}`;
+      const expected = JSON.parse(readFileSync(`${stem}.json`, 'utf8'));
+      expect(expected.review_status).toBe('approved');
+      const result = interpretGerber(readFileSync(`${stem}.gbr`, 'utf8'), expected.options);
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      const geometry = result.geometry;
+      if (!geometry?.boundsMm) throw new Error('Missing geometry');
+      expect(Math.abs(geometry.areaMm2 - expected.area_mm2)).toBeLessThan(
+        expected.area_tolerance_mm2,
+      );
+      expect(geometry.components).toBe(expected.components);
+      expect(geometry.holes).toBe(expected.holes);
+      const b = geometry.boundsMm;
+      for (const [i, value] of [b.min.x, b.min.y, b.max.x, b.max.y].entries())
+        expect(Math.abs(value - expected.bounds_mm[i])).toBeLessThan(expected.tolerance_mm);
+      expect(exportSvg(geometry)).toContain('fill-rule="evenodd"');
+      expect(exportDxf(geometry, { mode: 'filled' })).toContain('HATCH');
+    },
+  );
   it('moire ring clears never erase prior macro material and zero components are no-ops', () => {
     const header = '%FSLAX36Y36*%%MOMM*%';
     const combined = interpretGerber(

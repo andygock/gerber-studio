@@ -14,4 +14,28 @@ Macro-variable reassignment is allowed by default. Each assignment evaluates its
 
 The standalone interpreter accepts the same typed per-call options; it does not read files or depend on the app. The standalone syntax parser has a separate `allowLegacySyntax: false` option for modern-only consumers. Unknown geometry-changing commands remain errors.
 
-`negativeImageBoundsMm` and `standardGerber` are reserved explicit-context options for the active legacy follow-up. Their geometry semantics are not implemented at the configuration checkpoint. Image transforms and negative images still fail explicitly; see `docs/LEGACY_IMPLEMENTATION_LEDGER.md` for current support and recovery steps.
+`negativeImageBoundsMm` supplies a finite export frame in world millimetres for IPNEG, whose original background is unbounded. Without it conversion fails with a bounds-required diagnostic. The image is complemented and cropped to this frame after all image transforms:
+
+```json
+"negativeImageBoundsMm": {
+  "min": { "x": -5, "y": -5 },
+  "max": { "x": 5, "y": 5 }
+}
+```
+
+`standardGerber` supplies the missing physical context for Standard Gerber/RS-274-D. External aperture-wheel file syntax was never standardised, so supply the definitions explicitly. Dimensions are in the configured source units; coordinates decode by the configured format. Source FS/MO can override initial context once. No format or aperture sizes are guessed:
+
+```json
+"standardGerber": {
+  "units": "mm",
+  "format": {
+    "zeroSuppression": "leading",
+    "notation": "absolute",
+    "x": [2, 3],
+    "y": [2, 3]
+  },
+  "apertures": { "10": { "template": "C", "modifiers": [2] } }
+}
+```
+
+The wheel accepts C/R/O/P definitions and at most1000 entries. Known deprecated syntax is enabled by default. Exact ICAS, sequence metadata and explicit-decimal/no-suppression aliases carry warnings; short integer words in no-suppression formats fail as ambiguous. Only D01 can be modal. Old aperture-number redefinitions affect future objects; earlier exposures retain their old geometry. Unknown transforms remain fatal. See the recovery ledger for verified scope, limits and independent tool disagreements.

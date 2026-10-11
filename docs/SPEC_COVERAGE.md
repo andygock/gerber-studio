@@ -19,11 +19,11 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; nested SR/SR within AB rejected |
 | LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
 | X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
-| Image polarity/negative image | N | N | N | N | N | Not started |
-| Legacy/deprecated input handling | N | N | N | N | N | Not started |
+| Image polarity/negative image | Y | V | P | V | V | L022/L023; explicit configured frame required for unbounded IPNEG |
+| Legacy/deprecated input handling | Y | V | P | V | V | L001–L026; Chapter8 inventory, context/config limits below; browser follow-up pending |
 | Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |
 | Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Actual DOM drop handlers tested; real in-app multiple picker, controls and Workers verified |
-| ZIP archive input (M07) | N | N | N | N | N | Approved A001 |
+| ZIP archive input (M07) | V | V | V | V | V | Approved A001/M07; bounded ZIP32 |
 
 Parser library packaging is independently tracked in `docs/PARSER_LIBRARY.md` and must pass the `test:parser-package` suite before M02 completion. Drag/drop controls, independent source state and alignment are tracked in `docs/IMPORT_AND_LAYERS.md`.
 
@@ -42,3 +42,7 @@ Every .gbr in the local hash-verified official Ucamco archive was audited: 11 sy
 M07 adds bounded ZIP32 stored/DEFLATE transport, not Excellon or extra Gerber geometry. Attribute classification takes precedence over filename extensions and supports manual override. Approved A001 negative/mixed-unit/duplicate-path archive extension passes; grouped/individual SVG/DXF ZIPs preserve the same resolved geometry and report per-file failures. Malformed or unsupported archives receive explicit diagnostics.
 
 M08 preserves Gerber feature scope while partitioning conservative complete-sequence interactions and adding global tessellation budgets. F042–F044 independently verify sparse circles, concentric holes and ordered bridging. Fresh official local audit explicitly classifies 11 supported programmes without treating support as numerical approval. SVG mm/in hole/island/thermal comparisons pass Chromium, Firefox and Inkscape; DXF passes unrelated ezdxf plus OpenSCAD outline imports. Native GUI filled-HATCH remains unclaimed, OpenSCAD inch inputs need manual scale, and six original gerbv disagreements remain quarantined. See docs/COMPATIBILITY.md for measured limits and exact scope.
+
+M08 legacy follow-up supports the complete Chapter8 command inventory: old G/M controls, image/device/name parameters, coordinate-only MI/SF versus whole-image OF/IR, rectangular holes/fixed rectangle sweeps, macro2/22/6, historical spelling/FS/SR conventions, modalD01, old attributes and future-only aperture replacement. L001–L026 were independently approved before geometry changes, with original-tool disagreements quarantined;49 dedicated tests,26 SVG comparisons and104 unrelated DXF reads pass. IPNEG requires an explicit finite world-mm frame; RS-274-D needs explicitly configured units/format/aperture wheel. Macro reassignment defaults allowed and can be disabled in gerber.config.json. Exact ICAS/sequence/explicit-decimal aliases are compatibility warnings, not valid modern syntax. Unknown geometry-changing commands stay fatal. No broad official corpus numerical conformance claim follows.
+
+Curved rectangle and anisotropic SF sweeps/regions are bounded approximations (centreline1µm plus beam1µm, grid1nm, <=998 sample segments); source/expanded/vertex limits still fail explicitly. Circular wide/overlapping-cap sweeps and enlargement of already approximated aperture blocks remain diagnosed limits. The preview column remains partial until current in-app follow-up evidence is recorded.

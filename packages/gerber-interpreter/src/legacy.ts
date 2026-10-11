@@ -150,15 +150,9 @@ export function apertureSweep(
   }
   const similarity = Math.abs(scale.x) === Math.abs(scale.y);
   const trackRadius = arc.radius * Math.abs(scale.x);
-  // Preserve native circular boundaries when their inner radius and caps are valid.
-  if (
-    radius &&
-    similarity &&
-    trackRadius > radius &&
-    (Math.abs(arc.sweep) >= Math.PI * 1.999999 ||
-      Math.abs(arc.sweep) <= Math.PI ||
-      trackRadius * Math.sin((2 * Math.PI - Math.abs(arc.sweep)) / 2) > radius)
-  ) {
+  // Keep native circles on similarity transforms, including the existing explicit
+  // geometry validation for wide or overlapping caps. Non-uniform SF needs sampling.
+  if (radius && similarity) {
     const centre = mapCoordinate(arc.centre, scale);
     return {
       kind: 'arcStroke',
