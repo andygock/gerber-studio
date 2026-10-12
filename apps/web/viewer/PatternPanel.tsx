@@ -2,6 +2,7 @@ import type { SelectionItem } from '@gerber-studio/geometry';
 import { useRef, useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
 import { ContextMenu } from './ContextMenu';
+import { HighlightLegend } from './HighlightLegend';
 import type { MenuAction } from './MenuBar';
 import styles from './PatternPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
@@ -76,7 +77,7 @@ export function PatternPanel({
           Source pattern: {(selection.result ? selection.sourceIds : selection.ids).length} items
         </p>
       )}
-      {matches.length > 0 && <p>Source: yellow outline · Matches: orange · Focus: cyan</p>}
+      {(selection.ids.length > 0 || matches.length > 0) && <HighlightLegend />}
       <details>
         <summary>Items ({items.length})</summary>
         <div className={styles.paging}>
@@ -171,6 +172,7 @@ export function PatternPanel({
                   <tr
                     key={match.itemIds.join(',')}
                     data-selected={selection.matchIndices.includes(index)}
+                    data-hovered={selection.hovered === index}
                     aria-selected={selection.matchIndices.includes(index)}
                     aria-label={`Match ${index + 1}`}
                     tabIndex={0}

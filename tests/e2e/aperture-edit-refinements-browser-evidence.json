@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-12",
+  "reviewer": "Codex",
+  "browser": "Codex in-app browser",
+  "target": "local production Next.js build, 127.0.0.1:3100",
+  "source_fixture": {
+    "path": "tests/fixtures/selection/f045.gbr",
+    "sha256": "6a976d7272c8d180d831860a035179ccce5e9dda62174575b247b4e14544fd34"
+  },
+  "artifacts": [
+    {
+      "path": "artifacts/ui/clear-selection-matches.jpg",
+      "sha256": "c00d5d9837d7d15fd9a9490c8f3dad57b11b0372d27f59b8844e5e43d609a7a7"
+    },
+    {
+      "path": "artifacts/ui/items-table.jpg",
+      "sha256": "d989561e90f3e7d9694eb3f6026631f127920f3c72bb65fc5fab2aab7a3abb20"
+    }
+  ],
+  "observations": [
+    "Native picker/Worker F045 import gives 24 items. Selecting only item-2 enables Find matches; the real Worker returns seven matching rectangles at the default 0.10 mm.",
+    "Items renders as selection/#/X/Y table. Match grid renders plain number cells with zero buttons inside it, focusable rows and retained Ctrl/Shift selection.",
+    "Native row 1 then Shift row 4 selects four items. window.getSelection().toString() is empty; grid user-select is none.",
+    "Final hovered row 4 matches :hover and has data-hovered=true; computed background rgb(48,67,72). Selection remains separately outlined.",
+    "Reviewed final screenshot: pink selected material is visible at fit scale, with dark contrast/light outline and corner brackets; source outline, orange matches and cyan hover use the shared legend palette.",
+    "Visual legend uses four SVG swatches labelled Source/Matches/Selected/Hover, including dashed match outline and selection brackets; no prose colour key remains.",
+    "Native Ctrl+C/Ctrl+X on four selected matches removes four items (24 to 20). Ctrl+Z restores 24; Ctrl+Shift+Z restores 20; another undo restores 24 and the original physical bounds.",
+    "Moving selected item-0 ring to new layer creates two layers/one destination item. Ctrl+Z removes the destination and restores one layer/24 source items; Ctrl+Shift+Z restores the same destination.",
+    "Pasting four clipboard rectangles into the one-ring destination gives five items. Ctrl+Z restores one; Ctrl+Shift+Z restores five. Browser Use requires dummy text in its virtual clipboard to deliver native Paste; app geometry comes from its session clipboard.",
+    "Undo/Redo menu enabled states follow history and a new move clears the previous redo branch. Existing unit tests verify later names/colours and recreated IDs.",
+    "No production console warnings/errors. Temporary browser/server closed after review."
+  ],
+  "checks": {
+    "full_unit": "437 tests/40 files PASS; unrelated milestone Git-workflow suite excluded",
+    "final_ui": "40 focused viewer/layer/selection tests PASS after legend and drawing-order adjustment",
+    "types": "root/web PASS",
+    "build": "packages and production web PASS",
+    "lint_styles": "PASS with five pre-existing informational suggestions",
+    "references": "approved F045/F046 13 hashes plus general frozen manifest and independent analytical references PASS",
+    "format": "whole-project pnpm/Python PASS"
+  },
+  "limits": "100 undo transactions, session-local; new edits clear redo; successful import/manual layer deletion reset history. Matching keeps existing explicit budgets and uncertainty. No parser/geometry/export-fixture changes or new full milestone claim."
+}

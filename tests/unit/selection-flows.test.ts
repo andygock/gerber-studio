@@ -16,6 +16,7 @@ const delayed = vi.hoisted(() => ({
 }));
 const drawing = vi.hoisted(() => ({
   fills: [] as string[],
+  strokes: [] as string[],
   transform: [] as number[],
   labels: [] as { text: string; transform: number[] }[],
 }));
@@ -80,7 +81,9 @@ beforeAll(() => {
         lineTo() {},
         arc() {},
         rect() {},
-        stroke() {},
+        stroke(this: CanvasRenderingContext2D) {
+          drawing.strokes.push(String(this.strokeStyle));
+        },
         closePath() {},
         fill(this: CanvasRenderingContext2D) {
           drawing.fills.push(String(this.fillStyle));
@@ -94,6 +97,7 @@ afterEach(() => {
   delayed.active = false;
   delayed.resolve = null;
   drawing.fills = [];
+  drawing.strokes = [];
   drawing.labels = [];
   viewport.width = 850;
   viewport.height = 550;
@@ -155,6 +159,28 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('recolours selected material and draws contrast/corner marks even on a pink layer', () => {
+    const original = board();
+    render(
+      createElement(Viewer, {
+        board: {
+          ...original,
+          layers: original.layers.map((layer) => ({ ...layer, colour: '#ff4fd8' })),
+        },
+        activeLayerId: 'paste',
+        onInspect: () => {},
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    expect(drawing.fills.at(-1)).toBe('#ff4fd8');
+    expect(drawing.strokes).toContain('#101518');
+    expect(drawing.strokes).toContain('#ffffff');
+    expect(
+      screen.getByRole('list', { name: 'Highlight legend' }).querySelectorAll('svg'),
+    ).toHaveLength(4);
+    expect(canvas().dataset.selectedCount).toBe('1');
+    expect(original.layers[0]?.geometry?.holes).toBeGreaterThan(0);
+  });
   it('finds matching single apertures through the enabled search control', async () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     fireEvent.click(screen.getByLabelText('Select item-0'));
@@ -388,7 +414,7 @@ describe('selection and matching viewer flows', () => {
     expect(canvas().dataset.selectedCount).toBe('3');
     fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
     await waitFor(() => expect(canvas().dataset.matchCount).toBe('6'));
-    expect(drawing.fills).toContain('#ff735a');
+    await waitFor(() => expect(drawing.fills).toContain('#ff735a'));
     const previousScale = Number(canvas().dataset.scale),
       previousCentre = canvas().dataset.centreX;
     const matchRow = screen.getByRole('row', { name: 'Match 1' });
@@ -403,14 +429,14 @@ describe('selection and matching viewer flows', () => {
     fireEvent.click(matchRow);
     expect(drawing.fills).toContain('#ffffff');
     drawing.fills = [];
-    await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
+    await waitFor(() => expect(drawing.fills).toContain('#ff4fd8'));
     drawing.fills = [];
     fireEvent.click(matchRow);
     expect(drawing.fills).toContain('#ffffff');
     drawing.fills = [];
-    await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
+    await waitFor(() => expect(drawing.fills).toContain('#ff4fd8'));
     expect(screen.getByRole('row', { name: 'Match 1' }).getAttribute('aria-selected')).toBe('true');
-    expect(drawing.fills).toContain('#67e8f9');
+    expect(drawing.fills).toContain('#ff4fd8');
     expect(canvas().dataset.selectedCount).toBe('3');
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);

@@ -36,6 +36,7 @@ import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
+import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import styles from './Viewer.module.css';
@@ -333,13 +334,13 @@ export function Viewer({
         drawGeometry(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
-    const selected = new Set(selection.result ? selection.sourceIds : selection.ids),
+    const selected = new Set(selection.ids),
+      source = new Set(selection.result ? selection.sourceIds : []),
       matches = new Set(selection.result?.matches.flatMap((match) => match.itemIds) ?? []);
     const highlighted = selection.hovered ?? selection.focused;
-    const focused = new Set([
-      ...(selection.matchIndices.length ? selection.ids : []),
-      ...(highlighted === null ? [] : (selection.result?.matches[highlighted]?.itemIds ?? [])),
-    ]);
+    const focused = new Set(
+      highlighted === null ? [] : (selection.result?.matches[highlighted]?.itemIds ?? []),
+    );
     const flashing = new Set(
       selection.flashing === null
         ? []
@@ -347,25 +348,44 @@ export function Viewer({
     );
     context.globalAlpha = 1;
     for (const item of session.items) {
-      if (!selected.has(item.id) && !matches.has(item.id)) continue;
-      if (matches.has(item.id) && !selected.has(item.id))
+      const chosen = selected.has(item.id),
+        isSource = source.has(item.id),
+        hovered = focused.has(item.id),
+        flash = flashing.has(item.id);
+      if (!chosen && !isSource && !matches.has(item.id)) continue;
+      context.setLineDash?.([]);
+      if (chosen || hovered || flash) {
+        context.lineWidth = (flash ? 7 : 5) / camera.pixelsPerMm;
+        strokeGeometry(context, item.geometry, highlightColours.contrast);
+      }
+      if (chosen || matches.has(item.id))
         drawGeometry(
           context,
           item.geometry,
-          flashing.has(item.id) ? '#ffffff' : focused.has(item.id) ? '#67e8f9' : '#ff735a',
+          flash
+            ? highlightColours.light
+            : chosen
+              ? highlightColours.selected
+              : hovered
+                ? highlightColours.hover
+                : highlightColours.match,
         );
-      context.lineWidth =
-        (flashing.has(item.id) ? 5 : focused.has(item.id) ? 3 : 2) / camera.pixelsPerMm;
+      context.lineWidth = (chosen ? 1.5 : hovered || flash ? 2.5 : 2) / camera.pixelsPerMm;
       context.setLineDash?.(
-        selected.has(item.id) || focused.has(item.id)
-          ? []
-          : [4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm],
+        chosen || isSource || hovered ? [] : [4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm],
       );
       strokeGeometry(
         context,
         item.geometry,
-        selected.has(item.id) ? '#ffd166' : focused.has(item.id) ? '#d5fcff' : '#ffe3c2',
+        isSource
+          ? highlightColours.source
+          : hovered
+            ? highlightColours.hover
+            : chosen || flash
+              ? highlightColours.light
+              : highlightColours.matchOutline,
       );
+      if (chosen) drawSelectionCorners(context, item.bounds, camera.pixelsPerMm);
     }
     context.setLineDash?.([]);
     if (mode === 'inspect' && relatedPicks.length) {
@@ -462,7 +482,6 @@ export function Viewer({
     session,
     selection.ids,
     selection.sourceIds,
-    selection.matchIndices,
     selection.result,
     selection.focused,
     selection.hovered,
