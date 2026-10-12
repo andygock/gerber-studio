@@ -400,6 +400,22 @@ export function interpretGerber(
                       message: 'Historical macro variable reassignment allowed by configuration.',
                       span,
                     }),
+                  {
+                    allowLegacySyntax: options.allowLegacySyntax !== false,
+                    onCompatibility: (kind, count, span) =>
+                      diagnostics.push({
+                        severity: 'warning',
+                        code:
+                          kind === 'noop'
+                            ? 'LEGACY_MACRO_OUTLINE_NOOP'
+                            : 'LEGACY_MACRO_OUTLINE_RETRACE',
+                        message:
+                          kind === 'noop'
+                            ? `Ignored ${count} redundant zero-length macro outline edge(s).`
+                            : `Removed ${count} exact out-and-back macro outline retrace pair(s).`,
+                        span,
+                      }),
+                  },
                 )
               : standardAperture(p.template, values, scale, attributes),
           );

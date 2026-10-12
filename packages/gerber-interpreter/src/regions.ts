@@ -27,6 +27,43 @@ interface Node {
 const intersects = (a: Node, b: Node) =>
   a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 
+/** Remove exact zero-winding line identities; callers must check source closure first. */
+export function normaliseLinearContour(source: readonly ExactPoint[]): {
+  points: readonly ExactPoint[];
+  noOps: number;
+  retraces: number;
+} {
+  let points: ExactPoint[] = [];
+  let noOps = 0,
+    retraces = 0;
+  for (const point of source) {
+    const last = points.at(-1),
+      previous = points.at(-2);
+    if (last && sameExactPoint(last, point)) {
+      noOps++;
+      continue;
+    }
+    if (previous && sameExactPoint(previous, point)) {
+      points.pop();
+      retraces++;
+      continue;
+    }
+    points.push(point);
+  }
+  let peeled = 0;
+  while (points.length - 2 * peeled > 3) {
+    const second = points[1 + peeled],
+      penultimate = points.at(-2 - peeled);
+    if (!second || !penultimate || !sameExactPoint(second, penultimate)) break;
+    peeled++;
+  }
+  if (peeled) {
+    points = points.slice(peeled, -peeled);
+    retraces += peeled;
+  }
+  return { points, noOps, retraces };
+}
+
 /** Validate source line segments before clipping assigns meaning to invalid crossings.
  * Exact decimal predicates preserve closure/cut-ins; a bounds tree keeps large pours bounded.
  */

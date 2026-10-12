@@ -9,8 +9,8 @@ import {
 } from '@gerber-studio/geometry';
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
 import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
-import { exactFromNumber } from './coordinates.js';
-import { validateRegionLines } from './regions.js';
+import { exactFromNumber, exactNumber } from './coordinates.js';
+import { normaliseLinearContour, validateRegionLines } from './regions.js';
 
 export interface Transform {
   readonly mirror: 'N' | 'X' | 'Y' | 'XY';
@@ -338,6 +338,10 @@ export function macroAperture(
   attributes: Attributes,
   allowReassignment = true,
   onReassignment?: (span: SourceSpan) => void,
+  contourCompatibility: {
+    readonly allowLegacySyntax?: boolean;
+    readonly onCompatibility?: (kind: 'noop' | 'retrace', count: number, span: SourceSpan) => void;
+  } = {},
 ): Aperture {
   const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
@@ -480,16 +484,28 @@ export function macroAperture(
         const count = get(1);
         if (!Number.isInteger(count) || count < 3 || count > 5000 || p.length !== 2 * count + 5)
           throw new Error('Invalid macro outline vertex count.');
-        const vertices = Array.from(
+        let vertices = Array.from(
           { length: count + 1 },
           (_, i): Vertex => [mm(2 + i * 2), mm(3 + i * 2), 0],
         );
         if (vertices[0]?.[0] !== vertices.at(-1)?.[0] || vertices[0]?.[1] !== vertices.at(-1)?.[1])
           throw new Error('Macro outline must close explicitly.');
         // Outline primitives obey the same line-contour and cut-in rules as G36/G37.
+        let points = vertices.map(([x, y]) => ({ x: exactFromNumber(x), y: exactFromNumber(y) }));
+        if (contourCompatibility.allowLegacySyntax !== false) {
+          const normalised = normaliseLinearContour(points);
+          if (normalised.noOps)
+            contourCompatibility.onCompatibility?.('noop', normalised.noOps, statement.span);
+          if (normalised.retraces)
+            contourCompatibility.onCompatibility?.('retrace', normalised.retraces, statement.span);
+          points = [...normalised.points];
+          vertices = points.map((point): Vertex => [exactNumber(point.x), exactNumber(point.y), 0]);
+        }
+        if (vertices.length < 4)
+          throw new Error('Macro outline requires three non-degenerate vertices.');
         validateRegionLines(
-          vertices.map(([x, y]) => ({ x: exactFromNumber(x), y: exactFromNumber(y) })),
-          Array.from({ length: count }, () => true),
+          points,
+          Array.from({ length: vertices.length - 1 }, () => true),
         );
         vertices.pop();
         shape = { kind: 'region', contours: [vertices] };

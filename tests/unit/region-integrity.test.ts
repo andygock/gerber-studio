@@ -142,7 +142,9 @@ describe('specification-derived region integrity', () => {
       [0, 2],
       [0, 0],
     ]);
-    expect(interpretGerber(zeroEdge).geometry).toBeNull();
+    expect(errors(zeroEdge)).toEqual([]);
+    expect(interpretGerber(zeroEdge).geometry?.areaMm2).toBe(2);
+    expect(interpretGerber(zeroEdge, { allowLegacySyntax: false }).geometry).toBeNull();
     const cutIn = source([
       [0, 0],
       [6, 0],
