@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Active stencil modification feature
+
+[M12](milestones/M12.md) implements uploaded DXF stencil replacements, alignment, matching-set placement, preview and reversible operations, authorised on 2026-10-13. M09 remains deferred. Save each feature/checkpoint separately on master.
+
 ## Planned selection and matching feature
 
 [Geometry selection and pattern matching](SELECTION_AND_MATCHING_PLAN.md) is assigned to [M10](milestones/M10.md), independently of the deferred M09 release scope. It covers marquee/Shift/Ctrl selection and geometry matching at arbitrary rotation and stops before pad modification.

@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil replacement started — 2026-10-13
+
+User authorised the complete advised DXF stencil modification workflow and separate feature/checkpoint commits. Clean master at100df42; existing matching, canonical artwork subsets and undo/redo reviewed. M12 is the active living plan; M09 remains deferred. Read-only independent reference design delegated; one writer retained. Next: validate independent DXF/unit/topology/alignment references before implementation. No tests required for this planning-only checkpoint; both project formatter/check pairs and diff review precede commit.
+
 ## Match interaction feedback — 2026-10-12
 
 Matching tolerance now defaults to 0.10 mm. Hover and keyboard focus temporarily highlight the corresponding match in cyan without changing selection or camera; leaving restores the clicked focus. Clicking gives a 300 ms white flash with a wider outline, including repeated clicks, then restores the normal highlight. Reduced-motion preference suppresses the flash. Attention is tied to the search result, so invalidated results cannot retain it; timers clean up on restart/unmount. Existing comments and geometry/reference truth preserved. Pre-existing layer-manager edits retained.
