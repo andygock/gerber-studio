@@ -9,6 +9,7 @@ import {
   type ReplacementRequest,
 } from '../artwork/replacement';
 
+// Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
   | { readonly kind: 'read'; readonly text: string }
   | {

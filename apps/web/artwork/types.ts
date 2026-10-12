@@ -3,6 +3,7 @@ import type { ArtworkReplacement } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
 export type ArtworkAction = 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
+// Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
   readonly historyActions?: readonly MenuAction[];
@@ -25,6 +26,7 @@ export interface ArtworkEditing {
   ) => void;
 }
 
+// Preserve native editing shortcuts inside text fields; non-text controls still permit artwork commands.
 export function isEditingText(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   const field = target.closest(

@@ -5,6 +5,7 @@ import type {
   SourceSpan,
 } from '@gerber-studio/gerber-parser';
 
+// Board-space Cartesian coordinates in physical millimetres, with Y increasing upwards.
 export interface PointMm {
   readonly x: number;
   readonly y: number;
@@ -13,6 +14,8 @@ export interface BoundsMm {
   readonly min: PointMm;
   readonly max: PointMm;
 }
+// Capture definition, attributes and transform at command execution; later modal changes must not mutate
+// provenance.
 export interface ObjectAttributeSnapshot {
   readonly span: SourceSpan;
   readonly polarity: 'dark' | 'clear';
@@ -47,6 +50,9 @@ export interface ArtworkReplacement<Geometry> {
   readonly recipe: string;
 }
 
+// Session layer: source remains historical after artwork edits; geometry/bounds are the current resolved
+// authority.
+// Error rows retain diagnostics without pretending that a null geometry is exportable artwork.
 export interface BoardLayer<Geometry> {
   readonly id: string;
   readonly sourceName: string;

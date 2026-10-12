@@ -2,6 +2,7 @@ import type { ClearanceResult } from './clearance';
 import type { MeasurementKind } from './MeasurementPanel';
 import { distanceSummary, type SnapTarget } from './measurements';
 
+// Targets retain their immutable pick owners so the viewer can discard pins invalidated by layer edits.
 export interface PinnedMeasurement {
   readonly id: number;
   readonly label: string;
@@ -18,6 +19,7 @@ export function pinnedSummary(pin: PinnedMeasurement): string {
   const result = distanceSummary(a.point, b.point);
   return `${result.distance.toFixed(6)} mm · ΔX ${result.dx.toFixed(6)} · ΔY ${result.dy.toFixed(6)} · ${result.distance ? `${result.angle.toFixed(3)}°` : 'angle undefined'}`;
 }
+// For clearance, copy actual nearest-boundary witnesses rather than the centroids used to choose items.
 export function pinnedText(pins: readonly PinnedMeasurement[]): string {
   return pins
     .map((pin) => {

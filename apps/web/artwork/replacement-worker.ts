@@ -5,6 +5,7 @@ import type {
   ReplacementResult,
 } from '../workers/replacement';
 
+// The injectable transport isolates browser Worker plumbing from deterministic cancellation/message tests.
 export interface ReplacementTransport {
   onmessage: ((event: MessageEvent<ReplacementResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;

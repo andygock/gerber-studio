@@ -13,6 +13,8 @@ export type Contour =
       readonly depth: number;
     }
   | { readonly kind: 'path'; readonly vertices: readonly Vertex[]; readonly depth: number };
+// Shape distances and coordinates are world millimetres; arcStroke startAngle and sweep are radians, with
+// positive sweep counter-clockwise in the Y-up plane.
 export type Shape =
   | { readonly kind: 'circle'; readonly centre: PointMm; readonly radius: number }
   | {
@@ -72,6 +74,8 @@ export const INTEGER_SCALE = 1_000_000;
 export const MAX_SCALED_COORDINATE = 2 ** 51 - 1;
 const TAU = 2 * Math.PI;
 
+// Round a world-mm coordinate to the 1 nm clipping grid and reject values outside Clipper's safe integer
+// range.
 export function scaledCoordinate(mm: number): number {
   const result = Math.round(mm * INTEGER_SCALE);
   if (
@@ -121,6 +125,8 @@ export function reverseVertices(vertices: readonly Vertex[]): Vertex[] {
     )
     .reverse();
 }
+// Return the unsigned physical area of one contour; callers apply depth parity when combining material and
+// holes.
 export function contourArea(contour: Contour): number {
   if (contour.kind === 'circle') return Math.PI * contour.radius ** 2;
   let area = 0;
@@ -136,6 +142,8 @@ export function contourArea(contour: Contour): number {
   }
   return Math.abs(area);
 }
+// Bound arc-chord sagitta by tolerance; generated curves omit a duplicate closing point. Fail at the vertex
+// budget.
 export function tessellate(
   contour: Contour,
   tolerance = DEFAULT_TOLERANCE_MM,
@@ -298,6 +306,8 @@ export function shapeBounds(shape: Shape): BoundsMm {
 export function shapeArea(shape: Shape): number {
   return shapeContours(shape).reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0);
 }
+// Inclusive axis-aligned bounds test only; a true result is a broad-phase candidate, not proof that the
+// shapes intersect.
 export function overlaps(a: Shape, b: Shape): boolean {
   const x = shapeBounds(a),
     y = shapeBounds(b);
@@ -416,6 +426,8 @@ function immutable<T>(value: T): T {
   }
   return value;
 }
+// Progress is local to the named stage: completed/total may restart when resolution advances to another stage
+// or geometry group.
 export interface ProcessingProgress {
   readonly stage: string;
   readonly completed: number;
@@ -813,6 +825,7 @@ export function resolveShapes(shapes: readonly Shape[]): GeometryDocument {
 export function freezeGeometry(geometry: GeometryDocument): GeometryDocument {
   return immutable(geometry);
 }
+// Validate that each non-root contour references an earlier immediate parent whose depth is exactly one less.
 export function validateContourParents(document: GeometryDocument): void {
   if (
     document.contourParents &&
@@ -828,6 +841,8 @@ export function validateContourParents(document: GeometryDocument): void {
   )
     throw new Error('Invalid resolved contour parent topology.');
 }
+// Query a world-mm point against resolved material; ownership metadata excludes hole boundaries from their
+// parent even when contours share a grid vertex.
 export function containsPoint(geometry: GeometryDocument, point: PointMm): boolean {
   validateContourParents(geometry);
   let inside = false;

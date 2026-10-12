@@ -39,6 +39,7 @@ export interface ReplacementRequest {
   readonly boundary: BoundsMm | null;
   readonly minimumWebMm: number;
 }
+// All documents share the board-mm frame; removalMask may extend outside material while removed is actual loss.
 export interface ReplacementPreview {
   readonly geometry: GeometryDocument;
   readonly removed: GeometryDocument;

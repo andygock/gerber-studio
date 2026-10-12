@@ -1,0 +1,1821 @@
+{
+  "reviewed": 180,
+  "tsFiles": 168,
+  "cssFiles": 12,
+  "changedThisPass": 108,
+  "checks": [
+    "complete review inventory",
+    "identical TypeScript ASTs",
+    "identical emitted JavaScript",
+    "identical minified CSS",
+    "all original lines/comments/blank lines retained"
+  ],
+  "baselines": ["turn-start", "HEAD"],
+  "date": "2026-10-13",
+  "headAtVerification": "129eac262740ae0d90521aa0f9f78ab03048d681",
+  "sourceCommentInsertions": 298,
+  "pythonExcluded": true,
+  "verificationScope": "comment-only source equivalence; no new browser/functional claim",
+  "files": [
+    {
+      "path": "apps/web/app/globals.css",
+      "startSourceSha256": "5226d5cf013c088204525e454592feb08629cd3abee221c7b5621f0dbbadbae6",
+      "headSourceSha256": "5226d5cf013c088204525e454592feb08629cd3abee221c7b5621f0dbbadbae6",
+      "reviewedSourceSha256": "65f1a95ddb655b6cfca6d69f63af75311ae6bfb01499b32998c6325a4fc93fa5",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/app/layout.tsx",
+      "startSourceSha256": "4b187a4bdce8452248e56b36312796352700b71217e65abf96fbe8572c2c762f",
+      "headSourceSha256": "4b187a4bdce8452248e56b36312796352700b71217e65abf96fbe8572c2c762f",
+      "reviewedSourceSha256": "bde5cca9332cdc6c6865701456bb334fd875f6937de4617c4490f4c9900228f1",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/app/page.module.css",
+      "startSourceSha256": "e13d0829500cda3cd6851af915adc55c1ddce255a61de6634f35936a3d6b87cf",
+      "headSourceSha256": "e13d0829500cda3cd6851af915adc55c1ddce255a61de6634f35936a3d6b87cf",
+      "reviewedSourceSha256": "7f169da1041c5809958b564267031c8680f0e9921010eef8f91aa60c00a9a4b2",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/app/page.tsx",
+      "startSourceSha256": "6fab4064f94a1140ffa26ec06ae954b41d488a7bea3cdb89c2f93084e673f282",
+      "headSourceSha256": "6fab4064f94a1140ffa26ec06ae954b41d488a7bea3cdb89c2f93084e673f282",
+      "reviewedSourceSha256": "12db1c49ad286c9627ca5ff12d730d0089655bcb39af74a28103314944209e20",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 5,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/PatternPreview.tsx",
+      "startSourceSha256": "0d3f2f0bdc6cc20d3a3d1f4d71e6b4f4a44e03bdb28a7540201eab14c3ef5d98",
+      "headSourceSha256": "0d3f2f0bdc6cc20d3a3d1f4d71e6b4f4a44e03bdb28a7540201eab14c3ef5d98",
+      "reviewedSourceSha256": "c35d3a92be81dabd2af6c1dc024651a93bf4794a034d5211f6f93e936f59b742",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/ReplacementPanel.module.css",
+      "startSourceSha256": "e0e190f942308e3b8bd0e5d194c91af5e80837bf8d354d3316d2f3af98691581",
+      "headSourceSha256": "e0e190f942308e3b8bd0e5d194c91af5e80837bf8d354d3316d2f3af98691581",
+      "reviewedSourceSha256": "17699ac3424b8a2fe0e5b7da80b6b20cc79b01682ba815a243b3d90c0d6e87b2",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/ReplacementPanel.tsx",
+      "startSourceSha256": "92909a40819d79560516d889a54d0bde3a4ef57814b0d9d99d2678a10d3c435d",
+      "headSourceSha256": "92909a40819d79560516d889a54d0bde3a4ef57814b0d9d99d2678a10d3c435d",
+      "reviewedSourceSha256": "52adfa68a0d430a1dbe6a9473106f1df64f2ed50c65c6646d7a8fec9a9cfd168",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/dxf.ts",
+      "startSourceSha256": "b200d124a4a3c14d558668749a6a24ef37b79c87648e2914a09f736d59411595",
+      "headSourceSha256": "b200d124a4a3c14d558668749a6a24ef37b79c87648e2914a09f736d59411595",
+      "reviewedSourceSha256": "ced40b70be9417c36b861bc6b2c13b730ee104a132f6e7f16cfe2495ede45ff3",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/geometry.ts",
+      "startSourceSha256": "fa351754330a15e99c0609ccabc07056415acd01ff0469c76c8e8ea2f134df87",
+      "headSourceSha256": "fa351754330a15e99c0609ccabc07056415acd01ff0469c76c8e8ea2f134df87",
+      "reviewedSourceSha256": "81662660217e3de1d5ca4ac904651d770209382f5e4e3749ef99f3230ca61f0f",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/history.ts",
+      "startSourceSha256": "444ae49a7ce2eaed64276f749c79eb6b3fdd465a659a7d72b835db43d147ad17",
+      "headSourceSha256": "444ae49a7ce2eaed64276f749c79eb6b3fdd465a659a7d72b835db43d147ad17",
+      "reviewedSourceSha256": "44ebf73049ffd485e4e45540e8c12994a96dce1e258365e94f58c52f338b44f2",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/layers.ts",
+      "startSourceSha256": "1e92423ffa6f3f0a18a215d303dacfabaa997a3e369f3dafa32907d1fb7268b4",
+      "headSourceSha256": "1e92423ffa6f3f0a18a215d303dacfabaa997a3e369f3dafa32907d1fb7268b4",
+      "reviewedSourceSha256": "2ee1cdde2e00c2c4b8e2d586a42b3e94378de944ecc7b467793f9628a696a5aa",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/operations.ts",
+      "startSourceSha256": "a03ee40e341030dd4d436e1c7022f4f01bc461566389468058069b868c01308f",
+      "headSourceSha256": "a03ee40e341030dd4d436e1c7022f4f01bc461566389468058069b868c01308f",
+      "reviewedSourceSha256": "a03ee40e341030dd4d436e1c7022f4f01bc461566389468058069b868c01308f",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/replacement-worker.ts",
+      "startSourceSha256": "92d05609cf9a9f6d142739e632f160e02dac8bfd4e014ec4cf2b3d382114e142",
+      "headSourceSha256": "92d05609cf9a9f6d142739e632f160e02dac8bfd4e014ec4cf2b3d382114e142",
+      "reviewedSourceSha256": "8ed1bc8f6efcf91cdd62185cba344e882455f406ed251d09e6fb39c09f856f75",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/replacement.ts",
+      "startSourceSha256": "872f071e450f7fb02099decd330e561affb8cac57bc71b108337b5ccb3cd0967",
+      "headSourceSha256": "872f071e450f7fb02099decd330e561affb8cac57bc71b108337b5ccb3cd0967",
+      "reviewedSourceSha256": "876dd1f9a5631f06a26bcf02bf5fbd9c0a53999a7075c8d68bcb7f00ce49f187",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/artwork/types.ts",
+      "startSourceSha256": "705ae925ec119171fc6c7bd6fdca5d357fbb7aba5b26daab773d61e90d7ede9f",
+      "headSourceSha256": "705ae925ec119171fc6c7bd6fdca5d357fbb7aba5b26daab773d61e90d7ede9f",
+      "reviewedSourceSha256": "133210f8482a1c9d0a6ebba2b28d5209ae45eb465caac7648e22f06e9b90b582",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/export/ExportSettingsDialog.module.css",
+      "startSourceSha256": "0faa2020f332adeb859548e85e72982ee54ccd2b1a379a56777fb891113d592e",
+      "headSourceSha256": "0faa2020f332adeb859548e85e72982ee54ccd2b1a379a56777fb891113d592e",
+      "reviewedSourceSha256": "6df700207415ea6d52be7e536e3abc783020a5abf00f8d0d26163d533a73111c",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/export/ExportSettingsDialog.tsx",
+      "startSourceSha256": "5ebbf590d8a51e332261f2c9cf2b1cfea67cb77292b249cd7f020ab71c783e9c",
+      "headSourceSha256": "5ebbf590d8a51e332261f2c9cf2b1cfea67cb77292b249cd7f020ab71c783e9c",
+      "reviewedSourceSha256": "e0947add8209bc5af0cabadfca0b8469a1ff320c0c92363f8ce3d04ee515bac5",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/export/batch.ts",
+      "startSourceSha256": "6bd95c3afd19b1904eef7590e91e7e6098a75687278264200f21dba29df29396",
+      "headSourceSha256": "6bd95c3afd19b1904eef7590e91e7e6098a75687278264200f21dba29df29396",
+      "reviewedSourceSha256": "6bd95c3afd19b1904eef7590e91e7e6098a75687278264200f21dba29df29396",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/export/worker.ts",
+      "startSourceSha256": "518ba9b9cddf071d55345b12b6590e41633fa77ca18ae900a404cb1956687b77",
+      "headSourceSha256": "518ba9b9cddf071d55345b12b6590e41633fa77ca18ae900a404cb1956687b77",
+      "reviewedSourceSha256": "518ba9b9cddf071d55345b12b6590e41633fa77ca18ae900a404cb1956687b77",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/archive-worker.ts",
+      "startSourceSha256": "accc4df0ae75af22bff11c0302774dd85f2adfdd0d1d90659f73b486bd996eed",
+      "headSourceSha256": "accc4df0ae75af22bff11c0302774dd85f2adfdd0d1d90659f73b486bd996eed",
+      "reviewedSourceSha256": "22c72ca88913e5889c0cfd117d1e8df25bf1c4111a877bdd5304536e8b037245",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/archive.ts",
+      "startSourceSha256": "aa9a85381b7682d29b4b9949664d1d75d6e855dfea89abcbc48e3e25bdd30c2b",
+      "headSourceSha256": "aa9a85381b7682d29b4b9949664d1d75d6e855dfea89abcbc48e3e25bdd30c2b",
+      "reviewedSourceSha256": "66b7e9326db002586a101ecf686524aa5491c18699d634810ea507305737ec2a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/board.ts",
+      "startSourceSha256": "dba28292be73597498c0512b3e66df41ae85d0eb724c710abb9cea2c433fe0e1",
+      "headSourceSha256": "dba28292be73597498c0512b3e66df41ae85d0eb724c710abb9cea2c433fe0e1",
+      "reviewedSourceSha256": "dba28292be73597498c0512b3e66df41ae85d0eb724c710abb9cea2c433fe0e1",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/classification.ts",
+      "startSourceSha256": "00d2138b22106bcc2fa43887f3a9d6b44efe745cb5a9f7ecdfa165b60f2d803c",
+      "headSourceSha256": "00d2138b22106bcc2fa43887f3a9d6b44efe745cb5a9f7ecdfa165b60f2d803c",
+      "reviewedSourceSha256": "00d2138b22106bcc2fa43887f3a9d6b44efe745cb5a9f7ecdfa165b60f2d803c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/config.ts",
+      "startSourceSha256": "542c8600fd74b0acfb7200633099d918530d8a61de9b675bb3071e367588b34a",
+      "headSourceSha256": "542c8600fd74b0acfb7200633099d918530d8a61de9b675bb3071e367588b34a",
+      "reviewedSourceSha256": "da352069f04a2ade5be4f20f36ed9c529c5d6a39ae16a20fc36ef262066d4e58",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/contracts.ts",
+      "startSourceSha256": "07089cd3ce8f355954fd5e158a6e41d703af0237b1f476ba8be12f828c5fed12",
+      "headSourceSha256": "07089cd3ce8f355954fd5e158a6e41d703af0237b1f476ba8be12f828c5fed12",
+      "reviewedSourceSha256": "0dd8cecf3d5398e51252cb0e7c726e1fdd2a98bb475fd7e4a458b154fa7eb87e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/progress.ts",
+      "startSourceSha256": "ed989f3d83abade4102b81e955ebb7a91ec9e0a8d97593905171e39083eb905d",
+      "headSourceSha256": "ed989f3d83abade4102b81e955ebb7a91ec9e0a8d97593905171e39083eb905d",
+      "reviewedSourceSha256": "f6c18e849c1ba8f329009f616170d783effa5306ec00a861c85fa567ff795327",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/worker.ts",
+      "startSourceSha256": "7cbd9ef82e910f9035c3811a8c4e178ca7ceaf594c72e252ef219d5824b97708",
+      "headSourceSha256": "7cbd9ef82e910f9035c3811a8c4e178ca7ceaf594c72e252ef219d5824b97708",
+      "reviewedSourceSha256": "7cbd9ef82e910f9035c3811a8c4e178ca7ceaf594c72e252ef219d5824b97708",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/import/zip.ts",
+      "startSourceSha256": "8b3f0c8fd4ef7cde8f93ef80feedc060b590ada710a0f31f7bc2db6d0cd58f25",
+      "headSourceSha256": "8b3f0c8fd4ef7cde8f93ef80feedc060b590ada710a0f31f7bc2db6d0cd58f25",
+      "reviewedSourceSha256": "6ca5fd73b61fb1b389f00233ed828bb3a0982482a98c840977e5542f38cd2601",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 5,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/layers/DiagnosticsDialog.module.css",
+      "startSourceSha256": "00ce65db2bfde844a5e9a13c763af60e2f05b3c850b54bc09f199270bf6960ab",
+      "headSourceSha256": "00ce65db2bfde844a5e9a13c763af60e2f05b3c850b54bc09f199270bf6960ab",
+      "reviewedSourceSha256": "cc4acf2f078a4bd0cf54aea28af44a03d056d8b4641502e7b7cac49af855ea02",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/layers/DiagnosticsDialog.tsx",
+      "startSourceSha256": "9c61c1468c7c05627d59ab4bc18a16577b6b7ef3a6bca0f4cd057ed8236e52b7",
+      "headSourceSha256": "9c61c1468c7c05627d59ab4bc18a16577b6b7ef3a6bca0f4cd057ed8236e52b7",
+      "reviewedSourceSha256": "00625afacabeb3c90b5f96f07ff2b430f1140caf98be8a30aa942f539f5d6edb",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/layers/LayersPanel.module.css",
+      "startSourceSha256": "6c3903d7ef7178d9353e2601e2c68346ae0b13a8af19c021dede074a3b71701d",
+      "headSourceSha256": "6c3903d7ef7178d9353e2601e2c68346ae0b13a8af19c021dede074a3b71701d",
+      "reviewedSourceSha256": "6e9d84d5f2ac8ba93ba59e87ec4bdcddddec85313234ef4f8a2c3b8e2489ec88",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/layers/LayersPanel.tsx",
+      "startSourceSha256": "73bc3efe7771282dd34739dcf0d03ca35a76cd2d2cd1b6bd6273b175c1331ff0",
+      "headSourceSha256": "73bc3efe7771282dd34739dcf0d03ca35a76cd2d2cd1b6bd6273b175c1331ff0",
+      "reviewedSourceSha256": "224bfa961ca9aa30a76c79d75830ae1411262425dc2e554cfd2967cf9cf8ce84",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 6,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/layers/order.ts",
+      "startSourceSha256": "d7045688f2f01ff07f9753dc92e6b7a571305f85428c2ed246afa9fd4d43dc97",
+      "headSourceSha256": "d7045688f2f01ff07f9753dc92e6b7a571305f85428c2ed246afa9fd4d43dc97",
+      "reviewedSourceSha256": "d7045688f2f01ff07f9753dc92e6b7a571305f85428c2ed246afa9fd4d43dc97",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/next-env.d.ts",
+      "startSourceSha256": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+      "headSourceSha256": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+      "reviewedSourceSha256": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/next.config.ts",
+      "startSourceSha256": "c331a4b3be5f838fe54fd898af6c12805045aa03c06ca287afa6b770f766722e",
+      "headSourceSha256": "c331a4b3be5f838fe54fd898af6c12805045aa03c06ca287afa6b770f766722e",
+      "reviewedSourceSha256": "c331a4b3be5f838fe54fd898af6c12805045aa03c06ca287afa6b770f766722e",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/selection/ordered.ts",
+      "startSourceSha256": "6725692f312b1aa81b7e8794585fa269be3d5dd5d62df5e03ef3d84b495a1022",
+      "headSourceSha256": "6725692f312b1aa81b7e8794585fa269be3d5dd5d62df5e03ef3d84b495a1022",
+      "reviewedSourceSha256": "a0b81e40e816859a2864e275f1e685783b71f87c0ff0fb992c0242b887fc67fd",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/ContextMenu.module.css",
+      "startSourceSha256": "15d378bfdef852c6a436bd47fbe68eb8f451c9930a641bff5779d5187d1e1b5b",
+      "headSourceSha256": "15d378bfdef852c6a436bd47fbe68eb8f451c9930a641bff5779d5187d1e1b5b",
+      "reviewedSourceSha256": "299362682336717a933431fb9b2ed799db673fd8827e0e1216cd984c392cccdd",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/ContextMenu.tsx",
+      "startSourceSha256": "1858c97a992ce7a3d49685ad8e0041f46c955f4688ff07675de7cedad1f827de",
+      "headSourceSha256": "1858c97a992ce7a3d49685ad8e0041f46c955f4688ff07675de7cedad1f827de",
+      "reviewedSourceSha256": "267652e8aabb9191acc7306b0f5710673ef7c6ca5a9cce43678e1c51f8ca70fc",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/CoordinateField.tsx",
+      "startSourceSha256": "c6b8be2882fb268061fb7e5caf941ee266b79a00c05332458bca442fb7db491a",
+      "headSourceSha256": "c6b8be2882fb268061fb7e5caf941ee266b79a00c05332458bca442fb7db491a",
+      "reviewedSourceSha256": "3b0da751cc1276f27bdd20ef3d7680fec2cb8938bb026481473865e6359f0074",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/HighlightLegend.module.css",
+      "startSourceSha256": "57717f4ef68d62ccdc4bf8635a9e220e9489cc15f3f905b14dee0ad306000712",
+      "headSourceSha256": "57717f4ef68d62ccdc4bf8635a9e220e9489cc15f3f905b14dee0ad306000712",
+      "reviewedSourceSha256": "02dbefd3ed35279520cd57625039671aba45ffca039102aa75e3e3330385404e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/HighlightLegend.tsx",
+      "startSourceSha256": "8d07f1560fb7b932638499c0cf601d997d11e9fe15974c8819e71b6c3a5ae9c2",
+      "headSourceSha256": "8d07f1560fb7b932638499c0cf601d997d11e9fe15974c8819e71b6c3a5ae9c2",
+      "reviewedSourceSha256": "c8960858dd4b68fee6bdcec2f45fb4a9a96566e9aa992fc05815faf8ca3327e5",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/InspectorPanel.module.css",
+      "startSourceSha256": "cf1fa5d293068a31d193032d695d8ad90a7de353ccffaa62b0124e359af8703d",
+      "headSourceSha256": "cf1fa5d293068a31d193032d695d8ad90a7de353ccffaa62b0124e359af8703d",
+      "reviewedSourceSha256": "54efd47618fc7513db67633aba0a347537c21cf559d0d1ec63014256cf068900",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/InspectorPanel.tsx",
+      "startSourceSha256": "a4fa106aad85d2115257cad76f9fac06e25e99e4b19e98249c0bb5d1c3497dd2",
+      "headSourceSha256": "a4fa106aad85d2115257cad76f9fac06e25e99e4b19e98249c0bb5d1c3497dd2",
+      "reviewedSourceSha256": "ce236a4062e0ac8823fc23f9633f7d8be9d0ff2fde72b924a46bbe6f14edefad",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/MeasurementPanel.tsx",
+      "startSourceSha256": "920f0fa164c3fc939cff602a36594f6fd8315581578f9f55d7b166f8976bdfec",
+      "headSourceSha256": "920f0fa164c3fc939cff602a36594f6fd8315581578f9f55d7b166f8976bdfec",
+      "reviewedSourceSha256": "c1297fc9132eeb5f08feb6c031cc9e769f380632ff5249f0c69dd2641b1884d8",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/MenuBar.module.css",
+      "startSourceSha256": "47305ea8fe4c00d93efb3ebb404d1b5fa3df8e6df4bbdc55195aa2ee7dcbdb41",
+      "headSourceSha256": "47305ea8fe4c00d93efb3ebb404d1b5fa3df8e6df4bbdc55195aa2ee7dcbdb41",
+      "reviewedSourceSha256": "47627e69f6ca06b270b3bfd9ddd42d5dc866b45225f501439c556ba33feb6321",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/MenuBar.tsx",
+      "startSourceSha256": "e98bea4694070b44574ab5b05bd544b0c646a3c60ed8ba733d9b48a01f225fcf",
+      "headSourceSha256": "e98bea4694070b44574ab5b05bd544b0c646a3c60ed8ba733d9b48a01f225fcf",
+      "reviewedSourceSha256": "8e16eeb3fe950b6a0efb9378784f1e89308e73af1f56d2f43bc0bcba125d5c98",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/PatternPanel.module.css",
+      "startSourceSha256": "29977861299568e60ba2ab88c6bbbc7b9066852a8581bec7232b85b6d97efb10",
+      "headSourceSha256": "29977861299568e60ba2ab88c6bbbc7b9066852a8581bec7232b85b6d97efb10",
+      "reviewedSourceSha256": "36099e508a789c97f37d25360d78d6f913dbb906a98e0fff642f3eeb2ded36af",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/PatternPanel.tsx",
+      "startSourceSha256": "9e4411ff7f5a9aaa089592b6b0427b2cf75c274a4a5d0618dfa2fa1c73dfb234",
+      "headSourceSha256": "9e4411ff7f5a9aaa089592b6b0427b2cf75c274a4a5d0618dfa2fa1c73dfb234",
+      "reviewedSourceSha256": "9307e9dd86339886a6f7a9e26e528456d8ee6249898a7ab6120539f9b2e534f9",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/PinnedMeasurements.tsx",
+      "startSourceSha256": "5bb1834fbcb7947a147c110cf785d0d30c92f1547c63198b549dd84f4db18255",
+      "headSourceSha256": "5bb1834fbcb7947a147c110cf785d0d30c92f1547c63198b549dd84f4db18255",
+      "reviewedSourceSha256": "8f16fefb70ca1fcffcacb1570e4ec884473c0d49ddd541b992e75d71e0c59e8b",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/Viewer.module.css",
+      "startSourceSha256": "9e300a6bdd3413df7bd7e48ebdffe5aaf825a739c00900a9859c620ac3bc7c06",
+      "headSourceSha256": "9e300a6bdd3413df7bd7e48ebdffe5aaf825a739c00900a9859c620ac3bc7c06",
+      "reviewedSourceSha256": "d51b36dd2cec29a01ddc42547543010fed6fb5469b94a38bd4f6e3c952af7330",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/Viewer.tsx",
+      "startSourceSha256": "489a65dc370d8a8b62294f175559f78f36914755e91e9a378286d18b261ce1a0",
+      "headSourceSha256": "489a65dc370d8a8b62294f175559f78f36914755e91e9a378286d18b261ce1a0",
+      "reviewedSourceSha256": "69563f1929a5f2630b09d80f5fff5c5b1ecb09e4f24e592899208400690f9f6c",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 6,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/camera.ts",
+      "startSourceSha256": "410f9349e2e8119cab93bbddc60fc31a8d574a7c19f69d6578cfa18c31b83db3",
+      "headSourceSha256": "410f9349e2e8119cab93bbddc60fc31a8d574a7c19f69d6578cfa18c31b83db3",
+      "reviewedSourceSha256": "410f9349e2e8119cab93bbddc60fc31a8d574a7c19f69d6578cfa18c31b83db3",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/clearance-worker.ts",
+      "startSourceSha256": "d61518333ecc97e12240d9cc5f1fbcdd88f05fe699ad5018b70ee20b9bedbb30",
+      "headSourceSha256": "d61518333ecc97e12240d9cc5f1fbcdd88f05fe699ad5018b70ee20b9bedbb30",
+      "reviewedSourceSha256": "4077bbb1d7888426a14a678e76bcad51fb890bd2dc51685aa4fe4cf64380d51b",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/clearance.ts",
+      "startSourceSha256": "6cf6fe433943b331a1b928ad95480d75a83d2f6689d9b807dd3de633ec0c209d",
+      "headSourceSha256": "6cf6fe433943b331a1b928ad95480d75a83d2f6689d9b807dd3de633ec0c209d",
+      "reviewedSourceSha256": "f6f997362c95bc4f2233913d6f773f2d1f9e48eda13cfb5347b05d4d8fabac6b",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 5,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/inspection.ts",
+      "startSourceSha256": "b8d59a9a5d924d7d69094c4e8022a1fedc1fa071b73fd49dd0583c5e6e97c0ca",
+      "headSourceSha256": "b8d59a9a5d924d7d69094c4e8022a1fedc1fa071b73fd49dd0583c5e6e97c0ca",
+      "reviewedSourceSha256": "59c4fcc0ba9596e53bdb8f59a4f46e537e80f38e3deb79534d6b14d13b099956",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 5,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/matching-worker.ts",
+      "startSourceSha256": "23bbb7cfc9c220bbe1fcfc00bc590ed668027b780b53eae71f89971510ff8464",
+      "headSourceSha256": "23bbb7cfc9c220bbe1fcfc00bc590ed668027b780b53eae71f89971510ff8464",
+      "reviewedSourceSha256": "6c141921cd07689f2c598598b8071195e0e5890e4af485412f4818bbdaf7a7d6",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/measurements.ts",
+      "startSourceSha256": "c3c999682dc181137597428d47ab0f61a9af74314531e4796008db846f80202e",
+      "headSourceSha256": "c3c999682dc181137597428d47ab0f61a9af74314531e4796008db846f80202e",
+      "reviewedSourceSha256": "d2982183979113fbe86c5b9ed72eaf3a6f162e5150412936eb26533b560ec217",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/pinned-measurements.ts",
+      "startSourceSha256": "0aa16defa1a94602fe5dc44acd261a0a9b78dd8f4a75a76c8716739c429ef7a5",
+      "headSourceSha256": "0aa16defa1a94602fe5dc44acd261a0a9b78dd8f4a75a76c8716739c429ef7a5",
+      "reviewedSourceSha256": "16bea65419d77a916391f0f001cf9240c2f81f9ded06da5ae930ddbba35568b6",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/selection-highlight.ts",
+      "startSourceSha256": "0a3244b40c5d9e8ad1b4b33ba0b59497700f39b2db0cde38348530671308ec90",
+      "headSourceSha256": "0a3244b40c5d9e8ad1b4b33ba0b59497700f39b2db0cde38348530671308ec90",
+      "reviewedSourceSha256": "9c21d11920c45a5ca9cf3989283bc5224202ff817efd2958c2ac3c81eacb5ca5",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/selection.ts",
+      "startSourceSha256": "3125e29a9a27cb47e0f46da801a833fef107db64f8d488cff332bbe62323c383",
+      "headSourceSha256": "3125e29a9a27cb47e0f46da801a833fef107db64f8d488cff332bbe62323c383",
+      "reviewedSourceSha256": "3125e29a9a27cb47e0f46da801a833fef107db64f8d488cff332bbe62323c383",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/useClearance.ts",
+      "startSourceSha256": "fef82b820d5df45802af87e3c6a82d3c636baf5e390c8920627ae45b2b67042c",
+      "headSourceSha256": "fef82b820d5df45802af87e3c6a82d3c636baf5e390c8920627ae45b2b67042c",
+      "reviewedSourceSha256": "fef82b820d5df45802af87e3c6a82d3c636baf5e390c8920627ae45b2b67042c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/viewer/usePatternSelection.ts",
+      "startSourceSha256": "0730c0ca8dae000d07c77827ef21348e475d5da2a2bc25193960ef64487ad92f",
+      "headSourceSha256": "0730c0ca8dae000d07c77827ef21348e475d5da2a2bc25193960ef64487ad92f",
+      "reviewedSourceSha256": "4fbfc3eb69ced08c79969d58fb68ea453ccd55e91d3ad116fe9706bb02f26077",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/clearance.ts",
+      "startSourceSha256": "befb9e3eb444d17fe07c10f89d85fecd87981cf6ff1ca8b8dbff82740d99b871",
+      "headSourceSha256": "befb9e3eb444d17fe07c10f89d85fecd87981cf6ff1ca8b8dbff82740d99b871",
+      "reviewedSourceSha256": "4d934066307cc247d16fbad1133167091ed2fbb7003ca566eccc8dd84f1ec3cf",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/export.ts",
+      "startSourceSha256": "61711b15f1977ad7275de6f21d0df48f6e0d9407c626b775869cd86fc8d277c8",
+      "headSourceSha256": "61711b15f1977ad7275de6f21d0df48f6e0d9407c626b775869cd86fc8d277c8",
+      "reviewedSourceSha256": "0b140033d9247e919afec88504cfbb34a4f65ddbac1049907b52c1bee77d1a1c",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/gerber.ts",
+      "startSourceSha256": "66ae6cb205d78fbd582502ae72b4c36c5d57ac53e3030c77b44c3bee36a00aec",
+      "headSourceSha256": "66ae6cb205d78fbd582502ae72b4c36c5d57ac53e3030c77b44c3bee36a00aec",
+      "reviewedSourceSha256": "975c30b0a874e06dc8200e228c0e99a2e313455803fe7f75eea8cdaea166d17a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/matching.ts",
+      "startSourceSha256": "73f1121aeebe92e8c3349e8ac07efbf61a5f96104cdd2b7a03c95d59c8043438",
+      "headSourceSha256": "73f1121aeebe92e8c3349e8ac07efbf61a5f96104cdd2b7a03c95d59c8043438",
+      "reviewedSourceSha256": "91981846103b9be8288903a1c1104b489cec79df9251dc3d82f3fc4b03ebe525",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/protocol.ts",
+      "startSourceSha256": "f3e9645e80cff4029e75590f1e15d41456b4977cfb910ddd0e59a6d8a3096e32",
+      "headSourceSha256": "f3e9645e80cff4029e75590f1e15d41456b4977cfb910ddd0e59a6d8a3096e32",
+      "reviewedSourceSha256": "cc25c520dea1423e28ae12e9d1c474057da0b6aa9a77537c2abafa7270d4cc7a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/replacement.ts",
+      "startSourceSha256": "318f139ce479d70a92f6e0c3b15a1561bae956f00831042a9f09510d68fbe927",
+      "headSourceSha256": "318f139ce479d70a92f6e0c3b15a1561bae956f00831042a9f09510d68fbe927",
+      "reviewedSourceSha256": "1867cfe07e7edc33500c7002a0d9e6cf2b7977ce93d888ad9ee8aade7f272378",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "apps/web/workers/zip.ts",
+      "startSourceSha256": "79d85330c69d001a6f65bea3f5a2afa82ffbf28133a7d9cbd4bf77bca3a6de2f",
+      "headSourceSha256": "79d85330c69d001a6f65bea3f5a2afa82ffbf28133a7d9cbd4bf77bca3a6de2f",
+      "reviewedSourceSha256": "d2814e34f9dee8f3aa6f538cad79db296c8960524554ddd4787297e093c7cdf3",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "examples/parser-consumer/index.ts",
+      "startSourceSha256": "ef380f415b18544b2cfbd8bb3c417c7fd16eac2b53dadfbf79a7e28da17bd72f",
+      "headSourceSha256": "ef380f415b18544b2cfbd8bb3c417c7fd16eac2b53dadfbf79a7e28da17bd72f",
+      "reviewedSourceSha256": "e80a60c646aba42d4711566103f4d9fffc06dbd7c8d722c388020a50a77515a3",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/exporter-dxf/src/index.ts",
+      "startSourceSha256": "cf0c0bd65f56c6afead4593f66c872cc0c3cac9d34cadbb4e85045500ba00ca2",
+      "headSourceSha256": "cf0c0bd65f56c6afead4593f66c872cc0c3cac9d34cadbb4e85045500ba00ca2",
+      "reviewedSourceSha256": "c1651645406944050c82513b517d1abc251af6623b88845ef903df28ea34c2cf",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/exporter-svg/src/index.ts",
+      "startSourceSha256": "4aca58861003136c93abab74bd0ef672fd1ce3e6de5959c1ce631b07086ba6ce",
+      "headSourceSha256": "4aca58861003136c93abab74bd0ef672fd1ce3e6de5959c1ce631b07086ba6ce",
+      "reviewedSourceSha256": "4aca58861003136c93abab74bd0ef672fd1ce3e6de5959c1ce631b07086ba6ce",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/geometry/src/core.ts",
+      "startSourceSha256": "e71c5227e50748027bf9ce5d0f4b8cbde9d468e08fba9e86edf719bb596c9d5b",
+      "headSourceSha256": "e71c5227e50748027bf9ce5d0f4b8cbde9d468e08fba9e86edf719bb596c9d5b",
+      "reviewedSourceSha256": "3c2b3c795083c99f54fa06cedbc7d06a9babf03eece7b1c64d25e544240e5bc3",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 8,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/geometry/src/index.ts",
+      "startSourceSha256": "25ca129d868282cc9f4097d1e15085aa6d7b9c35f22097f2f43f8e890fa3a26f",
+      "headSourceSha256": "25ca129d868282cc9f4097d1e15085aa6d7b9c35f22097f2f43f8e890fa3a26f",
+      "reviewedSourceSha256": "023c66f2206dd948f4beeab8e6e7843f27bab876732278c792d9605b2a7b6ed1",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/geometry/src/interactions.ts",
+      "startSourceSha256": "4ecf1c41a1307df0a5289723b79051fb0ee6585aaa3f77cf8c9d065ea7d3eaa4",
+      "headSourceSha256": "4ecf1c41a1307df0a5289723b79051fb0ee6585aaa3f77cf8c9d065ea7d3eaa4",
+      "reviewedSourceSha256": "4ecf1c41a1307df0a5289723b79051fb0ee6585aaa3f77cf8c9d065ea7d3eaa4",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/geometry/src/matching.ts",
+      "startSourceSha256": "5936b52fedc310639911f9bca469d515350abb1405f39519dbadf6f97648b454",
+      "headSourceSha256": "5936b52fedc310639911f9bca469d515350abb1405f39519dbadf6f97648b454",
+      "reviewedSourceSha256": "cdddc8576aa84b1587062c2db8562b5d97b4488db18f1dc4cc3ed0429bf497ab",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 6,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/geometry/src/selection.ts",
+      "startSourceSha256": "e7eeca07bf7dc87e3379b6e781c41cd87b22fbfdfb7d2ce4f5a1ceb3dd5f1bf6",
+      "headSourceSha256": "e7eeca07bf7dc87e3379b6e781c41cd87b22fbfdfb7d2ce4f5a1ceb3dd5f1bf6",
+      "reviewedSourceSha256": "fac4a4f3b6492c83da677662362ce235761997450ca3f890521dbcc014c476ff",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 8,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/apertures.ts",
+      "startSourceSha256": "524070e49f16a42f4dc8ff88b0b033b241c454d977c503ba54e25f68c8b259cf",
+      "headSourceSha256": "524070e49f16a42f4dc8ff88b0b033b241c454d977c503ba54e25f68c8b259cf",
+      "reviewedSourceSha256": "eea119ce391939145a5ce761e4cdcef91a318a673dcd99d6b4461c2ba9b7e03e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 8,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/arcs.ts",
+      "startSourceSha256": "cd46479d35361faf03ddbf74d0161793124052f1a86c3766ec47aab0b6dbdf08",
+      "headSourceSha256": "cd46479d35361faf03ddbf74d0161793124052f1a86c3766ec47aab0b6dbdf08",
+      "reviewedSourceSha256": "cd46479d35361faf03ddbf74d0161793124052f1a86c3766ec47aab0b6dbdf08",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/coordinates.ts",
+      "startSourceSha256": "462439773465755d06affd1a6d2314522367556ad20b3350a2cea8db954d85ec",
+      "headSourceSha256": "462439773465755d06affd1a6d2314522367556ad20b3350a2cea8db954d85ec",
+      "reviewedSourceSha256": "462439773465755d06affd1a6d2314522367556ad20b3350a2cea8db954d85ec",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/index.ts",
+      "startSourceSha256": "c32c549862b56ebda3be72b5a27823a47e6f8e9e3194cf340838c82ffbacdfd6",
+      "headSourceSha256": "c32c549862b56ebda3be72b5a27823a47e6f8e9e3194cf340838c82ffbacdfd6",
+      "reviewedSourceSha256": "b288b3be902bf4109e5d1cc398a171920f050e40996560a7dde5846b7655caf6",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/legacy.ts",
+      "startSourceSha256": "203a983d32a571db1d50e6ab92113eef3709056180292b619c864591897c5123",
+      "headSourceSha256": "203a983d32a571db1d50e6ab92113eef3709056180292b619c864591897c5123",
+      "reviewedSourceSha256": "0471da539c1a144132dfda0313ccdc1d00064e082f9ad42668a3b0d68604bc6d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/options.ts",
+      "startSourceSha256": "0a9585d3ddf55db8cf1b3e4df3e5ff018d57a59fabf8c6152898db9feddaa623",
+      "headSourceSha256": "0a9585d3ddf55db8cf1b3e4df3e5ff018d57a59fabf8c6152898db9feddaa623",
+      "reviewedSourceSha256": "0a9585d3ddf55db8cf1b3e4df3e5ff018d57a59fabf8c6152898db9feddaa623",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-interpreter/src/regions.ts",
+      "startSourceSha256": "3099b6e1fef6e7545f400d1ab6171af150dd7c03c327d633c89dbf6c3c7ee339",
+      "headSourceSha256": "3099b6e1fef6e7545f400d1ab6171af150dd7c03c327d633c89dbf6c3c7ee339",
+      "reviewedSourceSha256": "69729fae4ab5f3d17626946d80e56ec735b6191cf0a3683239f151fe53ed7f83",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-parser/src/index.ts",
+      "startSourceSha256": "fe7af2fd2eaebbea2762d0210ba3c1e459400950adb958ce024cb0b879b48e69",
+      "headSourceSha256": "fe7af2fd2eaebbea2762d0210ba3c1e459400950adb958ce024cb0b879b48e69",
+      "reviewedSourceSha256": "fe7af2fd2eaebbea2762d0210ba3c1e459400950adb958ce024cb0b879b48e69",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/gerber-parser/src/parse.ts",
+      "startSourceSha256": "71402da80ef2ac1b2a5ca707f4ce563cf26c37e234a26db7e7c522cff5e95153",
+      "headSourceSha256": "71402da80ef2ac1b2a5ca707f4ce563cf26c37e234a26db7e7c522cff5e95153",
+      "reviewedSourceSha256": "5d9438f05f474101b0a1436bc3762edf36821b4146bf4773bd37727295540fa3",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 7,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/renderer/src/index.ts",
+      "startSourceSha256": "c125b413e4b7a52d1937bf3a66028b98d753277d6b274dfd133637b7f40a1491",
+      "headSourceSha256": "c125b413e4b7a52d1937bf3a66028b98d753277d6b274dfd133637b7f40a1491",
+      "reviewedSourceSha256": "c125b413e4b7a52d1937bf3a66028b98d753277d6b274dfd133637b7f40a1491",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "packages/shared/src/index.ts",
+      "startSourceSha256": "fbfc76ce19a3812167189e9b01d905862fede05651fa400d1e5331afabeff8ed",
+      "headSourceSha256": "fbfc76ce19a3812167189e9b01d905862fede05651fa400d1e5331afabeff8ed",
+      "reviewedSourceSha256": "10e2fb656fe397ffaf75ea070fdee4d64f7c7bbd1b9cb71251300507dfd6d57a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "playwright.config.ts",
+      "startSourceSha256": "e859558948bb761aaa5701c25323e23ce0a222009f55ab8a84670b4282fdfb2c",
+      "headSourceSha256": "e859558948bb761aaa5701c25323e23ce0a222009f55ab8a84670b4282fdfb2c",
+      "reviewedSourceSha256": "4995c9c6ed3357ebbf7a256172c5e84682f329693650553ca322e57adedd602d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/audit-official-advanced.ts",
+      "startSourceSha256": "1b4cefc4dcba14af45939a18f0489c1e3d57e10676df1c84b21c497d7a51cb3e",
+      "headSourceSha256": "1b4cefc4dcba14af45939a18f0489c1e3d57e10676df1c84b21c497d7a51cb3e",
+      "reviewedSourceSha256": "506cc8baa45220a1c5cd502425e5b78c94c9ad2331779e26d63cb3988f8e02c1",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-advanced-browser-pixels.ts",
+      "startSourceSha256": "aac284a8b66a737004dfa4af8f7bafe03049c39a4d3c87837a4f0eba7230f550",
+      "headSourceSha256": "aac284a8b66a737004dfa4af8f7bafe03049c39a4d3c87837a4f0eba7230f550",
+      "reviewedSourceSha256": "aac284a8b66a737004dfa4af8f7bafe03049c39a4d3c87837a4f0eba7230f550",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-advanced.ts",
+      "startSourceSha256": "0cd5096bd89f8e48848883dbca66f45091f3d9bb15842f6f77bbdd92c8cf462a",
+      "headSourceSha256": "0cd5096bd89f8e48848883dbca66f45091f3d9bb15842f6f77bbdd92c8cf462a",
+      "reviewedSourceSha256": "5a44d188d9d8410ced15a8bba2fb09125a9b51304fdbc8fb7cd80da76626bbf1",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-arc-compatibility.ts",
+      "startSourceSha256": "18ae87f235e5788a58d1ecc03ffce010a4dfb5dc06c7300614dea8adc568f83e",
+      "headSourceSha256": "18ae87f235e5788a58d1ecc03ffce010a4dfb5dc06c7300614dea8adc568f83e",
+      "reviewedSourceSha256": "98c2d744290caf44f19fc1f83988cecc045a52e083efd652b85df240a68045bf",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-browser-evidence.ts",
+      "startSourceSha256": "344d768a9ffb47ad49c5e1cb199e9a23fc6e60446f58218437bb8909a2fc2c14",
+      "headSourceSha256": "344d768a9ffb47ad49c5e1cb199e9a23fc6e60446f58218437bb8909a2fc2c14",
+      "reviewedSourceSha256": "d619b05a97747f6ba407401ff8cfb6a55ae217e5101d2a8579ab014260e72b97",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-browser-pixels.ts",
+      "startSourceSha256": "002a0cf344e2b24e29070083e3719cfc3159bfe373aac0a81d8e7d5377fbc3c5",
+      "headSourceSha256": "002a0cf344e2b24e29070083e3719cfc3159bfe373aac0a81d8e7d5377fbc3c5",
+      "reviewedSourceSha256": "002a0cf344e2b24e29070083e3719cfc3159bfe373aac0a81d8e7d5377fbc3c5",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-compatibility-evidence.ts",
+      "startSourceSha256": "f6c891dcf2083682a07392b040bb56019c59b4e666ddc94eb860e0702b2d8f64",
+      "headSourceSha256": "f6c891dcf2083682a07392b040bb56019c59b4e666ddc94eb860e0702b2d8f64",
+      "reviewedSourceSha256": "f6c891dcf2083682a07392b040bb56019c59b4e666ddc94eb860e0702b2d8f64",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-dxf-production.ts",
+      "startSourceSha256": "ee291ee8abb8c90043317ef0f9130139f5a422b3aab508cdd558b203f5ca2492",
+      "headSourceSha256": "ee291ee8abb8c90043317ef0f9130139f5a422b3aab508cdd558b203f5ca2492",
+      "reviewedSourceSha256": "bf3bbb86a151a8c409bc4f003bccb0c925f6e5ec24e0040f5c7457b17dedb5c7",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-exports.ts",
+      "startSourceSha256": "ab777742d563641655b6580f282e6a0de8e16cd1f0093357b8c2601541d93401",
+      "headSourceSha256": "ab777742d563641655b6580f282e6a0de8e16cd1f0093357b8c2601541d93401",
+      "reviewedSourceSha256": "ab777742d563641655b6580f282e6a0de8e16cd1f0093357b8c2601541d93401",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-geometry.ts",
+      "startSourceSha256": "8b42485c18aaa231df5a2f1e1722d5878b6e44848d457cbc1974db1e96e2d36e",
+      "headSourceSha256": "8b42485c18aaa231df5a2f1e1722d5878b6e44848d457cbc1974db1e96e2d36e",
+      "reviewedSourceSha256": "0418a94369a98d97b867e25ee7f85cd7f7f88bab2b8af5152996f54cbf053530",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-hardening-browser-pixels.ts",
+      "startSourceSha256": "94f405a1794e87d255fe524f85b106cde2cc4ccfeaa999b88afb91fb7fd2289a",
+      "headSourceSha256": "94f405a1794e87d255fe524f85b106cde2cc4ccfeaa999b88afb91fb7fd2289a",
+      "reviewedSourceSha256": "94f405a1794e87d255fe524f85b106cde2cc4ccfeaa999b88afb91fb7fd2289a",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-hardening.ts",
+      "startSourceSha256": "8dcfd01aed02cd569f09c20d7fedabf71e7d9a3bdf2e1d1bab1963e8a87aa291",
+      "headSourceSha256": "8dcfd01aed02cd569f09c20d7fedabf71e7d9a3bdf2e1d1bab1963e8a87aa291",
+      "reviewedSourceSha256": "e50f58cb21322138b903873efd1bd704dba5ba5ebbbfe69dc033f85b6fa804ef",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-inspection-browser.ts",
+      "startSourceSha256": "c0cb241073a5194e2d54850c4ce3262c8c6c104de0d15d0978ff63a3f207f148",
+      "headSourceSha256": "c0cb241073a5194e2d54850c4ce3262c8c6c104de0d15d0978ff63a3f207f148",
+      "reviewedSourceSha256": "c0cb241073a5194e2d54850c4ce3262c8c6c104de0d15d0978ff63a3f207f148",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-legacy-browser-evidence.ts",
+      "startSourceSha256": "af7180fed14f12adc9f54893045ec97b0b8b0465637b6464676530a032187753",
+      "headSourceSha256": "af7180fed14f12adc9f54893045ec97b0b8b0465637b6464676530a032187753",
+      "reviewedSourceSha256": "af7180fed14f12adc9f54893045ec97b0b8b0465637b6464676530a032187753",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-legacy.ts",
+      "startSourceSha256": "d4f7abf45451bc95c412933c3995dc328776dc572aeb331a952ec7995fcf9b6d",
+      "headSourceSha256": "d4f7abf45451bc95c412933c3995dc328776dc572aeb331a952ec7995fcf9b6d",
+      "reviewedSourceSha256": "7467aee1511d3922107956d5482b01474b995a8211ebc7835a52c3e4dd57c889",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-official-syntax.ts",
+      "startSourceSha256": "e261528bcb4122ce18c999ef07ecb4a3d44f0417cc0690e1caacddf6bb876421",
+      "headSourceSha256": "e261528bcb4122ce18c999ef07ecb4a3d44f0417cc0690e1caacddf6bb876421",
+      "reviewedSourceSha256": "57fa3fe51dc31c41b5409897e88377de3d6c18e1b1382bb6354bf4be2b9e046e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-parser-package.ts",
+      "startSourceSha256": "ba680ee1af223235019f9fa9e87cfca73776bcd985134a6af6279ec5e01a044b",
+      "headSourceSha256": "ba680ee1af223235019f9fa9e87cfca73776bcd985134a6af6279ec5e01a044b",
+      "reviewedSourceSha256": "4a032a6ccb6c000b7541ef5eb38c670d9fddd95946122908d8372098c383045d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-point-contacts.ts",
+      "startSourceSha256": "171baef0b452acd35361392a4959b0a1c25b68bc098a820ec18042a1ab356f31",
+      "headSourceSha256": "171baef0b452acd35361392a4959b0a1c25b68bc098a820ec18042a1ab356f31",
+      "reviewedSourceSha256": "fb982cd49ce760c8403bb89b0d1f1aeb1b8ff7e02ac634baea62dff9c3652a65",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-replacement-browser.ts",
+      "startSourceSha256": "0fd8b36c685db1fb5ade9d293ea65f57f8186e0c2c03dced81a4f80278f68ffd",
+      "headSourceSha256": "0fd8b36c685db1fb5ade9d293ea65f57f8186e0c2c03dced81a4f80278f68ffd",
+      "reviewedSourceSha256": "0fd8b36c685db1fb5ade9d293ea65f57f8186e0c2c03dced81a4f80278f68ffd",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-replacement.ts",
+      "startSourceSha256": "d6fb1a5c424d1e3eb2941061ada727fcb99eec7f5aa453cfb143dcf0b10ffe4c",
+      "headSourceSha256": "d6fb1a5c424d1e3eb2941061ada727fcb99eec7f5aa453cfb143dcf0b10ffe4c",
+      "reviewedSourceSha256": "d6fb1a5c424d1e3eb2941061ada727fcb99eec7f5aa453cfb143dcf0b10ffe4c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-selection-browser.ts",
+      "startSourceSha256": "625aeaedbdedc57cd0b481f3436fb45477b44c74d8288af30bd4125462d9952c",
+      "headSourceSha256": "625aeaedbdedc57cd0b481f3436fb45477b44c74d8288af30bd4125462d9952c",
+      "reviewedSourceSha256": "625aeaedbdedc57cd0b481f3436fb45477b44c74d8288af30bd4125462d9952c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-selection-references.ts",
+      "startSourceSha256": "1304ae3683be6f9daf1c3cd775aa3bc64aa0e25adc6c0ee82ee75767b1494eb0",
+      "headSourceSha256": "1304ae3683be6f9daf1c3cd775aa3bc64aa0e25adc6c0ee82ee75767b1494eb0",
+      "reviewedSourceSha256": "b929ec4c1c6ade3a761610332bcd6ad55906aac20c4c67f7a2f5f3571d6f1dac",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-styles.ts",
+      "startSourceSha256": "3b18b35bfd3edc9f0969de9c82c25731487fa155f1bc9547f910a4e61c3245c0",
+      "headSourceSha256": "3b18b35bfd3edc9f0969de9c82c25731487fa155f1bc9547f910a4e61c3245c0",
+      "reviewedSourceSha256": "9c18b53710eb227b62f4c250f3a51272ea93d3830bb6c05fe57220eb09043c7e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/check-svg-viewer.ts",
+      "startSourceSha256": "98bc5c20869f7bf1f4ece87f839e8b276d05a6d9f00cb20e9f08cc52cba44551",
+      "headSourceSha256": "98bc5c20869f7bf1f4ece87f839e8b276d05a6d9f00cb20e9f08cc52cba44551",
+      "reviewedSourceSha256": "c8445fed637b3ea5f4f5f39f6d8e2eb51807927c93e6e4301aaf3219b3bb951f",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/milestone.ts",
+      "startSourceSha256": "d919e65e616749596439c12f29e080aec6166f8b8cb4a8ef02dfe297f2958312",
+      "headSourceSha256": "d919e65e616749596439c12f29e080aec6166f8b8cb4a8ef02dfe297f2958312",
+      "reviewedSourceSha256": "7f17683aedc61bfdbaf3e6cc55136ca5acf4bff6f48de14b2df1175496eae808",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/not-implemented.ts",
+      "startSourceSha256": "0ee973942e8aa42b582d73cccaa957815ab28745ca7e62b1ce10c471e96c27bb",
+      "headSourceSha256": "0ee973942e8aa42b582d73cccaa957815ab28745ca7e62b1ce10c471e96c27bb",
+      "reviewedSourceSha256": "0ee973942e8aa42b582d73cccaa957815ab28745ca7e62b1ce10c471e96c27bb",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/prepare-compatibility.ts",
+      "startSourceSha256": "67441c0fe8ac98cc321a8d3fccb1131b2b8ac3aa77bcf982c89d5ac8eee87973",
+      "headSourceSha256": "67441c0fe8ac98cc321a8d3fccb1131b2b8ac3aa77bcf982c89d5ac8eee87973",
+      "reviewedSourceSha256": "c27a6816be9ab150c4c5b6d0d9408f9225e069c28b147dff4d67fe41580f566c",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/profile-file.ts",
+      "startSourceSha256": "7736a605e934c73a9d9e2a0380d312d4a4735e2b5bb778ed616f74fc90370274",
+      "headSourceSha256": "7736a605e934c73a9d9e2a0380d312d4a4735e2b5bb778ed616f74fc90370274",
+      "reviewedSourceSha256": "7736a605e934c73a9d9e2a0380d312d4a4735e2b5bb778ed616f74fc90370274",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/profile-import.ts",
+      "startSourceSha256": "f8cc908f6a3e026cd64ec0ed34ed1ada9750e87340f77897efeca9041603d363",
+      "headSourceSha256": "f8cc908f6a3e026cd64ec0ed34ed1ada9750e87340f77897efeca9041603d363",
+      "reviewedSourceSha256": "f8cc908f6a3e026cd64ec0ed34ed1ada9750e87340f77897efeca9041603d363",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/python.ts",
+      "startSourceSha256": "af76ebaee20db111bad2c01f3cd95268ef65d51d1b20765db2c4d8141e51674b",
+      "headSourceSha256": "af76ebaee20db111bad2c01f3cd95268ef65d51d1b20765db2c4d8141e51674b",
+      "reviewedSourceSha256": "af76ebaee20db111bad2c01f3cd95268ef65d51d1b20765db2c4d8141e51674b",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/audit-parser.ts",
+      "startSourceSha256": "4cdef2d654a39c930ac567ffa50a06cd09f3bae49d8c6cea44b0bfc1e28bdc7e",
+      "headSourceSha256": "4cdef2d654a39c930ac567ffa50a06cd09f3bae49d8c6cea44b0bfc1e28bdc7e",
+      "reviewedSourceSha256": "c01f85d021f0ffbcff035e21e7ad52cc371ca368350a70b95c65f7b95c0d9293",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/check-m06-references.ts",
+      "startSourceSha256": "b0ffa4bddb3396fac526ae0d39d2e7123bd27f460e095a8a5a93dc22b614b2f3",
+      "headSourceSha256": "b0ffa4bddb3396fac526ae0d39d2e7123bd27f460e095a8a5a93dc22b614b2f3",
+      "reviewedSourceSha256": "add218d19a068531780b4edfb7c7f8060fa5d1151053118ef3d3d5bf04396fc5",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/m03-render.ts",
+      "startSourceSha256": "6de95009d9e1692b4ece8ac7c6d671eb45f10505e001d51ab09280b0560a3b49",
+      "headSourceSha256": "6de95009d9e1692b4ece8ac7c6d671eb45f10505e001d51ab09280b0560a3b49",
+      "reviewedSourceSha256": "3a95f6ad0d8c4730d86833010a8635863067bd997b441309ee0ad9dfce009816",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/render.ts",
+      "startSourceSha256": "a19dc6832b3c277ef3257350dd08f55f795b2ba3ae7765ca8c5a852fdb090e1d",
+      "headSourceSha256": "a19dc6832b3c277ef3257350dd08f55f795b2ba3ae7765ca8c5a852fdb090e1d",
+      "reviewedSourceSha256": "9f9c1c5fa57e2171894c1a38bab02a37ec09e72c04d7b837eb982344df299789",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/review-arcs.ts",
+      "startSourceSha256": "5a44ab3e6133d90fccc5841626c33e4caa4a98d53be34bc7ef2d43fecaaf3b37",
+      "headSourceSha256": "5a44ab3e6133d90fccc5841626c33e4caa4a98d53be34bc7ef2d43fecaaf3b37",
+      "reviewedSourceSha256": "955d1612a0621c36b63b7f9481f61e6ef284a7201caf41234629b94ba52d7d60",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/review-sheet.ts",
+      "startSourceSha256": "4518584bcfd38546c9d8f2a2e5087dc3f32f67ad5bd95dc21fc4285fd27ab9bb",
+      "headSourceSha256": "4518584bcfd38546c9d8f2a2e5087dc3f32f67ad5bd95dc21fc4285fd27ab9bb",
+      "reviewedSourceSha256": "4518584bcfd38546c9d8f2a2e5087dc3f32f67ad5bd95dc21fc4285fd27ab9bb",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/run-python.ts",
+      "startSourceSha256": "93cad2df2769ca195ee233db0025c918898c53083f28cb44c41ec036b1e47af5",
+      "headSourceSha256": "93cad2df2769ca195ee233db0025c918898c53083f28cb44c41ec036b1e47af5",
+      "reviewedSourceSha256": "5078f3b680d2e9ebaab6cdb69792b8922f0978bbc3fc24557c68dbec95bba48e",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/update-draft-hashes.ts",
+      "startSourceSha256": "f96a6996f2083e39eeebba018cf4f99d8e5075c7d2e3d20bf7ed17da6da3447a",
+      "headSourceSha256": "f96a6996f2083e39eeebba018cf4f99d8e5075c7d2e3d20bf7ed17da6da3447a",
+      "reviewedSourceSha256": "f96a6996f2083e39eeebba018cf4f99d8e5075c7d2e3d20bf7ed17da6da3447a",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/reference/verify.ts",
+      "startSourceSha256": "a246ead2fe7d28922e582ca496fe89c1c031003ed348ee80ac0a8795d822fcb4",
+      "headSourceSha256": "a246ead2fe7d28922e582ca496fe89c1c031003ed348ee80ac0a8795d822fcb4",
+      "reviewedSourceSha256": "bab77e66f7345c1865f5fac7487762686748db12208239e625269218b150c864",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "scripts/verify-milestone-follow-up.ts",
+      "startSourceSha256": "ba01558a2756b94394b475fab274ce79134f6e991a34a63a135f7d5db2108f21",
+      "headSourceSha256": "ba01558a2756b94394b475fab274ce79134f6e991a34a63a135f7d5db2108f21",
+      "reviewedSourceSha256": "511876e6431fdda194c65f5a19dcaa98e5ab675267130abba3c2542620eb552b",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/style-modules.d.ts",
+      "startSourceSha256": "c27f6f86c320f225f2ad697d029320839b159956ddb747ec7bb5d5f732339a41",
+      "headSourceSha256": "c27f6f86c320f225f2ad697d029320839b159956ddb747ec7bb5d5f732339a41",
+      "reviewedSourceSha256": "c27f6f86c320f225f2ad697d029320839b159956ddb747ec7bb5d5f732339a41",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/advanced-parser.test.ts",
+      "startSourceSha256": "e7e2f870e1feca0b5607924ec1c103c54038f49cc85c923314d2345501b5e1c1",
+      "headSourceSha256": "e7e2f870e1feca0b5607924ec1c103c54038f49cc85c923314d2345501b5e1c1",
+      "reviewedSourceSha256": "e7e2f870e1feca0b5607924ec1c103c54038f49cc85c923314d2345501b5e1c1",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/advanced.test.ts",
+      "startSourceSha256": "d417c068592a5a35bbd6221c649994bfb1d2a7d5cb8e057d40c44003ec631981",
+      "headSourceSha256": "d417c068592a5a35bbd6221c649994bfb1d2a7d5cb8e057d40c44003ec631981",
+      "reviewedSourceSha256": "b5c2b904809d7095e46f312f827eb1802f0f0d2b78ffc73d60709b476ed5b876",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/arc-compatibility.test.ts",
+      "startSourceSha256": "404c147e4f16b78dc1e19b5d3542e468ac5e46e972d2466d646c3034bab781e8",
+      "headSourceSha256": "404c147e4f16b78dc1e19b5d3542e468ac5e46e972d2466d646c3034bab781e8",
+      "reviewedSourceSha256": "404c147e4f16b78dc1e19b5d3542e468ac5e46e972d2466d646c3034bab781e8",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/arc-contour-compatibility.test.ts",
+      "startSourceSha256": "6967258d1ea03a852d602a8dc78982254fb6e1fd0339953f3a29512010e0052d",
+      "headSourceSha256": "6967258d1ea03a852d602a8dc78982254fb6e1fd0339953f3a29512010e0052d",
+      "reviewedSourceSha256": "6967258d1ea03a852d602a8dc78982254fb6e1fd0339953f3a29512010e0052d",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/archive-worker.test.ts",
+      "startSourceSha256": "153d3c008fb1b38a736ed0e887d351601f54a11d689474098ae13b37a4490ab6",
+      "headSourceSha256": "153d3c008fb1b38a736ed0e887d351601f54a11d689474098ae13b37a4490ab6",
+      "reviewedSourceSha256": "153d3c008fb1b38a736ed0e887d351601f54a11d689474098ae13b37a4490ab6",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/artwork-editing.test.ts",
+      "startSourceSha256": "f7fb189ae158061ef18dd8b586bde45400e733e3deb133ed54d8871d73efe070",
+      "headSourceSha256": "f7fb189ae158061ef18dd8b586bde45400e733e3deb133ed54d8871d73efe070",
+      "reviewedSourceSha256": "f7fb189ae158061ef18dd8b586bde45400e733e3deb133ed54d8871d73efe070",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/batch.test.ts",
+      "startSourceSha256": "4d296afc6c701f127b375c11a28324b8bcc71a14abea40d21157eff15f15fcbd",
+      "headSourceSha256": "4d296afc6c701f127b375c11a28324b8bcc71a14abea40d21157eff15f15fcbd",
+      "reviewedSourceSha256": "4d296afc6c701f127b375c11a28324b8bcc71a14abea40d21157eff15f15fcbd",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/browser-flows.test.ts",
+      "startSourceSha256": "effdc36261ec1a33312cf42177076730b5fda21092436c2c4582e957676a6d61",
+      "headSourceSha256": "effdc36261ec1a33312cf42177076730b5fda21092436c2c4582e957676a6d61",
+      "reviewedSourceSha256": "142c8481f6c6a50e4e1532aa89c960e6700b372606358e0eccfdc1b77e500c11",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/clearance-worker.test.ts",
+      "startSourceSha256": "1c230d23f8af57565c00fc567bccd258479444a16fad07d1f4758824aac52af1",
+      "headSourceSha256": "1c230d23f8af57565c00fc567bccd258479444a16fad07d1f4758824aac52af1",
+      "reviewedSourceSha256": "1c230d23f8af57565c00fc567bccd258479444a16fad07d1f4758824aac52af1",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/clearance.test.ts",
+      "startSourceSha256": "77ac9aa02c726f2d26aea789a46b6172f29e8a826b0ca11d91bcbb21c7bceb76",
+      "headSourceSha256": "77ac9aa02c726f2d26aea789a46b6172f29e8a826b0ca11d91bcbb21c7bceb76",
+      "reviewedSourceSha256": "77ac9aa02c726f2d26aea789a46b6172f29e8a826b0ca11d91bcbb21c7bceb76",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/dxf.test.ts",
+      "startSourceSha256": "846029066759c8e5e98860072c6af193e0e618d114cf7e17b970790f2723665b",
+      "headSourceSha256": "846029066759c8e5e98860072c6af193e0e618d114cf7e17b970790f2723665b",
+      "reviewedSourceSha256": "846029066759c8e5e98860072c6af193e0e618d114cf7e17b970790f2723665b",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/exposure-limits.test.ts",
+      "startSourceSha256": "9b65d740647033c2878ab0dbd206a50790ef4734b7de5b0a96d4c85937e0f711",
+      "headSourceSha256": "9b65d740647033c2878ab0dbd206a50790ef4734b7de5b0a96d4c85937e0f711",
+      "reviewedSourceSha256": "9b65d740647033c2878ab0dbd206a50790ef4734b7de5b0a96d4c85937e0f711",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/field-order-compatibility.test.ts",
+      "startSourceSha256": "66b460f4e0723ea87517db8cdad8b253990e84b2632802195b9362ff6c466c73",
+      "headSourceSha256": "66b460f4e0723ea87517db8cdad8b253990e84b2632802195b9362ff6c466c73",
+      "reviewedSourceSha256": "66b460f4e0723ea87517db8cdad8b253990e84b2632802195b9362ff6c466c73",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/foundation.test.ts",
+      "startSourceSha256": "3096fda92469b0559e7916149381248231867ae864af096e8acf7cfddbca2bc0",
+      "headSourceSha256": "3096fda92469b0559e7916149381248231867ae864af096e8acf7cfddbca2bc0",
+      "reviewedSourceSha256": "3096fda92469b0559e7916149381248231867ae864af096e8acf7cfddbca2bc0",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/geometry-performance.test.ts",
+      "startSourceSha256": "0d117456cddc8e321f1cf717daf4163f3398e492b43d128518ab2e7c8c7dfab6",
+      "headSourceSha256": "0d117456cddc8e321f1cf717daf4163f3398e492b43d128518ab2e7c8c7dfab6",
+      "reviewedSourceSha256": "71df14d7f8af8aea50e75227f2e7d383391e48cc74264e396dc39945dc9c2cc1",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/geometry.test.ts",
+      "startSourceSha256": "2c0f250c44ad58be6a10cb6cf3634aad14a219eaa4173177e9faf258385a3ab7",
+      "headSourceSha256": "2c0f250c44ad58be6a10cb6cf3634aad14a219eaa4173177e9faf258385a3ab7",
+      "reviewedSourceSha256": "2c0f250c44ad58be6a10cb6cf3634aad14a219eaa4173177e9faf258385a3ab7",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/grid-stability.test.ts",
+      "startSourceSha256": "0f092d13efb32494e9fcbe5152e2ea0303dd986907b1ed8dcc0e3ccbb9a248d8",
+      "headSourceSha256": "0f092d13efb32494e9fcbe5152e2ea0303dd986907b1ed8dcc0e3ccbb9a248d8",
+      "reviewedSourceSha256": "0f092d13efb32494e9fcbe5152e2ea0303dd986907b1ed8dcc0e3ccbb9a248d8",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/hardening.test.ts",
+      "startSourceSha256": "2f8dd3e08f2cef7ed8e1fe8ed91cbfee4ec357b586ecde2c8757d35108c5511a",
+      "headSourceSha256": "2f8dd3e08f2cef7ed8e1fe8ed91cbfee4ec357b586ecde2c8757d35108c5511a",
+      "reviewedSourceSha256": "2f8dd3e08f2cef7ed8e1fe8ed91cbfee4ec357b586ecde2c8757d35108c5511a",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/hole-contacts.test.ts",
+      "startSourceSha256": "210fe8ff2812fc1eba99a1deed0d2f9237c63fa4d3bd2771c0cab8e8d009d978",
+      "headSourceSha256": "210fe8ff2812fc1eba99a1deed0d2f9237c63fa4d3bd2771c0cab8e8d009d978",
+      "reviewedSourceSha256": "210fe8ff2812fc1eba99a1deed0d2f9237c63fa4d3bd2771c0cab8e8d009d978",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/import-progress.test.ts",
+      "startSourceSha256": "0cdbae43e07eec604c53b934c69d460a2ebe937d4d2ea989dbc5c791fc34c9c1",
+      "headSourceSha256": "0cdbae43e07eec604c53b934c69d460a2ebe937d4d2ea989dbc5c791fc34c9c1",
+      "reviewedSourceSha256": "0cdbae43e07eec604c53b934c69d460a2ebe937d4d2ea989dbc5c791fc34c9c1",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/inspection-provenance.test.ts",
+      "startSourceSha256": "3882fb8f8f2780321dda5f53ac632e2931e5d20b79632fa4b6eb0757d44f078a",
+      "headSourceSha256": "3882fb8f8f2780321dda5f53ac632e2931e5d20b79632fa4b6eb0757d44f078a",
+      "reviewedSourceSha256": "3882fb8f8f2780321dda5f53ac632e2931e5d20b79632fa4b6eb0757d44f078a",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/inspection.test.ts",
+      "startSourceSha256": "1abc5783e6182619d2e8c7104a0f8a4752038ba0cb4ec03afd3a4abced96e321",
+      "headSourceSha256": "1abc5783e6182619d2e8c7104a0f8a4752038ba0cb4ec03afd3a4abced96e321",
+      "reviewedSourceSha256": "1abc5783e6182619d2e8c7104a0f8a4752038ba0cb4ec03afd3a4abced96e321",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/interaction-index.test.ts",
+      "startSourceSha256": "75536b50c4489275050ec1ecb1f8c7f5a15e7217ccc6165933429039b04824d3",
+      "headSourceSha256": "75536b50c4489275050ec1ecb1f8c7f5a15e7217ccc6165933429039b04824d3",
+      "reviewedSourceSha256": "75536b50c4489275050ec1ecb1f8c7f5a15e7217ccc6165933429039b04824d3",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/layer-order.test.ts",
+      "startSourceSha256": "7eeab54ecdf4546e49f2e8a55b9e06d28f163167cd96a6945a38ca59ceb6a05c",
+      "headSourceSha256": "7eeab54ecdf4546e49f2e8a55b9e06d28f163167cd96a6945a38ca59ceb6a05c",
+      "reviewedSourceSha256": "7eeab54ecdf4546e49f2e8a55b9e06d28f163167cd96a6945a38ca59ceb6a05c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/legacy-config.test.ts",
+      "startSourceSha256": "9b01e6d4bf90848b8f17f66f982f65078b200b1e3c893866ed9cb17fb5d453d6",
+      "headSourceSha256": "9b01e6d4bf90848b8f17f66f982f65078b200b1e3c893866ed9cb17fb5d453d6",
+      "reviewedSourceSha256": "9b01e6d4bf90848b8f17f66f982f65078b200b1e3c893866ed9cb17fb5d453d6",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/legacy-geometry.test.ts",
+      "startSourceSha256": "b8c2c7b0fece236dc086ec92f75cd831cc0710e80bc3bb514bd348ace72b5421",
+      "headSourceSha256": "b8c2c7b0fece236dc086ec92f75cd831cc0710e80bc3bb514bd348ace72b5421",
+      "reviewedSourceSha256": "bf7fdd6dc81c1a30482222f5c3cae811f840df0f9c3cd833baa0510cbfe7232d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/legacy-parser.test.ts",
+      "startSourceSha256": "d52a2c2ad0fcd32800cb13f0fc9ef88fec043c00eed8aa7297f6b72cf5c5607c",
+      "headSourceSha256": "d52a2c2ad0fcd32800cb13f0fc9ef88fec043c00eed8aa7297f6b72cf5c5607c",
+      "reviewedSourceSha256": "d52a2c2ad0fcd32800cb13f0fc9ef88fec043c00eed8aa7297f6b72cf5c5607c",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/legacy-state.test.ts",
+      "startSourceSha256": "fa651ee80310bb9d2923f8e35b3762d833c212dde5b37c811eca0db20b17f9f9",
+      "headSourceSha256": "fa651ee80310bb9d2923f8e35b3762d833c212dde5b37c811eca0db20b17f9f9",
+      "reviewedSourceSha256": "fa651ee80310bb9d2923f8e35b3762d833c212dde5b37c811eca0db20b17f9f9",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/macro-contour-compatibility.test.ts",
+      "startSourceSha256": "fccae50dc3d024bc89e273bff662631c885da337bdc2fbc01f4b4960819993f2",
+      "headSourceSha256": "fccae50dc3d024bc89e273bff662631c885da337bdc2fbc01f4b4960819993f2",
+      "reviewedSourceSha256": "fccae50dc3d024bc89e273bff662631c885da337bdc2fbc01f4b4960819993f2",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/matching-worker.test.ts",
+      "startSourceSha256": "904fb4a7cfccc60f3fde97a7a2bd0636d49fd6a1152ccaee0168943fc001cac8",
+      "headSourceSha256": "904fb4a7cfccc60f3fde97a7a2bd0636d49fd6a1152ccaee0168943fc001cac8",
+      "reviewedSourceSha256": "904fb4a7cfccc60f3fde97a7a2bd0636d49fd6a1152ccaee0168943fc001cac8",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/matching.test.ts",
+      "startSourceSha256": "d55230cf617dd14e131f6100994f94a015a5cf8b137c3dbf7acb700e71977e8b",
+      "headSourceSha256": "d55230cf617dd14e131f6100994f94a015a5cf8b137c3dbf7acb700e71977e8b",
+      "reviewedSourceSha256": "3209882813e41ccc9eca7fcc3bbcb20d41094565dc6f9f42387e1c5a9896303a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 2,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/measurements.test.ts",
+      "startSourceSha256": "1acf1b3fd96ace6b1348d517208596565636cbbcacda3f473830999cf276a788",
+      "headSourceSha256": "1acf1b3fd96ace6b1348d517208596565636cbbcacda3f473830999cf276a788",
+      "reviewedSourceSha256": "1acf1b3fd96ace6b1348d517208596565636cbbcacda3f473830999cf276a788",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/menu-bar.test.ts",
+      "startSourceSha256": "7acea63bb00e811a334d25366f5bb15c7d50d266837e9e02ae1b75907f78a4dc",
+      "headSourceSha256": "7acea63bb00e811a334d25366f5bb15c7d50d266837e9e02ae1b75907f78a4dc",
+      "reviewedSourceSha256": "7acea63bb00e811a334d25366f5bb15c7d50d266837e9e02ae1b75907f78a4dc",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/milestone.test.ts",
+      "startSourceSha256": "7ca22cc5bba06639e751853f0de62a465037c1882711764801f047611e162912",
+      "headSourceSha256": "7ca22cc5bba06639e751853f0de62a465037c1882711764801f047611e162912",
+      "reviewedSourceSha256": "7ca22cc5bba06639e751853f0de62a465037c1882711764801f047611e162912",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/parallel-import.test.ts",
+      "startSourceSha256": "38fed4a878405f18a2a095a7086114d91e29925a9485c46fbb6b44a2c1c70a53",
+      "headSourceSha256": "38fed4a878405f18a2a095a7086114d91e29925a9485c46fbb6b44a2c1c70a53",
+      "reviewedSourceSha256": "38fed4a878405f18a2a095a7086114d91e29925a9485c46fbb6b44a2c1c70a53",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/parser-contract.test.ts",
+      "startSourceSha256": "26c258057ab8a9a78acc95ee4e46580c2dceab89ff05aae495e53a5a3d89b178",
+      "headSourceSha256": "26c258057ab8a9a78acc95ee4e46580c2dceab89ff05aae495e53a5a3d89b178",
+      "reviewedSourceSha256": "3b24624eb18f96c3f1bcd46e4bd2dbbe34f1bc915fb8a20f2479219f819ced23",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/pinned-measurements.test.ts",
+      "startSourceSha256": "7ee621bdc69b2f42587b43f5aaab81d975bbe808f28aca8b8be61204e143b74a",
+      "headSourceSha256": "7ee621bdc69b2f42587b43f5aaab81d975bbe808f28aca8b8be61204e143b74a",
+      "reviewedSourceSha256": "7ee621bdc69b2f42587b43f5aaab81d975bbe808f28aca8b8be61204e143b74a",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/point-contacts.test.ts",
+      "startSourceSha256": "554b8de8d618259d674a6c041203afd86716d1ebe07522ea6aec5596afaf0a34",
+      "headSourceSha256": "554b8de8d618259d674a6c041203afd86716d1ebe07522ea6aec5596afaf0a34",
+      "reviewedSourceSha256": "5e28e8cae1c34a67cf36c647503574ae6213786e23e5c7e670f6f07a26cd346c",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/region-integrity.test.ts",
+      "startSourceSha256": "142cd3b44ffc8d0fb030698ed56a6981c735f35825db00d65b3d183c7ee9efc7",
+      "headSourceSha256": "142cd3b44ffc8d0fb030698ed56a6981c735f35825db00d65b3d183c7ee9efc7",
+      "reviewedSourceSha256": "cb3ab2234921ffacd6f0112af0df6ed1c022a79dbedeb48110a994e91230fd44",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/selection-flows.test.ts",
+      "startSourceSha256": "bcd0c8fed0e6177526b7518b76a40f5d3446de685b92fc02405d68d0f5e3fc31",
+      "headSourceSha256": "bcd0c8fed0e6177526b7518b76a40f5d3446de685b92fc02405d68d0f5e3fc31",
+      "reviewedSourceSha256": "50c1a2d821f988e4889e4619cb285e060ccdb9348ff048df45abfbec06a6628a",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/selection.test.ts",
+      "startSourceSha256": "fa4ed7224bbfbb65540368ef36c4e6b59bc46ce7513a1694a49ea9906e4f89cb",
+      "headSourceSha256": "fa4ed7224bbfbb65540368ef36c4e6b59bc46ce7513a1694a49ea9906e4f89cb",
+      "reviewedSourceSha256": "f6e95e492c1f3f8b0bad2ec6326a49d014448902412b8ea360a7bb2f27a9cbee",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/stencil-dxf.test.ts",
+      "startSourceSha256": "710869b52afb67629d309723366645acc1ccfac799017fafd4baa9c94865358e",
+      "headSourceSha256": "710869b52afb67629d309723366645acc1ccfac799017fafd4baa9c94865358e",
+      "reviewedSourceSha256": "710869b52afb67629d309723366645acc1ccfac799017fafd4baa9c94865358e",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/stencil-flows.test.ts",
+      "startSourceSha256": "b00999c111f8a5713c45968def2ad7a18efaa3251c340e29c12008b11df024b5",
+      "headSourceSha256": "b00999c111f8a5713c45968def2ad7a18efaa3251c340e29c12008b11df024b5",
+      "reviewedSourceSha256": "b00999c111f8a5713c45968def2ad7a18efaa3251c340e29c12008b11df024b5",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/stencil-replacement.test.ts",
+      "startSourceSha256": "dbf272efd95d3c2fc988a47da99d9faf631076c65af6e211f55e8a7b8c8473f3",
+      "headSourceSha256": "dbf272efd95d3c2fc988a47da99d9faf631076c65af6e211f55e8a7b8c8473f3",
+      "reviewedSourceSha256": "dbf272efd95d3c2fc988a47da99d9faf631076c65af6e211f55e8a7b8c8473f3",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/stencil-worker.test.ts",
+      "startSourceSha256": "6a80a4cc7f9ce4057626c5ee682db9c90241b5a323a005404df3cab97dadf9e4",
+      "headSourceSha256": "6a80a4cc7f9ce4057626c5ee682db9c90241b5a323a005404df3cab97dadf9e4",
+      "reviewedSourceSha256": "6a80a4cc7f9ce4057626c5ee682db9c90241b5a323a005404df3cab97dadf9e4",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/touching-holes.test.ts",
+      "startSourceSha256": "2935f9a0dc856f1cc516dc15d43e8c1b8e4f372d4d0df2f5520f0a7a227ae474",
+      "headSourceSha256": "2935f9a0dc856f1cc516dc15d43e8c1b8e4f372d4d0df2f5520f0a7a227ae474",
+      "reviewedSourceSha256": "10f678e1e36252039c945ce33d0fac7b6ffcb93ed09406a57600ff585b61d3d0",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/vertical-slice.test.ts",
+      "startSourceSha256": "31efbbd885ff5a53604524d8eba81653167aecc6095a362e69f2883ae0c93892",
+      "headSourceSha256": "31efbbd885ff5a53604524d8eba81653167aecc6095a362e69f2883ae0c93892",
+      "reviewedSourceSha256": "31efbbd885ff5a53604524d8eba81653167aecc6095a362e69f2883ae0c93892",
+      "changedThisPass": false,
+      "commentSuggestionsApplied": 0,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/viewer.test.ts",
+      "startSourceSha256": "ece6b260d42f86748d484461d2210528bc2ff42fbd063d0a56d738d618b1b21c",
+      "headSourceSha256": "ece6b260d42f86748d484461d2210528bc2ff42fbd063d0a56d738d618b1b21c",
+      "reviewedSourceSha256": "c6143a9e5ff7f94c4471a178e25fda5bc6c21ad9d692adaad4e12571aefc2e7d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 3,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "tests/unit/zip.test.ts",
+      "startSourceSha256": "7dd0945da03c5704ecba39c22e720534fba9993930b6111229b6619241fe70a4",
+      "headSourceSha256": "7dd0945da03c5704ecba39c22e720534fba9993930b6111229b6619241fe70a4",
+      "reviewedSourceSha256": "6169bb3eb38c578e0623e428bd6df8c62e098160dde66254d9ce08b453c1522d",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 4,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    },
+    {
+      "path": "vitest.config.ts",
+      "startSourceSha256": "1564306e2bbd6c12c439b43f64d1c47be3c5a72cf9e7e132077902a75ac93aed",
+      "headSourceSha256": "1564306e2bbd6c12c439b43f64d1c47be3c5a72cf9e7e132077902a75ac93aed",
+      "reviewedSourceSha256": "bfdd015e23ebcd58b5b545ab6805fbd64a94095bb98a33332f24c3fe8754e725",
+      "changedThisPass": true,
+      "commentSuggestionsApplied": 1,
+      "semanticComparison": "PASS",
+      "originalLinePreservation": "PASS"
+    }
+  ]
+}

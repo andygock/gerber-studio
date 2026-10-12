@@ -22,6 +22,8 @@ const files = JSON.parse(
     { encoding: 'utf8', windowsHide: true },
   ),
 ) as Record<string, string>;
+// This official subset checks tokenisation, diagnostics and source spans only; syntax acceptance does not
+// imply interpreter geometry support.
 const subset = ['A_drill_file.gbr', 'sample_macro.gbr', 'SMD_prim_20.gbr', 'SMD_prim_21.gbr'];
 for (const name of subset) {
   const entry = Object.entries(files).find(([path]) => path.endsWith(`/${name}`));

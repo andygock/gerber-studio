@@ -10,6 +10,7 @@ export interface ImportIssue {
   readonly code: string;
   readonly message: string;
 }
+// Keep accepted inputs and read/admission failures separate before file-local syntax interpretation.
 export interface ImportBatch {
   readonly sources: readonly ImportedSource[];
   readonly issues: readonly ImportIssue[];

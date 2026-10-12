@@ -224,6 +224,7 @@ export default function Home() {
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
   };
+  // Removing a layer breaks artwork-history ownership, so discard transactions before changing membership.
   const removeLayers = (ids: readonly string[]) => {
     if (replacementController.current) return;
     setArtworkHistory(emptyArtworkHistory);
@@ -319,6 +320,7 @@ export default function Home() {
     !!board.layers.find(
       (layer) => layer.id === selected && layer.state === 'ready' && layer.geometry,
     );
+  // Commands carry the geometry that was selected; reject stale IDs before copying or cutting material.
   const editArtwork = (
     action: ArtworkAction,
     layerId: string,
@@ -468,6 +470,7 @@ export default function Home() {
   };
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
+  // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
   const save = (id: string, type: 'svg' | 'dxf') => {
     if (replacementController.current) return;
     const layer = board.layers.find((l) => l.id === id);
@@ -508,6 +511,7 @@ export default function Home() {
     try {
       const bytes = await exportInWorker(
         {
+          // Workers need resolved artwork and diagnostics, not original source text or parser/object snapshots.
           layers: board.layers.map((layer) => ({
             ...layer,
             source: '',
@@ -541,6 +545,7 @@ export default function Home() {
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
+  // Repeated/block-expanded operands may share metadata; deduplicate the compact source summary only.
   const attributeObjects = [
     ...new Map(
       (inspected?.objectMetadata ?? [])

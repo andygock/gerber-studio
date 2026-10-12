@@ -8,6 +8,8 @@ const review = JSON.parse(readFileSync(resolve(directory, 'review.json'), 'utf8'
   reviewer: string;
   files: Record<string, string>;
 };
+// Approved selection references are frozen by their review receipt; changing an input or expected file
+// requires independent re-review and a new recorded hash.
 if (review.status !== 'approved' || !review.reviewer)
   throw new Error('Selection reference approval pending.');
 for (const [file, expected] of Object.entries(review.files)) {

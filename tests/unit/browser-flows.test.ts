@@ -14,6 +14,7 @@ const workerMode = vi.hoisted(() => ({
   delay: false,
   report: null as ((message: string, progress?: ProcessingProgress) => void) | null,
 }));
+// These DOM flows use real interpreter results behind an in-process Worker stub; progress and cancel UI are exercised here, while Worker termination, stale-message handling and queue concurrency are covered in dedicated worker/import tests.
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../apps/web/import/worker.js')>();
   return {
@@ -39,6 +40,7 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
     ),
   };
 });
+// jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
@@ -111,6 +113,7 @@ function renameLayer(index: number, value: string) {
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter' });
 }
+// jsdom does not supply a native file-drop DataTransfer flow here; this helper injects a synthetic transfer into a MouseEvent to exercise the application drop handler, not OS dragging or browser drag semantics.
 function dragAt(
   target: HTMLElement,
   type: 'dragover' | 'drop',

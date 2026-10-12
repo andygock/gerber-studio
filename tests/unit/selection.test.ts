@@ -86,6 +86,7 @@ describe('resolved geometry selection', () => {
     expect(new SelectionIndex(items).hit({ x: 1.5, y: 0 })).toBeUndefined();
     expect(new SelectionIndex(items).hit({ x: 2.5, y: 0 })?.id).toBe('item-0');
   });
+  // For the unit-radius semicircle, the centroid is 4/(3π) from its diameter; this closed-form check guards the curved-boundary centroid path without polygon sampling.
   it('computes independent concave and exact semicircle material centroids', () => {
     const semicircle: Contour = {
       kind: 'path',

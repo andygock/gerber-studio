@@ -10,6 +10,7 @@ import { DiagnosticsDialog } from './DiagnosticsDialog';
 import styles from './LayersPanel.module.css';
 import type { Layer, LayerDrop } from './order';
 
+// Use a private drag payload so layer reordering cannot consume external file drops.
 const dragType = 'application/x-gerber-studio-layer';
 
 export function LayersPanel({
@@ -43,6 +44,7 @@ export function LayersPanel({
   onPaste?: (id: string) => void;
   canPaste?: boolean;
 }) {
+  // The board stores back-to-front paint order; all displayed ranges and drop edges use its reverse.
   const display = [...layers].reverse();
   const anchor = useRef<string | null>(null);
   useEffect(() => {
@@ -60,6 +62,7 @@ export function LayersPanel({
     const ids = result.ids;
     onSelect(ids.includes(id) ? id : (ids.at(-1) ?? null), ids);
   };
+  // Wait for React to remove the rows before moving keyboard focus to a surviving layer/list.
   const remove = (ids: readonly string[]) => {
     const next = display.find((layer) => !ids.includes(layer.id));
     onRemove(ids);
@@ -104,11 +107,13 @@ export function LayersPanel({
     setRename(null);
     requestAnimationFrame(() => focusLayer(rename.id));
   };
+  // Right-click within a selected group preserves it; outside the group starts an individual selection.
   const openMenu = (layer: Layer, x: number, y: number) => {
     if (!selectedIds.includes(layer.id)) select(layer.id);
     else onSelect(layer.id, selectedIds);
     setMenu({ id: layer.id, x, y });
   };
+  // Keyboard reordering uses the same displayed before/after contract as pointer drops.
   const move = (layer: Layer, direction: -1 | 1) => {
     const neighbour = display[display.findIndex((item) => item.id === layer.id) + direction];
     if (!neighbour) return;
@@ -200,6 +205,7 @@ export function LayersPanel({
     setDragging(null);
     setDrop(null);
   };
+  // Require both local drag ownership and the custom MIME type before interpreting an internal reorder.
   const internalDrag = (event: DragEvent) =>
     dragId.current !== null && Array.from(event.dataTransfer.types).includes(dragType);
   return (

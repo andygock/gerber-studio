@@ -67,6 +67,8 @@ export function normaliseLinearContour(source: readonly ExactPoint[]): {
 /** Validate source line segments before clipping assigns meaning to invalid crossings.
  * Exact decimal predicates preserve closure/cut-ins; a bounds tree keeps large pours bounded.
  */
+// Validate a closed source contour before clipping; linear[i] describes the edge points[i]→points[i+1], while
+// curved edges are omitted from this line-intersection pass.
 export function validateRegionLines(
   points: readonly ExactPoint[],
   linear: readonly boolean[],
@@ -127,10 +129,14 @@ export function validateRegionLines(
       incident.set(key, (incident.get(key) ?? 0) + 1);
     }
   }
+  // Only all-line contours can prove a cut-in's two bridge endpoints each connect exactly two remaining
+  // boundary edges.
   if (linear.every(Boolean))
     for (const key of bridgePoints)
       if (incident.get(key) !== 2)
         throw new Error('Region cut-ins must connect complete contour boundaries.');
+  // This balanced AABB tree is a broad phase: split on the widest axis until leaves contain at most eight
+  // segments.
   const build = (items: Segment[]): Node => {
     const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     for (const item of items) {
@@ -149,6 +155,8 @@ export function validateRegionLines(
   };
   const tree = build([...segments]);
   let checked = 0;
+  // Floating bounds reject distant candidates cheaply; exact decimal orientation predicates below decide
+  // crossing and endpoint topology.
   const onSegment = (point: ExactPoint, segment: Segment) => {
     const x = exactNumber(point.x),
       y = exactNumber(point.y);

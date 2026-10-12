@@ -17,6 +17,7 @@ import {
 import { replacementInWorker } from './replacement-worker';
 import type { ArtworkEditing } from './types';
 
+// Overlay ownership is the exact layer geometry snapshot, not just a reusable layer ID.
 export interface ReplacementOverlay {
   readonly layerId: string;
   readonly owner: GeometryDocument;
@@ -160,6 +161,7 @@ export function ReplacementPanel({
       }
     }
   };
+  // Freeze the original reference selection separately from the result-table selection used to choose occurrences.
   const start = () => {
     if (!layer.geometry) return;
     invalidate();
@@ -296,6 +298,7 @@ export function ReplacementPanel({
     if (await editing.onReplacement(layer.id, draft.owner, operation, draft.adjustId)) close();
     else setStatus('Operation was not applied; review the application status.');
   };
+  // Restore the original input snapshot for ID lookup; the next preview still replays the current operation list.
   const adjust = (operation: ArtworkReplacement<GeometryDocument>) => {
     if (!layer.geometry) return;
     try {

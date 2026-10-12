@@ -10,6 +10,7 @@ export function progressPercent(progress?: ProcessingProgress): number | undefin
     progress.completed < 0 ||
     progress.completed > progress.total
   )
+    // Undefined selects an indeterminate native progress bar rather than displaying misleading zero progress.
     return undefined;
   return Math.floor((progress.completed / progress.total) * 100);
 }

@@ -10,6 +10,7 @@ import {
 } from './inspection';
 import { arcDetails } from './measurements';
 
+// Attribute names/fields remain supplied source metadata; React renders them as text rather than markup.
 function Attributes({ values }: { values: Readonly<Record<string, readonly string[]>> }) {
   return Object.keys(values).length ? (
     <dl>
@@ -43,6 +44,7 @@ export function InspectorPanel({
   onRelated: (pick: InspectPick, criterion: RelatedCriterion) => void;
   onClearRelated: () => void;
 }) {
+  // Bounds hits are provenance candidates, not a claim that every operand contributed to the final material.
   const sources = pick ? (pick.metadata ? [pick] : sourcesInBounds(pick, layers)) : [];
   const bounds = pick?.geometry.boundsMm;
   const shape = pick?.geometry.shapes[0];

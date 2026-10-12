@@ -23,6 +23,8 @@ for (let i = 7; i <= 19; i++) {
       .ensureAlpha()
       .raw()
       .toBuffer();
+  // Raster coverage supplements the analytical fixture checks; it tolerates equivalent SVG primitive
+  // encodings and does not replace the independent geometry/DXF validator.
   const actual = await pixels(Buffer.from(svg));
   const reference = await pixels(readFileSync(`tests/fixtures/m03/${id}-analytical.svg`));
   let delta = 0;

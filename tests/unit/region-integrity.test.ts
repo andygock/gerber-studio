@@ -76,6 +76,7 @@ describe('specification-derived region integrity', () => {
       result.diagnostics.find((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE')?.message,
     ).toContain('2');
   });
+  // The exact area is 16−π mm²; for a radius-1 boundary approximated within ε, 2πε+πε² bounds the annular area error used here.
   it('retains a genuine circular cut-in hole rather than cancelling its bridge', () => {
     const source = `${header}G75*G36*X0Y0D02*X4000000Y0D01*Y4000000D01*X0D01*Y2000000D01*X1000000D01*G02X1000000Y2000000I1000000J0D01*G01X0Y2000000D01*Y0D01*G37*M02*`;
     const result = interpretGerber(source);
@@ -277,6 +278,7 @@ describe('specification-derived region integrity', () => {
     expect(interpretGerber(source).geometry?.areaMm2).toBe(area);
     expect(interpretGerber(source).geometry?.holes).toBe(0);
   });
+  // Ucamco 2026.05 §4.10 finalises only explicitly closed drawn contours; G37/D02 do not add a closing edge, so even an otherwise valid open programme must fail with null geometry.
   it.each(['G37*', 'D02*G37*', 'X9000000Y9000000D02*G37*'])(
     'rejects an open contour terminated by %s',
     (ending) => {
@@ -291,6 +293,7 @@ describe('specification-derived region integrity', () => {
     expect(interpretGerber(source).geometry).toBeNull();
     expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
   });
+  // The nonzero 1e-12 mm source offset is below the 1 nm Boolean grid; test closure before quantisation without epsilon repair.
   it('requires the closing endpoint to coincide exactly, even below the clipping grid', () => {
     const source =
       '%FSLAX36Y36*%%MOMM*%G01*G36*X0Y0D02*X2000000Y0D01*X0Y2000000D01*X0.000000000001Y0D01*G37*M02*';

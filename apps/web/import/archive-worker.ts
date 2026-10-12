@@ -4,6 +4,7 @@ export type ZipResponse =
   | { kind: 'progress'; message: string; progress?: ProcessingProgress }
   | { kind: 'result'; entries: ZipEntry[] }
   | { kind: 'error'; message: string };
+// Dedicated Workers make synchronous ZIP inflation cancellable by termination.
 export function extractInWorker(
   bytes: Uint8Array,
   signal: AbortSignal,
@@ -49,6 +50,7 @@ export function extractInWorker(
       }
     };
     try {
+      // Transfer ownership of the input buffer instead of cloning up to 8 MB; the caller must not reuse it.
       worker.postMessage(bytes, [bytes.buffer]);
     } catch (error) {
       clean();

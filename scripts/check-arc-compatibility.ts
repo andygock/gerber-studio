@@ -8,6 +8,8 @@ import { pythonExecutable } from './python.js';
 
 const output = resolve('artifacts/arc-compatibility');
 mkdirSync(output, { recursive: true });
+// F047-F052 are fixed approved compatibility cases; emitted files are validation inputs, not new reference
+// truth.
 for (let n = 47; n <= 52; n++) {
   const stem = `f${String(n).padStart(3, '0')}`;
   const result = interpretGerber(

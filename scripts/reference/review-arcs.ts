@@ -13,6 +13,7 @@ for (let n = first; n <= last; n++) {
   if (!frame) throw new Error('Missing analytical physical frame');
   for (const [column, suffix] of ['analytical', quadrants ? 'original-gerbv' : 'gerbv'].entries()) {
     let svg = readFileSync(`${directory}/${stem}-${suffix}.svg`, 'utf8');
+    // Put the unrelated gerbv output on the analytical fixture's physical viewBox and convert its 72-dpi inch scaling to mm for a like-for-like visual review.
     if (suffix.endsWith('gerbv'))
       svg = svg
         .replace(

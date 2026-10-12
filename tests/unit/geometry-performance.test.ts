@@ -78,6 +78,7 @@ describe('analytical clipping optimisation regressions', () => {
     expect(containsPoint(geometry, { x: 0.5, y: 0.5 })).toBe(true);
     expect(containsPoint(geometry, { x: 3.5, y: 3.5 })).toBe(false);
   });
+  // The area and hole counts are analytical; the Clipper call-count assertion is a separate performance regression guard and intentionally does not serve as geometry truth.
   it('batches strictly convex rectangular regions with unchanged area and hole topology', () => {
     const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
     try {

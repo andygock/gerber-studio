@@ -2,6 +2,7 @@ import type { Interpretation } from '@gerber-studio/gerber-interpreter';
 export interface WorkerRequest {
   readonly source: string;
 }
+// Progress may repeat; result/error are terminal. Dedicated Worker lifetime isolates each file request.
 export type WorkerResponse =
   | { readonly kind: 'progress'; readonly message: string; readonly progress?: ProcessingProgress }
   | {

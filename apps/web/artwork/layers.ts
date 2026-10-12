@@ -10,6 +10,7 @@ export function nextArtworkLayerName(layers: readonly BoardLayer<GeometryDocumen
   return `Layer ${number}`;
 }
 
+// Session-created layers contain resolved material only; do not fabricate Gerber source or parser provenance.
 export function newArtworkLayer(
   id: string,
   name: string,

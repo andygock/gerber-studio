@@ -4,6 +4,7 @@ import { type SelectionModifiers, selectOrdered } from '../selection/ordered';
 import { searchInWorker } from './matching-worker';
 import { applySelection, type SelectionOperation } from './selection';
 
+// Session identity binds item IDs to one active layer/geometry snapshot; callers memoise that boundary.
 export interface SelectionSession {
   readonly items: readonly SelectionItem[];
   readonly layerId: string | null;
@@ -83,6 +84,7 @@ export function usePatternSelection(session: SelectionSession) {
     }),
     [session],
   );
+  // Hide foreign-session state during render, before effects can abort the old Worker.
   const current = state.owner === session ? state : emptyState;
   const invalidate = () => {
     generation.current++;
@@ -110,6 +112,7 @@ export function usePatternSelection(session: SelectionSession) {
   };
   const run = async () => {
     invalidate();
+    // Generation guards settings/selection changes; session identity also guards geometry replaced before effect cleanup.
     const token = generation.current,
       abort = new AbortController();
     controller.current = abort;
@@ -195,6 +198,7 @@ export function usePatternSelection(session: SelectionSession) {
         focused,
         modifiers,
       );
+      // Selected match rows may overlap; publish the union of their artwork IDs while retaining row selection separately.
       const ids = [
         ...new Set(chosen.ids.flatMap((index) => current.result?.matches[index]?.itemIds ?? [])),
       ];

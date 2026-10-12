@@ -42,6 +42,7 @@ export function allowedPath(path: string): boolean {
   );
 }
 
+// Checks run as local child processes with a bounded 32 MiB captured-output buffer; stdout and stderr are retained together in the per-gate log for later hash verification.
 const runCheck: CheckRunner = (check, root) => {
   const result = spawnSync(check.executable, check.args, {
     cwd: root,
@@ -73,6 +74,7 @@ export class MilestoneWorkflow {
     if (!existsSync(resolve(this.root, `docs/milestones/${id}.md`)))
       throw new Error(`Missing ExecPlan: ${id}`);
   }
+  // Include staged/unstaged tracked edits and non-ignored untracked files so the scope gate cannot overlook work merely because it has not been staged.
   changedFiles(): string[] {
     return [
       ...new Set(
@@ -147,6 +149,7 @@ export class MilestoneWorkflow {
         .replace(/\*\*Current branch:\*\* .*/, '**Current branch:** master'),
     );
   }
+  // Hash path names and file bytes across the tracked plus non-ignored working tree; this detects verifier side effects even when HEAD stays fixed.
   fingerprint(): string {
     const files = [
       ...new Set(
@@ -325,6 +328,7 @@ export class MilestoneWorkflow {
     if (this.git('rev-parse', 'HEAD') !== head)
       throw new Error('HEAD changed during verification; inspect changes and verify again.');
   }
+  // Completion re-runs all gates against the exact current master state, then verifies the report and commit tree before creating an annotated local tag.
   complete(id: string): void {
     this.guard(id);
     this.verify(id);

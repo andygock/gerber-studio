@@ -18,6 +18,9 @@ export const browserCases = [
   'reduced-motion',
   'performance-profile',
 ] as const;
+// Fingerprint application and package source plus build configuration so a reviewed receipt cannot silently
+// outlive a production-code change; tests and generated artefacts are intentionally outside this evidence
+// scope.
 export function browserSourceFingerprint(root: string): string {
   const files: string[] = [];
   const walk = (directory: string) => {

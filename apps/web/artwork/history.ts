@@ -63,6 +63,7 @@ export function replayArtworkEdit(
   const entry = (direction === 'undo' ? history.past : history.future).at(-1);
   if (!entry) return null;
   const current = new Map(layers.map((layer) => [layer.id, layer]));
+  // Validate every affected layer before applying any change so a failed replay cannot publish a partial move.
   for (const change of entry.changes) {
     const expected = direction === 'undo' ? change.after : change.before;
     const actual = current.get(change.id);

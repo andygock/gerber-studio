@@ -180,6 +180,8 @@ export function interpretGerber(
       });
     }
   }
+  // Preserve command provenance for every expanded exposure; blocks and repeats pass explicit per-operation
+  // source snapshots.
   const append = (
     operations: readonly Exposure[],
     records: readonly ObjectMetadata[],
@@ -1085,6 +1087,7 @@ export function interpretGerber(
   if (!diagnostics.some((d) => d.severity === 'error')) {
     try {
       const postTransform = { ...identity, rotation: imageRotation };
+      // Apply whole-image offset to world-mm exposures before rotating about the board origin.
       const transformed =
         imageRotation !== 0 || imageOffset.x !== 0 || imageOffset.y !== 0
           ? exposures.map((e) => ({

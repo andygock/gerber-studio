@@ -7,6 +7,8 @@ import { pythonExecutable } from './python.js';
 
 const directory = resolve('artifacts/dxf-production');
 mkdirSync(directory, { recursive: true });
+// The reviewed case table selects units and DXF mode; the downstream validator independently reopens these
+// exports and checks semantic entities and physical metadata.
 const cases = JSON.parse(readFileSync('tests/fixtures/m05/review.json', 'utf8')).cases as {
   file: string;
   fixture: string;

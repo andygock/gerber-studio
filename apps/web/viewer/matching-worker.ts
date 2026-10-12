@@ -13,6 +13,7 @@ function cancelled(): Error {
   error.name = 'AbortError';
   return error;
 }
+// A dedicated Worker handles one search; request IDs and settled guards reject captured stale callbacks.
 export function searchInWorker(
   items: readonly SelectionItem[],
   selected: readonly string[],

@@ -1,3 +1,6 @@
+/* The fixed desktop minimum keeps the layer rail, preview and status strip usable; narrower windows retain
+ * the workspace through overflow.
+ */
 .workspace {
   min-width: 1200px;
   min-height: 640px;
@@ -25,6 +28,7 @@
   gap: var(--spacing-1);
   align-items: center;
 }
+/* Visually hide the native picker without removing it; the File menu and drop prompt activate it by ref. */
 .fileInput {
   position: absolute;
   width: 1px;

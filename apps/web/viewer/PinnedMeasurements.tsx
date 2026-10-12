@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import styles from './InspectorPanel.module.css';
 import { type PinnedMeasurement, pinnedSummary, pinnedText } from './pinned-measurements';
 
+// Labels and copy feedback are presentation state; the viewer owns pinned geometry snapshots and invalidation.
 export function PinnedMeasurements({
   pins,
   onRemove,
@@ -33,6 +34,7 @@ export function PinnedMeasurements({
               } catch {
                 setManualCopy(text);
                 setCopyStatus('Select and copy the text below.');
+                // Focus/select the fallback only after React has mounted its textarea.
                 requestAnimationFrame(() => {
                   textArea.current?.focus();
                   textArea.current?.select();

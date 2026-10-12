@@ -17,6 +17,7 @@ import type {
   PointMm,
 } from '@gerber-studio/shared';
 
+// Resolved material picks have an item; source operand picks instead carry explicit command metadata.
 export interface InspectPick {
   readonly key: string;
   readonly layer: BoardLayer<GeometryDocument>;
@@ -57,6 +58,7 @@ export function inspectionLayers(
       } catch (cause) {
         error = cause instanceof Error ? cause.message : 'Item inspection unavailable.';
       }
+      // Reconstruct operands only for provenance inspection; they may be clear or covered by later commands.
       const sources = (geometry.sourceOperations ?? []).map((source, index): InspectPick => {
         const contours = shapeContours(source.shape);
         const operand: GeometryDocument = {
@@ -83,6 +85,7 @@ export function inspectionLayers(
       return { layer, artwork, sources, error };
     });
 }
+// Reverse paint order for topmost-first cycling; operands remain distinct from resolved artwork hits.
 export function inspectionHits(layers: readonly InspectionLayer[], point: PointMm): InspectPick[] {
   return [...layers]
     .reverse()
@@ -99,6 +102,7 @@ export function inspectionHits(layers: readonly InspectionLayer[], point: PointM
         .reverse(),
     ]);
 }
+// Bounds overlap is a broad-phase provenance query, not attribution of Boolean material contributions.
 export function sourcesInBounds(
   pick: InspectPick,
   layers: readonly InspectionLayer[],
@@ -137,6 +141,7 @@ export function relatedValue(pick: InspectPick, criterion: RelatedCriterion): st
       : (metadata.objectAttributes['.C']?.[0] ?? metadata.objectAttributes['.P']?.[0])) || null
   );
 }
+// D-codes are file-local; net/component comparisons use supplied metadata across visible layers.
 export function relatedSources(
   pick: InspectPick,
   layers: readonly InspectionLayer[],

@@ -9,6 +9,7 @@ const errors = (source: string) =>
   parseGerber(source, { allowLegacySyntax: false })
     .diagnostics.filter((d) => d.severity === 'error')
     .map((d) => d.code);
+// The M02 JSON table is specification-derived parser/interpreter regression input; its syntax coverage does not claim independently approved physical-renderer truth.
 describe('independently specified numeric/modal state', () => {
   for (const test of states.cases)
     it(test.name, () => {

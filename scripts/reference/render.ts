@@ -24,6 +24,7 @@ for (const fixture of manifest.fixtures) {
   if (x === undefined || y === undefined || w === undefined || h === undefined)
     throw new Error(`Missing bounds: ${fixture.id}`);
   // Tracespace's viewBox retains model bounds; its group transform reflects Y within that box.
+  // Convert Tracespace's source-unit, mil-based viewBox into physical millimetres before comparing it with the independent fixture measurements.
   const bounds = [
     (x * scale) / 1000,
     (y * scale) / 1000,
@@ -62,6 +63,7 @@ for (const fixture of manifest.fixtures) {
     );
   }
 }
+// This assembly overlays untouched F005/F006 coordinates in one millimetre frame; per-layer translation would hide an alignment error rather than test physical co-location.
 const alignedSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="6mm" height="5.08mm" viewBox="22.4 -15.24 6 5.08"><defs>${alignedDefs.join('')}</defs><g transform="scale(1,-1)">${alignedLayers.join('')}</g></svg>\n`;
 writeFileSync(resolve(output, 'a001-tracespace.svg'), alignedSvg);
 const alignedPng = await sharp(Buffer.from(alignedSvg), { density: 600 })

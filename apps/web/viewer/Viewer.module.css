@@ -5,6 +5,9 @@
   height: 100%;
   min-height: 0;
 }
+/* Disable native touch gestures on the canvas so captured pointer pan/selection remains under viewer
+ * control.
+ */
 .viewer canvas {
   display: block;
   width: 100%;
@@ -33,6 +36,9 @@
   overflow-x: auto;
 }
 
+/* When menus are portalled into the application header, remove their local grid row without shrinking the
+ * canvas.
+ */
 .viewer[data-external-menus="true"] {
   grid-template-rows: 1fr 28px;
 }

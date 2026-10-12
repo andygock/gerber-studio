@@ -7,6 +7,9 @@
   min-height: 26px;
   z-index: 5;
 }
+/* Each trigger is the positioning anchor for its dropdown, including when the bar is portalled to the
+ * header.
+ */
 .group {
   position: relative;
 }

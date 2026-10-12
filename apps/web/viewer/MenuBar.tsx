@@ -10,6 +10,7 @@ export interface MenuAction {
   disabled?: boolean;
   checked?: boolean;
 }
+// One menu model serves the viewer and the application header; an optional portal avoids a second menu row.
 export function MenuBar({
   menus,
   host,
@@ -31,6 +32,7 @@ export function MenuBar({
     if (open) triggers.current.get(open)?.focus();
     setOpen(null);
   };
+  // Arrow navigation wraps across menus; an already open menu stays expanded as focus moves.
   const adjacent = (label: string, direction: number, expand: boolean) => {
     const index = menus.findIndex((menu) => menu.label === label);
     const next = menus[(index + direction + menus.length) % menus.length];
@@ -96,6 +98,7 @@ export function MenuBar({
                 }
                 if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
                   event.preventDefault();
+                  // Only enabled actions participate in menu navigation, including Home/End and wrapping arrows.
                   const buttons = Array.from(
                     event.currentTarget.querySelectorAll<HTMLButtonElement>(
                       'button:not(:disabled)',

@@ -39,6 +39,7 @@
   gap: var(--spacing-1);
   margin: var(--spacing-2) 0;
 }
+/* Prevent text selection during pointer and keyboard interaction with the paged item and match tables. */
 .items,
 .results {
   width: 100%;

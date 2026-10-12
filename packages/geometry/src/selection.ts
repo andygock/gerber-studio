@@ -10,6 +10,7 @@ import {
   validateContourParents,
 } from './core.js';
 
+// Analytic world-mm edge; a full-circle arc uses coincident start/end points plus a 2π sweep.
 export interface BoundaryEdge {
   readonly start: PointMm;
   readonly end: PointMm;
@@ -48,6 +49,8 @@ export function boundaryEdges(contour: Contour): BoundaryEdge[] {
     };
   });
 }
+// Evaluate an edge at its normalised parameter t, where 0 and 1 are the endpoints and arcs follow their
+// signed sweep.
 export function edgePoint(edge: BoundaryEdge, t: number): PointMm {
   if (!edge.arc)
     return {
@@ -63,6 +66,7 @@ export function edgeLength(edge: BoundaryEdge): number {
     ? edge.arc.radius * Math.abs(edge.arc.sweep)
     : Math.hypot(edge.end.x - edge.start.x, edge.end.y - edge.start.y);
 }
+// Minimum analytic distance in millimetres to a finite line or directed arc, without tessellation.
 export function distanceToEdge(point: PointMm, edge: BoundaryEdge): number {
   if (edge.arc) {
     const a = edge.arc,
@@ -88,6 +92,7 @@ export function distanceToEdge(point: PointMm, edge: BoundaryEdge): number {
   return Math.hypot(point.x - edge.start.x - dx * t, point.y - edge.start.y - dy * t);
 }
 /** Horizontal-ray intersections use monotone arc intervals, preserving holes without display tessellation. */
+// Path-boundary points within one quarter of the Boolean grid count as contained before ray crossings.
 export function contourContains(contour: Contour, point: PointMm): boolean {
   if (contour.kind === 'circle')
     return Math.hypot(point.x - contour.centre.x, point.y - contour.centre.y) <= contour.radius;
@@ -163,6 +168,8 @@ export function contourCentroid(contour: Contour): PointMm {
 }
 
 const itemCache = new WeakMap<GeometryDocument, readonly SelectionItem[]>();
+// Build one selectable material item per even-depth contour, attaching only its directly owned odd-depth
+// holes; nested islands remain separate items.
 export function selectionItems(document: GeometryDocument): readonly SelectionItem[] {
   const cached = itemCache.get(document);
   if (cached) return cached;
@@ -265,6 +272,8 @@ export function itemContains(item: SelectionItem, point: PointMm): boolean {
     !item.geometry.contours.slice(1).some((hole) => contourContains(hole, point))
   );
 }
+// Select items whose complete axis-aligned bounds fit inside the world-mm marquee; partial overlaps are
+// excluded.
 export function marqueeItems(items: readonly SelectionItem[], bounds: BoundsMm): string[] {
   return items
     .filter(
@@ -285,6 +294,7 @@ export class SelectionIndex {
   constructor(readonly items: readonly SelectionItem[]) {
     this.sorted = [...items].sort((a, b) => a.bounds.min.x - b.bounds.min.x);
   }
+  // Return inclusive bounds candidates only; callers needing a hit must refine with itemContains.
   query(bounds: BoundsMm): SelectionItem[] {
     const result: SelectionItem[] = [];
     for (const item of this.sorted) {
@@ -301,6 +311,8 @@ export class SelectionIndex {
   hit(point: PointMm): SelectionItem | undefined {
     return this.query({ min: point, max: point }).find((item) => itemContains(item, point));
   }
+  // Return items whose area centroid is within the world-mm radius, using bounds only as a broad-phase
+  // filter.
   near(point: PointMm, radius: number): SelectionItem[] {
     return this.query({
       min: { x: point.x - radius, y: point.y - radius },

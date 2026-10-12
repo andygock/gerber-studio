@@ -107,6 +107,7 @@ export function Viewer({
     [mode, measurementKind, snapping, measurementLayers, cursor, camera.pixelsPerMm],
   );
   useEffect(() => {
+    // Geometry identity invalidates measurements after edits; free points have no layer owner to invalidate.
     const valid = (target: SnapTarget) =>
       !target.pick ||
       inspection.some(
@@ -217,6 +218,7 @@ export function Viewer({
     activeLayer?.visible && activeLayer.opacity > 0 && activeLayer.state === 'ready'
       ? activeLayer.geometry
       : null;
+  // Layer plus immutable geometry define a selection session; replacing either invalidates item IDs/searches.
   const session = useMemo(() => {
     try {
       return {
@@ -440,6 +442,7 @@ export function Viewer({
       context.setLineDash?.([]);
     }
     context.lineWidth = 1;
+    // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.globalAlpha = 1;
     for (const pin of pins) {
@@ -558,6 +561,7 @@ export function Viewer({
     }
     if (mode === 'inspect') {
       const hits = inspectionHits(inspection, point);
+      // A repeat click is measured in screen pixels, keeping overlap cycling consistent at every zoom.
       const repeat =
         inspectPoint &&
         Math.hypot(point.x - inspectPoint.x, point.y - inspectPoint.y) * camera.pixelsPerMm <= 4;
@@ -783,6 +787,7 @@ export function Viewer({
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
+              // The 4 CSS-pixel drag threshold separates picking from full-containment marquee selection.
               const gesture = selectionDrag.current;
               if (gesture) {
                 const position = screen(event),
@@ -818,6 +823,7 @@ export function Viewer({
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
               return;
             }
+            // Keyboard motion is screen-relative; Shift provides a one-pixel fine step without changing physical geometry.
             const delta = event.shiftKey ? 1 : 20;
             const x = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0,
               y = event.key === 'ArrowUp' ? -delta : event.key === 'ArrowDown' ? delta : 0;

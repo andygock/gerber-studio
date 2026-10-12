@@ -12,6 +12,7 @@ export function verifyMilestoneFollowUp(
   workflow.assertMaster();
   if (workflow.git('cat-file', '-t', `refs/tags/milestone/${id}`) !== 'tag')
     throw new Error('A completed annotated milestone tag is required.');
+  // Follow-up checks apply only after the annotated completion tag is already in history; this path records new evidence without moving the historical tag.
   workflow.git('merge-base', '--is-ancestor', `refs/tags/milestone/${id}^{commit}`, 'HEAD');
   workflow.assertScoped();
   const head = workflow.git('rev-parse', 'HEAD'),
@@ -26,6 +27,7 @@ export function verifyMilestoneFollowUp(
     writeFileSync(resolve(directory, `${check.name.replaceAll(':', '-')}.log`), output);
     results.push({ name: check.name, exitCode: result.exitCode, logSha256: sha256(output) });
   }
+  // Compare source fingerprints around the gates so follow-up evidence cannot claim a clean recheck if a verifier changed tracked or non-ignored source.
   const approvals = verifyManifest(resolve(root, 'tests/fixtures'), true),
     after = workflow.fingerprint();
   writeFileSync(

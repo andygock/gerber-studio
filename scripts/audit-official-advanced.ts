@@ -4,6 +4,8 @@ import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { pythonExecutable } from './python.js';
 import { sha256 } from './reference/verify.js';
 
+// The archive hash binds this audit to the locally inventoried official corpus; passing classifications
+// record this interpreter's current result, not independent proof of geometry.
 const archive = 'tests/fixtures/official/downloads/gerber-layer-format-test-files_en.zip';
 const inventory = JSON.parse(readFileSync('tests/fixtures/official/inventory.json', 'utf8')) as {
   files: { name: string; sha256: string }[];

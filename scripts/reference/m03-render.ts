@@ -8,6 +8,7 @@ const directory = resolve('tests/fixtures/m03');
 const manifest = JSON.parse(readFileSync(resolve('tests/fixtures/manifest.json'), 'utf8')) as {
   fixtures: { id: string; status: string }[];
 };
+// Refuse draft regeneration once the M03 sentinel fixture F007 has been independently approved.
 if (manifest.fixtures.some((f) => f.id === 'F007' && f.status === 'approved'))
   throw new Error('Approved M03 references are frozen.');
 const entries = JSON.parse(readFileSync(resolve(directory, 'index.json'), 'utf8')) as {
@@ -57,6 +58,7 @@ for (const [n, entry] of entries.entries()) {
     { input: analytical, left: 10, top: top + 30 },
     { input: independent, left: 310, top: top + 30 },
   );
+  // The external renderer and raster hashes provide provenance for later review; generated evidence remains pending and cannot approve itself.
   evidence.push({
     id: entry.id,
     tool: 'gerber-to-svg 4.2.8',

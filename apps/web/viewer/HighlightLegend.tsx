@@ -1,6 +1,7 @@
 import styles from './HighlightLegend.module.css';
 import { highlightColours as colours } from './selection-highlight';
 
+// Share the canvas palette and outline conventions so the legend remains an accurate interaction key.
 export function HighlightLegend() {
   return (
     <ul className={styles.legend} aria-label="Highlight legend">

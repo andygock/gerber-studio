@@ -20,6 +20,7 @@ interface Props {
   onClose: () => void;
 }
 
+// Settings update session state immediately; closing the dialog is dismissal, not an apply/cancel transaction.
 export function ExportSettingsDialog({
   svgMode,
   setSvgMode,
@@ -44,6 +45,7 @@ export function ExportSettingsDialog({
     element?.showModal();
     return () => element?.close();
   }, []);
+  // Restore focus for both Escape and close buttons, but only if the original control still exists.
   const dismiss = () => {
     dialog.current?.close();
     if (opener.current?.isConnected) opener.current.focus();

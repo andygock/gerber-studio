@@ -8,6 +8,7 @@ import { PinnedMeasurements } from './PinnedMeasurements';
 import type { PinnedMeasurement } from './pinned-measurements';
 
 export type MeasurementKind = 'point' | 'centre' | 'clearance';
+// Present world-mm measurements from the viewer; clearance uses boundary witnesses rather than picked centroids.
 export function MeasurementPanel({
   cursor,
   onCursor,

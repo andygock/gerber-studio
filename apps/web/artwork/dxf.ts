@@ -18,6 +18,7 @@ import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
 
+// Retain code/value pairs without eager geometry conversion so layer/unit confirmation precedes admission.
 type Tag = readonly [number, string];
 export interface DxfEntity {
   readonly layer: string;
@@ -284,6 +285,8 @@ export function resolveDxf(
         }
   }
   // Closed DXF outlines do not declare Gerber polarity. Nesting supplies even/odd material and hole ownership.
+  // Crossing/touching has already failed validation, so one boundary point identifies strict containment.
+  // Choose the smallest containing loop as the immediate parent, preserving islands inside holes.
   const parents = contours.map((contour, i) => {
     const point = boundaryEdges(contour)[0]?.start;
     let parent: number | null = null;

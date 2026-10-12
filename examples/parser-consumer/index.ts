@@ -4,6 +4,7 @@ const source = '%FSLAX26Y26*%\n%MOMM*%\n%ADD10C,2*%\nD10*\nX05000000Y04000000D03
 const result = parseGerber(source);
 const commands: readonly GerberCommand[] = result.commands;
 if (result.diagnostics.length || commands.length !== 6) throw new Error('Consumer parse failed.');
+// The public span contract uses half-open offsets into the exact source string, so slicing must reproduce each raw token; this example checks a portable API guarantee rather than interpreter geometry.
 for (const command of commands)
   if (source.slice(command.span.startOffset, command.span.endOffset) !== command.raw)
     throw new Error('Source span failed.');

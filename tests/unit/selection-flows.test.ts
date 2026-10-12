@@ -28,6 +28,7 @@ const viewport = vi.hoisted(() => ({
 vi.mock('../../apps/web/viewer/clearance-worker', () => ({
   clearanceInWorker: vi.fn((a, b) => Promise.resolve(measureClearance(a, b))),
 }));
+// This mock keeps viewer-flow tests deterministic while still running the real matching algorithm; transport cancellation and stale-message behaviour are covered by matching-worker.test.ts.
 vi.mock('../../apps/web/viewer/matching-worker', () => ({
   searchInWorker: vi.fn((items, ids, tolerance) =>
     delayed.active

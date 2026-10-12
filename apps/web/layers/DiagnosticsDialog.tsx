@@ -11,6 +11,7 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
   const copyText = useRef<HTMLTextAreaElement>(null);
   const title = useId();
   const [copyStatus, setCopyStatus] = useState('');
+  // Clipboard access can fail in local/insecure contexts; retain a selectable report fallback.
   const [manualCopy, setManualCopy] = useState(false);
   const [severity, setSeverity] = useState('error');
   const diagnostics = layer.diagnostics.filter((diagnostic) => isDiagnosticVisible(diagnostic));
@@ -23,6 +24,7 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
       ? 'No errors reported.'
       : 'No diagnostics match this filter.'
     : 'No errors or warnings reported.';
+  // Copy exactly the displayed severity filter; the full immutable diagnostics remain on the layer.
   const report = [
     `Layer: ${layer.displayName}`,
     `Source: ${layer.sourceName}`,
@@ -48,6 +50,7 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
       copyText.current?.select();
     }
   }, [manualCopy]);
+  // The native dialog traps focus while open; all dismissal paths return to the surviving opener.
   const dismiss = () => {
     dialog.current?.close();
     if (opener.current?.isConnected) opener.current.focus();

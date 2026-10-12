@@ -17,6 +17,7 @@ export function ContextMenu({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [location, setLocation] = useState(position);
+  // Measure and clamp client-coordinate placement before paint; keyboard focus skips disabled actions.
   useLayoutEffect(() => {
     const menu = root.current;
     if (!menu) return;
@@ -28,6 +29,7 @@ export function ContextMenu({
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }, [position]);
   useEffect(() => {
+    // Outside clicks keep focus at their target; explicit cancellation can restore focus to the owner.
     const dismiss = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) onClose(false);
     };

@@ -6,6 +6,8 @@ import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 
 const root = process.cwd();
+// Packing and installing into an isolated offline consumer catches accidental workspace-only dependencies
+// while avoiding network resolution and package-registry changes.
 const temporary = mkdtempSync(resolve(tmpdir(), 'gerber-consumer-'));
 const pnpm = (args: string[], cwd: string) => {
   if (process.platform === 'win32')

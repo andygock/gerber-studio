@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import gerberParser from 'gerber-parser';
 
+// Probe a separately maintained parser on valid and malformed programs to document candidate behaviour; these observations are not evidence that the production parser supports the same syntax.
 const cases = [
   { id: 'F001', input: readFileSync('tests/fixtures/gerber/f001-circle-flash.gbr', 'utf8') },
   { id: 'F006', input: readFileSync('tests/fixtures/gerber/f006-layer-inch-circle.gbr', 'utf8') },

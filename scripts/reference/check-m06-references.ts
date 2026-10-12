@@ -16,6 +16,7 @@ for (let n = 20; n <= 41; n++) {
     .slice(svg.indexOf('<g'), svg.lastIndexOf('</svg>'))
     .replace('fill="black"', 'fill="white"');
   const framed = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0 - 1} ${-(y0 - 1 + height / 40)} ${width / 40} ${height / 40}">${inner}</svg>`;
+  // Reframe the analytical SVG at 40 px/mm to the fixture's physical bounds; the mathematically expanded gerbv render is the required comparison, while disagreement in the original render is recorded as a quarantine signal.
   const expected = await sharp(Buffer.from(framed))
     .flatten({ background: '#000000' })
     .removeAlpha()

@@ -8,6 +8,7 @@ import {
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 
+// The fixture Gerber is interpreted to build the same resolved items the search receives, while expected F045/F046 occurrence groups live in separate independently authored fixture JSON and the matching plan.
 function imported(id: string): GeometryDocument {
   const geometry = interpretGerber(
     readFileSync(`tests/fixtures/selection/${id}.gbr`, 'utf8'),
@@ -80,6 +81,7 @@ describe('geometry-based arbitrary-angle patterns', () => {
       }).matches.map((m) => m.itemIds),
     ).toEqual([['item-2', 'item-3']]);
   });
+  // For concentric circles the maximum boundary distance is exactly the radius change, so these 0.004 mm and 0.006 mm offsets straddle the 0.005 mm geometric tolerance directly.
   it('checks physical dimension changes on both sides of the tolerance boundary', () => {
     for (const [difference, count] of [
       [0.004, 1],

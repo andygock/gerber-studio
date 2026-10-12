@@ -15,7 +15,9 @@ for (const [stem, folder] of [
   ).geometry;
   if (!geometry) throw new Error(`Failed ${stem}`);
   const facts = JSON.parse(readFileSync(`tests/fixtures/${folder}/${stem}.json`, 'utf8'));
+  // Convert the fixture's two-sided physical tolerance to CSS pixels at 96 px/in, then allow one 1/64 px layout quantum for browser bounding-box rounding.
   const toleranceCss = (2 * facts.tolerance_mm * 96) / 25.4 + 1 / 64;
+  // The comparison reference is the reviewed analytical SVG, kept separate from the production export being measured.
   const reference = readFileSync(`tests/fixtures/${folder}/${stem}-analytical.svg`, 'utf8').replace(
     /<\?xml[^>]*>/,
     '',

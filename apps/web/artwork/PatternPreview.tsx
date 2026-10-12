@@ -47,6 +47,7 @@ export function PatternPreview({
     );
     drawGeometry(context, geometry, '#8ee1bf');
     context.strokeStyle = '#ffd166';
+    // Convert marker sizes from screen pixels to world units so anchor feedback stays readable at any fit scale.
     context.lineWidth = 1.5 / scale;
     for (const p of anchors) {
       context.beginPath();

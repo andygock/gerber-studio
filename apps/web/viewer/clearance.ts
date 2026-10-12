@@ -7,6 +7,7 @@ import {
 import type { PointMm } from '@gerber-studio/shared';
 import { distance, geometryEdges, nearestPoint, onArc } from './measurements';
 
+// Witnesses and distance are world millimetres; contact includes overlap unresolved within boundary uncertainty.
 export interface ClearanceResult {
   readonly a: PointMm;
   readonly b: PointMm;
@@ -14,6 +15,7 @@ export interface ClearanceResult {
   readonly relation: 'gap' | 'overlap' | 'contact';
   readonly uncertaintyMm: number;
 }
+// Analytic coincidence epsilon is 1e-9 mm; the larger grid/approximation budgets are reported separately.
 const EPS = 1e-9;
 const cross = (a: PointMm, b: PointMm) => a.x * b.y - a.y * b.x;
 const subtract = (a: PointMm, b: PointMm): PointMm => ({ x: a.x - b.x, y: a.y - b.y });
@@ -24,6 +26,7 @@ const at = (a: PointMm, direction: PointMm, t: number): PointMm => ({
 
 /** All stationary pairs and intersections of finite lines/circular arcs, without tessellation. */
 export function closestEdges(a: BoundaryEdge, b: BoundaryEdge) {
+  // Endpoints cover constrained minima; each branch adds interior stationary pairs and intersections.
   let best = { a: a.start, b: b.start, distance: distance(a.start, b.start) };
   const add = (left: PointMm, right: PointMm) => {
     const d = distance(left, right);
@@ -51,6 +54,7 @@ export function closestEdges(a: BoundaryEdge, b: BoundaryEdge) {
       d = Math.hypot(delta.x, delta.y);
     if (d) {
       const unit = { x: delta.x / d, y: delta.y / d };
+      // Interior circle-pair extrema lie on the centre line, but candidates must belong to both finite arcs.
       for (const signA of [-1, 1])
         for (const signB of [-1, 1]) {
           const p = at(left.centre, unit, signA * left.radius),
@@ -181,6 +185,7 @@ export function measureClearance(left: GeometryDocument, right: GeometryDocument
         }
       }
   }
+  // Add both boundary budgets; exact contours still carry the 1 nm coordinate-grid allowance.
   const uncertaintyMm =
     (left.approximated ? left.toleranceMm : 0.000001) +
     (right.approximated ? right.toleranceMm : 0.000001);

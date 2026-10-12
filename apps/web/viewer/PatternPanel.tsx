@@ -31,6 +31,7 @@ export function PatternPanel({
   const rows = useRef(new Map<number, HTMLTableRowElement>());
   const busy = selection.status === 'Searching',
     matches = selection.result?.matches ?? [];
+  // Clamp stored pages when geometry/results shrink and render at most 100 rows per table.
   const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
   const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matches.length / 100) - 1));
   return (
@@ -169,6 +170,7 @@ export function PatternPanel({
             </thead>
             <tbody>
               {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
+                // Keep result indices global across pages so selection, hover and canvas transforms refer to the same match.
                 const index = matchPage * 100 + localIndex,
                   point = items.find((item) => item.id === match.correspondence[0])?.centre;
                 return (

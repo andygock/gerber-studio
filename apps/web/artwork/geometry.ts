@@ -27,6 +27,7 @@ export function artworkSubset(
     .filter(({ contour, index }) =>
       chosen.has(`item-${contour.depth % 2 === 0 ? index : document.contourParents?.[index]}`),
     );
+  // Subset indices are new; skip excluded ancestors and recompute depth without changing the retained boundaries.
   const indices = new Map(kept.map(({ index }, next) => [index, next]));
   const parents = kept.map(({ index }) => {
     let parent = document.contourParents?.[index] ?? null;

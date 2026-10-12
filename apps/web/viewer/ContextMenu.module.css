@@ -1,3 +1,6 @@
+/* Match client-coordinate placement in ContextMenu.tsx; constrain tall menus while keeping them above the
+ * canvas.
+ */
 .menu {
   position: fixed;
   z-index: 6;

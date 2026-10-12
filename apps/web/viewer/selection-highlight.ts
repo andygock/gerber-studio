@@ -1,5 +1,6 @@
 import type { BoundsMm } from '@gerber-studio/shared';
 
+// Shared by canvas and legend; contrast outlines keep bright highlights legible on overlapping layer colours.
 export const highlightColours = {
   source: '#ffd166',
   match: '#ff735a',

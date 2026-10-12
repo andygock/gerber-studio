@@ -11,6 +11,7 @@
   align-items: center;
   gap: var(--spacing-1);
 }
+/* Preserve marker size in dense labels so contrast strokes and selection brackets remain distinguishable. */
 .swatch {
   width: 24px;
   height: 24px;

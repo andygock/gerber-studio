@@ -34,6 +34,8 @@
 .fields select {
   max-width: 150px;
 }
+/* Wrap action/anchor controls within the fixed tool dock; long workflows scroll in the owning PatternPanel.
+ */
 .row {
   display: flex;
   gap: var(--spacing-1);
@@ -82,6 +84,7 @@
 .warnings {
   padding-left: 18px;
 }
+/* Keep overlay and legend colours aligned with Viewer.tsx so removal/insertion feedback is consistent. */
 .removed {
   color: #ff9b9b;
 }

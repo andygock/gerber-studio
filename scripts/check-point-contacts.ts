@@ -16,6 +16,8 @@ for (let n = 53; n <= 68; n++) {
     readFileSync(`tests/fixtures/${folder}/${stem}.gbr`, 'utf8'),
   ).geometry;
   if (!geometry) throw new Error(`Missing ${stem} geometry`);
+  // These approved contact fixtures use independently specified artwork; exact raster equality checks
+  // edge/topology behaviour at the fixed rasteriser settings, while DXF is separately read back below.
   const reference = readFileSync(`tests/fixtures/${folder}/${stem}-reference.svg`);
   const raster = async (svg: Buffer) =>
     sharp(svg, { density: 254 })

@@ -1,3 +1,4 @@
+/* Keep long provenance and attribute details inside the inspector's own scroll area. */
 .panel {
   min-height: 0;
   min-width: 0;

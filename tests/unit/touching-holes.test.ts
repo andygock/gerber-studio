@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 describe('authoritative resolved contour parents', () => {
   it('F058 reference hole belongs to one outer even when its first vertex touches both', () => {
     const expected = JSON.parse(readFileSync('tests/fixtures/touching-holes/f058.json', 'utf8'));
+    // Supply the known F058 parent array [null, 0, null] directly to isolate selection consumer behaviour; the approved Gerber cases below separately exercise ownership produced by the resolver.
     const reference: GeometryDocument = {
       shapes: [],
       contours: expected.boundaries.map(([vertices, depth]: [number[][], number]) => ({

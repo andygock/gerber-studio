@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: 'Gerber import, preview and SVG/DXF export workspace.',
 };
 
+// Global tokens/reset load once here; component styling stays in CSS Modules.
+// The document language also supplies the locale context for assistive technology.
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-AU">

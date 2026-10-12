@@ -20,6 +20,8 @@ for (let n = 20; n <= 41; n++) {
         `${directory}/${stem}-${mode}-${units}.dxf`,
         exportDxf(geometry, { mode, units }),
       );
+  // Analytical SVG coverage is an independent raster cross-check; DXF structure and geometry are checked by
+  // the separate validator below.
   const pixels = async (input: Buffer) =>
     sharp(input, { density: 254 })
       .resize(600, 600, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })

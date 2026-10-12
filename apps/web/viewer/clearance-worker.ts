@@ -2,6 +2,7 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import { abortError } from '../import/worker';
 import type { ClearanceResult } from './clearance';
 
+// Pairwise analytic boundary queries run off-thread; terminating the Worker bounds cancellation latency.
 export function clearanceInWorker(
   a: GeometryDocument,
   b: GeometryDocument,

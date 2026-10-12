@@ -1,3 +1,6 @@
+/* The native modal supplies focus trapping; scroll the entire settings dialog when viewport height is
+ * constrained.
+ */
 .dialog {
   width: 420px;
   max-height: calc(100dvh - 48px);

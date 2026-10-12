@@ -8,6 +8,8 @@ import { pythonExecutable } from './python.js';
 
 const directory = resolve('artifacts/svg-viewer');
 mkdirSync(directory, { recursive: true });
+// F005 and F006 share a physical centre after inch-to-mm conversion; the frozen M04 images independently
+// define colour, opacity and shared-layer alignment expectations.
 const sources = ['f005-layer-mm-rectangle', 'f006-layer-inch-circle'];
 const layers = sources.map((name, index) => ({
   id: name,

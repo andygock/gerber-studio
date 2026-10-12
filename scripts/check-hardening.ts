@@ -43,6 +43,8 @@ for (const n of [42, 43, 44]) {
     }
   }
   timings[stem] = times;
+  // Five local runs use the median to reduce single-run noise; the 5 s threshold is a workstation regression
+  // budget, not a portable browser or CI performance guarantee.
   const median = [...times].sort((a, b) => a - b)[2] ?? Infinity;
   if (median > 5000) throw new Error(`${stem} exceeds 5 s local stress budget`);
   console.log(

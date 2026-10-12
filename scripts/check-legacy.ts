@@ -7,6 +7,8 @@ import sharp from 'sharp';
 import { pythonExecutable } from './python.js';
 import { verifyManifest } from './reference/verify.js';
 
+// Legacy conversions are release-gated on frozen independent fixture approvals before any application output
+// is produced.
 const failures = verifyManifest('tests/fixtures', true);
 if (failures.length) throw new Error(failures.join('\n'));
 const directory = 'artifacts/legacy';

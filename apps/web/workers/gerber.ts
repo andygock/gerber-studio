@@ -2,6 +2,7 @@ import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { gerberOptions } from '../import/config';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
+// This endpoint owns CPU work only; file reading, board publication and cancellation live in the web adapter.
 const scope = self as unknown as {
   postMessage(message: WorkerResponse): void;
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;

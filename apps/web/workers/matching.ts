@@ -4,6 +4,7 @@ import {
   type SelectionItem,
 } from '@gerber-studio/geometry';
 
+// Echo requestId in every response so adapters can reject results from a superseded search.
 export interface MatchingRequest {
   readonly requestId: number;
   readonly items: readonly SelectionItem[];

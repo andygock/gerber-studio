@@ -98,6 +98,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   }
   const commands: GerberCommand[] = [];
   const diagnostics: GerberDiagnostic[] = [];
+  // SourceSpan offsets/columns index the original JavaScript string in UTF-16 code units; CRLF is one line
+  // break and bare CR is also accepted.
   const lineStarts = [0];
   for (let n = 0; n < text.length; n++)
     if (text[n] === '\n' || (text[n] === '\r' && text[n + 1] !== '\n')) lineStarts.push(n + 1);
@@ -116,6 +118,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     const [endLine, endColumn] = position(end);
     return { startOffset: start, endOffset: end, startLine, startColumn, endLine, endColumn };
   };
+  // Keep diagnostics bounded, but replace the final warning with a first error so a capped warning stream
+  // cannot look successful.
   const report = (
     code: string,
     message: string,
@@ -130,6 +134,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     )
       diagnostics[diagnostics.length - 1] = { severity, code, message, span: location };
   };
+  // Preserve unrecognised text as an AST node; strict:false changes only its diagnostic severity, never its
+  // geometry-impact classification.
   const unknown = (raw: string, location: SourceSpan) => {
     commands.push({ kind: 'unknown', geometryImpact: 'unknown', raw, span: location });
     report(
@@ -335,6 +341,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
       const value = body.slice(cursor, end);
       const rawStatement = body.slice(cursor, end + 1);
+      // Macro statement spans point into the original source, excluding the enclosing parameter delimiters.
       const statementSpan = span(start + 1 + cursor, start + 1 + end + 1);
       const assignment = value.match(/^\$(0*[1-9]\d*)\s*=([\s\S]*)$/);
       const primitive = value.match(/^(\d+)\s*,([\s\S]*)$/);
@@ -440,6 +447,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         const terminator = body.indexOf('*', cursor);
         if (terminator < 0) break;
         const value = body.slice(cursor, terminator);
+        // A lone parameter uses the whole extended-command span; in a multi-parameter block each AST node
+        // gets its own statement span and shares blockSpan.
         const commandSpan = single
           ? location
           : span(start + 1 + cursor, start + 1 + terminator + 1);
@@ -480,6 +489,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         compatibility('Deprecated optional stop, no image effect.', location);
         commands.push({ kind: 'control', code: 'M01', raw, span: location });
       } else {
+        // Tokenise only supported named fields and require their concatenation to cover the entire word, so
+        // malformed suffixes are not silently skipped.
         const fields = Array.from(value.matchAll(/([XYIJDG])([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g));
         if (!fields.length || fields.map((field) => field[0]).join('') !== value) {
           unknown(raw, location);
@@ -564,6 +575,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
     }
   }
+  // Nested macro/extended-block limits arrive here too; emit a final incomplete-input error even if the
+  // parser stopped before the outer command loop hit its cap.
   if (truncated) {
     if (diagnostics.length >= limits.diagnostics) diagnostics.pop();
     report(

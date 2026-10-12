@@ -1,3 +1,6 @@
+/* Allow the bounded middle grid row to shrink so the layer list can scroll independently of the details
+ * section.
+ */
 .panel {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -62,6 +65,7 @@
 .layer[data-dragging="true"] {
   opacity: 0.5;
 }
+/* The insertion guide must not intercept pointer events or affect row geometry during drag reordering. */
 .layer[data-drop]::after {
   content: "";
   position: absolute;
@@ -121,6 +125,7 @@
   flex-shrink: 0;
   cursor: pointer;
 }
+/* Keep the real checkbox as the focus/click target while the adjacent SVG supplies the compact eye icon. */
 .visibility input {
   position: absolute;
   inset: 0;

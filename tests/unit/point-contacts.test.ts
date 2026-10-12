@@ -101,6 +101,7 @@ describe('independently approved point-contact artwork', () => {
     expect(containsPoint(nested, { x: 1.5, y: 1.5 })).toBe(false);
   });
 
+  // F056 approved JSON intentionally preserves its original supported:false history; the later touching-hole work supports the same immutable source, and this assertion checks current ownership without rewriting reference metadata.
   it('F056 retains a touching hole with its actual parent', () => {
     const result = interpretGerber(source(56));
     expect(result.diagnostics).toEqual([]);

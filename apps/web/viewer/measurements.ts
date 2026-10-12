@@ -10,6 +10,7 @@ import type { InspectionLayer, InspectPick } from './inspection';
 
 const TAU = 2 * Math.PI;
 export const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
+// Check directed angular membership; callers supply points on the circle, so radius is not tested here.
 export function onArc(edge: BoundaryEdge, point: PointMm): boolean {
   const arc = edge.arc;
   if (!arc) return false;
@@ -18,6 +19,7 @@ export function onArc(edge: BoundaryEdge, point: PointMm): boolean {
     (((arc.sweep > 0 ? angle - arc.startAngle : arc.startAngle - angle) % TAU) + TAU) % TAU;
   return travel <= Math.abs(arc.sweep) + 1e-10 || TAU - travel <= 1e-10;
 }
+// Project onto the finite boundary: a radial arc projection outside its sweep falls back to endpoints.
 export function nearestPoint(point: PointMm, edge: BoundaryEdge): PointMm {
   if (edge.arc) {
     const arc = edge.arc,
@@ -52,6 +54,7 @@ export interface SnapTarget {
   readonly label: string;
   readonly pick: InspectPick | null;
 }
+// The caller converts a screen-sized snap radius into millimetres; centres outrank endpoints and boundaries.
 export function snapPoint(
   layers: readonly InspectionLayer[],
   point: PointMm,
@@ -81,6 +84,7 @@ export function snapPoint(
         continue;
       add(item.centre, 'Centroid', pick, 0);
       for (const edge of geometryEdges(pick.geometry)) {
+        // Exhaustion returns the original free point; a partial candidate list must not look like a verified snap.
         if (++work > 20_000) return { point, label: 'Snap limit — free point', pick: null };
         if (edge.arc) add(edge.arc.centre, 'Arc centre', pick, 0);
         if (!edge.arc || Math.abs(edge.arc.sweep) < TAU - 1e-10) {

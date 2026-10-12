@@ -1,3 +1,4 @@
+// Public package boundary for canonical geometry and its queries; browser/UI adapters stay in apps/web.
 export * from './core.js';
 export * from './matching.js';
 export * from './selection.js';

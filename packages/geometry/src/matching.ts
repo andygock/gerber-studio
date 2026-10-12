@@ -10,10 +10,14 @@ import {
   type SelectionItem,
 } from './selection.js';
 
+// Angle is counter-clockwise radians in the world-mm Y-up plane; translation is in millimetres. Matching
+// permits rigid rotation and translation only.
 export interface RigidTransform {
   readonly angle: number;
   readonly translation: PointMm;
 }
+// itemIds is the sorted set identity; correspondence stays in source-pattern order for coordinate and
+// transform interpretation.
 export interface PatternMatch {
   readonly itemIds: readonly string[];
   readonly correspondence: readonly string[];
@@ -28,6 +32,8 @@ export interface MatchingResult {
   readonly hypotheses: number;
   readonly reason: string | null;
 }
+// Tolerance is in millimetres; cancellation and work/time caps can stop a search, in which case the result is
+// explicitly incomplete.
 export interface MatchingOptions {
   readonly toleranceMm: number;
   readonly maxWork?: number;
@@ -57,6 +63,8 @@ function transformContour(contour: Contour, transform: RigidTransform): Contour 
 function distance(a: PointMm, b: PointMm): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+// This area/perimeter bound only prunes impossible candidates; verifyItem still checks every boundary and the
+// hole assignment.
 function compatible(a: SelectionItem, b: SelectionItem, tolerance: number): boolean {
   return (
     a.geometry.holes === b.geometry.holes &&
@@ -90,6 +98,8 @@ function fit(
 }
 
 type Comparison = { readonly status: 'pass' | 'fail' | 'uncertain'; readonly residual: number };
+// Check both directed boundary distances; adaptive subdivision either proves the whole interval is within
+// tolerance or returns uncertain at its depth cap.
 function boundaryComparison(
   a: Contour,
   b: Contour,
@@ -420,6 +430,8 @@ function refinedTransforms(
   return transforms;
 }
 
+// Find rigid copies of the selected items. A single selected item searches by full shape/topology; multiple
+// items also require a one-to-one spatial correspondence.
 export function findPatternMatches(
   items: readonly SelectionItem[],
   selectedIds: readonly string[],
