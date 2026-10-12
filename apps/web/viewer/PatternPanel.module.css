@@ -73,6 +73,3 @@
   outline: 2px solid var(--colour-accent);
   outline-offset: -2px;
 }
-.panel details {
-  margin-bottom: var(--spacing-2);
-}

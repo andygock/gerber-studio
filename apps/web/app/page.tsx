@@ -32,6 +32,7 @@ import { progressPercent } from '../import/progress';
 import { processInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
+import { PaneBoundary } from '../viewer/PaneBoundary';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
 
@@ -46,6 +47,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 }
 // Owns session data and publishes board edits; the viewer owns transient camera/tool state.
 export default function Home() {
+  const [leftWidth, setLeftWidth] = useState(280);
   const [board, setBoard] = useState(emptyBoard);
   const [artworkHistory, setArtworkHistory] = useState(emptyArtworkHistory);
   const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
@@ -562,6 +564,7 @@ export default function Home() {
   return (
     <main
       className={styles.workspace}
+      style={{ gridTemplateColumns: `${leftWidth}px 6px minmax(0, 1fr)` }}
       onPasteCapture={(event) => {
         if (!isEditingText(event.target) && canPaste) {
           event.preventDefault();
@@ -721,6 +724,7 @@ export default function Home() {
           }
         />
       </aside>
+      <PaneBoundary label="Resize left pane" side="left" width={leftWidth} onWidth={setLeftWidth} />
       <section
         aria-label="Aligned Gerber preview"
         className={`${styles.preview} ${dragActive ? styles.dragActive : ''}`}

@@ -1,6 +1,7 @@
 import { type GeometryDocument, type PatternMatch, selectionItems } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PanelSection } from '../viewer/PanelGroup';
 import type { PatternSelection } from '../viewer/usePatternSelection';
 import type { DxfPattern } from './dxf';
 import { artworkSubset } from './geometry';
@@ -427,10 +428,13 @@ export function ReplacementPanel({
                     ? `Header: ${cad.units}`
                     : 'Header units missing or unsupported; choose units explicitly.'}
                 </p>
-                <details>
-                  <summary>
-                    DXF layers ({layers.length}/{cad.layers.length})
-                  </summary>
+                <PanelSection
+                  title={
+                    <>
+                      DXF layers ({layers.length}/{cad.layers.length})
+                    </>
+                  }
+                >
                   <div className={styles.list}>
                     {cad.layers.map((name) => (
                       <label key={name}>
@@ -452,7 +456,7 @@ export function ReplacementPanel({
                       </label>
                     ))}
                   </div>
-                </details>
+                </PanelSection>
                 <button type="button" disabled={!layers.length} onClick={importPattern}>
                   Confirm units and layers
                 </button>
@@ -643,10 +647,14 @@ export function ReplacementPanel({
               </fieldset>
             </>
           )}
-          <details open>
-            <summary>
-              Replacement sets ({draft.included.length}/{draft.matches.length})
-            </summary>
+          <PanelSection
+            defaultOpen
+            title={
+              <>
+                Replacement sets ({draft.included.length}/{draft.matches.length})
+              </>
+            }
+          >
             <div className={styles.row}>
               <button
                 type="button"
@@ -729,7 +737,7 @@ export function ReplacementPanel({
                 Next sets
               </button>
             </div>
-          </details>
+          </PanelSection>
           {selection.result?.status === 'incomplete' && (
             <p>Search incomplete; only the listed verified matches are available.</p>
           )}
@@ -821,8 +829,7 @@ export function ReplacementPanel({
       )}
       {status && <p role="status">{status}</p>}
       {!!layer.artworkReplacements?.length && (
-        <details open>
-          <summary>Replacement operations</summary>
+        <PanelSection defaultOpen title={<>Replacement operations</>}>
           {layer.artworkReplacements.map((operation) => (
             <div key={operation.id} className={styles.row}>
               <label>
@@ -847,7 +854,7 @@ export function ReplacementPanel({
               </button>
             </div>
           ))}
-        </details>
+        </PanelSection>
       )}
     </section>
   );

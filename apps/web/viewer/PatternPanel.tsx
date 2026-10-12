@@ -1,9 +1,10 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
 import { ContextMenu } from './ContextMenu';
 import { HighlightLegend } from './HighlightLegend';
 import type { MenuAction } from './MenuBar';
+import { PanelSection } from './PanelGroup';
 import styles from './PatternPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -14,12 +15,9 @@ export function PatternPanel({
   selection,
   onFocus,
   actions = [],
-  children,
 }: {
   items: readonly SelectionItem[];
   actions?: readonly MenuAction[];
-  // Artwork tools reuse this scroll area instead of consuming a second panel beside the canvas.
-  children?: ReactNode;
   name: string | null;
   error: string | null;
   selection: PatternSelection;
@@ -82,8 +80,7 @@ export function PatternPanel({
         </p>
       )}
       {(selection.ids.length > 0 || matches.length > 0) && <HighlightLegend />}
-      <details>
-        <summary>Items ({items.length})</summary>
+      <PanelSection title={<>Items ({items.length})</>}>
         <div className={styles.paging}>
           <button
             type="button"
@@ -130,7 +127,7 @@ export function PatternPanel({
             ))}
           </tbody>
         </table>
-      </details>
+      </PanelSection>
       {matches.length > 0 && (
         <>
           <h3>Matches ({matches.length})</h3>
@@ -237,7 +234,6 @@ export function PatternPanel({
           </table>
         </>
       )}
-      {children}
       {menu && matches[menu.index] && (
         <ContextMenu
           label="Artwork actions"

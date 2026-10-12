@@ -9,6 +9,7 @@ import {
   sourceText,
 } from './inspection';
 import { arcDetails } from './measurements';
+import { PanelSection } from './PanelGroup';
 
 // Attribute names/fields remain supplied source metadata; React renders them as text rather than markup.
 function Attributes({ values }: { values: Readonly<Record<string, readonly string[]>> }) {
@@ -109,8 +110,7 @@ export function InspectorPanel({
                   </>
                 )}
               </dl>
-              <details>
-                <summary>Geometry details</summary>
+              <PanelSection title={<>Geometry details</>}>
                 <dl>
                   <dt>Geometry</dt>
                   <dd>{shape?.kind ?? (circle ? 'Circle' : 'Connected contour artwork')}</dd>
@@ -190,7 +190,7 @@ export function InspectorPanel({
                       : 'Exact curves · 0.000001 mm coordinate grid'}
                   </dd>
                 </dl>
-              </details>
+              </PanelSection>
             </>
           )}
           {hits.length > 1 && (
@@ -212,15 +212,14 @@ export function InspectorPanel({
             </>
           )}
           {arcs.length > 0 && (
-            <details>
-              <summary>Boundary arcs ({arcs.length})</summary>
+            <PanelSection title={<>Boundary arcs ({arcs.length})</>}>
               {arcs.slice(0, 100).map((arc) => (
                 <p key={`${arc.point.x}-${arc.point.y}-${arc.radius}-${arc.sweep}`}>
                   Radius {arc.radius.toFixed(6)} mm · sweep {arc.sweep.toFixed(3)}°
                 </p>
               ))}
               {arcs.length > 100 && <p>Showing 100 arcs.</p>}
-            </details>
+            </PanelSection>
           )}
           <h3>{pick.metadata ? 'Source' : `Source operations in bounds (${sources.length})`}</h3>
           {!pick.metadata && sources.length > 1 && (
@@ -242,12 +241,17 @@ export function InspectorPanel({
               if (!metadata) return null;
               const definition = metadata.definition;
               return (
-                <details key={source.key} open={sources.length === 1 || !!pick.metadata}>
-                  <summary>
-                    {metadata.aperture === null ? 'Region' : `D${metadata.aperture}`} ·{' '}
-                    {definition?.template ?? 'Definition unavailable'} · line{' '}
-                    {metadata.span.startLine} · {metadata.polarity}
-                  </summary>
+                <PanelSection
+                  key={source.key}
+                  defaultOpen={sources.length === 1 || !!pick.metadata}
+                  title={
+                    <>
+                      {metadata.aperture === null ? 'Region' : `D${metadata.aperture}`} ·{' '}
+                      {definition?.template ?? 'Definition unavailable'} · line{' '}
+                      {metadata.span.startLine} · {metadata.polarity}
+                    </>
+                  }
+                >
                   <p>{apertureDescription(metadata)}</p>
                   <div className={styles.actions}>
                     {(['dcode', 'net', 'component'] as const).map((criterion) => (
@@ -267,8 +271,7 @@ export function InspectorPanel({
                     </button>
                   )}
                   {definition && (
-                    <details>
-                      <summary>Aperture definition</summary>
+                    <PanelSection title={<>Aperture definition</>}>
                       <dl>
                         <dt>Definition</dt>
                         <dd>{definition.raw}</dd>
@@ -277,7 +280,7 @@ export function InspectorPanel({
                         <dt>Parameters</dt>
                         <dd>{definition.modifiers.join(' × ') || 'None'}</dd>
                       </dl>
-                    </details>
+                    </PanelSection>
                   )}
                   {metadata.transform && (
                     <dl>
@@ -288,27 +291,30 @@ export function InspectorPanel({
                       </dd>
                     </dl>
                   )}
-                  <details
-                    open={
+                  <PanelSection
+                    defaultOpen={
                       Object.keys(metadata.apertureAttributes).length > 0 ||
                       Object.keys(metadata.objectAttributes).length > 0
                     }
+                    title={
+                      <>
+                        Attributes
+                        {Object.keys(metadata.apertureAttributes).length ||
+                        Object.keys(metadata.objectAttributes).length
+                          ? ''
+                          : ' · not provided'}
+                      </>
+                    }
                   >
-                    <summary>
-                      Attributes
-                      {Object.keys(metadata.apertureAttributes).length ||
-                      Object.keys(metadata.objectAttributes).length
-                        ? ''
-                        : ' · not provided'}
-                    </summary>
                     <h4>Aperture attributes</h4>
                     <Attributes values={metadata.apertureAttributes} />
                     <h4>Object attributes</h4>
                     <Attributes values={metadata.objectAttributes} />
-                  </details>
+                  </PanelSection>
                   {metadata.contained && (
-                    <details>
-                      <summary>Contained block commands ({metadata.contained.length})</summary>
+                    <PanelSection
+                      title={<>Contained block commands ({metadata.contained.length})</>}
+                    >
                       {metadata.contained.map((contained) => (
                         <p key={`${contained.span.startOffset}-${contained.aperture}`}>
                           Line {contained.span.startLine} ·{' '}
@@ -316,14 +322,13 @@ export function InspectorPanel({
                           {contained.polarity}
                         </p>
                       ))}
-                    </details>
+                    </PanelSection>
                   )}
-                  <details>
-                    <summary>Gerber source · line {metadata.span.startLine}</summary>
+                  <PanelSection title={<>Gerber source · line {metadata.span.startLine}</>}>
                     <pre>{sourceText(source)}</pre>
                     <pre>{sourceContext(source)}</pre>
-                  </details>
-                </details>
+                  </PanelSection>
+                </PanelSection>
               );
             })}
           </div>

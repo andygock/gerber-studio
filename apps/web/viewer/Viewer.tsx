@@ -35,6 +35,8 @@ import {
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { type MenuAction, MenuBar } from './MenuBar';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
+import { PaneBoundary } from './PaneBoundary';
+import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
 import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
@@ -59,10 +61,24 @@ export function Viewer({
   menuHost?: HTMLElement | null;
   applicationMenus?: readonly { label: string; actions: readonly MenuAction[] }[];
 }) {
+  const [rightWidth, setRightWidth] = useState(280);
+  const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
   const [camera, setCamera] = useState(initialCamera);
   const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
+  // Tool changes reveal their controls; tab changes keep canvas interaction in the matching tool mode.
+  useEffect(() => {
+    setDockTab((previous) =>
+      mode === 'measure'
+        ? 'measure'
+        : mode === 'inspect'
+          ? 'inspect'
+          : previous === 'replacement'
+            ? previous
+            : 'matching',
+    );
+  }, [mode]);
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
   const [crosshair, setCrosshair] = useState(true);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -83,6 +99,8 @@ export function Viewer({
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
+  // A hidden replacement tab may retain its anchor picker, but cannot consume another tool's gestures.
+  const activeReplacementPick = dockTab === 'replacement' ? replacementPick : null;
   // Store the pick callback as a state value; passing it directly would make React invoke it as an updater.
   const setBoardPick = useMemo(
     () => (handler: ((point: PointMm) => void) | null) => setReplacementPick(() => handler),
@@ -713,7 +731,11 @@ export function Viewer({
           ]}
         />
       )}
-      <div className={styles.workspace} data-selecting={mode === 'select'}>
+      <div
+        className={styles.workspace}
+        style={{ gridTemplateColumns: `minmax(0, 1fr) 6px ${rightWidth}px` }}
+        data-selecting={mode === 'select'}
+      >
         <canvas
           ref={canvas}
           tabIndex={0}
@@ -737,12 +759,12 @@ export function Viewer({
             if ((event.button !== 0 && event.button !== 1) || drag.current) return;
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (event.button === 1 || (mode === 'pan' && !replacementPick)) {
+            if (event.button === 1 || (mode === 'pan' && !activeReplacementPick)) {
               event.preventDefault();
               selectionDrag.current = null;
               setMarquee(null);
               drag.current = { start: screen(event), camera };
-            } else if (!replacementPick && mode === 'select' && selectableGeometry)
+            } else if (!activeReplacementPick && mode === 'select' && selectableGeometry)
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
@@ -781,9 +803,9 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (replacementPick) {
+            if (activeReplacementPick) {
               const world = screenToWorld(screen(event), camera, viewport);
-              replacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
+              activeReplacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
@@ -842,7 +864,7 @@ export function Viewer({
               else if (event.key === 'f' || event.key === 'F')
                 setCamera(fitCamera(bounds, viewport));
               else if (event.key === 'Escape') {
-                if (replacementPick) {
+                if (activeReplacementPick) {
                   setReplacementPick(null);
                   return;
                 }
@@ -854,7 +876,7 @@ export function Viewer({
                   selection.clear();
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
-              } else if (replacementPick) replacementPick(cursor);
+              } else if (activeReplacementPick) activeReplacementPick(cursor);
               else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
                 selection.select(hit ? [hit.id] : [], selectionOperation(event));
@@ -862,78 +884,118 @@ export function Viewer({
             }
           }}
         />
-        {mode === 'measure' ? (
-          <MeasurementPanel
-            cursor={cursor}
-            onCursor={setCursor}
-            onAddPoint={() => commitPoint(cursor, false)}
-            kind={measurementKind}
-            onKind={changeMeasurement}
-            layers={inspection}
-            targetLayer={targetLayer}
-            onLayer={setTargetLayer}
-            snapping={snapping}
-            onSnapping={setSnapping}
-            targets={targets}
-            hover={measurementTarget}
-            onClear={clearMeasurement}
-            clearance={clearance}
-            pins={pins}
-            onPin={pinMeasurement}
-            onRemovePin={(id) => setPins((current) => current.filter((pin) => pin.id !== id))}
-            onRenamePin={(id, label) =>
-              setPins((current) => current.map((pin) => (pin.id === id ? { ...pin, label } : pin)))
-            }
-            onClearPins={() => setPins([])}
-          />
-        ) : mode === 'inspect' ? (
-          <InspectorPanel
-            pick={inspectedPick}
-            hits={inspectHits}
-            layers={inspection}
-            onPick={pickInspection}
-            onClear={() => clearInspection()}
-            related={
-              relatedQuery && relatedPicks.length
-                ? { criterion: relatedQuery.criterion, picks: relatedPicks }
-                : null
-            }
-            onRelated={findRelated}
-            onClearRelated={() => setRelatedQuery(null)}
-          />
-        ) : (
-          <PatternPanel
-            key={activeLayerId}
-            items={session.items}
-            name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
-            error={session.error}
-            selection={selection}
-            actions={editActions}
-            onFocus={(index, modifiers) => {
-              const match = selection.result?.matches[index];
-              if (!match) return;
-              selection.focus(index, modifiers);
-              const point = session.items.find(
-                (item) => item.id === match.correspondence[0],
-              )?.centre;
-              if (point) setCursor(point);
-            }}
-          >
-            {editing?.onReplacement && activeLayer && selectableGeometry && (
-              <ReplacementPanel
-                key={activeLayer.id}
-                layer={activeLayer}
-                selection={selection}
-                editing={editing}
-                onOverlay={setReplacementOverlay}
-                onPick={setBoardPick}
-                onFit={(geometry) =>
-                  setCamera(fitCamera(unionBounds([board.boundsMm, geometry.boundsMm]), viewport))
-                }
-              />
-            )}
-          </PatternPanel>
-        )}
+        <PaneBoundary
+          label="Resize right pane"
+          side="right"
+          width={rightWidth}
+          onWidth={setRightWidth}
+        />
+        <PanelGroup
+          label="Tool panels"
+          active={dockTab}
+          onActive={(tab) => {
+            setDockTab(tab);
+            setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
+          }}
+          tabs={[
+            {
+              id: 'matching',
+              label: 'Matching',
+              content: (
+                <PatternPanel
+                  key={activeLayerId}
+                  items={session.items}
+                  name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
+                  error={session.error}
+                  selection={selection}
+                  actions={editActions}
+                  onFocus={(index, modifiers) => {
+                    const match = selection.result?.matches[index];
+                    if (!match) return;
+                    selection.focus(index, modifiers);
+                    const point = session.items.find(
+                      (item) => item.id === match.correspondence[0],
+                    )?.centre;
+                    if (point) setCursor(point);
+                  }}
+                />
+              ),
+            },
+            {
+              id: 'replacement',
+              label: 'Replace',
+              content:
+                editing?.onReplacement && activeLayer && selectableGeometry ? (
+                  <ReplacementPanel
+                    key={activeLayer.id}
+                    layer={activeLayer}
+                    selection={selection}
+                    editing={editing}
+                    onOverlay={setReplacementOverlay}
+                    onPick={setBoardPick}
+                    onFit={(geometry) =>
+                      setCamera(
+                        fitCamera(unionBounds([board.boundsMm, geometry.boundsMm]), viewport),
+                      )
+                    }
+                  />
+                ) : (
+                  <p className={styles.emptyPanel}>Choose a visible layer to replace artwork.</p>
+                ),
+            },
+            {
+              id: 'inspect',
+              label: 'Inspect',
+              content: (
+                <InspectorPanel
+                  pick={inspectedPick}
+                  hits={inspectHits}
+                  layers={inspection}
+                  onPick={pickInspection}
+                  onClear={() => clearInspection()}
+                  related={
+                    relatedQuery && relatedPicks.length
+                      ? { criterion: relatedQuery.criterion, picks: relatedPicks }
+                      : null
+                  }
+                  onRelated={findRelated}
+                  onClearRelated={() => setRelatedQuery(null)}
+                />
+              ),
+            },
+            {
+              id: 'measure',
+              label: 'Measure',
+              content: (
+                <MeasurementPanel
+                  cursor={cursor}
+                  onCursor={setCursor}
+                  onAddPoint={() => commitPoint(cursor, false)}
+                  kind={measurementKind}
+                  onKind={changeMeasurement}
+                  layers={inspection}
+                  targetLayer={targetLayer}
+                  onLayer={setTargetLayer}
+                  snapping={snapping}
+                  onSnapping={setSnapping}
+                  targets={targets}
+                  hover={measurementTarget}
+                  onClear={clearMeasurement}
+                  clearance={clearance}
+                  pins={pins}
+                  onPin={pinMeasurement}
+                  onRemovePin={(id) => setPins((current) => current.filter((pin) => pin.id !== id))}
+                  onRenamePin={(id, label) =>
+                    setPins((current) =>
+                      current.map((pin) => (pin.id === id ? { ...pin, label } : pin)),
+                    )
+                  }
+                  onClearPins={() => setPins([])}
+                />
+              ),
+            },
+          ]}
+        />
       </div>
       <div className={styles.readout}>
         <span>

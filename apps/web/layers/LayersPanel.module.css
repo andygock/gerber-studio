@@ -1,17 +1,23 @@
-/* Allow the bounded middle grid row to shrink so the layer list can scroll independently of the details
- * section.
- */
+/* The tab group owns the dock; the layer stack keeps its list independently scrollable. */
 .panel {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
+  min-height: 0;
+}
+.stack {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
   min-height: 0;
 }
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--colour-border);
 }
@@ -172,13 +178,9 @@
 }
 .details {
   border-top: 1px solid var(--colour-border);
-  max-height: 42vh;
+
   overflow: auto;
   padding: 4px 8px;
-}
-.details summary {
-  cursor: pointer;
-  font-weight: bold;
 }
 .kind {
   display: flex;
