@@ -213,6 +213,8 @@ export function interpretGerber(
   let contourLinear: boolean[] = [];
   let regionNoOps = 0;
   let regionNoOpSpan: SourceSpan | null = null;
+  let regionRetraces = 0;
+  let regionRetraceSpan: SourceSpan | null = null;
   const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
@@ -232,6 +234,28 @@ export function interpretGerber(
       fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
       contour = [];
       return;
+    }
+    // A paired reverse edge at the source seam is as inert as an interior spike.
+    // Check explicit source closure first and retain the original current point.
+    if (options.allowLegacySyntax !== false) {
+      let peeled = 0;
+      while (
+        contourPoints.length - 2 * peeled > 3 &&
+        contourLinear[peeled] &&
+        contourLinear.at(-1 - peeled)
+      ) {
+        const second = contourPoints[1 + peeled],
+          penultimate = contourPoints.at(-2 - peeled);
+        if (!second || !penultimate || !sameExactPoint(second, penultimate)) break;
+        peeled++;
+      }
+      if (peeled) {
+        contourPoints = contourPoints.slice(peeled, -peeled);
+        contourLinear = contourLinear.slice(peeled, -peeled);
+        contour = contour.slice(peeled, -peeled);
+        regionRetraces += peeled;
+        regionRetraceSpan ??= span;
+      }
     }
     try {
       validateRegionLines(contourPoints, contourLinear);
@@ -533,9 +557,12 @@ export function interpretGerber(
         contourStart = null;
         regionNoOps = 0;
         regionNoOpSpan = null;
+        regionRetraces = 0;
+        regionRetraceSpan = null;
       } else if (g === 37) {
         if (!region) error('INVALID_REGION', 'G37 requires G36.');
         else {
+          finishContour(command.span);
           if (regionNoOps && regionNoOpSpan)
             diagnostics.push({
               severity: 'warning',
@@ -543,7 +570,13 @@ export function interpretGerber(
               message: `Ignored ${regionNoOps} redundant zero-length linear draw(s) in this region.`,
               span: regionNoOpSpan,
             });
-          finishContour(command.span);
+          if (regionRetraces && regionRetraceSpan)
+            diagnostics.push({
+              severity: 'warning',
+              code: 'LEGACY_REGION_RETRACE',
+              message: `Removed ${regionRetraces} exact out-and-back linear retrace pair(s) from this region.`,
+              span: regionRetraceSpan,
+            });
           if (!region.length || region.some((c) => c.length < 2))
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
           else {
@@ -835,6 +868,25 @@ export function interpretGerber(
             regionNoOps++;
             regionNoOpSpan ??= command.span;
           }
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
+        const previous = contourPoints.at(-2);
+        if (
+          options.allowLegacySyntax !== false &&
+          interpolation === 1 &&
+          contourLinear.at(-1) &&
+          previous &&
+          sameExactPoint(previous, exactNext)
+        ) {
+          // Only consecutive exact reverse lines cancel; a real cut-in encloses a
+          // boundary between the two traversals and must retain that material/hole.
+          contour.pop();
+          contourPoints.pop();
+          contourLinear.pop();
+          regionRetraces++;
+          regionRetraceSpan ??= command.span;
           point = next;
           exactPoint = exactNext;
           continue;

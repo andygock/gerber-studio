@@ -22,6 +22,75 @@ const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it.each([
+    [
+      [0, 0],
+      [2, 0],
+      [3, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [3, 1],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [3, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+      [2, 0],
+      [3, 0],
+    ],
+  ])('removes only exact paired linear spikes in compatibility mode (%j)', (...points) => {
+    const body = points
+      .map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`)
+      .join('');
+    const source = `${header}G36*${body}G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBe(2);
+    expect(result.geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 2, y: 2 } });
+    expect(
+      result.diagnostics.filter((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE'),
+    ).toEqual([expect.objectContaining({ severity: 'warning', span: expect.any(Object) })]);
+    expect(interpretGerber(source, { allowLegacySyntax: false }).geometry).toBeNull();
+  });
+  it('removes nested seam spikes without moving the source current point', () => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*G01*G36*X4000000Y0D02*X3000000D01*X2000000D01*X0Y2000000D01*X0Y0D01*X2000000D01*X3000000D01*X4000000D01*G37*D03*M02*';
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(2 + Math.PI / 4, 12);
+    expect(result.geometry?.sourceOperations?.[1]?.shape).toEqual({
+      kind: 'circle',
+      centre: { x: 4, y: 0 },
+      radius: 0.5,
+    });
+    expect(
+      result.diagnostics.find((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE')?.message,
+    ).toContain('2');
+  });
+  it('retains a genuine circular cut-in hole rather than cancelling its bridge', () => {
+    const source = `${header}G75*G36*X0Y0D02*X4000000Y0D01*Y4000000D01*X0D01*Y2000000D01*X1000000D01*G02X1000000Y2000000I1000000J0D01*G01X0Y2000000D01*Y0D01*G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    if (!result.geometry) throw new Error('Missing cut-in geometry');
+    const tolerance = result.geometry.toleranceMm;
+    expect(Math.abs(result.geometry.areaMm2 - (16 - Math.PI))).toBeLessThan(
+      2 * Math.PI * tolerance + Math.PI * tolerance ** 2,
+    );
+    expect(result.geometry.approximated).toBe(true);
+    expect(result.geometry?.holes).toBe(1);
+    expect(
+      result.diagnostics.some((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE'),
+    ).toBe(false);
+  });
   it('ignores redundant linear region draws with one compatibility warning per region', () => {
     const source = `${header}G36*X0Y0D02*X2000000Y0D01*D01*X2000000D01*Y0D01*X0Y2000000D01*X0Y0D01*D01*D02*G37*M02*`;
     const result = interpretGerber(source);
@@ -126,16 +195,6 @@ describe('specification-derived region integrity', () => {
       [2, 2],
       [0, 2],
       [1, 1],
-      [0, 0],
-    ],
-    [
-      [0, 0],
-      [4, 0],
-      [4, 4],
-      [0, 4],
-      [0, 2],
-      [1, 2],
-      [0, 2],
       [0, 0],
     ],
   ])('rejects invalid line walks before filling (%j)', (...points) => {
