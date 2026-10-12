@@ -50,20 +50,27 @@
   margin: var(--spacing-2) 0;
 }
 .results {
-  padding-left: 24px;
+  width: 100%;
+  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
-.results button {
-  width: 100%;
-  text-align: left;
-  margin-bottom: var(--spacing-1);
+.results th,
+.results td {
   padding: 2px var(--spacing-1);
+  text-align: right;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--colour-border);
 }
-.results button[aria-pressed="true"] {
-  border-color: var(--colour-accent);
+.results tr[data-selected="true"] {
+  background: var(--colour-background);
+  outline: 1px solid var(--colour-accent);
+  outline-offset: -1px;
+}
+.results tbody tr {
+  cursor: pointer;
+}
+.results button {
+  padding: 0 var(--spacing-1);
 }
 .panel details {
   margin-bottom: var(--spacing-2);

@@ -1,5 +1,6 @@
 import type { MatchingResult, SelectionItem } from '@gerber-studio/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type SelectionModifiers, selectOrdered } from '../selection/ordered';
 import { searchInWorker } from './matching-worker';
 import { applySelection, type SelectionOperation } from './selection';
 
@@ -16,7 +17,20 @@ export function usePatternSelection(session: SelectionSession) {
     status: string;
     progress: number;
     focused: number | null;
-  }>({ owner: session, ids: [], result: null, status: '', progress: 0, focused: null });
+    sourceIds: readonly string[];
+    matchIndices: readonly number[];
+    matchAnchor: number | null;
+  }>({
+    owner: session,
+    ids: [],
+    result: null,
+    status: '',
+    progress: 0,
+    focused: null,
+    sourceIds: [],
+    matchIndices: [],
+    matchAnchor: null,
+  });
   const [tolerance, setTolerance] = useState('0.10');
   const [attention, setAttention] = useState<{
     result: MatchingResult | null;
@@ -55,6 +69,9 @@ export function usePatternSelection(session: SelectionSession) {
       status: '',
       progress: 0,
       focused: null,
+      sourceIds: [] as readonly string[],
+      matchIndices: [] as readonly number[],
+      matchAnchor: null,
     }),
     [session],
   );
@@ -73,6 +90,9 @@ export function usePatternSelection(session: SelectionSession) {
       status: '',
       progress: 0,
       focused: null,
+      sourceIds: [] as readonly string[],
+      matchIndices: [] as readonly number[],
+      matchAnchor: null,
     });
   };
   const clear = () => select([], 'replace');
@@ -85,7 +105,16 @@ export function usePatternSelection(session: SelectionSession) {
     const token = generation.current,
       abort = new AbortController();
     controller.current = abort;
-    setState({ ...current, result: null, status: 'Searching', progress: 0, focused: null });
+    setState({
+      ...current,
+      result: null,
+      status: 'Searching',
+      progress: 0,
+      focused: null,
+      sourceIds: current.ids,
+      matchIndices: [],
+      matchAnchor: null,
+    });
     try {
       const result = await searchInWorker(
         session.items,
@@ -107,7 +136,16 @@ export function usePatternSelection(session: SelectionSession) {
             : result.matches.length
               ? `${result.matches.length} matches`
               : 'No matches';
-      setState({ ...current, result, status, progress: 1, focused: null });
+      setState({
+        ...current,
+        result,
+        status,
+        progress: 1,
+        focused: null,
+        sourceIds: current.ids,
+        matchIndices: [],
+        matchAnchor: null,
+      });
     } catch (error) {
       if (generation.current !== token || currentSession.current !== session) return;
       controller.current = null;
@@ -140,8 +178,19 @@ export function usePatternSelection(session: SelectionSession) {
       setTolerance(value);
       setState({ ...current, result: null, status: '', focused: null });
     },
-    focus: (focused: number) => {
-      setState({ ...current, focused });
+    focus: (focused: number, modifiers: SelectionModifiers = {}) => {
+      if (!current.result) return;
+      const chosen = selectOrdered(
+        current.result.matches.map((_, index) => index),
+        current.matchIndices,
+        current.matchAnchor,
+        focused,
+        modifiers,
+      );
+      const ids = [
+        ...new Set(chosen.ids.flatMap((index) => current.result?.matches[index]?.itemIds ?? [])),
+      ];
+      setState({ ...current, focused, ids, matchIndices: chosen.ids, matchAnchor: chosen.anchor });
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       setAttention((value) => ({
         ...value,

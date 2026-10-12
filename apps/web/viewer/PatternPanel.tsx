@@ -1,5 +1,6 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
 import { useState } from 'react';
+import type { SelectionModifiers } from '../selection/ordered';
 import styles from './PatternPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -14,7 +15,7 @@ export function PatternPanel({
   name: string | null;
   error: string | null;
   selection: PatternSelection;
-  onFocus: (index: number) => void;
+  onFocus: (index: number, modifiers?: SelectionModifiers) => void;
 }) {
   const [page, setPage] = useState(0),
     [resultPage, setResultPage] = useState(0);
@@ -64,7 +65,11 @@ export function PatternPanel({
       <output aria-label="Pattern search status">
         {busy ? `Searching ${Math.round(selection.progress * 100)}%` : selection.status}
       </output>
-      {selection.ids.length > 0 && <p>Source pattern: {selection.ids.length} items</p>}
+      {(selection.result ? selection.sourceIds : selection.ids).length > 0 && (
+        <p>
+          Source pattern: {(selection.result ? selection.sourceIds : selection.ids).length} items
+        </p>
+      )}
       {matches.length > 0 && <p>Source: yellow outline · Matches: orange · Focus: cyan</p>}
       <details>
         <summary>Items ({items.length})</summary>
@@ -125,30 +130,59 @@ export function PatternPanel({
               Next
             </button>
           </div>
-          <ol className={styles.results} start={matchPage * 100 + 1}>
-            {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
-              const index = matchPage * 100 + localIndex,
-                point = items.find((item) => item.id === match.correspondence[0])?.centre;
-              return (
-                <li key={match.itemIds.join(',')}>
-                  <button
-                    type="button"
-                    aria-label={`Focus match ${index + 1}`}
-                    aria-pressed={selection.focused === index}
+          <table className={styles.results} aria-label="Matches">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">X</th>
+                <th scope="col">Y</th>
+                <th scope="col">θ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
+                const index = matchPage * 100 + localIndex,
+                  point = items.find((item) => item.id === match.correspondence[0])?.centre;
+                return (
+                  <tr
+                    key={match.itemIds.join(',')}
+                    data-selected={selection.matchIndices.includes(index)}
                     onMouseEnter={() => selection.hover(index)}
                     onMouseLeave={() => selection.hover(null)}
-                    onFocus={() => selection.hover(index)}
-                    onBlur={() => selection.hover(null)}
-                    onClick={() => onFocus(index)}
+                    onClick={(event) => onFocus(index, event)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target === event.currentTarget &&
+                        (event.key === 'Enter' || event.key === ' ')
+                      ) {
+                        event.preventDefault();
+                        onFocus(index, event);
+                      }
+                    }}
                   >
-                    {point?.x.toFixed(3)}, {point?.y.toFixed(3)}
-                    {!match.ambiguous &&
-                      ` · ${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+                    <td>
+                      <button
+                        type="button"
+                        aria-label={`Focus match ${index + 1}`}
+                        aria-pressed={selection.matchIndices.includes(index)}
+                        onFocus={() => selection.hover(index)}
+                        onBlur={() => selection.hover(null)}
+                      >
+                        {index + 1}
+                      </button>
+                    </td>
+                    <td>{point?.x.toFixed(3)}</td>
+                    <td>{point?.y.toFixed(3)}</td>
+                    <td>
+                      {match.ambiguous
+                        ? '—'
+                        : `${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </>
       )}
     </aside>

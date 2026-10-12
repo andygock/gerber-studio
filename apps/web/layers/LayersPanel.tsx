@@ -3,6 +3,7 @@
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { layerKinds } from '../import/classification';
 import { isDiagnosticVisible } from '../import/config';
+import { type SelectionModifiers, selectOrdered } from '../selection/ordered';
 import { ContextMenu } from '../viewer/ContextMenu';
 import type { MenuAction } from '../viewer/MenuBar';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
@@ -39,26 +40,16 @@ export function LayersPanel({
   useEffect(() => {
     if (selectedIds.length <= 1) anchor.current = selected;
   }, [selected, selectedIds]);
-  const select = (
-    id: string,
-    modifiers: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {},
-  ) => {
-    const toggle = modifiers.ctrlKey || modifiers.metaKey;
-    let ids: readonly string[] = [id];
-    const start = display.findIndex((layer) => layer.id === (anchor.current ?? selected));
-    const end = display.findIndex((layer) => layer.id === id);
-    if (modifiers.shiftKey && start >= 0) {
-      const range = display
-        .slice(Math.min(start, end), Math.max(start, end) + 1)
-        .map((layer) => layer.id);
-      ids = toggle ? [...new Set([...selectedIds, ...range])] : range;
-    } else {
-      anchor.current = id;
-      if (toggle)
-        ids = selectedIds.includes(id)
-          ? selectedIds.filter((item) => item !== id)
-          : [...selectedIds, id];
-    }
+  const select = (id: string, modifiers: SelectionModifiers = {}) => {
+    const result = selectOrdered(
+      display.map((layer) => layer.id),
+      selectedIds,
+      anchor.current ?? selected,
+      id,
+      modifiers,
+    );
+    anchor.current = result.anchor;
+    const ids = result.ids;
     onSelect(ids.includes(id) ? id : (ids.at(-1) ?? null), ids);
   };
   const remove = (ids: readonly string[]) => {

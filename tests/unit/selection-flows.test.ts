@@ -399,6 +399,31 @@ describe('selection and matching viewer flows', () => {
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);
     expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Matches' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus match 2' }), { ctrlKey: true });
+    expect(canvas().dataset.selectedCount).toBe('6');
+    expect(canvas().dataset.matchCount).toBe('6');
+    fireEvent.click(screen.getByRole('button', { name: 'Focus match 3' }), { shiftKey: true });
+    expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Focus match 2' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Focus match 3' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Focus match 5' }), {
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole('button', { name: 'Focus match 4' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Focus match 2' }), { metaKey: true });
+    expect(screen.getByRole('button', { name: 'Focus match 2' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
       target: { value: '0.02' },
     });

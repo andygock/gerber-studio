@@ -278,12 +278,13 @@ export function Viewer({
         drawGeometry(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
-    const selected = new Set(selection.ids),
+    const selected = new Set(selection.result ? selection.sourceIds : selection.ids),
       matches = new Set(selection.result?.matches.flatMap((match) => match.itemIds) ?? []);
     const highlighted = selection.hovered ?? selection.focused;
-    const focused = new Set(
-      highlighted === null ? [] : (selection.result?.matches[highlighted]?.itemIds ?? []),
-    );
+    const focused = new Set([
+      ...(selection.matchIndices.length ? selection.ids : []),
+      ...(highlighted === null ? [] : (selection.result?.matches[highlighted]?.itemIds ?? [])),
+    ]);
     const flashing = new Set(
       selection.flashing === null
         ? []
@@ -405,6 +406,8 @@ export function Viewer({
     pins,
     session,
     selection.ids,
+    selection.sourceIds,
+    selection.matchIndices,
     selection.result,
     selection.focused,
     selection.hovered,
@@ -742,10 +745,10 @@ export function Viewer({
             name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
             error={session.error}
             selection={selection}
-            onFocus={(index) => {
+            onFocus={(index, modifiers) => {
               const match = selection.result?.matches[index];
               if (!match) return;
-              selection.focus(index);
+              selection.focus(index, modifiers);
               const point = session.items.find(
                 (item) => item.id === match.correspondence[0],
               )?.centre;
