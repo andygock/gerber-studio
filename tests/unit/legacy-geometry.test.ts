@@ -4,6 +4,7 @@ import { exportSvg } from '@gerber-studio/exporter-svg';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 
+// Each expected JSON records the independently reviewed physical result and options; the production interpreter is the subject under test, never the source of these values.
 describe('independently approved legacy aperture geometry', () => {
   it.each(Array.from({ length: 26 }, (_, i) => i + 1))(
     'L%03i matches frozen physical truth',

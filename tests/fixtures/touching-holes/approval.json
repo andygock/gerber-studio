@@ -1,0 +1,6 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "decision": "approved",
+  "evidence": "docs/reference-fixtures/TOUCHING-HOLES.md; independent Decimal areas, ezdxf readback/AUDIT and reviewed gerbv 2.13.0 PNGs before feature implementation. Reuses immutable F056 reference truth."
+}

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateExpression } from '../../packages/gerber-interpreter/src/apertures.js';
 
 const header = '%FSLAX36Y36*%%MOMM*%';
+// F020–F041 JSON expectations are frozen reference data reviewed independently of this interpreter; these assertions consume that evidence and must not be used to regenerate or approve it.
 describe('independently approved advanced geometry', () => {
   it.each(Array.from({ length: 22 }, (_, i) => i + 20))(
     'F%03i matches analytical truth and topology',
@@ -138,7 +139,7 @@ describe('independently approved advanced geometry', () => {
     '%AMBad*1,2,2,0,0*%%ADD10Bad*%D10*X0Y0D03*',
     '%AMBad*6,0,0,3,1,1,1,1,1,0*%%ADD10Bad*%D10*X0Y0D03*',
     '%AMBad*4,1,3,0,0,4,0,0,3,1,0,0*%%ADD10Bad*%D10*X0Y0D03*',
-    '%SRX1001Y1I1J0*%%SR*%',
+    '%SRX10001Y1I1J0*%%SR*%',
     '%ABD10*%%SRX2Y1I1J0*%%SR*%%AB*%',
     '%TF.Test,A*%%TF.Test,B*%',
     '%ADD10C,2X2*%D10*X0Y0D03*',

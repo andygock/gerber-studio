@@ -1,5 +1,6 @@
 import { Inflate } from 'fflate';
 
+// Bound compressed input, declared expansion and actual output separately; no limit relies on filenames.
 export const zipLimits = {
   compressed: 8_000_000,
   total: 8_000_000,
@@ -39,6 +40,7 @@ export function crc32(bytes: Uint8Array): number {
   for (const byte of bytes) crc = (crc >>> 8) ^ (crcTable[(crc ^ byte) & 255] ?? 0);
   return (crc ^ 0xffffffff) >>> 0;
 }
+// Names are provenance labels only, but ambiguous/traversal/control names still fail admission.
 function pathName(bytes: Uint8Array, utf8: boolean): string {
   if (!utf8 && bytes.some((b) => b > 127))
     throw new ZipError('Non-UTF-8 archive names are unsupported.');
@@ -74,6 +76,7 @@ function inspect(bytes: Uint8Array): Member[] {
   const u16 = (i: number) => view.getUint16(i, true),
     u32 = (i: number) => view.getUint32(i, true);
   let eocd = -1;
+  // ZIP32 permits a 65535-byte trailing comment; accept only an EOCD whose comment reaches the actual end.
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--)
     if (u32(i) === 0x06054b50 && i + 22 + u16(i + 20) === bytes.length) {
       eocd = i;
@@ -167,6 +170,7 @@ function inspect(bytes: Uint8Array): Member[] {
         throw new ZipError('ZIP data descriptor mismatch.');
       recordEnd = descriptor + 12;
     }
+    // Include headers and optional descriptors in overlap checks so one member cannot alias another record.
     if (members.some((m) => local < m.recordEnd && recordEnd > m.local))
       throw new ZipError('Overlapping ZIP member data.');
     members.push({
@@ -203,6 +207,7 @@ export function extractZip(
       data = new Uint8Array(member.size);
       let written = 0,
         finished = false;
+      // Do not trust declared sizes: check each emitted chunk before copying into the bounded destination.
       const inflate = new Inflate((chunk, final) => {
         if (written + chunk.length > member.size || written + chunk.length > zipLimits.entry)
           throw new ZipError('Actual ZIP expansion exceeds declared limits.');
@@ -225,6 +230,7 @@ export function extractZip(
     }
     if (crc32(data) !== member.crc) throw new ZipError('ZIP checksum mismatch.');
     if (!member.directory) result.push({ name: member.name, bytes: data });
+    onProgress(member.name, index + 1, members.length);
   }
   return result;
 }

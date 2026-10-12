@@ -1,0 +1,95 @@
+/* Keep long provenance and attribute details inside the inspector's own scroll area. */
+.panel {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--spacing-2);
+  border-left: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+  font-variant-numeric: tabular-nums;
+}
+.panel h2,
+.panel h3,
+.panel h4 {
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+.panel h2 {
+  margin-top: 0;
+}
+.panel p {
+  margin: 4px 0;
+  color: var(--colour-muted);
+}
+.panel dl {
+  margin: 4px 0;
+}
+.panel dt {
+  color: var(--colour-muted);
+}
+.panel dd {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.panel select {
+  max-width: 100%;
+  font: inherit;
+}
+.copyText {
+  width: 100%;
+  min-height: 100px;
+  font: inherit;
+}
+.pinList {
+  padding-left: 20px;
+}
+.pinList li {
+  margin-bottom: var(--spacing-2);
+}
+.pinLabel {
+  width: 100%;
+  font: inherit;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: 4px 0;
+}
+.quick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--spacing-2);
+}
+.list {
+  display: grid;
+  gap: var(--spacing-1);
+}
+.list button {
+  text-align: left;
+  font: inherit;
+}
+.list button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+
+.coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: 4px 0;
+}
+.coordinates label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.coordinates input {
+  width: 75px;
+}

@@ -1,0 +1,6 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "decision": "approved",
+  "evidence": "Independent mathematical CW/CCW near-quarter circles; gerbv original/control SVG paths agree; docs/reference-fixtures/ARC-COMPATIBILITY.md; reviewed quadrant-review.png. Approved for warned legacy compatibility, not G74 specification validity."
+}

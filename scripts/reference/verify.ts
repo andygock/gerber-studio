@@ -45,6 +45,7 @@ export function verifyManifest(root: string, requireApproval = false): string[] 
   if (!validate(manifest)) return [`Manifest schema: ${JSON.stringify(validate.errors)}`];
   const typed = manifest as Manifest;
   const ids = new Set<string>();
+  // Manifest paths are relative to the fixture root; reject traversal before opening any source or golden so hashes cannot validate files outside the fixture tree.
   function checkFile(path: string, hash: string) {
     const absolute = resolve(root, path);
     if (!absolute.startsWith(resolve(root) + sep)) {
@@ -95,6 +96,7 @@ export function verifyManifest(root: string, requireApproval = false): string[] 
       )
         failures.push(`Invalid analytical geometry: ${entry.id}`);
     }
+    // Approval is a provenance record, not a parser/test result: require a named reviewer, independent renderer, date and separately hashed review evidence.
     if (entry.status === 'approved') {
       if (
         !entry.reviewer?.trim() ||

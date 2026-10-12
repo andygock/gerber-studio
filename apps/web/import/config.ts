@@ -5,6 +5,7 @@ import {
 import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import configuration from '../../../gerber.config.json';
 
+// Separate presentation policy from interpreter options and validate once for both UI and Worker bundles.
 export function validateGerberConfiguration(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new Error('Gerber configuration must be an object.');

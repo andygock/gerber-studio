@@ -1,0 +1,77 @@
+{
+  "fixture_id": "F057",
+  "review_status": "approved",
+  "tolerance_mm": 1e-06,
+  "area_mm2": 7.5,
+  "bounds_mm": [
+    0,
+    0,
+    4,
+    4
+  ],
+  "holes": 0,
+  "components": 2,
+  "contours": 2,
+  "supported": true,
+  "boundaries": [
+    [
+      [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1.5
+        ],
+        [
+          1.5,
+          1.5
+        ],
+        [
+          1.5,
+          2
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      0
+    ],
+    [
+      [
+        [
+          2.5,
+          2
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          2.5
+        ],
+        [
+          2.5,
+          2.5
+        ]
+      ],
+      0
+    ]
+  ],
+  "derivation": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch."
+}

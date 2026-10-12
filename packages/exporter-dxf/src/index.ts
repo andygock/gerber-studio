@@ -10,6 +10,8 @@ export interface DxfLayer {
   readonly visible: boolean;
   readonly colour?: string;
 }
+// Sanitise display names for DXF's layer-name rules and return unique case-insensitive names in input order;
+// reserved layer names are skipped.
 export function dxfLayerNames(layers: readonly DxfLayer[]): string[] {
   const used = new Set(['0', 'defpoints']);
   return layers.map((layer) => {
@@ -30,6 +32,8 @@ export function dxfLayerNames(layers: readonly DxfLayer[]): string[] {
   });
 }
 /** R2013 model-space boundaries and odd-parity solid HATCH use the same resolved contours. */
+// Export visible resolved layers to R2013 DXF; coordinates are scaled from world millimetres to the selected
+// drawing units, and an empty visible set is an error.
 export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions = {}): string {
   const mode = options.mode ?? 'outlines',
     units = options.units ?? 'mm';
@@ -194,6 +198,7 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
   put(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
   const entity = (type: string, name: string) =>
     put(0, type, 5, id(), 330, '6', 100, 'AcDbEntity', 8, name);
+  // Encode circles as two semicircles with the same signed unit bulge; depth parity sets winding for holes.
   const vertices = (contour: Contour) =>
     contour.kind === 'path'
       ? contour.vertices
@@ -233,6 +238,8 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
       );
       for (const contour of geometry.contours) {
         const points = vertices(contour);
+        // HATCH path flags mark depth-zero boundaries external and depth-one boundaries outermost; deeper
+        // loops use parity nesting for islands and holes.
         const flags = 2 | (contour.depth === 0 ? 1 : contour.depth === 1 ? 16 : 0);
         put(92, flags, 72, 1, 73, 1, 93, points.length);
         for (const [x = 0, y = 0, bulge = 0] of points)

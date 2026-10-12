@@ -1,0 +1,60 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-2);
+  background: var(--colour-surface);
+  min-height: 26px;
+  z-index: 5;
+}
+/* Each trigger is the positioning anchor for its dropdown, including when the bar is portalled to the
+ * header.
+ */
+.group {
+  position: relative;
+}
+.bar button {
+  font: inherit;
+}
+.bar .group > button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--colour-foreground);
+  padding: 2px 8px;
+}
+.bar .group > button:hover,
+.bar .group > button[aria-expanded="true"] {
+  background: var(--colour-border);
+}
+.menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 190px;
+  padding: var(--spacing-1);
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+}
+.bar .menu button {
+  display: flex;
+  gap: var(--spacing-2);
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--colour-foreground);
+}
+.bar .menu button span {
+  width: 12px;
+}
+.bar .menu button:hover:not(:disabled) {
+  background: var(--colour-border);
+}
+.bar .menu button:disabled {
+  color: var(--colour-muted);
+  opacity: 0.5;
+}

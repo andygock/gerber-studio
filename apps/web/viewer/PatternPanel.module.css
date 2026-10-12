@@ -1,0 +1,75 @@
+.panel {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-2);
+  border-left: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+}
+.panel h2,
+.panel h3 {
+  font-size: 1rem;
+  margin: 0 0 var(--spacing-2);
+}
+.panel p {
+  margin: var(--spacing-1) 0 var(--spacing-2);
+  overflow-wrap: anywhere;
+}
+.panel output {
+  display: block;
+  margin-bottom: var(--spacing-2);
+}
+.controls {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-bottom: var(--spacing-2);
+}
+.controls label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.controls input {
+  width: 100px;
+}
+.paging {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+/* Prevent text selection during pointer and keyboard interaction with the paged item and match tables. */
+.items,
+.results {
+  width: 100%;
+  border-collapse: collapse;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.items th,
+.items td,
+.results th,
+.results td {
+  padding: 2px var(--spacing-1);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--colour-border);
+}
+.items tr[data-selected="true"],
+.results tr[data-selected="true"] {
+  background: var(--colour-background);
+  outline: 1px solid var(--colour-accent);
+  outline-offset: -1px;
+}
+.results tbody tr {
+  cursor: pointer;
+}
+.results tbody tr:hover,
+.results tbody tr[data-hovered="true"] {
+  background: var(--colour-border);
+}
+.results tbody tr:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: -2px;
+}

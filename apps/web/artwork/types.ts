@@ -1,0 +1,40 @@
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import type { ArtworkReplacement } from '@gerber-studio/shared';
+import type { MenuAction } from '../viewer/MenuBar';
+
+export type ArtworkAction = 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
+// Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
+export interface ArtworkEditing {
+  readonly disabled: boolean;
+  readonly historyActions?: readonly MenuAction[];
+  readonly canPaste?: boolean;
+  readonly canCreate?: boolean;
+  readonly onPaste?: () => void;
+  // Reject a stale preview owner; return true only once the complete board/history edit has been published.
+  readonly onReplacement?: (
+    layerId: string,
+    expectedGeometry: GeometryDocument,
+    operation: ArtworkReplacement<GeometryDocument>,
+    adjustId?: string,
+  ) => Promise<boolean>;
+  readonly onReplacementToggle?: (layerId: string, operationId: string) => void;
+  readonly onAction: (
+    action: ArtworkAction,
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+  ) => void;
+}
+
+// Preserve native editing shortcuts inside text fields; non-text controls still permit artwork commands.
+export function isEditingText(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  const field = target.closest(
+    'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
+  );
+  if (field instanceof HTMLInputElement)
+    return !['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit', 'reset'].includes(
+      field.type,
+    );
+  return !!field;
+}

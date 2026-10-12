@@ -1,3 +1,6 @@
+/* Global styles are limited to shared tokens, document defaults and accessibility; feature layouts stay
+ * scoped.
+ */
 :root {
   --colour-background: #0c1417;
   --colour-surface: #121f24;
@@ -27,6 +30,9 @@ body {
 a {
   color: inherit;
 }
+/* Keep keyboard focus visible across native controls and CSS Modules without adding focus rings to every
+ * pointer click.
+ */
 :focus-visible {
   outline: 2px solid var(--colour-accent);
   outline-offset: 2px;

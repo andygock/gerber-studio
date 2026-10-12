@@ -35,6 +35,7 @@ export async function expandArchives(
       const entries = options.extract ? await options.extract(bytes) : extractZip(bytes);
       if (options.signal?.aborted) throw abortError();
       if (!entries.length) throw new Error('Archive contains no files.');
+      // Reserve the entire archive expansion before appending members; a failed archive contributes only its error row.
       const size = entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
       if (expandedBytes + size > importLimits.totalBytes)
         throw new Error('Expanded batch exceeds 8 MB.');
@@ -42,6 +43,7 @@ export async function expandArchives(
       for (const entry of entries)
         expanded.push({
           name: entry.name.split('/').at(-1) ?? entry.name,
+          // Archive provenance is display-only; duplicate basenames remain independent ordered files.
           archivePath: `${file.name} / ${entry.name}`,
           size: entry.bytes.length,
           text: async () => new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes),

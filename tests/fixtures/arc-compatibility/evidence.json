@@ -1,0 +1,34 @@
+[
+  {
+    "fixture_id": "F047",
+    "gerbv_exit": 0,
+    "gerbv_log": "",
+    "ezdxf_arc_count": 1,
+    "ezdxf_audit_errors": 0,
+    "radial_samples": 1001
+  },
+  {
+    "fixture_id": "F048",
+    "gerbv_exit": 0,
+    "gerbv_log": "",
+    "ezdxf_arc_count": 3,
+    "ezdxf_audit_errors": 0,
+    "radial_samples": 3003
+  },
+  {
+    "fixture_id": "F049",
+    "gerbv_exit": 0,
+    "gerbv_log": "",
+    "ezdxf_arc_count": 1,
+    "ezdxf_audit_errors": 0,
+    "radial_samples": 1001
+  },
+  {
+    "fixture_id": "F050",
+    "gerbv_exit": 0,
+    "gerbv_log": "",
+    "ezdxf_arc_count": 1,
+    "ezdxf_audit_errors": 0,
+    "radial_samples": 1001
+  }
+]

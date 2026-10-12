@@ -1,5 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { resolveExposures, resolveShapes, type Shape } from '@gerber-studio/geometry';
+import {
+  resolveExposures,
+  resolveShapes,
+  type Shape,
+  tessellate,
+  type Vertex,
+} from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { parseGerber } from '@gerber-studio/gerber-parser';
 import fc from 'fast-check';
@@ -29,10 +35,11 @@ describe('M08 independently frozen partition references', () => {
       expect(g.approximated).toBe(false);
       expect(Object.isFrozen(g.contours)).toBe(true);
     });
-  it('keeps grid-near corner tangencies in one group and fails unsafe outlines', () => {
-    expect(() =>
-      resolveShapes([rectangle(0, 0, 2, 2), rectangle(2.0000001, 2.0000001, 2, 2)]),
-    ).toThrow(/tangency/);
+  it('keeps grid-near corner contacts in one group with separate closed outlines', () => {
+    const geometry = resolveShapes([rectangle(0, 0, 2, 2), rectangle(2.0000001, 2.0000001, 2, 2)]);
+    expect(geometry.areaMm2).toBe(8);
+    expect(geometry.components).toBe(2);
+    expect(geometry.contours).toHaveLength(2);
   });
   it('retains clear-before-dark and nested hole semantics across independent groups', () => {
     const g = resolveExposures([
@@ -47,6 +54,28 @@ describe('M08 independently frozen partition references', () => {
   });
 });
 describe('deterministic property/resource regression seeds', () => {
+  it('rejects oversized straight input before iterating or allocating its path', () => {
+    const vertices = new Array<Vertex>(200001);
+    Object.defineProperty(vertices, 'entries', {
+      value: () => {
+        throw new Error('Input was traversed before the limit check');
+      },
+    });
+    const contour = { kind: 'path' as const, vertices, depth: 0 };
+    expect(() => tessellate(contour)).toThrow(/200000/);
+    expect(() => resolveShapes([{ kind: 'compound', contours: [contour] }])).toThrow(/200000/);
+  });
+  it('passes the remaining aggregate budget into the next contour before traversal', () => {
+    const first: Vertex[] = Array.from({ length: 100001 }, (_, x) => [x / 10000, 0, 0]);
+    first.push([10, 1, 0], [0, 1, 0]);
+    const second = new Array<Vertex>(100000);
+    Object.defineProperty(second, 'entries', {
+      value: () => {
+        throw new Error('Second contour was traversed before the aggregate check');
+      },
+    });
+    expect(() => resolveShapes([{ kind: 'region', contours: [first, second] }])).toThrow(/200000/);
+  });
   it('translation and ordered rectangle subtraction match independent intersection formulas', () => {
     fc.assert(
       fc.property(
@@ -112,10 +141,13 @@ describe('deterministic property/resource regression seeds', () => {
     expect(g.holes).toBe(facts.holes * 2);
   });
   it('exposure, command, macro/repeat and source limits explicitly fail', () => {
-    expect(() => resolveShapes(Array.from({ length: 1001 }, () => rectangle(0, 0, 1, 1)))).toThrow(
-      /1000/,
+    expect(() => resolveShapes(Array.from({ length: 10001 }, () => rectangle(0, 0, 1, 1)))).toThrow(
+      /10000/,
     );
-    for (const source of ['x'.repeat(1_000_001), '%FSLAX36Y36*%%MOMM*%%SRX1001Y1I1J0*%%SR*%M02*']) {
+    for (const source of [
+      'x'.repeat(1_000_001),
+      '%FSLAX36Y36*%%MOMM*%%SRX10001Y1I1J0*%%SR*%M02*',
+    ]) {
       const result = interpretGerber(source);
       expect(result.geometry).toBeNull();
       expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);

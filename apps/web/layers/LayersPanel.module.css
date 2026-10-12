@@ -1,0 +1,207 @@
+/* The tab group owns the dock; the layer stack keeps its list independently scrollable. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.stack {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.header h2 {
+  margin: 0;
+  font-size: 13px;
+}
+.header button {
+  line-height: 1;
+}
+.controls {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  gap: var(--spacing-1);
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.panel .controls input[type="color"] {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+}
+.controls input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: 60px;
+}
+.controls output {
+  width: 35px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.list {
+  overflow: auto;
+  min-height: 0;
+}
+.layer {
+  display: flex;
+  align-items: center;
+  position: relative;
+  height: 30px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.layer[data-selected="true"] {
+  background: var(--colour-border);
+}
+.layer[data-dragging="true"] {
+  opacity: 0.5;
+}
+/* The insertion guide must not intercept pointer events or affect row geometry during drag reordering. */
+.layer[data-drop]::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  left: 0;
+  right: 0;
+  background: var(--colour-accent);
+  pointer-events: none;
+}
+.layer[data-drop="before"]::after {
+  top: 0;
+}
+.layer[data-drop="after"]::after {
+  bottom: 0;
+}
+.layer button.select,
+.layer button.issue {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 3px 4px;
+}
+.select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  text-align: left;
+  cursor: grab;
+}
+.select:active {
+  cursor: grabbing;
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--colour-muted);
+  flex-shrink: 0;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer[data-hidden="true"] .name {
+  color: var(--colour-muted);
+}
+.visibility {
+  position: relative;
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+/* Keep the real checkbox as the focus/click target while the adjacent SVG supplies the compact eye icon. */
+.visibility input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.issue svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visibility svg {
+  width: 16px;
+  height: 14px;
+  stroke: var(--colour-foreground);
+  fill: none;
+  pointer-events: none;
+}
+.visibility input:not(:checked) + svg {
+  opacity: 0.25;
+}
+.visibility:focus-within {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: -2px;
+}
+.layer button.issue {
+  color: #e5bc74;
+  font-weight: bold;
+}
+.layer button.issue[data-error="true"] {
+  color: #ff9a9a;
+}
+.rename {
+  min-width: 0;
+  width: 100%;
+}
+.details {
+  border-top: 1px solid var(--colour-border);
+
+  overflow: auto;
+  padding: 4px 8px;
+}
+.kind {
+  display: flex;
+  gap: var(--spacing-1);
+  align-items: center;
+  margin: 8px 0 4px;
+}
+.kind select {
+  min-width: 0;
+  flex: 1;
+}
+.source,
+.diagnostic {
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+  color: var(--colour-muted);
+}
+.diagnostic {
+  color: var(--colour-foreground);
+}
+.empty {
+  margin: 8px;
+  color: var(--colour-muted);
+}

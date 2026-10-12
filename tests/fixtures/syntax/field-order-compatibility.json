@@ -1,0 +1,18 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "basis": "Non-standard but unambiguous XYIJ word permutations between leading G controls and a final D operation. Named words retain their exact numeric lexemes. Gerbv's character dispatcher and original/control reference renders independently confirm these compatibility forms; canonical-order modern syntax remains required in modern-only mode.",
+  "valid": [
+    { "source": "Y04000000X05000000D03*M02*", "coordinates": { "x": "05000000", "y": "04000000" }, "dCode": "03" },
+    { "source": "G03Y4000000X0J0I-4000000D01*M02*", "coordinates": { "x": "0", "y": "4000000", "i": "-4000000", "j": "0" }, "dCode": "01" },
+    { "source": "G03J0I-4000000Y4000000X0D01*M02*", "coordinates": { "x": "0", "y": "4000000", "i": "-4000000", "j": "0" }, "dCode": "01" }
+  ],
+  "invalid": [
+    { "source": "D03Y1X2*M02*", "code": "FIELD_ORDER" },
+    { "source": "Y1X2G01D01*M02*", "code": "FIELD_ORDER" },
+    { "source": "Y1X2Y3D01*M02*", "code": "DUPLICATE_FIELD" },
+    { "source": "J1I2D03*M02*", "code": "INVALID_ARC_OFFSETS" },
+    { "source": "Y1X2D10*M02*", "code": "INVALID_SELECTION" },
+    { "source": "Y1X2Q3D01*M02*", "code": "UNKNOWN_COMMAND" }
+  ]
+}

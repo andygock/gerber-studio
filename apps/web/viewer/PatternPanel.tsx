@@ -1,0 +1,250 @@
+import type { SelectionItem } from '@gerber-studio/geometry';
+import { useRef, useState } from 'react';
+import type { SelectionModifiers } from '../selection/ordered';
+import { ContextMenu } from './ContextMenu';
+import { HighlightLegend } from './HighlightLegend';
+import type { MenuAction } from './MenuBar';
+import { PanelSection } from './PanelGroup';
+import styles from './PatternPanel.module.css';
+import type { PatternSelection } from './usePatternSelection';
+
+export function PatternPanel({
+  items,
+  name,
+  error,
+  selection,
+  onFocus,
+  actions = [],
+}: {
+  items: readonly SelectionItem[];
+  actions?: readonly MenuAction[];
+  name: string | null;
+  error: string | null;
+  selection: PatternSelection;
+  onFocus: (index: number, modifiers?: SelectionModifiers) => void;
+}) {
+  const [page, setPage] = useState(0),
+    [resultPage, setResultPage] = useState(0);
+  const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
+  const rows = useRef(new Map<number, HTMLTableRowElement>());
+  const busy = selection.status === 'Searching',
+    matches = selection.result?.matches ?? [];
+  // Clamp stored pages when geometry/results shrink and render at most 100 rows per table.
+  const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
+  const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matches.length / 100) - 1));
+  return (
+    <aside className={styles.panel} aria-label="Pattern selection and matching">
+      <h2>Selection and matching</h2>
+      <p>{name ?? 'Choose a visible layer'}</p>
+      {error && <p role="alert">{error}</p>}
+      <output aria-label="Selected items">{selection.ids.length} selected</output>
+      <div className={styles.controls}>
+        <button
+          type="button"
+          onClick={selection.clear}
+          disabled={!selection.ids.length && !selection.result}
+        >
+          Clear selection
+        </button>
+        <label>
+          Tolerance (mm)
+          <input
+            aria-label="Matching tolerance (mm)"
+            type="number"
+            min="0.000003"
+            max="1"
+            step="0.001"
+            value={selection.tolerance}
+            onChange={(e) => selection.setTolerance(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void selection.run()}
+          disabled={busy || !selection.ids.length || selection.ids.length > 64}
+        >
+          Find matches
+        </button>
+        {busy && (
+          <button type="button" onClick={selection.cancel}>
+            Cancel search
+          </button>
+        )}
+      </div>
+      <output aria-label="Pattern search status">
+        {busy ? `Searching ${Math.round(selection.progress * 100)}%` : selection.status}
+      </output>
+      {(selection.result ? selection.sourceIds : selection.ids).length > 0 && (
+        <p>
+          Source pattern: {(selection.result ? selection.sourceIds : selection.ids).length} items
+        </p>
+      )}
+      {(selection.ids.length > 0 || matches.length > 0) && <HighlightLegend />}
+      <PanelSection title={<>Items ({items.length})</>}>
+        <div className={styles.paging}>
+          <button
+            type="button"
+            aria-label="Previous item page"
+            disabled={itemPage === 0}
+            onClick={() => setPage(itemPage - 1)}
+          >
+            Previous
+          </button>
+          <span>{itemPage + 1}</span>
+          <button
+            type="button"
+            aria-label="Next item page"
+            disabled={(itemPage + 1) * 100 >= items.length}
+            onClick={() => setPage(itemPage + 1)}
+          >
+            Next
+          </button>
+        </div>
+        <table className={styles.items} aria-label="Items">
+          <thead>
+            <tr>
+              <th scope="col" aria-label="Selection" />
+              <th scope="col">#</th>
+              <th scope="col">X</th>
+              <th scope="col">Y</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.slice(itemPage * 100, (itemPage + 1) * 100).map((item, index) => (
+              <tr key={item.id} data-selected={selection.ids.includes(item.id)}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${item.id}`}
+                    checked={selection.ids.includes(item.id)}
+                    onChange={() => selection.select([item.id], 'toggle')}
+                  />
+                </td>
+                <td title={item.id}>{itemPage * 100 + index + 1}</td>
+                <td>{item.centre.x.toFixed(3)}</td>
+                <td>{item.centre.y.toFixed(3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PanelSection>
+      {matches.length > 0 && (
+        <>
+          <h3>Matches ({matches.length})</h3>
+          <div className={styles.paging}>
+            <button
+              type="button"
+              aria-label="Previous match page"
+              disabled={matchPage === 0}
+              onClick={() => setResultPage(matchPage - 1)}
+            >
+              Previous
+            </button>
+            <span>{matchPage + 1}</span>
+            <button
+              type="button"
+              aria-label="Next match page"
+              disabled={(matchPage + 1) * 100 >= matches.length}
+              onClick={() => setResultPage(matchPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+          <table
+            className={styles.results}
+            // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: selectable rows form a keyboard-operable data grid.
+            role="grid"
+            aria-label="Matches"
+            aria-multiselectable="true"
+          >
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">X</th>
+                <th scope="col">Y</th>
+                <th scope="col">θ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
+                // Keep result indices global across pages so selection, hover and canvas transforms refer to the same match.
+                const index = matchPage * 100 + localIndex,
+                  point = items.find((item) => item.id === match.correspondence[0])?.centre;
+                return (
+                  <tr
+                    key={match.itemIds.join(',')}
+                    data-selected={selection.matchIndices.includes(index)}
+                    data-hovered={selection.hovered === index}
+                    aria-selected={selection.matchIndices.includes(index)}
+                    aria-label={`Match ${index + 1}`}
+                    tabIndex={0}
+                    ref={(row) => {
+                      if (row) rows.current.set(index, row);
+                      else rows.current.delete(index);
+                    }}
+                    onFocus={() => selection.hover(index)}
+                    onBlur={() => selection.hover(null)}
+                    onMouseEnter={() => selection.hover(index)}
+                    onMouseLeave={() => selection.hover(null)}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onFocus(index, event);
+                    }}
+                    onContextMenu={(event) => {
+                      if (!actions.length) return;
+                      event.preventDefault();
+                      if (!selection.matchIndices.includes(index)) onFocus(index);
+                      setMenu({ index, x: event.clientX, y: event.clientY });
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        actions.length &&
+                        (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+                      ) {
+                        event.preventDefault();
+                        if (!selection.matchIndices.includes(index)) onFocus(index);
+                        const bounds = event.currentTarget.getBoundingClientRect();
+                        setMenu({ index, x: bounds.left, y: bounds.bottom });
+                      } else if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onFocus(index, event);
+                      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        const next = index + (event.key === 'ArrowUp' ? -1 : 1);
+                        const row = rows.current.get(next);
+                        if (row) {
+                          row.focus();
+                          if (event.shiftKey) onFocus(next, event);
+                        }
+                      }
+                    }}
+                  >
+                    <td>{index + 1}</td>
+                    <td>{point?.x.toFixed(3)}</td>
+                    <td>{point?.y.toFixed(3)}</td>
+                    <td>
+                      {match.ambiguous
+                        ? '—'
+                        : `${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+      {menu && matches[menu.index] && (
+        <ContextMenu
+          label="Artwork actions"
+          position={menu}
+          actions={actions}
+          onClose={(restore) => {
+            setMenu(null);
+            if (restore) rows.current.get(menu.index)?.focus();
+          }}
+        />
+      )}
+    </aside>
+  );
+}
