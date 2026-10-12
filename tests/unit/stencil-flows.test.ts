@@ -84,6 +84,25 @@ async function upload() {
   await waitFor(() => expect(screen.getByLabelText('DXF pattern preview')).toBeTruthy());
 }
 describe('pattern replacement user workflow', () => {
+  it('requires acceptance of reported web warnings and resets acceptance after geometry changes', async () => {
+    setup();
+    await upload();
+    fireEvent.change(screen.getByLabelText('Minimum web (mm)'), { target: { value: '2' } });
+    fireEvent.click(screen.getByText('Preview replacement'));
+    const apply = await screen.findByText('Apply replacement');
+    expect((apply as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Accept reported geometry warnings'));
+    expect((apply as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText('Replacement offset X (mm)'), {
+      target: { value: '1' },
+    });
+    expect(screen.queryByText('Apply replacement')).toBeNull();
+    fireEvent.click(screen.getByText('Preview replacement'));
+    await screen.findByText('Apply replacement');
+    expect(
+      (screen.getByLabelText('Accept reported geometry warnings') as HTMLInputElement).checked,
+    ).toBe(false);
+  });
   it('restores an applied operation for adjustment and replays its changed geometry', async () => {
     const ui = setup();
     await upload();

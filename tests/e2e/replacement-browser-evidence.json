@@ -1,0 +1,61 @@
+{
+  "browser": "Codex in-app browser",
+  "reviewer": "Codex",
+  "date": "2026-10-13",
+  "source_fingerprint": "06edeafbb268ef37871696b49be5569ab3b855c4155e23f323a88f79eb042c57",
+  "viewport": { "width": 1200, "height": 640 },
+  "checks": [
+    {
+      "name": "gerber-dxf-worker-import",
+      "status": "PASS",
+      "evidence": "Production local127.0.0.1:3012; F002 and independently audited S001 windows.dxf imported through keyboard-activated file choosers and actual Gerber/replacement Workers. Pointer chooser automation timed out; keyboard activation succeeded."
+    },
+    {
+      "name": "units-layers",
+      "status": "PASS",
+      "evidence": "Explicit millimetre/header and OPENINGS-layer confirmation; pattern preview12×8mm and48mm²."
+    },
+    {
+      "name": "preview-fit-layout",
+      "status": "PASS",
+      "evidence": "Changes overlay/Fit reviewed in native1200×640 screenshots. Expanded upload/settings aside: clientWidth244,scrollWidth244,clientHeight556,scrollHeight757. No horizontal overflow; independent vertical panel scrolling. Screenshots reviewed inline through CUA; no persisted screenshot golden or numerical truth claimed."
+    },
+    {
+      "name": "apply-original-source",
+      "status": "PASS",
+      "evidence": "One named Pattern replacement changed F0028mm² to S00148mm²,1component/3holes,bounds(−1,1)–(11,9). Original filename retained; Edited artwork inspector identifies modification. Native SVG/DXF downloads independently reread in ezdxf1.4.3/XML after adjustment:48mm²,4closed contours,3holes,mm,bounds(1,1)–(13,9),SVG12×8mm,zeroDXF auditerrors/fixes."
+    },
+    {
+      "name": "toggle",
+      "status": "PASS",
+      "evidence": "Disable restored originalF002 bounds(3,4)–(7,6); re-enable restored(−1,1)–(11,9)."
+    },
+    {
+      "name": "adjust",
+      "status": "PASS",
+      "evidence": "Adjust restored DXF/settings; reconfirmed units/layers,setXoffset2mm,previewed48→48mm²,applied and observed(1,1)–(13,9),1component/3holes in actual inspector."
+    },
+    {
+      "name": "undo-redo",
+      "status": "PASS",
+      "evidence": "Edit menuUndo restored pre-adjustment(−1,1)–(11,9); Redo restored adjusted(1,1)–(13,9),48mm² and named enabledoperation."
+    },
+    {
+      "name": "console",
+      "status": "PASS",
+      "evidence": "CUA error/warn log query returned[] after imports,preview,application,toggle,adjustment,undo/redo andnative downloads."
+    }
+  ],
+  "measurements": { "beforeAreaMm2": 8, "afterAreaMm2": 48, "adjustedBounds": [1, 1, 13, 9] },
+  "nativeExports": [
+    {
+      "artifact": "artifacts/replacement/native-dxf.dxf",
+      "sha256": "d6e60dbdcdc6da562a565026c9948e87b84c9987d18ab009da0cb4ec4f06254c"
+    },
+    {
+      "artifact": "artifacts/replacement/native-svg.svg",
+      "sha256": "f4787612529bfbc36d46740b064975978c4ca39ee67124296af550c22b9b2783"
+    }
+  ],
+  "limits": "Native checks cover centre alignment/offsetadjustment. Two-point rigid fitting,reflection,rotatedmulti-set placement,web-warning acknowledgement,cancellation/stale-result rejection have independentmath/core/Worker/DOM regressions; no freshnative claim for everyvariant. Webchecks areboundedboundaryseparation,not comprehensive narrow-neckmanufacturinganalysis. Historicalreceipts/tags unchanged."
+}

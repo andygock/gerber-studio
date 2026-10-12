@@ -165,7 +165,22 @@ export class MilestoneWorkflow {
     return hash.digest('hex');
   }
   checks(id: string): Check[] {
-    if (!['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M10', 'M11'].includes(id))
+    if (
+      ![
+        'M00',
+        'M01',
+        'M02',
+        'M03',
+        'M04',
+        'M05',
+        'M06',
+        'M07',
+        'M08',
+        'M10',
+        'M11',
+        'M12',
+      ].includes(id)
+    )
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
     const pnpm = (name: string): Check =>
       process.platform === 'win32'
@@ -176,12 +191,14 @@ export class MilestoneWorkflow {
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
     // M10 records fresh selection/viewer evidence separately; old browser receipts stay historical.
     // M11 also records fresh inspection evidence; earlier browser receipts stay historical.
-    if (Number(id.slice(1)) >= 4 && id !== 'M10' && id !== 'M11') names.push('test:e2e');
+    // M12 carries fresh pattern-replacement evidence instead of relabelling historical browser receipts.
+    if (Number(id.slice(1)) >= 4 && !['M10', 'M11', 'M12'].includes(id)) names.push('test:e2e');
     if (Number(id.slice(1)) >= 6) names.push('test:advanced');
     if (Number(id.slice(1)) >= 7) names.push('test:zip');
     if (id === 'M08') names.push('test:hardening', 'test:legacy');
     if (id === 'M10') names.push('test:legacy', 'test:selection');
     if (id === 'M11') names.push('test:legacy', 'test:inspection');
+    if (id === 'M12') names.push('test:legacy', 'test:replacement');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -365,6 +382,7 @@ export class MilestoneWorkflow {
         M08: 'feat(m08): complete verified compatibility and performance hardening',
         M10: 'feat(m10): complete verified geometry selection and pattern matching',
         M11: 'feat(m11): complete verified artwork inspection and measurement',
+        M12: 'feat(m12): complete verified DXF pattern replacement',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
       this.checkpoint(id, message);

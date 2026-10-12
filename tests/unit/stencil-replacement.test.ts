@@ -18,7 +18,7 @@ const rectangle = (x: number, y: number, width: number, height: number) => ({
 });
 const input = readDxf(readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'));
 const windows = resolveDxf(input, 'mm', input.layers);
-describe('S001 rigid alignment and stencil replacement', () => {
+describe('S001 rigid alignment and pattern replacement', () => {
   it('uses independent two-point mapping without scaling', () => {
     const config = {
       ...defaultAlignment,

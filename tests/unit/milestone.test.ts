@@ -249,6 +249,15 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     expect(names).toContain('test:dxf');
     expect(names).not.toContain('test:e2e');
   });
+  it('assigns fresh replacement evidence to M12 while retaining physical and parser gates', () => {
+    const names = new MilestoneWorkflow(process.cwd()).checks('M12').map((check) => check.name);
+    expect(names).toContain('test:replacement');
+    expect(names).toContain('test:parser-package');
+    expect(names).toContain('test:svg');
+    expect(names).toContain('test:dxf');
+    expect(names).toContain('test:legacy');
+    expect(names).not.toContain('test:e2e');
+  });
   it('verifies completed milestone follow-ups on master while preserving tags and commits', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);
