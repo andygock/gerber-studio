@@ -1,6 +1,6 @@
 import { type GeometryDocument, resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
-import { artworkSubset } from './geometry';
+import { artworkSubset, pasteArtwork } from './geometry';
 import { bakeReplacements } from './operations';
 
 export function nextArtworkLayerName(layers: readonly BoardLayer<GeometryDocument>[]): string {
@@ -81,4 +81,51 @@ export function transferToNewLayer(
     ),
     destination,
   ];
+}
+
+// Copy current resolved material in world millimetres, irrespective of layer visibility/opacity.
+// Originals retain source/history; copies deliberately have no invented Gerber provenance.
+export function copySelectedLayers(
+  layers: readonly BoardLayer<GeometryDocument>[],
+  ids: readonly string[],
+  merge: boolean,
+  makeId: () => string,
+  maxLayers = 32,
+): readonly BoardLayer<GeometryDocument>[] {
+  const selected = layers.filter((layer) => ids.includes(layer.id));
+  if (!selected.length || new Set(ids).size !== selected.length)
+    throw new Error('Select available layers before copying.');
+  if (selected.some((layer) => layer.state !== 'ready' || !layer.geometry))
+    throw new Error('Only ready layers can be copied or merged.');
+  if (layers.length + (merge ? 1 : selected.length) > maxLayers)
+    throw new Error('32 layer limit reached; remove layers before copying.');
+  const result = [...layers];
+  let combined = resolveExposures([]);
+  for (const layer of selected) {
+    const geometry = layer.geometry as GeometryDocument;
+    // Empty artwork is valid; paste rejects empty clipboards, so skip it in a union.
+    if (merge) {
+      if (geometry.contours.length) combined = pasteArtwork(combined, geometry);
+    } else {
+      const id = makeId();
+      if (result.some((existing) => existing.id === id))
+        throw new Error('New layer ID already exists.');
+      const base = `${layer.displayName} copy`;
+      let name = base;
+      for (let number = 2; result.some((existing) => existing.displayName === name); number++)
+        name = `${base} ${number}`;
+      result.push({
+        ...newArtworkLayer(id, name, geometry),
+        colour: layer.colour,
+        opacity: layer.opacity,
+      });
+    }
+  }
+  if (merge) {
+    const id = makeId();
+    if (result.some((existing) => existing.id === id))
+      throw new Error('New layer ID already exists.');
+    result.push(newArtworkLayer(id, nextArtworkLayerName(result), combined));
+  }
+  return result;
 }

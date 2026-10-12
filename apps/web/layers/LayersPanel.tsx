@@ -24,6 +24,8 @@ export function LayersPanel({
   onReorder,
   onExport,
   onFiles,
+  onCopyLayers,
+  canCopyLayers = false,
   onCreate,
   canCreate = false,
   onPaste,
@@ -40,6 +42,8 @@ export function LayersPanel({
   onExport: (id: string, format: 'svg' | 'dxf') => void;
   onFiles: (files: FileList) => void;
   details: ReactNode;
+  onCopyLayers?: (merge: boolean) => void;
+  canCopyLayers?: boolean;
   onCreate?: () => void;
   canCreate?: boolean;
   onPaste?: (id: string) => void;
@@ -125,8 +129,29 @@ export function LayersPanel({
   const showDetails = () => {
     setActiveTab('properties');
   };
+  // Every selected row must have resolved geometry; error rows never silently disappear in a merge.
+  const copyReady =
+    canCopyLayers &&
+    selectedIds.length > 0 &&
+    layers
+      .filter((layer) => selectedIds.includes(layer.id))
+      .every((layer) => layer.state === 'ready' && layer.geometry);
   const actions: MenuAction[] = menuLayer
     ? [
+        ...(onCopyLayers
+          ? [
+              {
+                label: 'Duplicate selected layers',
+                disabled: !copyReady || layers.length + selectedIds.length > 32,
+                run: () => onCopyLayers(false),
+              },
+              {
+                label: 'Merge copies into new layer',
+                disabled: !copyReady || selectedIds.length < 2 || layers.length >= 32,
+                run: () => onCopyLayers(true),
+              },
+            ]
+          : []),
         ...(onCreate ? [{ label: 'New layer', disabled: !canCreate, run: onCreate }] : []),
         ...(onPaste
           ? [

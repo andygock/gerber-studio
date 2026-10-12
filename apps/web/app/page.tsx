@@ -11,7 +11,12 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
-import { newArtworkLayer, nextArtworkLayerName, transferToNewLayer } from '../artwork/layers';
+import {
+  copySelectedLayers,
+  newArtworkLayer,
+  nextArtworkLayerName,
+  transferToNewLayer,
+} from '../artwork/layers';
 import { bakeReplacements, replacementLayer } from '../artwork/operations';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
@@ -284,6 +289,33 @@ export default function Home() {
     const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
     publishArtworkEdit('New layer', [...board.layers, layer], layer.id);
     setStatus(`Created ${layer.displayName}.`);
+  };
+  // Prepare all copies before publishing: a failed union/capacity check leaves originals untouched.
+  const copyLayers = (merge: boolean) => {
+    if (busy || exporting || replacementApplying) return;
+    try {
+      const layers = copySelectedLayers(
+        board.layers,
+        selectedIds,
+        merge,
+        () => crypto.randomUUID(),
+        importLimits.files,
+      );
+      const copies = layers.slice(board.layers.length);
+      publishArtworkEdit(
+        merge ? 'Merge layer copies' : 'Duplicate layers',
+        layers,
+        copies.at(-1)?.id ?? null,
+      );
+      setSelectedIds(copies.map((layer) => layer.id));
+      setStatus(
+        merge
+          ? `Merged ${selectedIds.length} layer copies into ${copies[0]?.displayName}. Originals retained.`
+          : `Duplicated ${copies.length} layers.`,
+      );
+    } catch (error) {
+      setStatus(`Layer copy failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
   const pasteToLayer = (id: string | null = selected) => {
     if (busy || exporting || replacementApplying || !artworkClipboard || !id) return;
@@ -637,6 +669,8 @@ export default function Home() {
           onRemove={removeLayers}
           onReorder={reorder}
           onExport={save}
+          onCopyLayers={copyLayers}
+          canCopyLayers={!busy && !exporting && !replacementApplying}
           onCreate={createLayer}
           canCreate={
             !busy && !exporting && !replacementApplying && layerCount.current < importLimits.files

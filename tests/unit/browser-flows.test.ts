@@ -730,3 +730,22 @@ describe('DOM picker/drop and desktop controls', () => {
     );
   });
 });
+
+// Exercise the actual layer-menu/session boundary, including history membership restoration.
+it('duplicates and merges selected layers while retaining originals', async () => {
+  render(createElement(Home));
+  picker([mm(), { ...inch(), name: 'top.gbr' }]);
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Layer actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate selected layers' }));
+  expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Layer actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Merge copies into new layer' }));
+  expect(screen.getByRole('heading', { name: 'Layers (5)' })).toBeTruthy();
+  expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+    'Originals retained',
+  );
+  fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
+  expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
+});

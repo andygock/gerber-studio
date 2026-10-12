@@ -1,5 +1,11 @@
 # Project progress
 
+## Layer copies and merged copies — 2026-10-13
+
+Added layer-actions menu commands to duplicate every selected ready layer separately or merge copies into one new layer, retaining originals. Existing Ctrl/Command/Shift/select-all selection is reused. Canonical world-mm material union combines overlaps, preserves remaining holes and feeds preview/export. Copies bake current artwork without fabricated Gerber source/provenance. Undo/Redo publishes/restores complete layer membership; invalid/error selections, busy operations and the 32-layer cap are guarded. Empty layers are supported. Existing comments and approved fixtures remain unchanged.
+
+PASS: 28 focused artwork-editing/browser-flows DOM tests, root/web TypeScript, production workspace build, lint/styles (five existing informational suggestions), whole-project pnpm format/check and Python ruff format/check. Independent approved F004/F002 maths specifies 48+8=56 mm² when the rectangle occupies the frame hole; identical overlapping frames retain 48 mm²/one hole. Initial test selector and Windows encoding/line-ending issues were corrected; final suites pass. Native browser, full milestone/reference/export suites skipped for this bounded reuse of the already verified union resolver; no new geometry algorithm or coverage claim. No remote operation, branch, worktree or commit. Next: use layer-actions menu; changes retained on master.
+
 ## Resizable tabbed panels — 2026-10-13
 
 User requested draggable left/right boundaries and Photoshop-inspired organisation. Both CSS-pixel docks default to 280 px, clamp to 240–480 px, capture pointer drags, support arrow/Shift/Home/End resizing and reset on double-click. Left Layers/Properties and right Matching/Replace/Inspect/Measure tabs replace the tool-swapping dock and embedded replacement form. Full-width plus/minus section buttons replace native disclosures in matching, inspection and replacement. Group collapse and keyboard tab navigation retain mounted form state; hidden replacement pickers cannot intercept other tools. Desktop minimum and independent scrolling retained. Obsolete comments about shared replacement scrolling and the old grid/disclosure layout were removed/revised because tab groups now own those areas.

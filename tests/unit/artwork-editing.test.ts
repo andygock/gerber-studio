@@ -10,7 +10,11 @@ import {
   recordArtworkEdit,
   replayArtworkEdit,
 } from '../../apps/web/artwork/history.js';
-import { newArtworkLayer, transferToNewLayer } from '../../apps/web/artwork/layers.js';
+import {
+  copySelectedLayers,
+  newArtworkLayer,
+  transferToNewLayer,
+} from '../../apps/web/artwork/layers.js';
 
 function fixture(path: string) {
   const geometry = interpretGerber(readFileSync(path, 'utf8')).geometry;
@@ -227,5 +231,49 @@ describe('artwork undo and redo transactions', () => {
       layer.id,
     );
     expect(branch.future).toEqual([]);
+  });
+});
+
+// Independent reference maths: F004 is a 64 mm² frame minus a 16 mm² hole.
+// F002 contributes 8 mm² wholly inside that hole, so their union is 56 mm².
+describe('whole-layer copying and material union', () => {
+  it('duplicates separately and merges copies without changing originals', () => {
+    const ring = fixture('tests/fixtures/gerber/f004-clear-hole.gbr');
+    const rectangle = fixture('tests/fixtures/gerber/f002-rect-flash.gbr');
+    const layers = [
+      newArtworkLayer('a', 'Ring', ring),
+      newArtworkLayer('b', 'Rectangle', rectangle),
+    ];
+    let counter = 0;
+    const id = () => `copy-${++counter}`;
+    const copies = copySelectedLayers(layers, ['a', 'b'], false, id);
+    expect(copies).toHaveLength(4);
+    expect(copies[2]?.geometry).toBe(ring);
+    expect(copies[3]?.geometry).toBe(rectangle);
+    expect(copies[2]?.source).toBe('');
+    const merged = copySelectedLayers(layers, ['a', 'b'], true, id);
+    expect(merged).toHaveLength(3);
+    expect(merged.slice(0, 2)).toEqual(layers);
+    expect(merged[2]?.geometry?.areaMm2).toBe(56);
+    expect(merged[2]?.geometry?.boundsMm).toEqual(ring.boundsMm);
+    expect(containsPoint(merged[2]?.geometry as typeof ring, { x: 5, y: 5 })).toBe(true);
+    const overlap = copySelectedLayers(
+      [newArtworkLayer('a', 'Ring', ring), newArtworkLayer('c', 'Same ring', ring)],
+      ['a', 'c'],
+      true,
+      id,
+    );
+    expect(overlap[2]?.geometry?.areaMm2).toBe(48);
+    expect(overlap[2]?.geometry?.holes).toBe(1);
+    expect(() => copySelectedLayers(layers, ['a', 'missing'], true, id)).toThrow('available');
+    expect(() => copySelectedLayers(layers, ['a', 'b'], false, id, 3)).toThrow('limit');
+    expect(() =>
+      copySelectedLayers(
+        [{ ...newArtworkLayer('a', 'Ring', ring), state: 'error' }],
+        ['a'],
+        false,
+        id,
+      ),
+    ).toThrow('ready');
   });
 });
