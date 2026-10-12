@@ -381,62 +381,57 @@ describe('selection and matching viewer flows', () => {
     expect(drawing.fills).toContain('#ff735a');
     const previousScale = Number(canvas().dataset.scale),
       previousCentre = canvas().dataset.centreX;
-    const matchButton = screen.getByRole('button', { name: 'Focus match 1' });
+    const matchRow = screen.getByRole('row', { name: 'Match 1' });
     drawing.fills = [];
-    fireEvent.mouseEnter(matchButton);
+    fireEvent.mouseEnter(matchRow);
     expect(drawing.fills).toContain('#67e8f9');
     expect(canvas().dataset.centreX).toBe(previousCentre);
-    expect(matchButton.getAttribute('aria-pressed')).toBe('false');
+    expect(matchRow.getAttribute('aria-selected')).toBe('false');
     drawing.fills = [];
-    fireEvent.mouseLeave(matchButton);
+    fireEvent.mouseLeave(matchRow);
     expect(drawing.fills).not.toContain('#67e8f9');
-    fireEvent.click(matchButton);
+    fireEvent.click(matchRow);
     expect(drawing.fills).toContain('#ffffff');
     drawing.fills = [];
     await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
     drawing.fills = [];
-    fireEvent.click(matchButton);
+    fireEvent.click(matchRow);
     expect(drawing.fills).toContain('#ffffff');
     drawing.fills = [];
     await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
-    expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(screen.getByRole('row', { name: 'Match 1' }).getAttribute('aria-selected')).toBe('true');
     expect(drawing.fills).toContain('#67e8f9');
     expect(canvas().dataset.selectedCount).toBe('3');
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);
     expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Matches' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Focus match 2' }), { ctrlKey: true });
+    expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Items' })).toBeTruthy();
+    expect(matchRow.querySelector('button')).toBeNull();
+    expect(matchRow.querySelector('td')?.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 2' }), { ctrlKey: true });
     expect(canvas().dataset.selectedCount).toBe('6');
     expect(canvas().dataset.matchCount).toBe('6');
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Focus match 1' }), {
+    fireEvent.contextMenu(screen.getByRole('row', { name: 'Match 1' }), {
       clientX: 200,
       clientY: 200,
     });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy artwork' }));
     expect(onAction.mock.calls[0]?.[0]).toBe('copy');
     expect(onAction.mock.calls[0]?.[3]).toHaveLength(6);
-    fireEvent.click(screen.getByRole('button', { name: 'Focus match 3' }), { shiftKey: true });
-    expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
+    fireEvent.click(screen.getByRole('row', { name: 'Match 3' }), { shiftKey: true });
+    expect(screen.getByRole('row', { name: 'Match 1' }).getAttribute('aria-selected')).toBe(
       'false',
     );
-    expect(screen.getByRole('button', { name: 'Focus match 2' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Focus match 3' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Focus match 5' }), {
+    expect(screen.getByRole('row', { name: 'Match 2' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('row', { name: 'Match 3' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 5' }), {
       ctrlKey: true,
       shiftKey: true,
     });
-    expect(screen.getByRole('button', { name: 'Focus match 4' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Focus match 2' }), { metaKey: true });
-    expect(screen.getByRole('button', { name: 'Focus match 2' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('row', { name: 'Match 4' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 2' }), { metaKey: true });
+    expect(screen.getByRole('row', { name: 'Match 2' }).getAttribute('aria-selected')).toBe(
       'false',
     );
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {

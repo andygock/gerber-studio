@@ -1,5 +1,5 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
 import { ContextMenu } from './ContextMenu';
 import type { MenuAction } from './MenuBar';
@@ -24,6 +24,7 @@ export function PatternPanel({
   const [page, setPage] = useState(0),
     [resultPage, setResultPage] = useState(0);
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
+  const rows = useRef(new Map<number, HTMLTableRowElement>());
   const busy = selection.status === 'Searching',
     matches = selection.result?.matches ?? [];
   const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
@@ -97,21 +98,33 @@ export function PatternPanel({
             Next
           </button>
         </div>
-        <div className={styles.items}>
-          {items.slice(itemPage * 100, (itemPage + 1) * 100).map((item) => (
-            <label key={item.id}>
-              <input
-                type="checkbox"
-                aria-label={`Select ${item.id}`}
-                checked={selection.ids.includes(item.id)}
-                onChange={() => selection.select([item.id], 'toggle')}
-              />
-              <span>
-                {item.id} · {item.centre.x.toFixed(3)}, {item.centre.y.toFixed(3)}
-              </span>
-            </label>
-          ))}
-        </div>
+        <table className={styles.items} aria-label="Items">
+          <thead>
+            <tr>
+              <th scope="col" aria-label="Selection" />
+              <th scope="col">#</th>
+              <th scope="col">X</th>
+              <th scope="col">Y</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.slice(itemPage * 100, (itemPage + 1) * 100).map((item, index) => (
+              <tr key={item.id} data-selected={selection.ids.includes(item.id)}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${item.id}`}
+                    checked={selection.ids.includes(item.id)}
+                    onChange={() => selection.select([item.id], 'toggle')}
+                  />
+                </td>
+                <td title={item.id}>{itemPage * 100 + index + 1}</td>
+                <td>{item.centre.x.toFixed(3)}</td>
+                <td>{item.centre.y.toFixed(3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </details>
       {matches.length > 0 && (
         <>
@@ -135,7 +148,13 @@ export function PatternPanel({
               Next
             </button>
           </div>
-          <table className={styles.results} aria-label="Matches">
+          <table
+            className={styles.results}
+            // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: selectable rows form a keyboard-operable data grid.
+            role="grid"
+            aria-label="Matches"
+            aria-multiselectable="true"
+          >
             <thead>
               <tr>
                 <th scope="col">#</th>
@@ -152,9 +171,21 @@ export function PatternPanel({
                   <tr
                     key={match.itemIds.join(',')}
                     data-selected={selection.matchIndices.includes(index)}
+                    aria-selected={selection.matchIndices.includes(index)}
+                    aria-label={`Match ${index + 1}`}
+                    tabIndex={0}
+                    ref={(row) => {
+                      if (row) rows.current.set(index, row);
+                      else rows.current.delete(index);
+                    }}
+                    onFocus={() => selection.hover(index)}
+                    onBlur={() => selection.hover(null)}
                     onMouseEnter={() => selection.hover(index)}
                     onMouseLeave={() => selection.hover(null)}
-                    onClick={(event) => onFocus(index, event)}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onFocus(index, event);
+                    }}
                     onContextMenu={(event) => {
                       if (!actions.length) return;
                       event.preventDefault();
@@ -163,36 +194,28 @@ export function PatternPanel({
                     }}
                     onKeyDown={(event) => {
                       if (
-                        event.target === event.currentTarget &&
-                        (event.key === 'Enter' || event.key === ' ')
+                        actions.length &&
+                        (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
                       ) {
                         event.preventDefault();
+                        if (!selection.matchIndices.includes(index)) onFocus(index);
+                        const bounds = event.currentTarget.getBoundingClientRect();
+                        setMenu({ index, x: bounds.left, y: bounds.bottom });
+                      } else if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
                         onFocus(index, event);
+                      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        const next = index + (event.key === 'ArrowUp' ? -1 : 1);
+                        const row = rows.current.get(next);
+                        if (row) {
+                          row.focus();
+                          if (event.shiftKey) onFocus(next, event);
+                        }
                       }
                     }}
                   >
-                    <td>
-                      <button
-                        type="button"
-                        aria-label={`Focus match ${index + 1}`}
-                        aria-pressed={selection.matchIndices.includes(index)}
-                        onKeyDown={(event) => {
-                          if (
-                            actions.length &&
-                            (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
-                          ) {
-                            event.preventDefault();
-                            if (!selection.matchIndices.includes(index)) onFocus(index);
-                            const bounds = event.currentTarget.getBoundingClientRect();
-                            setMenu({ index, x: bounds.left, y: bounds.bottom });
-                          }
-                        }}
-                        onFocus={() => selection.hover(index)}
-                        onBlur={() => selection.hover(null)}
-                      >
-                        {index + 1}
-                      </button>
-                    </td>
+                    <td>{index + 1}</td>
                     <td>{point?.x.toFixed(3)}</td>
                     <td>{point?.y.toFixed(3)}</td>
                     <td>
@@ -214,12 +237,7 @@ export function PatternPanel({
           actions={actions}
           onClose={(restore) => {
             setMenu(null);
-            if (restore)
-              document
-                .querySelector<HTMLButtonElement>(
-                  `button[aria-label="Focus match ${menu.index + 1}"]`,
-                )
-                ?.focus();
+            if (restore) rows.current.get(menu.index)?.focus();
           }}
         />
       )}
