@@ -43,6 +43,7 @@ import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import styles from './Viewer.module.css';
 
+// Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
   board,
   onInspect,
@@ -322,6 +323,7 @@ export function Viewer({
         ),
       );
     };
+    // Wheel zoom needs a non-passive listener so the canvas can suppress document scrolling.
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
   }, [viewport]);
@@ -329,6 +331,7 @@ export function Viewer({
     const element = canvas.current,
       context = element?.getContext('2d');
     if (!element || !context) return;
+    // Backing pixels provide sharp rendering; pointer maths and the camera remain in CSS pixels.
     const ratio = window.devicePixelRatio || 1;
     element.width = Math.round(viewport.width * ratio);
     element.height = Math.round(viewport.height * ratio);

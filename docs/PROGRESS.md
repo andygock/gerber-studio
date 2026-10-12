@@ -1,5 +1,11 @@
 # Project progress
 
+## Application comment review — 2026-10-13
+
+User requested a broader study/comment pass to help future maintainers understand the application. Added 61 lines of purpose/contract/reasoning comments across 18 source files: session and viewer ownership, batch scheduling and atomic import publication, classification precedence, cancellation, CSS-pixel/world-mm camera maths, history snapshots, ZIP byte limits/naming, parser/interpreter boundaries, exact decimal arithmetic, geometry topology/grid, renderer caching and SVG physical units/XML/hole handling. All existing code, comments and blank lines preserved; no behaviour or approved fixture changed. Changes remain uncommitted on master; completed milestone tags and historical evidence are untouched.
+
+PASS: before/after TypeScript transpilation against HEAD produces identical comment-stripped JavaScript in all 18 files; original-line subsequence check confirms every original line/blank line remains. pnpm format and pnpm format:check pass; .venv/Scripts/python.exe -m ruff format . and its --check pass (83 files unchanged); pnpm lint passes including CSS checks, with five existing informational suggestions. Final git diff HEAD and whitespace review performed. Functional tests, builds and browser checks deliberately skipped for verified comment-only source edits. No blockers. Next: review or commit this documentation-only diff; no new milestone work required.
+
 ## Pattern replacement completed and commenting rules strengthened — 2026-10-13
 
 M12 passed all 14 guarded gates and created the annotated milestone/M12 tag at49f9c7b on master. Full units:537 passed. Lint/styles, root/workspace/web types, production build, approved references, standalone parser installation, aligned layers, SVG/DXF, geometry, advanced commands, ZIP, legacy and the fresh replacement gate all passed. The first attempt's one Windows Git-workflow timeout was corrected with a scoped120s allowance; no assertion, geometry or test-limit weakening occurred. All separate checkpoints remain; no agent remote operation or worktree.

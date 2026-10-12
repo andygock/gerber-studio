@@ -7,6 +7,7 @@ export function selectionOperation(modifiers: {
 }): SelectionOperation {
   return modifiers.ctrlKey ? 'toggle' : modifiers.shiftKey ? 'add' : 'replace';
 }
+// Stable insertion order supports tables; deduplicate hits so each ID is toggled only once.
 export function applySelection(
   current: readonly string[],
   hits: readonly string[],

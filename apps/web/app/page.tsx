@@ -41,12 +41,15 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
   link.href = url;
   link.download = name;
   link.click();
+  // Give the browser time to start consuming the Blob before releasing its session URL.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// Owns session data and publishes board edits; the viewer owns transient camera/tool state.
 export default function Home() {
   const [board, setBoard] = useState(emptyBoard);
   const [artworkHistory, setArtworkHistory] = useState(emptyArtworkHistory);
   const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
+  // Active inspection is separate from the layer group selected for bulk actions.
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
@@ -70,6 +73,7 @@ export default function Home() {
   const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Serialise batches so capacity reservations see earlier imports; files within a batch run in parallel.
   const queue = useRef(Promise.resolve());
   const layerCount = useRef(0),
     pending = useRef(0),
@@ -100,6 +104,7 @@ export default function Home() {
       return;
     }
     if (!files.length) return;
+    // Cancellation invalidates queued batches as well as callbacks from the currently running Workers.
     const token = generation.current;
     pending.current++;
     setBusy(true);
@@ -136,6 +141,7 @@ export default function Home() {
           { name: string; message: string; progress?: ProcessingProgress }
         >();
         let completedFiles = 0;
+        // Show the earliest unfinished file consistently rather than jumping between Worker messages.
         const report = () => {
           if (token !== generation.current) return;
           const index = Math.min(...active.keys()),
@@ -172,6 +178,7 @@ export default function Home() {
               }),
           });
           if (token !== generation.current) return;
+          // Append only a fully settled batch; partial cancelled work must never enter the board/history.
           setArtworkHistory(emptyArtworkHistory);
           layerCount.current += layers.length;
           names.current = [...names.current, ...layers.map((l) => l.sourceName)];
@@ -234,6 +241,7 @@ export default function Home() {
       return withLayers(layers);
     });
   };
+  // Publish multi-layer edits and their history together, including the active-layer destination.
   const publishArtworkEdit = (
     label: string,
     layers: readonly BoardLayer<GeometryDocument>[],

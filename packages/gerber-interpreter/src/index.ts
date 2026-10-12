@@ -60,6 +60,7 @@ export {
   validateInterpretationOptions,
 } from './options.js';
 
+// Geometry is nullable on failure; diagnostics and parsed source remain available for inspection.
 export interface Interpretation {
   readonly parseResult: GerberParseResult;
   readonly diagnostics: readonly GerberDiagnostic[];
@@ -68,6 +69,8 @@ export interface Interpretation {
   readonly fileAttributes: Attributes;
   readonly objects: readonly ObjectMetadata[];
 }
+// Own modal Gerber semantics, then resolve ordered exposures into world-mm artwork.
+// Keep this interpretation boundary separate from the standalone syntax parser.
 export function interpretGerber(
   source: GerberSource,
   options: InterpretationOptions = {},

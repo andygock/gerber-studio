@@ -13,6 +13,7 @@ export const layerKinds = [
   'Other',
 ] as const;
 export type LayerKind = (typeof layerKinds)[number];
+// Classification is descriptive metadata, never proof of file validity or physical stack order.
 export function classifyLayer(
   name: string,
   attributes: Readonly<Record<string, readonly string[]>>,
@@ -21,6 +22,7 @@ export function classifyLayer(
   classificationSource: 'attribute' | 'filename' | 'unknown';
 } {
   const fn = attributes['.FileFunction'];
+  // Source FileFunction metadata outranks filename conventions, including unfamiliar function types.
   if (fn) {
     const side = fn.includes('Top') ? 'top' : fn.includes('Bot') ? 'bottom' : null;
     const type = fn[0];

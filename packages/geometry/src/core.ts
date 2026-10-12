@@ -2,7 +2,9 @@ import type { BoundsMm, ObjectAttributeSnapshot, PointMm } from '@gerber-studio/
 import Clipper from 'clipper-lib';
 import { interactionRoots } from './interactions.js';
 
+// [x mm, y mm, bulge]: outgoing edges use tan(signed arc sweep / 4); zero means a line.
 export type Vertex = readonly [number, number, number];
+// Resolved closed boundaries: even depth denotes material, odd depth denotes a hole.
 export type Contour =
   | {
       readonly kind: 'circle';
@@ -39,6 +41,7 @@ export type Shape =
       readonly contours: readonly Contour[];
       readonly approximated?: boolean;
     };
+// Canonical world-mm artwork shared by preview, selection and export; freeze before session publication.
 export interface GeometryDocument {
   /** Source primitives are provenance only; resolved contours are the artwork authority. */
   readonly shapes: readonly Shape[];
@@ -64,6 +67,7 @@ export interface Exposure {
   readonly polarity: 'dark' | 'clear';
 }
 export const DEFAULT_TOLERANCE_MM = 0.005;
+// The Boolean grid has 1 nm spacing; validate scaled coordinates before integer clipping.
 export const INTEGER_SCALE = 1_000_000;
 export const MAX_SCALED_COORDINATE = 2 ** 51 - 1;
 const TAU = 2 * Math.PI;

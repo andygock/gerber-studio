@@ -1,6 +1,7 @@
 import type { Interpretation } from '@gerber-studio/gerber-interpreter';
 import type { WorkerRequest, WorkerResponse } from '../workers/protocol';
 
+// Minimal transport boundary permits local test doubles without coupling imports to browser globals.
 export interface WorkerTransport {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
@@ -12,6 +13,7 @@ export function abortError(): Error {
   error.name = 'AbortError';
   return error;
 }
+// One Worker per file isolates modal state; termination also interrupts synchronous geometry work.
 export function processInWorker(
   source: string,
   signal: AbortSignal,
@@ -29,6 +31,7 @@ export function processInWorker(
       reject(error);
       return;
     }
+    // Mark inactive first: a captured handler may still be invoked after cancellation or completion.
     const clean = () => {
       active = false;
       signal.removeEventListener('abort', cancel);

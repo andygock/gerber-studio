@@ -67,6 +67,7 @@ function validAperture(template: string, modifiers: readonly string[], legacy: b
   );
 }
 
+// Parse within explicit resource budgets; recognising a command does not establish geometry support.
 export const parseGerber: GerberParser = (source, options = {}) => {
   const limits = {
     source: options.maxSourceLength ?? 16_000_000,

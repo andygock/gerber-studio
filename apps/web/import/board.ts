@@ -5,6 +5,7 @@ import { classifyLayer } from './classification';
 import { gerberOptions } from './config';
 import { abortError } from './worker';
 
+// File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
 export interface ImportFile {
   readonly name: string;
   readonly size: number;
@@ -22,12 +23,15 @@ export const emptyBoard: BoardDocument<GeometryDocument> = {
 const colours = ['#8ee1bf', '#e5bc74', '#8ab6ed', '#e49bc8', '#c6b7ed'];
 export const importLimits = { files: 32, bytes: 1_000_000, totalBytes: 8_000_000 } as const;
 
+// Leave a logical processor for the UI and cap simultaneous geometry jobs to bound memory use.
 export function importConcurrency(logicalProcessors: number): number {
   return Number.isFinite(logicalProcessors)
     ? Math.max(1, Math.min(4, Math.floor(logicalProcessors) - 1))
     : 2;
 }
 
+// Each file gets independent Gerber state and retains its absolute physical coordinates.
+// Results retain source order, including rejected rows; cancellation rejects the whole batch.
 export async function importFiles(
   files: readonly ImportFile[],
   makeId: () => string,
@@ -104,6 +108,7 @@ export async function importFiles(
       try {
         const source = await file.text();
         if (options.signal?.aborted) throw abortError();
+        // Recheck actual content after reading: declared file size and extension are insufficient validation.
         if (source.length > importLimits.bytes || source.startsWith('PK\x03\x04')) {
           return reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.');
         }
@@ -140,6 +145,7 @@ export async function importFiles(
       }
     }
   };
+  // Claim a slot before awaiting; consumers share one cursor but write separate reserved result slots.
   const consume = async () => {
     while (next < plans.length) {
       if (options.signal?.aborted) throw abortError();
@@ -154,6 +160,7 @@ export async function importFiles(
   await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, consume));
   return layers;
 }
+// Bounds include hidden layers so changing visibility does not redefine the board extent.
 export function withLayers(
   layers: readonly BoardLayer<GeometryDocument>[],
 ): BoardDocument<GeometryDocument> {

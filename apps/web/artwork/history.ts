@@ -8,6 +8,7 @@ interface Change {
   readonly after: Layer | null;
   readonly index: number;
 }
+// A transaction may touch several layers; snapshots retain immutable geometry rather than copying it.
 export interface ArtworkEdit {
   readonly label: string;
   readonly changes: readonly Change[];
@@ -21,6 +22,7 @@ export interface ArtworkHistory {
 export const emptyArtworkHistory: ArtworkHistory = { past: [], future: [] };
 const historyLimit = 100;
 
+// Record artwork identity changes only; presentation edits do not consume the bounded undo stack.
 export function recordArtworkEdit(
   history: ArtworkHistory,
   label: string,
@@ -42,6 +44,7 @@ export function recordArtworkEdit(
   if (!changes.length) return history;
   return {
     past: [...history.past, { label, changes, beforeActive, afterActive }].slice(-historyLimit),
+    // Fresh edits abandon the redo path because its snapshots no longer follow the current state.
     future: [],
   };
 }

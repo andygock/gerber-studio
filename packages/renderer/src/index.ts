@@ -1,5 +1,6 @@
 import { bulgeArc, type GeometryDocument } from '@gerber-studio/geometry';
 
+// Cache by immutable geometry identity; weak ownership allows discarded snapshots to be collected.
 const paths = new WeakMap<GeometryDocument, Path2D>();
 
 /** Caller supplies the shared world-to-canvas transform; all contours remain in mm. */
@@ -10,10 +11,12 @@ export function drawGeometry(
 ): void {
   context.fillStyle = colour;
   const path = geometryPath(context, geometry);
+  // Even-odd filling preserves holes/islands independently of contour winding.
   if (path === context) context.fill('evenodd');
   else context.fill(path as Path2D, 'evenodd');
 }
 
+// Stroke the fill boundaries; the caller supplies transform and world-unit line width.
 export function strokeGeometry(
   context: CanvasRenderingContext2D,
   geometry: GeometryDocument,

@@ -1,3 +1,4 @@
+// Public syntax-only contract: retain lexemes/spans; physical interpretation belongs downstream.
 export type GerberSource = string | Uint8Array;
 
 /** Offsets are zero-based UTF-16 indices; lines and columns are one-based. End is exclusive. */
@@ -17,6 +18,7 @@ export interface GerberDiagnostic {
   readonly span?: SourceSpan;
 }
 
+// Preserve omitted axes and decimal spelling for modal, format-aware decoding by the interpreter.
 export interface CoordinateLexemes {
   readonly x?: string;
   readonly y?: string;

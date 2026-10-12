@@ -10,6 +10,7 @@ export interface BatchOptions {
   dxf: DxfOptions;
 }
 export const batchLimits = { entryBytes: 8_000_000, totalBytes: 32_000_000, layers: 32 } as const;
+// Package canonical visible artwork plus a report accounting for hidden/rejected inputs.
 export function exportBatch(
   layers: readonly BoardLayer<GeometryDocument>[],
   options: BatchOptions,
@@ -19,6 +20,7 @@ export function exportBatch(
   const files: Record<string, Uint8Array> = {};
   let total = 0;
   const add = (name: string, text: string) => {
+    // Limits apply to encoded bytes, including report.json, rather than JavaScript string length.
     const data = strToU8(text);
     total += data.length;
     if (data.length > batchLimits.entryBytes || total > batchLimits.totalBytes)
@@ -49,6 +51,7 @@ export function exportBatch(
           .replace(/\.[^.]+$/, '')
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 80) || 'layer';
+      // Source position keeps duplicate or sanitised names from overwriting ZIP entries.
       const name = `${String(index + 1).padStart(2, '0')}-${base}.${options.format}`;
       progress(`Exporting ${index + 1}/${layers.length} · ${layer.displayName}`);
       add(name, render([layer]));

@@ -10,6 +10,7 @@ export type BatchResponse =
   | { kind: 'progress'; message: string }
   | { kind: 'result'; bytes: Uint8Array }
   | { kind: 'error'; message: string };
+// Export a supplied snapshot off-thread; termination interrupts synchronous serialisation/ZIP packing.
 export function exportInWorker(
   request: BatchRequest,
   signal: AbortSignal,

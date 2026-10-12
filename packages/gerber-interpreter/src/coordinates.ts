@@ -13,6 +13,7 @@ export function exactCoordinate(digits: string, places: number, inch: boolean): 
   if (digits.length > 1024 || places > 1024)
     throw new Error('Coordinate precision exceeds 1024 digits.');
   const numerator = BigInt(digits);
+  // Represent 25.4 mm/in as 254 with one extra decimal place, avoiding floating-point rounding.
   return { numerator: inch ? numerator * 254n : numerator, places: places + (inch ? 1 : 0) };
 }
 export function exactFromNumber(value: number): ExactCoordinate {
@@ -54,6 +55,7 @@ export function exactPointKey(point: ExactPoint): string {
   return `${key(point.x)}|${key(point.y)}`;
 }
 
+// Use a fast floating determinant when decisive, then exact decimal arithmetic near collinearity.
 export function orientation(a: ExactPoint, b: ExactPoint, c: ExactPoint): number {
   const dx = subtractExact(b.x, a.x),
     dy = subtractExact(b.y, a.y),
