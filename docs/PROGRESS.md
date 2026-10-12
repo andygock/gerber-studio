@@ -1,5 +1,11 @@
 # Project progress
 
+## Stencil alignment and geometry checkpoint — 2026-10-13
+
+M12 adds centre/origin/anchor/two-point rigid placement, physical offsets, additional rotation and explicit X reflection with bulge reversal. Two-point distance mismatch fails without scaling. Replacement follows each accepted match transform; ambiguous orientations require overrides and shared openings fail. Selected-object removal preserves unselected material/hole ownership; explicit rectangular clearing is separately transformed per instance. Canonical removed/inserted/retained/final documents power later preview/export. Overlap and bounded boundary-separation/minimum-web diagnostics include approximation uncertainty; this separation check does not claim comprehensive narrow-neck manufacturing analysis.
+
+PASS:10 S001 DXF/alignment/replacement tests and14 alignment/artwork-history regressions,root TypeScript,scoped Biome,both whole-project format/check pairs,diff review. Initial exact-optional TypeScript provenance omission was corrected by destructuring rather than assigning undefined. No existing comment/approved fixture changed. UI/Worker/native/integrated gates remain pending. Next: cancellable Worker and named operation replay/history, then viewer workflow.
+
 ## Stencil DXF input checkpoint — 2026-10-13
 
 M12 imports bounded ASCII model-space CIRCLE/closed LWPOLYLINE boundaries, explicit mm/in conversion and selected CAD layers. Preserves exact circles/bulges, independently establishes nesting/ownership/winding, and rejects unsupported selected entities, open/degenerate/self-intersecting/touching boundaries, width/elevation/extrusion and resource excess. S001 maths and unrelated ezdxf1.4.3 construction/readback/AUDIT/checksums recorded in REFERENCE_FIXTURES and the dedicated frozen manifest. Read-only reference agent completed; parent reviewed evidence. Existing Gerber sources/fixtures/comments unchanged.
