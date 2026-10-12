@@ -1,5 +1,11 @@
 # Project progress
 
+## Stencil DXF input checkpoint — 2026-10-13
+
+M12 imports bounded ASCII model-space CIRCLE/closed LWPOLYLINE boundaries, explicit mm/in conversion and selected CAD layers. Preserves exact circles/bulges, independently establishes nesting/ownership/winding, and rejects unsupported selected entities, open/degenerate/self-intersecting/touching boundaries, width/elevation/extrusion and resource excess. S001 maths and unrelated ezdxf1.4.3 construction/readback/AUDIT/checksums recorded in REFERENCE_FIXTURES and the dedicated frozen manifest. Read-only reference agent completed; parent reviewed evidence. Existing Gerber sources/fixtures/comments unchanged.
+
+PASS:5 focused S001 import/checksum tests,root TypeScript,scoped Biome and both whole-project format/check pairs; diff review. Initial two-vertex semicircle validator allowed only one shared endpoint; corrected to allow both legitimate arc/chord endpoints while retaining overlap checks. UI/browser/integrated checks pending later checkpoints. Next: rigid alignment and canonical replacement geometry/diagnostics.
+
 ## Stencil replacement started — 2026-10-13
 
 User authorised the complete advised DXF stencil modification workflow and separate feature/checkpoint commits. Clean master at100df42; existing matching, canonical artwork subsets and undo/redo reviewed. M12 is the active living plan; M09 remains deferred. Read-only independent reference design delegated; one writer retained. Next: validate independent DXF/unit/topology/alignment references before implementation. No tests required for this planning-only checkpoint; both project formatter/check pairs and diff review precede commit.

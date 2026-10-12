@@ -1,0 +1,321 @@
+import {
+  type BoundaryEdge,
+  boundaryEdges,
+  type Contour,
+  contourArea,
+  contourBounds,
+  contourContains,
+  distanceToEdge,
+  edgePoint,
+  freezeGeometry,
+  type GeometryDocument,
+  reverseVertices,
+  scaledCoordinate,
+  unionBounds,
+  type Vertex,
+} from '@gerber-studio/geometry';
+import type { PointMm } from '@gerber-studio/shared';
+import { closestEdges } from '../viewer/clearance';
+import { onArc } from '../viewer/measurements';
+
+type Tag = readonly [number, string];
+export interface DxfEntity {
+  readonly layer: string;
+  readonly type: string;
+  readonly tags: readonly Tag[];
+}
+export interface DxfPattern {
+  readonly entities: readonly DxfEntity[];
+  readonly layers: readonly string[];
+  readonly units: 'mm' | 'in' | null;
+}
+const EPS = 1e-8;
+const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** ASCII model-space boundaries only. Unknown selected geometry is never silently discarded. */
+export function readDxf(text: string): DxfPattern {
+  if (text.length > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .trimEnd()
+    .split(/\r?\n/);
+  if (lines.length % 2) throw new Error('DXF requires complete group-code/value pairs.');
+  const tags: Tag[] = [];
+  for (let i = 0; i < lines.length; i += 2) {
+    const code = Number(lines[i]?.trim());
+    if (!/^\d+$/.test(lines[i]?.trim() ?? '') || !Number.isInteger(code) || code > 1071)
+      throw new Error('Invalid ASCII DXF group code.');
+    tags.push([code, lines[i + 1]?.trim() ?? '']);
+  }
+  let section = '',
+    units: DxfPattern['units'] = null,
+    eof = false;
+  const entities: DxfEntity[] = [];
+  for (let i = 0; i < tags.length; i++) {
+    const tag = tags[i];
+    if (!tag) continue;
+    if (tag[0] === 0 && tag[1] === 'SECTION') {
+      if (section || tags[i + 1]?.[0] !== 2) throw new Error('Malformed DXF section.');
+      section = tags[++i]?.[1] ?? '';
+    } else if (tag[0] === 0 && tag[1] === 'ENDSEC') section = '';
+    else if (tag[0] === 0 && tag[1] === 'EOF') {
+      if (section || i !== tags.length - 1) throw new Error('Malformed DXF EOF.');
+      eof = true;
+    } else if (section === 'HEADER' && tag[0] === 9 && tag[1] === '$INSUNITS') {
+      const value = tags[i + 1];
+      if (value?.[0] !== 70) throw new Error('Invalid DXF units header.');
+      units = value[1] === '4' ? 'mm' : value[1] === '1' ? 'in' : null;
+    } else if (section === 'ENTITIES' && tag[0] === 0) {
+      const body: Tag[] = [];
+      while (tags[i + 1] && tags[i + 1]?.[0] !== 0) body.push(tags[++i] as Tag);
+      if (entities.length >= 2000) throw new Error('DXF exceeds 2000 entities.');
+      if (body.some(([code, value]) => code === 67 && value !== '0'))
+        throw new Error('Paper-space DXF entities are unsupported.');
+      entities.push({
+        layer: body.find(([code]) => code === 8)?.[1] ?? '0',
+        type: tag[1],
+        tags: body,
+      });
+    }
+  }
+  if (!eof || !entities.length) throw new Error('DXF has no complete model-space entities.');
+  return { entities, units, layers: [...new Set(entities.map((entity) => entity.layer))] };
+}
+
+function number(tags: readonly Tag[], code: number, fallback?: number): number {
+  const values = tags.filter(([key]) => key === code);
+  if (values.length > 1) throw new Error(`Duplicate DXF group ${code}.`);
+  const raw = values[0]?.[1];
+  const value = raw === undefined ? fallback : raw === '' ? NaN : Number(raw);
+  if (value === undefined || !Number.isFinite(value)) throw new Error(`Invalid DXF group ${code}.`);
+  return value;
+}
+
+/** All finite line/circular-arc intersections; adjacent edges may meet only at their common endpoint. */
+function intersections(a: BoundaryEdge, b: BoundaryEdge): PointMm[] {
+  const points: PointMm[] = [];
+  const add = (p: PointMm) => {
+    if (
+      distanceToEdge(p, a) <= EPS &&
+      distanceToEdge(p, b) <= EPS &&
+      !points.some((q) => distance(p, q) <= EPS)
+    )
+      points.push(p);
+  };
+  for (const p of [a.start, a.end, b.start, b.end]) add(p);
+  if (a.arc && b.arc) {
+    const l = a.arc,
+      r = b.arc,
+      dx = r.centre.x - l.centre.x,
+      dy = r.centre.y - l.centre.y,
+      d = Math.hypot(dx, dy);
+    if (d <= EPS && Math.abs(l.radius - r.radius) <= EPS) {
+      for (const edge of [a, b]) add(edgePoint(edge, 0.5));
+    } else if (
+      d > EPS &&
+      d <= l.radius + r.radius + EPS &&
+      d >= Math.abs(l.radius - r.radius) - EPS
+    ) {
+      const x = (l.radius * l.radius - r.radius * r.radius + d * d) / (2 * d),
+        h = Math.sqrt(Math.max(0, l.radius * l.radius - x * x));
+      for (const sign of [-1, 1])
+        add({
+          x: l.centre.x + (dx * x) / d - (sign * dy * h) / d,
+          y: l.centre.y + (dy * x) / d + (sign * dx * h) / d,
+        });
+    }
+  } else if (a.arc || b.arc) {
+    const line = a.arc ? b : a,
+      curve = a.arc ? a : b,
+      arc = curve.arc;
+    if (!arc) return points;
+    const dx = line.end.x - line.start.x,
+      dy = line.end.y - line.start.y,
+      vx = line.start.x - arc.centre.x,
+      vy = line.start.y - arc.centre.y;
+    const length = dx * dx + dy * dy,
+      dot = vx * dx + vy * dy,
+      disc = dot * dot - length * (vx * vx + vy * vy - arc.radius * arc.radius);
+    if (length && disc >= -EPS * length)
+      for (const sign of [-1, 1]) {
+        const t = (-dot + sign * Math.sqrt(Math.max(0, disc))) / length;
+        if (t >= 0 && t <= 1) {
+          const p = { x: line.start.x + t * dx, y: line.start.y + t * dy };
+          if (onArc(curve, p)) add(p);
+        }
+      }
+  } else {
+    const ux = a.end.x - a.start.x,
+      uy = a.end.y - a.start.y,
+      vx = b.end.x - b.start.x,
+      vy = b.end.y - b.start.y,
+      den = ux * vy - uy * vx;
+    if (den) {
+      const wx = b.start.x - a.start.x,
+        wy = b.start.y - a.start.y,
+        t = (wx * vy - wy * vx) / den,
+        s = (wx * uy - wy * ux) / den;
+      if (t >= 0 && t <= 1 && s >= 0 && s <= 1)
+        add({ x: a.start.x + t * ux, y: a.start.y + t * uy });
+    } else {
+      add(edgePoint(a, 0.5));
+      add(edgePoint(b, 0.5));
+    }
+  }
+  return points;
+}
+
+export function resolveDxf(
+  pattern: DxfPattern,
+  units: 'mm' | 'in',
+  layers: readonly string[],
+): GeometryDocument {
+  const factor = units === 'in' ? 25.4 : 1;
+  if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
+    throw new Error('Choose available DXF layers.');
+  let vertexCount = 0;
+  const contours: Contour[] = pattern.entities
+    .filter((entity) => layers.includes(entity.layer))
+    .map(({ type, tags }) => {
+      for (const code of [30, 38, 39, 40, 41, 43, 210, 220, 230]) {
+        if (type === 'CIRCLE' && code === 40) continue;
+        const expected = code === 230 ? 1 : 0;
+        for (const [key, value] of tags)
+          if (key === code && (!Number.isFinite(Number(value)) || Number(value) !== expected))
+            throw new Error(
+              'DXF must have zero elevation/width/thickness and normal +Z extrusion.',
+            );
+      }
+      if (type === 'CIRCLE') {
+        const radius = number(tags, 40) * factor,
+          centre = { x: number(tags, 10) * factor, y: number(tags, 20) * factor };
+        if (!(radius > 0)) throw new Error('DXF circle radius must be positive.');
+        scaledCoordinate(centre.x - radius);
+        scaledCoordinate(centre.x + radius);
+        scaledCoordinate(centre.y - radius);
+        scaledCoordinate(centre.y + radius);
+        return { kind: 'circle', centre, radius, depth: 0 };
+      }
+      if (type !== 'LWPOLYLINE')
+        throw new Error(
+          `Unsupported DXF entity ${type}; use closed LWPOLYLINE or CIRCLE boundaries.`,
+        );
+      const flags = number(tags, 70, 0);
+      if (!Number.isInteger(flags) || (flags !== 1 && flags !== 129))
+        throw new Error('DXF polyline must be closed and un-fitted.');
+      const vertices: Vertex[] = [];
+      let body: Tag[] = [];
+      const flush = () => {
+        if (!body.length) return;
+        const x = number(body, 10) * factor,
+          y = number(body, 20) * factor,
+          bulge = number(body, 42, 0);
+        scaledCoordinate(x);
+        scaledCoordinate(y);
+        vertices.push([x, y, bulge]);
+        body = [];
+      };
+      for (const tag of tags) {
+        if (tag[0] === 10) {
+          flush();
+          body = [tag];
+        } else if ([20, 42, 40, 41, 91].includes(tag[0]) && body.length) body.push(tag);
+      }
+      flush();
+      const count = number(tags, 90);
+      if (count !== vertices.length || count < 2) throw new Error('DXF vertex count is invalid.');
+      vertexCount += count;
+      if (vertexCount > 10000) throw new Error('DXF exceeds 10000 vertices.');
+      if (
+        vertices.some((v, i) => {
+          const next = vertices[(i + 1) % vertices.length];
+          return next && v[0] === next[0] && v[1] === next[1];
+        })
+      )
+        throw new Error('DXF has a zero-length edge.');
+      return { kind: 'path', vertices, depth: 0 };
+    });
+  if (!contours.length) throw new Error('No DXF opening boundaries selected.');
+  const edges = contours.map(boundaryEdges);
+  let work = 0;
+  const tick = () => {
+    if (++work > 200000) throw new Error('DXF validation exceeds 200000 boundary pairs.');
+  };
+  for (const [k, contour] of contours.entries()) {
+    if (!(contourArea(contour) > 1e-12)) throw new Error('DXF has a degenerate boundary.');
+    if (contour.kind === 'path') {
+      const own = edges[k] ?? [];
+      for (let i = 0; i < own.length; i++)
+        for (let j = i + 1; j < own.length; j++) {
+          tick();
+          const a = own[i],
+            b = own[j];
+          if (!a || !b) continue;
+          const adjacent = j === i + 1 || (i === 0 && j === own.length - 1);
+          const allowed = j === i + 1 ? a.end : a.start;
+          if (
+            intersections(a, b).some(
+              (p) =>
+                !adjacent ||
+                (distance(p, allowed) > EPS && !(own.length === 2 && distance(p, a.start) <= EPS)),
+            )
+          )
+            throw new Error('DXF boundary crosses, touches or overlaps itself.');
+        }
+    }
+    for (let j = 0; j < k; j++)
+      for (const a of edges[k] ?? [])
+        for (const b of edges[j] ?? []) {
+          tick();
+          if (closestEdges(a, b).distance <= EPS)
+            throw new Error('DXF boundaries cross or touch; separate the openings.');
+        }
+  }
+  const parents = contours.map((contour, i) => {
+    const point = boundaryEdges(contour)[0]?.start;
+    let parent: number | null = null;
+    if (!point) throw new Error('Empty DXF boundary.');
+    for (const [j, other] of contours.entries())
+      if (
+        j !== i &&
+        contourContains(other, point) &&
+        (parent === null || contourArea(other) < contourArea(contours[parent] as Contour))
+      )
+        parent = j;
+    return parent;
+  });
+  const resolved = contours.map((contour, i): Contour => {
+    let depth = 0;
+    for (let p = parents[i]; p !== null && p !== undefined; p = parents[p]) {
+      if (++depth > contours.length) throw new Error('Invalid DXF containment.');
+    }
+    if (contour.kind === 'circle') return { ...contour, depth };
+    let signed = 0;
+    for (const [j, a] of contour.vertices.entries()) {
+      const b = contour.vertices[(j + 1) % contour.vertices.length];
+      if (!b) continue;
+      signed += (a[0] * b[1] - b[0] * a[1]) / 2;
+      if (a[2]) {
+        const arc = boundaryEdges(contour)[j]?.arc;
+        if (arc) signed += (arc.radius ** 2 * (arc.sweep - Math.sin(arc.sweep))) / 2;
+      }
+    }
+    return {
+      ...contour,
+      depth,
+      vertices:
+        signed > 0 === (depth % 2 === 0) ? contour.vertices : reverseVertices(contour.vertices),
+    };
+  });
+  return freezeGeometry({
+    shapes: [],
+    contours: resolved,
+    contourParents: parents,
+    boundsMm: unionBounds(resolved.map(contourBounds)),
+    areaMm2: resolved.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
+    holes: resolved.filter((c) => c.depth % 2 === 1).length,
+    components: resolved.filter((c) => c.depth % 2 === 0).length,
+    toleranceMm: 0.000001,
+    approximated: false,
+  });
+}
