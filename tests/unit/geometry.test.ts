@@ -12,6 +12,26 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 describe('M03 approved independent geometry', () => {
+  it('ignores move-only pending contours without losing F013 material or holes', () => {
+    const source = readFileSync('tests/fixtures/m03/f013.gbr', 'utf8');
+    for (const moves of ['D02*', 'D02*\nX20000000Y20000000D02*\nD02*']) {
+      const result = interpretGerber(source.replaceAll('G37*', `${moves}\nG37*`));
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(result.geometry?.areaMm2).toBeCloseTo(64, 10);
+      expect(result.geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 10, y: 8 } });
+      expect(result.geometry?.holes).toBe(2);
+      expect(result.geometry?.components).toBe(1);
+      expect(result.geometry?.contours).toHaveLength(3);
+    }
+  });
+  it('still rejects empty regions and drawn degenerate contours', () => {
+    const header = '%FSLAX36Y36*%%MOMM*%G01*G36*X0Y0D02*';
+    for (const tail of ['D02*G37*', 'X0Y0D01*D02*G37*', 'X1000000Y0D01*X0Y0D01*D02*G37*']) {
+      const result = interpretGerber(`${header}${tail}M02*`);
+      expect(result.geometry).toBeNull();
+      expect(result.diagnostics.some((d) => d.severity === 'error')).toBe(true);
+    }
+  });
   for (let i = 7; i <= 19; i++)
     it(`F${String(i).padStart(3, '0')} physical area, bounds and topology`, () => {
       const stem = `tests/fixtures/m03/f${String(i).padStart(3, '0')}`;

@@ -194,6 +194,11 @@ export function interpretGerber(
   let contour: Vertex[] = [];
   const finishContour = () => {
     if (!region || !contour.length) return;
+    // D02 starts a pending contour; without any D01 segments it contributes no boundary.
+    if (contour.length === 1) {
+      contour = [];
+      return;
+    }
     const first = contour[0],
       last = contour.at(-1);
     if (first && last && first[0] === last[0] && first[1] === last[1]) contour.pop();

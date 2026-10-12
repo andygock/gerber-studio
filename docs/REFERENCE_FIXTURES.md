@@ -82,3 +82,9 @@ This is a minimum smoke-test seed set, **not** sufficient evidence of broad Gerb
 ## Suggested manifest shape
 
 The included `tests/fixtures/manifest.json` is a proposal. Draft A001 is a multi-file fixture collection; its sources and archive have hashes, and it must receive independent cross-viewer approval before becoming a CI golden. Implement JSON Schema validation in M00, then extend it for analytical arcs, holes, rendering evidence and approval signatures. The current manifest contains the seven approved M00 seed/assembly entries. New syntax reference-file hashes record draft provenance and do not imply independent physical approval.
+
+## Move-only region contours — 2026-10-13
+
+Before implementation, independently validated a variant of approved F013 with `D02*`, a move to (20,20) mm and another `D02*` before each G37. These moves draw no segments: the analytical expectation remains 10×8−2×2−3×4=64 mm², bounds (0,0)–(10,8), one component and two holes. Ucamco 2026.05 §4.10 defines D01 segments and D02 contour termination; move-only pending starts contribute no boundary. Source specification: https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf.
+
+Independent gerber-to-svg 4.2.8 and sharp/librsvg render both programmes identically, without warnings; viewBox (0,0,10000,8000). Reviewer: Codex, 2026-10-13. Base source SHA256 22b79c13983144bc78f53e2b997a33d13b874bda94982116ee8fa9406110297e; variant f2f5fc532468e5303641e72b7ca8056825902fb2fb113591a02f9646e43ab812; identical SVG 4e710d62cb59d79b150fb1f53b7a91a03e8025b32eb8c27da0b85ee9e96679ff and raw RGBA f2e3d677c5a4036aa75af8e64b176c2831816cffa4c74de71b74035a303ed063. Local evidence: artifacts/region-moves/evidence.json. Existing approved fixtures remain unchanged; this is independently validated metamorphic coverage, not approval of the private sample artwork. Drawn degenerate contours must still fail, as must an entirely empty region.
