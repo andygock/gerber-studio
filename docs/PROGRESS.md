@@ -293,11 +293,11 @@ Committed the requested AGENTS.md formatting rule first. Root `pnpm format` chec
 
 PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
 
-**Status:** M12_COMPLETED
+**Status:** M13_COMPLETED
 **Active milestone:** M13
-**Last completed milestone:** M12
+**Last completed milestone:** M13
 **Current branch:** master
-**Last verified tag:** milestone/M12
+**Last verified tag:** milestone/M13
 **Last updated:** 2026-10-11 (Australia/Sydney)
 
 ## Current objective
