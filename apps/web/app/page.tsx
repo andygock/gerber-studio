@@ -10,7 +10,7 @@ import {
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
-import { newArtworkLayer } from '../artwork/layers';
+import { newArtworkLayer, nextArtworkLayerName, transferToNewLayer } from '../artwork/layers';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
@@ -226,9 +226,7 @@ export default function Home() {
       setStatus('32 layer limit reached; remove layers before creating a layer.');
       return;
     }
-    let number = 1;
-    while (board.layers.some((layer) => layer.displayName === `Layer ${number}`)) number++;
-    const layer = newArtworkLayer(crypto.randomUUID(), `Layer ${number}`);
+    const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
     layerCount.current++;
     names.current = [...names.current, layer.sourceName];
     setBoard((current) => withLayers([...current.layers, layer]));
@@ -276,13 +274,34 @@ export default function Home() {
       return;
     }
     try {
+      if (action === 'copyToNew' || action === 'moveToNew') {
+        const id = crypto.randomUUID();
+        const layers = transferToNewLayer(
+          board.layers,
+          layerId,
+          geometry,
+          ids,
+          id,
+          action === 'moveToNew',
+          importLimits.files,
+        );
+        layerCount.current = layers.length;
+        names.current = layers.map((candidate) => candidate.sourceName);
+        setBoard(withLayers(layers));
+        selectLayer(id);
+        setStatus(
+          `${action === 'moveToNew' ? 'Moved' : 'Copied'} ${new Set(ids).size} artwork items to ${layers.at(-1)?.displayName}.`,
+        );
+        return;
+      }
+      const chosen = new Set(ids);
       const copied = artworkSubset(geometry, ids);
       const remaining =
         action === 'cut'
           ? artworkSubset(
               geometry,
               selectionItems(geometry)
-                .filter((item) => !ids.includes(item.id))
+                .filter((item) => !chosen.has(item.id))
                 .map((item) => item.id),
             )
           : null;
@@ -565,6 +584,7 @@ export default function Home() {
             disabled: busy || exporting,
             onAction: editArtwork,
             canPaste,
+            canCreate: layerCount.current < importLimits.files,
             onPaste: () => pasteToLayer(),
           }}
           menuHost={menuHost}

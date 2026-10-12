@@ -5,7 +5,7 @@ import { containsPoint, selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 import { artworkSubset, pasteArtwork } from '../../apps/web/artwork/geometry.js';
-import { newArtworkLayer } from '../../apps/web/artwork/layers.js';
+import { newArtworkLayer, transferToNewLayer } from '../../apps/web/artwork/layers.js';
 
 function fixture(path: string) {
   const geometry = interpretGerber(readFileSync(path, 'utf8')).geometry;
@@ -105,5 +105,36 @@ describe('resolved artwork editing against approved mathematical references', ()
     expect(selectionItems(restored).map((item) => item.bounds)).toEqual(
       items.map((item) => item.bounds),
     );
+  });
+  it('copies or atomically moves the F014 ring while conserving the original island', () => {
+    const source = fixture('tests/fixtures/m03/f014.gbr');
+    const layer = newArtworkLayer('source', 'Original', source);
+    const ring = selectionItems(source).find((item) => item.geometry.holes === 1);
+    if (!ring) throw new Error('Missing ring.');
+    const copied = transferToNewLayer(
+      [layer],
+      layer.id,
+      source,
+      [ring.id, ring.id],
+      'copied',
+      false,
+    );
+    expect(copied[0]).toBe(layer);
+    expect(copied[1]?.geometry?.areaMm2).toBe(64);
+    const moved = transferToNewLayer([layer], layer.id, source, [ring.id], 'moved', true);
+    expect(moved[0]?.geometry?.areaMm2).toBe(4);
+    expect(moved[0]?.geometry?.contourParents).toEqual([null]);
+    expect(moved[1]?.geometry?.areaMm2).toBe(64);
+    expect(moved[1]?.geometry?.holes).toBe(1);
+    expect(moved[1]?.geometry?.boundsMm).toEqual(ring.bounds);
+    expect(moved[1]?.source).toBe('');
+    expect(source.areaMm2).toBe(68);
+    expect(() => transferToNewLayer([layer], layer.id, source, [ring.id], 'full', true, 1)).toThrow(
+      'layer limit',
+    );
+    expect(() =>
+      transferToNewLayer([layer], layer.id, { ...source }, [ring.id], 'stale', true),
+    ).toThrow('no longer');
+    expect(layer.geometry).toBe(source);
   });
 });

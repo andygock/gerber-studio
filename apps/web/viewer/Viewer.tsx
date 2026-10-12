@@ -242,9 +242,30 @@ export function Viewer({
         },
       ]
     : [];
+  const transferActions: readonly MenuAction[] = editing
+    ? [
+        {
+          label: 'Copy to new layer',
+          disabled: editing.disabled || editing.canCreate === false || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('copyToNew', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+        {
+          label: 'Move to new layer',
+          disabled: editing.disabled || editing.canCreate === false || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('moveToNew', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+      ]
+    : [];
   const editActions: readonly MenuAction[] = editing
     ? [
         ...artworkActions,
+        ...transferActions,
         {
           label: 'Paste artwork',
           disabled: editing.disabled || !editing.canPaste,

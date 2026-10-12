@@ -163,6 +163,32 @@ describe('DOM picker/drop and desktop controls', () => {
       'Bounds: (1.000, 1.000)–(9.000, 9.000) mm',
     );
   });
+  it('copies and moves selected hole artwork to new layers in separate atomic actions', async () => {
+    render(createElement(Home));
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select pattern' }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy to new layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Copied 1 artwork items to Layer 1.',
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.contextMenu(screen.getByLabelText(/Gerber canvas/), { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to new layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Moved 1 artwork items to Layer 2.',
+    );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Select layer 2: Layer 1/ }));
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Select layer 1: hole.gbr/ }));
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+  });
   it('places all menus at the top and retains settings through modal dismissal', () => {
     render(createElement(Home));
     const menus = screen.getByRole('navigation', { name: 'Application menus' });
