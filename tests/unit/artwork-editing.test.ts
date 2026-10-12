@@ -57,7 +57,8 @@ describe('resolved artwork editing against approved mathematical references', ()
   it('rejects stale IDs and missing ownership without mutating the source', () => {
     const source = fixture('tests/fixtures/m03/f014.gbr');
     expect(() => artworkSubset(source, ['item-999'])).toThrow('no longer available');
-    expect(() => artworkSubset({ ...source, contourParents: undefined }, [])).toThrow('ownership');
+    const { contourParents: _parents, ...legacy } = source;
+    expect(() => artworkSubset(legacy, [])).toThrow('ownership');
     expect(source.areaMm2).toBe(68);
   });
 });
