@@ -35,6 +35,7 @@ export interface ObjectAttributeSnapshot {
 }
 
 /** Geometry stays generic so document/layer contracts do not couple the parser to a renderer. */
+// Generic physical edit operands keep replacement replay independent of mutable selection IDs and web types.
 export interface ArtworkReplacement<Geometry> {
   readonly id: string;
   readonly name: string;

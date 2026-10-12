@@ -2,6 +2,7 @@ import { freezeGeometry, type GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { combineArtwork } from './replacement';
 
+// Absolute physical masks remain meaningful even when earlier operations are disabled and item IDs change.
 export function replayReplacements(
   base: GeometryDocument,
   operations: readonly ArtworkReplacement<GeometryDocument>[],
@@ -17,6 +18,7 @@ export function replayReplacements(
       ]);
   return freezeGeometry(result);
 }
+// Keep the first unmodified baseline; later applications/adjustments must replay from that same source.
 export function replacementLayer(
   layer: BoardLayer<GeometryDocument>,
   operations: readonly ArtworkReplacement<GeometryDocument>[],
@@ -30,6 +32,7 @@ export function replacementLayer(
     artworkReplacements: operations,
     boundsMm: geometry.boundsMm,
     artworkEdited: true,
+    // Imported object metadata cannot describe newly clipped or inserted boundaries.
     objectMetadata: [],
   };
 }

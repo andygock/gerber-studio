@@ -82,6 +82,7 @@ export function Viewer({
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
+  // Store the pick callback as a state value; passing it directly would make React invoke it as an updater.
   const setBoardPick = useMemo(
     () => (handler: ((point: PointMm) => void) | null) => setReplacementPick(() => handler),
     [],
@@ -344,6 +345,7 @@ export function Viewer({
     for (const layer of board.layers)
       if (layer.visible && layer.geometry && layer.opacity > 0) {
         context.globalAlpha = layer.opacity;
+        // A preview belongs to one active geometry snapshot; never paint it over a newer or different layer.
         const replacement =
           replacementOverlay?.layerId === layer.id &&
           layer.id === activeLayerId &&
@@ -378,6 +380,7 @@ export function Viewer({
         : (selection.result?.matches[selection.flashing]?.itemIds ?? []),
     );
     context.globalAlpha = 1;
+    // Selection fills would obscure the replacement's removed/inserted colours while its overlay is active.
     for (const item of replacementOverlay?.owner === selectableGeometry ? [] : session.items) {
       const chosen = selected.has(item.id),
         isSource = source.has(item.id),

@@ -1,3 +1,4 @@
+// The transport mock retains late handlers deliberately; dispatcher maths and thread lifecycle are checked separately.
 import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { describe, expect, it } from 'vitest';
 import {

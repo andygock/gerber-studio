@@ -27,6 +27,7 @@
   width: 130px;
 }
 .fields input[type="file"] {
+  /* Native file inputs have a large minimum width; constrain them to the independently scrolling side panel. */
   width: 160px;
   min-width: 0;
 }

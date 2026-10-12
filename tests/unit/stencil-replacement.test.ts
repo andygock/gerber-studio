@@ -1,3 +1,4 @@
+// S001 algebra defines transform bounds/areas independently of the replacement operation being tested.
 import { readFileSync } from 'node:fs';
 import { containsPoint, resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { describe, expect, it } from 'vitest';

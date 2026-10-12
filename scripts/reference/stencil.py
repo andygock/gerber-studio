@@ -21,6 +21,7 @@ def rectangle(space, bounds, layer="OPENINGS"):
 
 
 def drawing(name, units, loops):
+    # The unrelated library checks source syntax independently of the application importer.
     doc = ezdxf.new("R2013")
     doc.units = units
     doc.layers.new("OPENINGS")
@@ -53,6 +54,7 @@ assert abs(entries[0]["loopAreasDrawingUnits"][1] - 161.29) < 1e-9
 assert entries[2]["loopAreasDrawingUnits"] == [96, 18, 18, 12]
 centre, _, _, radius = bulge_to_arc((0, 0), (4, 0), 1)
 assert tuple(centre) == (2, 0) and radius == 2
+# These expectations come from independent algebra; never substitute measurements produced by the app.
 manifest = {
     "id": "S001",
     "status": "approved",

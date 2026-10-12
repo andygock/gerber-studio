@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { nearestPoint } from '../viewer/measurements';
 import styles from './ReplacementPanel.module.css';
 
+// Local Y-up DXF view; screen fitting changes only the camera, never the pattern's physical scale or origin.
 export function PatternPreview({
   geometry,
   onPoint,
@@ -63,11 +64,13 @@ export function PatternPreview({
       role="img"
       onPointerDown={(event) => {
         if (event.button !== 0) return;
+        // CSS can resize the canvas; map through its backing dimensions before converting to physical millimetres.
         const rect = event.currentTarget.getBoundingClientRect();
         const p = {
           x: centre.x + (((event.clientX - rect.left) * width) / rect.width - width / 2) / scale,
           y: centre.y - (((event.clientY - rect.top) * height) / rect.height - height / 2) / scale,
         };
+        // Share analytic boundary/centre snapping with the board so curved anchors do not depend on display pixels.
         const candidates = [
           ...selectionItems(geometry).map((item) => item.centre),
           ...geometry.contours.flatMap((contour) =>

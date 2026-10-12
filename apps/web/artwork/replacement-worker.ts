@@ -13,6 +13,7 @@ export interface ReplacementTransport {
 }
 let nextRequest = 0;
 const aborted = () => new DOMException('Pattern operation cancelled.', 'AbortError');
+// One dedicated Worker per job: termination cancels synchronous Boolean work as well as pending messages.
 export function replacementInWorker<T extends ReplacementJob>(
   job: T,
   signal: AbortSignal,
@@ -51,6 +52,7 @@ export function replacementInWorker<T extends ReplacementJob>(
       }
     };
     worker.onmessage = (event) => {
+      // Captured handlers can run after termination; clearing onmessage alone cannot reject those late callbacks.
       if (settled || event.data.requestId !== requestId) return;
       const response = event.data;
       clean();

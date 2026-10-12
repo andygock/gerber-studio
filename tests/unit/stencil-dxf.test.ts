@@ -1,3 +1,4 @@
+// Frozen S001 inputs come from unrelated ezdxf construction; physical expectations are independently derived.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { containsPoint } from '@gerber-studio/geometry';

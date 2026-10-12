@@ -61,6 +61,7 @@ export function transferToNewLayer(
           .map((item) => item.id),
       )
     : null;
+  // Transfers create an independent resolved snapshot; moved source geometry bakes any enabled replacements.
   const destination = {
     ...newArtworkLayer(newId, nextArtworkLayerName(layers), copied),
     colour: source.colour,

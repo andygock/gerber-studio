@@ -27,8 +27,10 @@ export interface DxfEntity {
 export interface DxfPattern {
   readonly entities: readonly DxfEntity[];
   readonly layers: readonly string[];
+  // Header units are a hint; the editor still requires an explicit unit confirmation.
   readonly units: 'mm' | 'in' | null;
 }
+// Analytic admission epsilon, independent of clipping tolerance; it never repairs or closes a path.
 const EPS = 1e-8;
 const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -82,6 +84,7 @@ export function readDxf(text: string): DxfPattern {
   return { entities, units, layers: [...new Set(entities.map((entity) => entity.layer))] };
 }
 
+// Scalar duplicates are ambiguous; repeated vertex fields are separated before using this reader.
 function number(tags: readonly Tag[], code: number, fallback?: number): number {
   const values = tags.filter(([key]) => key === code);
   if (values.length > 1) throw new Error(`Duplicate DXF group ${code}.`);
@@ -165,6 +168,8 @@ function intersections(a: BoundaryEdge, b: BoundaryEdge): PointMm[] {
   return points;
 }
 
+// Interpret selected closed CAD outlines as nested material boundaries in physical millimetres.
+// Crossing/touching outlines have no unambiguous nesting contract and therefore fail admission.
 export function resolveDxf(
   pattern: DxfPattern,
   units: 'mm' | 'in',
@@ -177,6 +182,7 @@ export function resolveDxf(
   const contours: Contour[] = pattern.entities
     .filter((entity) => layers.includes(entity.layer))
     .map(({ type, tags }) => {
+      // Width/extrusion would change the filled footprint; group 40 is instead the radius for CIRCLE.
       for (const code of [30, 38, 39, 40, 41, 43, 210, 220, 230]) {
         if (type === 'CIRCLE' && code === 40) continue;
         const expected = code === 230 ? 1 : 0;
@@ -256,6 +262,7 @@ export function resolveDxf(
           const a = own[i],
             b = own[j];
           if (!a || !b) continue;
+          // A two-edge arc/chord loop shares both endpoints; larger loops may share only one adjacent vertex.
           const adjacent = j === i + 1 || (i === 0 && j === own.length - 1);
           const allowed = j === i + 1 ? a.end : a.start;
           if (
@@ -276,6 +283,7 @@ export function resolveDxf(
             throw new Error('DXF boundaries cross or touch; separate the openings.');
         }
   }
+  // Closed DXF outlines do not declare Gerber polarity. Nesting supplies even/odd material and hole ownership.
   const parents = contours.map((contour, i) => {
     const point = boundaryEdges(contour)[0]?.start;
     let parent: number | null = null;
@@ -296,6 +304,7 @@ export function resolveDxf(
     }
     if (contour.kind === 'circle') return { ...contour, depth };
     let signed = 0;
+    // A local origin avoids losing winding information when a small pattern is placed far from (0,0).
     const origin = contour.vertices[0] ?? [0, 0, 0];
     const ownEdges = boundaryEdges(contour);
     for (const [j, a] of contour.vertices.entries()) {

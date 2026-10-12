@@ -44,6 +44,7 @@ export type ReplacementResponse =
       readonly kind: 'result';
       readonly result: DxfPattern | GeometryDocument | ReplacementPreview;
     };
+// Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
@@ -62,10 +63,12 @@ export function executeReplacementJob(
       removalMask: prepared.removalMask,
       inserted: prepared.inserted,
     };
+    // Adjusting an earlier operation must replay later operations too, exactly as the board commit will.
     const operations = context.adjustId
       ? context.operations.map((item) => (item.id === context.adjustId ? operation : item))
       : [...context.operations, operation];
     const geometry = replayReplacements(context.baseline, operations);
+    // Overlay removals are relative to the current visible layer, not the older reference-input snapshot.
     const removed = combineArtwork([
       { geometry: context.current, polarity: 'dark' },
       { geometry, polarity: 'clear' },

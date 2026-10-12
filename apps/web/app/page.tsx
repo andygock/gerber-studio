@@ -390,6 +390,7 @@ export default function Home() {
   };
   const replacementController = useRef<AbortController | null>(null);
   useEffect(() => () => replacementController.current?.abort(), []);
+  // Layer/import mutations are guarded during replay so its result can be published as one consistent history edit.
   const publishReplacementOperations = async (
     layer: BoardLayer<GeometryDocument>,
     operations: readonly ArtworkReplacement<GeometryDocument>[],
@@ -423,6 +424,7 @@ export default function Home() {
       setReplacementApplying(false);
     }
   };
+  // Worker previews carry an ownership snapshot; stale results must not overwrite subsequent artwork edits.
   const applyReplacement = async (
     layerId: string,
     expectedGeometry: GeometryDocument,

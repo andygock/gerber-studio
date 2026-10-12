@@ -15,6 +15,7 @@ import type { BoundsMm, PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { artworkSubset } from './geometry';
 
+// Source anchors are DXF millimetres; target anchors and offsets are reference-board millimetres, Y up.
 export interface Alignment {
   readonly mode: 'centre' | 'origin' | 'anchor' | 'twoPoint';
   readonly sourceA: PointMm;
@@ -29,8 +30,12 @@ export interface ReplacementRequest {
   readonly base: GeometryDocument;
   readonly pattern: GeometryDocument;
   readonly referenceIds: readonly string[];
-  readonly instances: readonly (PatternMatch & { readonly orientationDegrees?: number })[];
+  readonly instances: readonly (PatternMatch & {
+    // Override the match rotation from the reference set, preserving its mapped centre.
+    readonly orientationDegrees?: number;
+  })[];
   readonly alignment: Alignment;
+  // Explicit rectangle in reference-board coordinates; null removes complete selected items only.
   readonly boundary: BoundsMm | null;
   readonly minimumWebMm: number;
 }
@@ -54,6 +59,7 @@ export const defaultAlignment: Alignment = {
   offset: { x: 0, y: 0 },
   mirrorX: false,
 };
+// Bounding-box datum, deliberately independent of the material centroid of asymmetric windows/holes.
 export function geometryCentre(geometry: GeometryDocument): PointMm {
   const b = geometry.boundsMm;
   if (!b) throw new Error('Alignment requires non-empty geometry.');
@@ -85,6 +91,7 @@ export function transformGeometry(
             }),
           },
   );
+  // Source command locations no longer describe transformed artwork; contour ownership and area still do.
   const { sourceOperations: _sourceOperations, ...clean } = document;
   return freezeGeometry({
     ...clean,
@@ -93,6 +100,8 @@ export function transformGeometry(
     boundsMm: unionBounds(contours.map(contourBounds)),
   });
 }
+// Fit position and rotation after optional reflection, then add the reference-frame adjustment.
+// Two-point distance disagreement beyond the 1 nm grid budget rejects placement rather than fitting scale.
 export function alignmentTransform(
   pattern: GeometryDocument,
   reference: GeometryDocument,
@@ -134,6 +143,7 @@ export function alignmentTransform(
   return { angle, translation };
 }
 
+// Ordered material operations retain contour hole polarity and accumulate previous approximation error.
 export function combineArtwork(
   operands: readonly { geometry: GeometryDocument; polarity: 'dark' | 'clear' }[],
 ): GeometryDocument {
@@ -146,6 +156,7 @@ export function combineArtwork(
       shape: { kind: 'compound', contours: geometry.contours, approximated: geometry.approximated },
     })),
   );
+  // Re-clipping an already approximated boundary can add error; it cannot reset the original error budget.
   const previousError = Math.max(
     0,
     ...present.map(({ geometry }) => (geometry.approximated ? geometry.toleranceMm : 0)),
@@ -162,6 +173,7 @@ export function combineArtwork(
 const union = (geometries: readonly GeometryDocument[]) =>
   combineArtwork(geometries.map((geometry) => ({ geometry, polarity: 'dark' })));
 
+// Prepare physical masks from a stable reference snapshot; publishing layer/history changes is a separate step.
 export function prepareReplacement(request: ReplacementRequest): ReplacementPreview {
   const { base, pattern, referenceIds, alignment, boundary, instances } = request;
   if (!pattern.contours.length || !referenceIds.length || !instances.length)
@@ -198,6 +210,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
   );
   const placements = instances.map((match) => {
     if (match.orientationDegrees === undefined) return match.transform;
+    // Rotate about the mapped reference datum so a symmetry override cannot displace the matched footprint.
     const angle = (match.orientationDegrees * Math.PI) / 180;
     const target = transformPoint(centre, match.transform),
       rotated = transformPoint(centre, { angle, translation: { x: 0, y: 0 } });
@@ -221,6 +234,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
     ]);
     removalMask = union(placements.map((transform) => transformGeometry(rectangle, transform)));
   }
+  // Subsetting preserves unselected islands/holes exactly; broad subtraction is reserved for the explicit rectangle.
   const unchanged = boundary
     ? combineArtwork([
         { geometry: base, polarity: 'dark' },
@@ -245,6 +259,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
     warnings.push(`Replacement overlaps retained openings (${overlap.toFixed(6)} mm²).`);
   if (individual.reduce((sum, g) => sum + g.areaMm2, 0) - inserted.areaMm2 > 1e-8)
     warnings.push('Replacement instances overlap each other.');
+  // This bounded diagnostic measures separation between boundaries, not narrow necks within one boundary.
   const contours = [...unchanged.contours, ...inserted.contours],
     edges = contours.map(boundaryEdges);
   let minimumGapMm: number | null = null,
@@ -280,6 +295,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
   };
 }
 
+// Manual single-set edits use an identity occurrence and the same placement path as searched matches.
 export function referenceInstance(ids: readonly string[]): PatternMatch {
   return {
     itemIds: ids,

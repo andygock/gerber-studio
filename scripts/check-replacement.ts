@@ -1,3 +1,4 @@
+// Generate only actual exports here; the unrelated Python reader supplies expected geometry and SVG truth.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

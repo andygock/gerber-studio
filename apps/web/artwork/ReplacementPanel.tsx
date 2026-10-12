@@ -24,6 +24,7 @@ export interface ReplacementOverlay {
   readonly view: 'changes' | 'result';
 }
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
+// Session-owned edit settings, not a general project-file interchange format or an external trusted payload.
 interface Recipe {
   readonly text: string;
   readonly filename: string;
@@ -35,6 +36,7 @@ interface Recipe {
   readonly boundary: BoundsMm | null;
   readonly minimumWebMm: number;
 }
+// The current layer owns the preview; an adjusted operation still resolves its IDs against its original input.
 interface Draft {
   readonly owner: GeometryDocument;
   readonly input: GeometryDocument;
@@ -45,6 +47,7 @@ interface Draft {
   readonly adjustId?: string;
 }
 
+// Keep preview work local to a stable draft; only the board callback may publish an artwork/history transaction.
 export function ReplacementPanel({
   layer,
   selection,
@@ -88,6 +91,7 @@ export function ReplacementPanel({
     controller.current = null;
     setWorking(false);
   }, []);
+  // Warning acceptance belongs to one exact preview and must not survive a placement or unit change.
   const invalidate = useCallback(() => {
     cancel();
     setPreview(null);
@@ -107,6 +111,7 @@ export function ReplacementPanel({
     },
     [],
   );
+  // Layer replacement invalidates both the overlay and any asynchronous job based on the old owner.
   useEffect(() => {
     if (draft && layer.geometry !== draft.owner) {
       controller.current?.abort();
@@ -131,6 +136,7 @@ export function ReplacementPanel({
     onOverlay(valid && preview ? { layerId: layer.id, owner: draft.owner, preview, view } : null);
     return () => onOverlay(null);
   }, [valid, preview, view, layer.id, draft, onOverlay]);
+  // Generation checks also cover file reads and captured late callbacks that cannot be cancelled cooperatively.
   const run = async <T,>(job: (signal: AbortSignal) => Promise<T>, done: (result: T) => void) => {
     cancel();
     const abort = new AbortController(),
@@ -218,6 +224,7 @@ export function ReplacementPanel({
     const instances = draft.included.map((index) => {
       const raw = draft.matches[index];
       if (!raw) throw new Error('Match is unavailable.');
+      // Clearing an override must restore the search transform, not silently keep a saved recipe's old override.
       const { orientationDegrees: _previousOrientation, ...match } = raw as PatternMatch & {
         orientationDegrees?: number;
       };
@@ -327,6 +334,7 @@ export function ReplacementPanel({
       setStatus(error instanceof Error ? error.message : 'Cannot restore operation settings.');
     }
   };
+  // Blank numeric anchors remain invalid (NaN) until completed; they must never silently become zero placement.
   const pointFields = (key: PointKey, label: string) => (
     <fieldset key={key}>
       <legend>{label} (mm)</legend>

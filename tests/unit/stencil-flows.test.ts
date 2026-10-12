@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// DOM workflows execute real jobs through a mock transport; dedicated Worker cancellation is covered separately.
 import { readFileSync } from 'node:fs';
 import { type GeometryDocument, resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import type { ArtworkReplacement } from '@gerber-studio/shared';

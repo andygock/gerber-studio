@@ -9,6 +9,7 @@ export interface ArtworkEditing {
   readonly canPaste?: boolean;
   readonly canCreate?: boolean;
   readonly onPaste?: () => void;
+  // Reject a stale preview owner; return true only once the complete board/history edit has been published.
   readonly onReplacement?: (
     layerId: string,
     expectedGeometry: GeometryDocument,

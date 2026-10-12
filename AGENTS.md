@@ -4,6 +4,18 @@
 
 Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at a time. Focus on Gerber geometry correctness, SVG/DXF conformance, preview consistency, independent reference fixtures and resumable progress.
 
+## Code quality and comments
+
+- Every code edit must leave the changed code well commented. Review the affected functions, interfaces and complex branches before handing over or committing.
+- Explain purpose, contracts and non-obvious decisions: units and coordinate frames, geometry/topology invariants, numerical tolerances, validation and resource limits, cancellation/stale-state handling, and architectural boundaries.
+- Use concise documentation comments for exported interfaces and functions when their assumptions or usage are not clear from their names and types. Place implementation comments beside the reasoning they explain.
+- Document intentional limitations and the independent evidence behind correctness-sensitive algorithms. Keep comments accurate when behaviour changes.
+- Do not add comments that merely repeat obvious statements or narrate each line. Well-commented code means useful context, not a comment quota.
+- Prefer `//` comments in JavaScript and TypeScript. Use the syntax required by other files (`#` in Python and `/* ... */` in CSS); use JSDoc only when documentation tooling requires it, while preserving accurate existing comments.
+- Add comments as extra lines and preserve existing blank lines and visual separation. Never replace a blank line with a comment.
+- Preserve accurate existing comments. If a comment becomes obsolete and must be removed or substantially rewritten, explain the reason in the handover.
+- Apply the same judgement to application code, workspace packages, Workers, scripts, tests and CSS Modules. Comments must help a future maintainer understand why the implementation exists and how to change it safely.
+
 ## Starting a session
 
 1. Read `docs/PROGRESS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PLANS.md`, the active `docs/milestones/Mxx.md` and `docs/SPEC_COVERAGE.md`.

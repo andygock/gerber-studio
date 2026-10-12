@@ -2,8 +2,11 @@
   "browser": "Codex in-app browser",
   "reviewer": "Codex",
   "date": "2026-10-13",
-  "source_fingerprint": "06edeafbb268ef37871696b49be5569ab3b855c4155e23f323a88f79eb042c57",
-  "viewport": { "width": 1200, "height": 640 },
+  "source_fingerprint": "8532d123087304bde24032de1afade847d171f1f5b1f2a3b86597df8c4f42aaf",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
   "checks": [
     {
       "name": "gerber-dxf-worker-import",
@@ -13,32 +16,32 @@
     {
       "name": "units-layers",
       "status": "PASS",
-      "evidence": "Explicit millimetre/header and OPENINGS-layer confirmation; pattern preview12×8mm and48mm²."
+      "evidence": "Explicit millimetre/header and OPENINGS-layer confirmation; pattern preview12Ã—8mm and48mmÂ²."
     },
     {
       "name": "preview-fit-layout",
       "status": "PASS",
-      "evidence": "Changes overlay/Fit reviewed in native1200×640 screenshots. Expanded upload/settings aside: clientWidth244,scrollWidth244,clientHeight556,scrollHeight757. No horizontal overflow; independent vertical panel scrolling. Screenshots reviewed inline through CUA; no persisted screenshot golden or numerical truth claimed."
+      "evidence": "Changes overlay/Fit reviewed in native1200Ã—640 screenshots. Expanded upload/settings aside: clientWidth244,scrollWidth244,clientHeight556,scrollHeight757. No horizontal overflow; independent vertical panel scrolling. Screenshots reviewed inline through CUA; no persisted screenshot golden or numerical truth claimed."
     },
     {
       "name": "apply-original-source",
       "status": "PASS",
-      "evidence": "One named Pattern replacement changed F0028mm² to S00148mm²,1component/3holes,bounds(−1,1)–(11,9). Original filename retained; Edited artwork inspector identifies modification. Native SVG/DXF downloads independently reread in ezdxf1.4.3/XML after adjustment:48mm²,4closed contours,3holes,mm,bounds(1,1)–(13,9),SVG12×8mm,zeroDXF auditerrors/fixes."
+      "evidence": "One named Pattern replacement changed F0028mmÂ² to S00148mmÂ²,1component/3holes,bounds(âˆ’1,1)â€“(11,9). Original filename retained; Edited artwork inspector identifies modification. Native SVG/DXF downloads independently reread in ezdxf1.4.3/XML after adjustment:48mmÂ²,4closed contours,3holes,mm,bounds(1,1)â€“(13,9),SVG12Ã—8mm,zeroDXF auditerrors/fixes."
     },
     {
       "name": "toggle",
       "status": "PASS",
-      "evidence": "Disable restored originalF002 bounds(3,4)–(7,6); re-enable restored(−1,1)–(11,9)."
+      "evidence": "Disable restored originalF002 bounds(3,4)â€“(7,6); re-enable restored(âˆ’1,1)â€“(11,9)."
     },
     {
       "name": "adjust",
       "status": "PASS",
-      "evidence": "Adjust restored DXF/settings; reconfirmed units/layers,setXoffset2mm,previewed48→48mm²,applied and observed(1,1)–(13,9),1component/3holes in actual inspector."
+      "evidence": "Adjust restored DXF/settings; reconfirmed units/layers,setXoffset2mm,previewed48â†’48mmÂ²,applied and observed(1,1)â€“(13,9),1component/3holes in actual inspector."
     },
     {
       "name": "undo-redo",
       "status": "PASS",
-      "evidence": "Edit menuUndo restored pre-adjustment(−1,1)–(11,9); Redo restored adjusted(1,1)–(13,9),48mm² and named enabledoperation."
+      "evidence": "Edit menuUndo restored pre-adjustment(âˆ’1,1)â€“(11,9); Redo restored adjusted(1,1)â€“(13,9),48mmÂ² and named enabledoperation."
     },
     {
       "name": "console",
@@ -46,7 +49,11 @@
       "evidence": "CUA error/warn log query returned[] after imports,preview,application,toggle,adjustment,undo/redo andnative downloads."
     }
   ],
-  "measurements": { "beforeAreaMm2": 8, "afterAreaMm2": 48, "adjustedBounds": [1, 1, 13, 9] },
+  "measurements": {
+    "beforeAreaMm2": 8,
+    "afterAreaMm2": 48,
+    "adjustedBounds": [1, 1, 13, 9]
+  },
   "nativeExports": [
     {
       "artifact": "artifacts/replacement/native-dxf.dxf",
@@ -57,5 +64,119 @@
       "sha256": "f4787612529bfbc36d46740b064975978c4ca39ee67124296af550c22b9b2783"
     }
   ],
-  "limits": "Native checks cover centre alignment/offsetadjustment. Two-point rigid fitting,reflection,rotatedmulti-set placement,web-warning acknowledgement,cancellation/stale-result rejection have independentmath/core/Worker/DOM regressions; no freshnative claim for everyvariant. Webchecks areboundedboundaryseparation,not comprehensive narrow-neckmanufacturinganalysis. Historicalreceipts/tags unchanged."
+  "limits": "Native checks cover centre alignment/offsetadjustment. Two-point rigid fitting,reflection,rotatedmulti-set placement,web-warning acknowledgement,cancellation/stale-result rejection have independentmath/core/Worker/DOM regressions; no freshnative claim for everyvariant. Webchecks areboundedboundaryseparation,not comprehensive narrow-neckmanufacturinganalysis. Historicalreceipts/tags unchanged.",
+  "comment_only_review": {
+    "date": "2026-10-13",
+    "reviewer": "Codex",
+    "previous_source_fingerprint": "06edeafbb268ef37871696b49be5569ab3b855c4155e23f323a88f79eb042c57",
+    "current_source_fingerprint": "8532d123087304bde24032de1afade847d171f1f5b1f2a3b86597df8c4f42aaf",
+    "method": "Before/after TypeScript emitted JavaScript token hashes, Python AST hashes and CSS rules with comments removed; all 25 edited code files unchanged semantically.",
+    "artifacts": [
+      "artifacts/replacement/comments-before.json",
+      "artifacts/replacement/comments-after.json"
+    ],
+    "native_observations": "Retained from the reviewed production build because executable output is identical. No new native browser run claimed for comment-only source edits.",
+    "semantic_hashes": [
+      {
+        "path": "apps/web/app/page.tsx",
+        "sha256": "71e8abda6b6937c443f2a2374cbc46bdfcca590ed6bad4b51f665cbba9c73575"
+      },
+      {
+        "path": "apps/web/artwork/PatternPreview.tsx",
+        "sha256": "bff1956d85223c2918ac58821711f1beff8ac7a439b40c2326199266e9f01e47"
+      },
+      {
+        "path": "apps/web/artwork/ReplacementPanel.module.css",
+        "sha256": "f9049e51d1ca2cce6d96bc22d527ad8e6859965b79d237dfc1b90815d2de61eb"
+      },
+      {
+        "path": "apps/web/artwork/ReplacementPanel.tsx",
+        "sha256": "eea7be4839070854c3d86b21a6411f789c140ccff755e302abfe06b1a922dc3b"
+      },
+      {
+        "path": "apps/web/artwork/dxf.ts",
+        "sha256": "561f71077ee94ca4a7e3ee525ba137974373c9c9622e305e7e14c40ee93cd8b2"
+      },
+      {
+        "path": "apps/web/artwork/history.ts",
+        "sha256": "d649ccb9556592714a971492d788c3111a357fb2c61974d346661182fd3682a3"
+      },
+      {
+        "path": "apps/web/artwork/layers.ts",
+        "sha256": "4ace333110795998d3c146ca08783a34894bf2dcba20ebf28cf3ab395ab97716"
+      },
+      {
+        "path": "apps/web/artwork/operations.ts",
+        "sha256": "a204a01dcadbd027001ef7934cd0f8db7dbaddc1c333690ccbaa5a454aadc257"
+      },
+      {
+        "path": "apps/web/artwork/replacement-worker.ts",
+        "sha256": "8d37ee83a3324521e198c3437f5395a50fa1309262625dd3b4e5d57886f43fb5"
+      },
+      {
+        "path": "apps/web/artwork/replacement.ts",
+        "sha256": "a324c0f2d381c20188246321a6e026bc1355192b44ac88518a8aa5ea4b1d976e"
+      },
+      {
+        "path": "apps/web/artwork/types.ts",
+        "sha256": "f1c3acad0779990cf286259e63ff95e37eec1aeffa4924eaa4c1818003ef40f9"
+      },
+      {
+        "path": "apps/web/viewer/PatternPanel.tsx",
+        "sha256": "591342451b953d9fd8ab96dc2cab1ec76c413b8de3269db836da4d67831a1f8b"
+      },
+      {
+        "path": "apps/web/viewer/Viewer.tsx",
+        "sha256": "e0556e6bbd6a0303e41551157f2ba6497a6bb03fee5e77a802de963216a54567"
+      },
+      {
+        "path": "apps/web/workers/replacement.ts",
+        "sha256": "dca10e9aaf4b540ffe74a3a808a66f4cf9f8f25533176a1ca1bf4dd4d8a42c0b"
+      },
+      {
+        "path": "packages/shared/src/index.ts",
+        "sha256": "97d1e0bbc075e8b03c163619709a9fc30d120528bcbcb52e09a99cf9cc9dc72d"
+      },
+      {
+        "path": "scripts/check-replacement-browser.ts",
+        "sha256": "c2792fcb661f80213d79d32a47c7c1dccdf98473d977266eb66e352e61d82e1e"
+      },
+      {
+        "path": "scripts/check-replacement.ts",
+        "sha256": "02995158e41fbeb5d3ca9bcbc03164e61df6473b19393bdfb456ec9eb6d8be5a"
+      },
+      {
+        "path": "scripts/milestone.ts",
+        "sha256": "e0c0f71ce6a3272a8d1016cfb3a72b6d4b22ededa0dd28fd84b4b74b6016cca5"
+      },
+      {
+        "path": "scripts/reference/stencil.py",
+        "sha256": "916609a2794c90b3e94ff9058cf87b259ce06a718cc0dc3f01e53239c4705aa2"
+      },
+      {
+        "path": "scripts/reference/verify-replacement-exports.py",
+        "sha256": "63badaa3c193b926266f383583bf9c12f6053147f68ec8b62c4ebd0c67429514"
+      },
+      {
+        "path": "tests/unit/milestone.test.ts",
+        "sha256": "774cac3f01628dd21b3ccb5611d65f394daaae5be3aa1ed22b162aa9ec4de6b6"
+      },
+      {
+        "path": "tests/unit/stencil-dxf.test.ts",
+        "sha256": "a6eb19e3c76f4cf291c65bbe9d0a261dd3254d7bb31400cdd0375cf10a5ab348"
+      },
+      {
+        "path": "tests/unit/stencil-flows.test.ts",
+        "sha256": "5ab4c2a597f0c62fe714bcf5cc9b3f8d1309758033ab659c62c732950ac6d7cf"
+      },
+      {
+        "path": "tests/unit/stencil-replacement.test.ts",
+        "sha256": "d42c1f398bab28249c44ffed763de565f6286244b01278829c64f222fbbd84a9"
+      },
+      {
+        "path": "tests/unit/stencil-worker.test.ts",
+        "sha256": "057d42f9b31df37fb72708c4d8e732e88a9f78aa356de9a44810dfc828c202a5"
+      }
+    ]
+  }
 }

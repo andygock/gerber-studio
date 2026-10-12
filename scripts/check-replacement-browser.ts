@@ -1,3 +1,4 @@
+// Validate recorded native review/provenance; this gate neither drives the browser nor creates reference truth.
 import { readFileSync } from 'node:fs';
 import { browserSourceFingerprint } from './check-browser-evidence';
 

@@ -36,6 +36,7 @@ cases = {
 
 
 def canonical(points):
+    # Boundary identity ignores start vertex/winding; the separate signed-area check still enforces hole polarity.
     loop = [(round(x, 7), round(y, 7)) for x, y in points]
     candidates = []
     for direction in [loop, list(reversed(loop))]:

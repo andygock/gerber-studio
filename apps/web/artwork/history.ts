@@ -34,6 +34,7 @@ export function recordArtworkEdit(
   const changes = [...new Set([...old.keys(), ...next.keys()])].flatMap((id): Change[] => {
     const a = old.get(id) ?? null,
       b = next.get(id) ?? null;
+    // Operation settings can change without changing material; those edits still belong in undo/redo history.
     if (a && b && a.geometry === b.geometry && a.artworkReplacements === b.artworkReplacements)
       return [];
     return [{ id, before: a, after: b, index: after.findIndex((layer) => layer.id === id) }];
@@ -45,6 +46,7 @@ export function recordArtworkEdit(
   };
 }
 
+// Reject foreign geometry snapshots while retaining later layer presentation edits such as names/colours.
 export function replayArtworkEdit(
   history: ArtworkHistory,
   layers: readonly Layer[],

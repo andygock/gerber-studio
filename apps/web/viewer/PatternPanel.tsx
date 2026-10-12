@@ -18,6 +18,7 @@ export function PatternPanel({
 }: {
   items: readonly SelectionItem[];
   actions?: readonly MenuAction[];
+  // Artwork tools reuse this scroll area instead of consuming a second panel beside the canvas.
   children?: ReactNode;
   name: string | null;
   error: string | null;
