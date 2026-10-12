@@ -52,6 +52,23 @@ describe('attributes-first classification', () => {
   });
 });
 describe('bounded deterministic batch exports', () => {
+  it('enforces opaque black PDF output and records actual settings even if callers request colours', async () => {
+    const layers = await load();
+    const bytes = await exportBatch(layers, {
+      format: 'pdf',
+      arrangement: 'grouped',
+      svg: {},
+      dxf: {},
+      pdf: { appearance: 'colours', mode: 'outlines' },
+    });
+    const entries = unzipSync(bytes);
+    expect(required(entries['board.pdf'])).toEqual(
+      await exportPdfLayers(layers, { appearance: 'black', mode: 'outlines' }),
+    );
+    expect(JSON.parse(strFromU8(required(entries['report.json']))).options.pdf.appearance).toBe(
+      'black',
+    );
+  });
   for (const arrangement of ['individual', 'grouped'] as const)
     it(`PDF/${arrangement} stores reproducible binary vectors and accounts for hidden/rejected layers`, async () => {
       const original = await load();

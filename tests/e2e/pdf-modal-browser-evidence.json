@@ -1,0 +1,83 @@
+{
+  "browser": "Codex in-app browser",
+  "reviewer": "Codex",
+  "date": "2026-10-13",
+  "source_fingerprint": "5674c318161fb485a3c1f59296f5105d105504dc5f3f4ee44ecdfc1842b5dff1",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "checks": [
+    {
+      "name": "modal",
+      "status": "PASS",
+      "evidence": "Production localhost:3003; Export visible PDF and layer-manager Export layer PDF open a native options modal before starting work. Filename follows the chosen board style. Drawing style defaults to Outline only (no fill), with Filled artwork available; no colour option."
+    },
+    {
+      "name": "black-outlines",
+      "status": "PASS",
+      "evidence": "Actual Gerber Worker imported approved F004; preview remains green at 50% opacity. Native main outline PDF has 0.2 mm black opaque strokes, two closed boundaries, no fill operators, 1 mm margins and 10.2 mm page. Unrelated pypdf readback and Poppler pixels/visual review pass."
+    },
+    {
+      "name": "filled-black",
+      "status": "PASS",
+      "evidence": "Filled artwork chosen in the same modal produces black opaque compound fill retaining the F004 central hole; 10 mm page including 1 mm margins. Native bytes independently reopened and Poppler rendered/visually reviewed."
+    },
+    {
+      "name": "hidden-layer",
+      "status": "PASS",
+      "evidence": "Hidden F004 explicitly exported from layer manager through the modal as black opaque outlines. Visibility affects grouped exports, not this explicit layer action; physical page/path/style readback passes."
+    },
+    {
+      "name": "zip",
+      "status": "PASS",
+      "evidence": "Grouped and individual PDF ZIP commands each open Export PDF ZIP before packing. Actual native downloads independently reopened with ZipFile/pypdf: black appearance and outline mode recorded in report.json, one selected source, two ZIP entries and expected 10.2 mm outline PDF."
+    },
+    {
+      "name": "cancel-constraints",
+      "status": "PASS",
+      "evidence": "Native Cancel and Escape close the options modal without export activity; focus returns to the originating layer control. Negative margin keeps the modal open with browser validation (rangeUnderflow=true,valid=false). Correcting the margin enables successful download. Worker cancellation/late events remain separately unit-tested."
+    },
+    {
+      "name": "desktop-settings",
+      "status": "PASS",
+      "evidence": "1200 by 640 screenshot reviewed: dialog client/scroll width418/418 px, client/scroll height372/372 px. All drawing/page/scale/margin/stroke controls and Cancel/Export buttons visible, no overflow. Viewport override reset."
+    },
+    {
+      "name": "console",
+      "status": "PASS",
+      "evidence": "CUA warning/error query returned [] after modal cancellation/validation, main/layer filled/outline and both ZIP downloads."
+    }
+  ],
+  "downloads": [
+    {
+      "path": "tests/e2e/pdf-modal-downloads/filled.pdf",
+      "sha256": "ea3321123ac6e074739fd76e32caf0bd98e8f8febc0b1a58f498ab9a2d5a2439"
+    },
+    {
+      "path": "tests/e2e/pdf-modal-downloads/grouped.zip",
+      "sha256": "ee7fb2c03692954cea856fea316f2b2f31e20c4b609957a72a5e9ca9f7f90bb2"
+    },
+    {
+      "path": "tests/e2e/pdf-modal-downloads/hidden.pdf",
+      "sha256": "bab4c1b9879722eb92b2a500277b1f2ef885595cf918a19505eebb9cdb65e4bb"
+    },
+    {
+      "path": "tests/e2e/pdf-modal-downloads/individual.zip",
+      "sha256": "4f692023612ee4b81d3a99499f4ba09d9d1749700289bd5737ec9b3de073fc5b"
+    },
+    {
+      "path": "tests/e2e/pdf-modal-downloads/outlines.pdf",
+      "sha256": "bab4c1b9879722eb92b2a500277b1f2ef885595cf918a19505eebb9cdb65e4bb"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/pdf-modal.jpg",
+      "sha256": "122216c147d4624f28584118eb5ff752daebfe0de058de29f3f9d254cb43432e",
+      "width": 1200,
+      "height": 640
+    }
+  ],
+  "limits": "This is a scoped M13 printing/UI follow-up. Original M13 colour-capable standalone exporter references and native receipt remain historical. No parser, geometry, SVG/DXF or PDF path algorithm changed; original milestone tag preserved."
+}

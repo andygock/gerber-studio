@@ -147,6 +147,12 @@ function layerAction(index: number, label: string) {
   openLayerMenu(index);
   fireEvent.click(screen.getByRole('menuitem', { name: label }));
 }
+function confirmPdf(zip = false) {
+  const dialog = screen.getByRole('dialog', {
+    name: zip ? 'Export PDF ZIP' : 'Export PDF',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: zip ? 'Export ZIP' : 'Export PDF' }));
+}
 function renameLayer(index: number, value: string) {
   layerAction(index, 'Rename…');
   const input = screen.getByLabelText(`Name of layer ${index}`);
@@ -176,11 +182,14 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
     fireEvent.change(screen.getByLabelText('PDF scale'), { target: { value: 'fit' } });
     fireEvent.change(screen.getByLabelText('PDF orientation'), { target: { value: 'landscape' } });
-    fireEvent.change(screen.getByLabelText('PDF appearance'), { target: { value: 'black' } });
+    expect(screen.queryByLabelText('PDF appearance')).toBeNull();
     fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '2' } });
     fireEvent.click(screen.getByLabelText('Close export settings'));
     fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
     layerAction(1, 'Export layer PDF');
+    expect(screen.getByRole('dialog', { name: 'Export PDF' })).toBeTruthy();
+    expect(exportMode.requests).toHaveLength(0);
+    confirmPdf();
     await waitFor(() =>
       expect(screen.getByLabelText('Import status').textContent).toContain(
         'fitted scale is labelled',
@@ -209,6 +218,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByLabelText('Close export settings'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    confirmPdf();
     await waitFor(() =>
       expect(screen.getByLabelText('Import status').textContent).toContain(
         'print at Actual size / 100%',
@@ -233,6 +243,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByLabelText('Close export settings'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export ZIP' }));
+    confirmPdf(true);
     await waitFor(() =>
       expect(screen.getByLabelText('Import status').textContent).toContain('ZIP exported'),
     );
@@ -244,6 +255,7 @@ describe('DOM picker/drop and desktop controls', () => {
     exportMode.delay = true;
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    confirmPdf();
     expect(screen.getByLabelText('Export progress')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     expect(
@@ -264,11 +276,13 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
-    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '-1' } });
+    fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
+    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '110' } });
     fireEvent.click(screen.getByLabelText('Close export settings'));
     layerAction(1, 'Export layer PDF');
+    confirmPdf();
     await waitFor(() =>
-      expect(screen.getByLabelText('Import status').textContent).toContain('Invalid PDF settings'),
+      expect(screen.getByLabelText('Import status').textContent).toContain('PDF page dimensions'),
     );
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
@@ -277,6 +291,37 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(
       (screen.getByRole('menuitem', { name: 'Export layer PDF' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+  it('defaults PDF export to black outlines and cancels the modal without starting work', async () => {
+    render(createElement(Home));
+    picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export PDF' });
+    expect(within(dialog).getByRole('option', { name: 'Outline only (no fill)' })).toBeTruthy();
+    expect((screen.getByLabelText('PDF mode') as HTMLSelectElement).value).toBe('outlines');
+    expect(screen.queryByLabelText('PDF appearance')).toBeNull();
+    expect(exportMode.requests).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(exportMode.requests).toHaveLength(0);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    layerAction(1, 'Export layer PDF');
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Export PDF' }),
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    layerAction(1, 'Export layer PDF');
+    fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'artwork' } });
+    confirmPdf();
+    await waitFor(() => expect(exportMode.requests).toHaveLength(1));
+    expect((exportMode.requests[0] as PdfRequest).options).toMatchObject({
+      mode: 'artwork',
+      appearance: 'black',
+    });
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
   });
   it('copies and cuts selected artwork without stealing shortcuts from text fields', async () => {
     render(createElement(Home));

@@ -15,9 +15,14 @@ export const batchLimits = { entryBytes: 8_000_000, totalBytes: 32_000_000, laye
 // Package canonical visible artwork plus a report accounting for hidden/rejected inputs.
 export async function exportBatch(
   layers: readonly BoardLayer<GeometryDocument>[],
-  options: BatchOptions,
+  requestedOptions: BatchOptions,
   progress: (message: string) => void = () => {},
 ): Promise<Uint8Array> {
+  // Application PDFs are always opaque black, regardless of imported display colours or caller preferences.
+  const options =
+    requestedOptions.format === 'pdf'
+      ? { ...requestedOptions, pdf: { ...requestedOptions.pdf, appearance: 'black' as const } }
+      : requestedOptions;
   if (layers.length > batchLimits.layers) throw new Error('Batch export exceeds 32 layers.');
   const files: Record<string, Uint8Array> = {};
   let total = 0;

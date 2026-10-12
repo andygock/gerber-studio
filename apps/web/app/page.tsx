@@ -1,7 +1,6 @@
 'use client';
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
-import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import {
   type GeometryDocument,
@@ -21,7 +20,10 @@ import {
 import { bakeReplacements, replacementLayer } from '../artwork/operations';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
+import type { BatchOptions } from '../export/batch';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
+import { PdfExportDialog } from '../export/PdfExportDialog';
+import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { exportInWorker, exportPdfInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
@@ -78,15 +80,20 @@ export default function Home() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf' | 'pdf'>('svg');
-  const [pdfSettings, setPdfSettings] = useState<Required<PdfOptions>>({
-    mode: 'artwork',
-    appearance: 'colours',
+  const [pdfSettings, setPdfSettings] = useState<PdfPrintSettings>({
+    mode: 'outlines',
     pageSize: 'artwork',
     orientation: 'portrait',
     scale: 'actual',
     marginMm: 0,
     strokeWidthMm: 0.05,
   });
+  // A pending modal owns the clicked layer snapshot; confirming later cannot export a different board.
+  const [pdfExport, setPdfExport] = useState<
+    | { kind: 'file'; layers: readonly BoardLayer<GeometryDocument>[]; name: string | null }
+    | { kind: 'zip'; layers: readonly BoardLayer<GeometryDocument>[]; options: BatchOptions }
+    | null
+  >(null);
   const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -539,7 +546,7 @@ export default function Home() {
   const saveBoard = (type: 'svg' | 'dxf' | 'pdf') => {
     if (replacementController.current || exportController.current || busy) return;
     if (type === 'pdf') {
-      void savePdf(board.layers, `board-${pdfSettings.mode}.pdf`);
+      savePdf(board.layers, null);
       return;
     }
     try {
@@ -592,16 +599,8 @@ export default function Home() {
       setExporting(false);
     }
   };
-  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string) => {
-    const request = { layers: exportSnapshot(layers), options: pdfSettings };
-    return runExport(
-      (signal) => exportPdfInWorker(request, signal, setStatus),
-      name,
-      'application/pdf',
-      pdfSettings.scale === 'fit'
-        ? 'PDF exported; fitted scale is labelled on the page.'
-        : 'PDF exported at actual size; print at Actual size / 100%.',
-    );
+  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string | null) => {
+    setPdfExport({ kind: 'file', layers: exportSnapshot(layers), name });
   };
   const saveZip = () => {
     const request = {
@@ -611,15 +610,47 @@ export default function Home() {
         arrangement,
         svg: settings,
         dxf: dxfSettings,
-        pdf: pdfSettings,
+        pdf: { ...pdfSettings, appearance: 'black' as const },
       },
     };
+    if (batchFormat === 'pdf') {
+      setPdfExport({ kind: 'zip', ...request });
+      return;
+    }
     return runExport(
       (signal) => exportInWorker(request, signal, setStatus),
       `board-${arrangement}-${batchFormat}.zip`,
       'application/zip',
       'ZIP exported; report.json includes every layer and diagnostic.',
     );
+  };
+  const pdfName =
+    pdfExport?.kind === 'zip'
+      ? `board-${pdfExport.options.arrangement}-pdf.zip`
+      : (pdfExport?.name ?? `board-${pdfSettings.mode}.pdf`);
+  const confirmPdfExport = () => {
+    if (!pdfExport) return;
+    // Black is a printing contract, not a saved appearance choice; enforce it for both file and ZIP jobs.
+    const options = { ...pdfSettings, appearance: 'black' as const };
+    if (pdfExport.kind === 'file') {
+      const request = { layers: pdfExport.layers, options };
+      void runExport(
+        (signal) => exportPdfInWorker(request, signal, setStatus),
+        pdfName,
+        'application/pdf',
+        options.scale === 'fit'
+          ? 'PDF exported; fitted scale is labelled on the page.'
+          : 'PDF exported at actual size; print at Actual size / 100%.',
+      );
+    } else {
+      const request = { layers: pdfExport.layers, options: { ...pdfExport.options, pdf: options } };
+      void runExport(
+        (signal) => exportInWorker(request, signal, setStatus),
+        pdfName,
+        'application/zip',
+        'ZIP exported; report.json includes every layer and diagnostic.',
+      );
+    }
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
@@ -703,6 +734,16 @@ export default function Home() {
           arrangement={arrangement}
           setArrangement={setArrangement}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {pdfExport && (
+        <PdfExportDialog
+          pdf={pdfSettings}
+          setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
+          name={pdfName}
+          zip={pdfExport.kind === 'zip'}
+          onClose={() => setPdfExport(null)}
+          onExport={confirmPdfExport}
         />
       )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">

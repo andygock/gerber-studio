@@ -2,7 +2,7 @@
 
 ## PDF export
 
-Use **Export → Export visible PDF**, or a layer's **Layer actions → Export layer PDF** (including hidden layers). **Export settings** controls artwork/outlines, layer colours/opacity or opaque black, mm margins/outline width, artwork-sized/A4/A3 pages, orientation and actual size or labelled fit. For ZIPs choose PDF and Individual/Grouped; report.json accounts for hidden/rejected layers. Export uses the current resolved edits and runs locally in a cancellable Worker.
+Use **Export → Export visible PDF**, or a layer's **Layer actions → Export layer PDF** (including hidden layers). Each opens an export-options modal before downloading. All application PDFs use opaque black, with **Outline only (no fill)** as the default and **Filled artwork** available. Choose mm margins/outline width, artwork-sized/A4/A3 pages, orientation and actual size or labelled fit in the modal. For ZIPs choose PDF and Individual/Grouped in Export settings; the PDF ZIP command also opens the modal, and report.json accounts for hidden/rejected layers. Export uses the clicked resolved-artwork snapshot and runs locally in a cancellable Worker.
 
 Actual size is the default. Paper overflow produces a diagnostic; choosing Fit is explicit and prints its scale below the artwork. Print at **Actual size / 100%** for dimensional output. PDF curves add at most 0.0001 mm to existing geometry approximation; lines retain physical dimensions. Page limits and independent scope are documented in [M13](docs/milestones/M13.md) and [coverage](docs/SPEC_COVERAGE.md). pdf-lib 1.17.1 is MIT-licensed. `pnpm test:pdf` checks vectors, independent pypdf/Poppler references and recorded native downloads; install the pinned Python reference requirements and Poppler first.
 
