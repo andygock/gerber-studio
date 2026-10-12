@@ -283,14 +283,40 @@ export function overlaps(a: Shape, b: Shape): boolean {
     y = shapeBounds(b);
   return x.min.x <= y.max.x && x.max.x >= y.min.x && x.min.y <= y.max.y && x.max.y >= y.min.y;
 }
+function integerArea2(path: Clipper.Path): number {
+  const origin = path[0];
+  if (!origin) return 0;
+  let area = 0,
+    magnitude = 0;
+  for (const [index, a] of path.entries()) {
+    const b = path[(index + 1) % path.length];
+    if (!b) continue;
+    const left = (a.X - origin.X) * (b.Y - origin.Y),
+      right = (b.X - origin.X) * (a.Y - origin.Y);
+    area += left - right;
+    magnitude += Math.abs(left) + Math.abs(right);
+  }
+  // Near the degeneracy threshold, cancellation must not change a grid-area decision.
+  if (Math.abs(area) > 2 + Number.EPSILON * 8 * (path.length + 1) * magnitude) return area;
+  let exact = 0n;
+  for (const [index, a] of path.entries()) {
+    const b = path[(index + 1) % path.length];
+    if (b)
+      exact +=
+        BigInt(a.X - origin.X) * BigInt(b.Y - origin.Y) -
+        BigInt(b.X - origin.X) * BigInt(a.Y - origin.Y);
+  }
+  return Number(exact);
+}
 function integerPath(contour: Contour): Clipper.Path {
   const path = tessellate(contour).map((p) => ({
     X: scaledCoordinate(p.x),
     Y: scaledCoordinate(p.y),
   }));
-  if (path.length < 3 || Math.abs(Clipper.Clipper.Area(path)) < 1)
+  const area2 = integerArea2(path);
+  if (path.length < 3 || Math.abs(area2) < 2)
     throw new Error('Degenerate contour or artwork below the clipping grid.');
-  if (Clipper.Clipper.Orientation(path) !== (contour.depth % 2 === 0)) path.reverse();
+  if (area2 >= 0 !== (contour.depth % 2 === 0)) path.reverse();
   return path;
 }
 function samePath(a: Clipper.Path, b: Clipper.Path): boolean {
@@ -333,17 +359,30 @@ function clip(
 ): Clipper.PolyTree {
   const engine = new Clipper.Clipper();
   engine.StrictlySimple = true;
-  engine.AddPaths(subject, Clipper.PolyType.ptSubject, true);
+  // Integer translation preserves the grid while keeping Clipper's floating area
+  // and intersection arithmetic close to the local material instead of the world origin.
+  const origin = subject[0]?.[0] ?? operand[0]?.[0] ?? { X: 0, Y: 0 };
+  const local = (paths: Clipper.Paths) =>
+    paths.map((path) => path.map((point) => ({ X: point.X - origin.X, Y: point.Y - origin.Y })));
+  engine.AddPaths(local(subject), Clipper.PolyType.ptSubject, true);
   // Splitting at identical grid vertices preserves EvenOdd fill; two-edge
   // backtracks cancel. This avoids repeatedly splitting the same long closed walk.
   engine.AddPaths(
-    fill === Clipper.PolyFillType.pftEvenOdd ? operand.flatMap(splitClosedWalk) : operand,
+    local(fill === Clipper.PolyFillType.pftEvenOdd ? operand.flatMap(splitClosedWalk) : operand),
     Clipper.PolyType.ptClip,
     true,
   );
   const tree = new Clipper.PolyTree();
   if (!engine.Execute(type, tree, Clipper.PolyFillType.pftNonZero, fill))
     throw new Error('Polygon clipping failed.');
+  const restore = (node: Clipper.PolyNode) => {
+    for (const point of node.Contour()) {
+      point.X += origin.X;
+      point.Y += origin.Y;
+    }
+    for (const child of node.Childs()) restore(child);
+  };
+  for (const child of tree.Childs()) restore(child);
   return tree;
 }
 const deeplyFrozen = new WeakSet<object>();
@@ -553,7 +592,7 @@ function resolveInteraction(
           Y: scaledCoordinate(p.y),
         }));
         const vertices =
-          Clipper.Clipper.Orientation(raw) === (depth % 2 === 0)
+          integerArea2(raw) >= 0 === (depth % 2 === 0)
             ? original.vertices
             : reverseVertices(original.vertices);
         contours.push({ ...original, vertices, depth });
