@@ -12,15 +12,18 @@ import {
   prepareReplacement,
   referenceInstance,
 } from '../../apps/web/artwork/replacement';
-import { type StencilTransport, stencilInWorker } from '../../apps/web/artwork/stencil-worker';
-import { executeStencilJob, type StencilJob } from '../../apps/web/workers/stencil';
+import {
+  type ReplacementTransport,
+  replacementInWorker,
+} from '../../apps/web/artwork/replacement-worker';
+import { executeReplacementJob, type ReplacementJob } from '../../apps/web/workers/replacement';
 
 const square = (width: number) =>
   resolveShapes([{ kind: 'rectangle', centre: { x: 0, y: 0 }, width, height: width }]);
 describe('stencil Worker and named operation history', () => {
   it('dispatches actual jobs, ignores stale responses and restores immutable geometry', async () => {
     let terminated = 0;
-    const worker: StencilTransport = {
+    const worker: ReplacementTransport = {
       onmessage: null,
       onerror: null,
       terminate: () => {
@@ -32,11 +35,15 @@ describe('stencil Worker and named operation history', () => {
             data: { requestId: -1, kind: 'error', message: 'Stale' },
           } as MessageEvent);
           worker.onmessage?.({
-            data: { requestId, kind: 'result', result: structuredClone(executeStencilJob(job)) },
+            data: {
+              requestId,
+              kind: 'result',
+              result: structuredClone(executeReplacementJob(job)),
+            },
           } as MessageEvent);
         }),
     };
-    const result = await stencilInWorker(
+    const result = await replacementInWorker(
       { kind: 'replay', base: square(2), operations: [] },
       new AbortController().signal,
       () => worker,
@@ -47,7 +54,7 @@ describe('stencil Worker and named operation history', () => {
   });
   it('terminates cancellation and cannot publish captured late responses', async () => {
     let terminated = 0;
-    const worker: StencilTransport = {
+    const worker: ReplacementTransport = {
       onmessage: null,
       onerror: null,
       terminate: () => {
@@ -56,15 +63,15 @@ describe('stencil Worker and named operation history', () => {
       postMessage: () => {},
     };
     const abort = new AbortController(),
-      job: StencilJob = { kind: 'replay', base: square(2), operations: [] };
-    const pending = stencilInWorker(job, abort.signal, () => worker),
+      job: ReplacementJob = { kind: 'replay', base: square(2), operations: [] };
+    const pending = replacementInWorker(job, abort.signal, () => worker),
       late = worker.onmessage;
     abort.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     late?.({ data: { requestId: 1, kind: 'result', result: square(3) } } as MessageEvent);
     expect(terminated).toBe(1);
     await expect(
-      stencilInWorker(job, abort.signal, () => {
+      replacementInWorker(job, abort.signal, () => {
         throw new Error('Do not start');
       }),
     ).rejects.toMatchObject({ name: 'AbortError' });

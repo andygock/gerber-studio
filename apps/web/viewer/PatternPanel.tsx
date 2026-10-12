@@ -1,5 +1,5 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
 import { ContextMenu } from './ContextMenu';
 import { HighlightLegend } from './HighlightLegend';
@@ -14,9 +14,11 @@ export function PatternPanel({
   selection,
   onFocus,
   actions = [],
+  children,
 }: {
   items: readonly SelectionItem[];
   actions?: readonly MenuAction[];
+  children?: ReactNode;
   name: string | null;
   error: string | null;
   selection: PatternSelection;
@@ -232,6 +234,7 @@ export function PatternPanel({
           </table>
         </>
       )}
+      {children}
       {menu && matches[menu.index] && (
         <ContextMenu
           label="Artwork actions"

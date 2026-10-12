@@ -242,6 +242,11 @@ export function resolveDxf(
     if (++work > 200000) throw new Error('DXF validation exceeds 200000 boundary pairs.');
   };
   for (const [k, contour] of contours.entries()) {
+    const bounds = contourBounds(contour);
+    for (const p of [bounds.min, bounds.max]) {
+      scaledCoordinate(p.x);
+      scaledCoordinate(p.y);
+    }
     if (!(contourArea(contour) > 1e-12)) throw new Error('DXF has a degenerate boundary.');
     if (contour.kind === 'path') {
       const own = edges[k] ?? [];
@@ -291,12 +296,15 @@ export function resolveDxf(
     }
     if (contour.kind === 'circle') return { ...contour, depth };
     let signed = 0;
+    const origin = contour.vertices[0] ?? [0, 0, 0];
+    const ownEdges = boundaryEdges(contour);
     for (const [j, a] of contour.vertices.entries()) {
       const b = contour.vertices[(j + 1) % contour.vertices.length];
       if (!b) continue;
-      signed += (a[0] * b[1] - b[0] * a[1]) / 2;
+      signed +=
+        ((a[0] - origin[0]) * (b[1] - origin[1]) - (b[0] - origin[0]) * (a[1] - origin[1])) / 2;
       if (a[2]) {
-        const arc = boundaryEdges(contour)[j]?.arc;
+        const arc = ownEdges[j]?.arc;
         if (arc) signed += (arc.radius ** 2 * (arc.sweep - Math.sin(arc.sweep))) / 2;
       }
     }

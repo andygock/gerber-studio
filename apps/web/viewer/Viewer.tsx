@@ -5,10 +5,12 @@ import {
   marqueeItems,
   SelectionIndex,
   selectionItems,
+  unionBounds,
 } from '@gerber-studio/geometry';
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { ContextMenu } from './ContextMenu';
 import {
@@ -78,6 +80,12 @@ export function Viewer({
   const [snapping, setSnapping] = useState(true);
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
+  const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
+  const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
+  const setBoardPick = useMemo(
+    () => (handler: ((point: PointMm) => void) | null) => setReplacementPick(() => handler),
+    [],
+  );
   const [pins, setPins] = useState<readonly PinnedMeasurement[]>([]);
   const nextPin = useRef(1);
   const inspection = useMemo(() => inspectionLayers(board), [board]);
@@ -282,7 +290,12 @@ export function Viewer({
     selectionDrag.current = null;
     setMarquee(null);
   }, [session]);
-  const bounds = board.boundsMm;
+  const bounds = unionBounds([
+    board.boundsMm,
+    replacementOverlay?.owner === selectableGeometry && replacementOverlay.layerId === activeLayerId
+      ? replacementOverlay.preview.geometry.boundsMm
+      : null,
+  ]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -331,7 +344,25 @@ export function Viewer({
     for (const layer of board.layers)
       if (layer.visible && layer.geometry && layer.opacity > 0) {
         context.globalAlpha = layer.opacity;
-        drawGeometry(context, layer.geometry, layer.colour);
+        const replacement =
+          replacementOverlay?.layerId === layer.id &&
+          layer.id === activeLayerId &&
+          replacementOverlay.owner === layer.geometry
+            ? replacementOverlay
+            : null;
+        if (replacement) {
+          if (replacement.view === 'result')
+            drawGeometry(context, replacement.preview.geometry, layer.colour);
+          else {
+            drawGeometry(context, replacement.preview.unchanged, '#aab1bc');
+            drawGeometry(context, replacement.preview.removed, '#ff9b9b');
+            context.globalAlpha = 0.65 * layer.opacity;
+            drawGeometry(context, replacement.preview.inserted, '#8ee1bf');
+            context.globalAlpha = layer.opacity;
+            context.lineWidth = 1.5 / camera.pixelsPerMm;
+            strokeGeometry(context, replacement.preview.inserted, '#8ee1bf');
+          }
+        } else drawGeometry(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
@@ -347,7 +378,7 @@ export function Viewer({
         : (selection.result?.matches[selection.flashing]?.itemIds ?? []),
     );
     context.globalAlpha = 1;
-    for (const item of session.items) {
+    for (const item of replacementOverlay?.owner === selectableGeometry ? [] : session.items) {
       const chosen = selected.has(item.id),
         isSource = source.has(item.id),
         hovered = focused.has(item.id),
@@ -491,6 +522,9 @@ export function Viewer({
     relatedPicks,
     mode,
     measurementTarget?.point,
+    replacementOverlay,
+    selectableGeometry,
+    activeLayerId,
   ]);
   const screen = (event: { clientX: number; clientY: number }): PointMm => {
     const rect = canvas.current?.getBoundingClientRect();
@@ -693,12 +727,12 @@ export function Viewer({
             if ((event.button !== 0 && event.button !== 1) || drag.current) return;
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (event.button === 1 || mode === 'pan') {
+            if (event.button === 1 || (mode === 'pan' && !replacementPick)) {
               event.preventDefault();
               selectionDrag.current = null;
               setMarquee(null);
               drag.current = { start: screen(event), camera };
-            } else if (mode === 'select' && selectableGeometry)
+            } else if (!replacementPick && mode === 'select' && selectableGeometry)
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
@@ -737,7 +771,12 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (mode === 'select') {
+            if (replacementPick) {
+              const world = screenToWorld(screen(event), camera, viewport);
+              replacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
+              selectionDrag.current = null;
+              setMarquee(null);
+            } else if (mode === 'select') {
               const gesture = selectionDrag.current;
               if (gesture) {
                 const position = screen(event),
@@ -791,6 +830,10 @@ export function Viewer({
               else if (event.key === 'f' || event.key === 'F')
                 setCamera(fitCamera(bounds, viewport));
               else if (event.key === 'Escape') {
+                if (replacementPick) {
+                  setReplacementPick(null);
+                  return;
+                }
                 if (selectionDrag.current) {
                   selectionDrag.current = null;
                   setMarquee(null);
@@ -799,7 +842,8 @@ export function Viewer({
                   selection.clear();
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
-              } else if (mode === 'select') {
+              } else if (replacementPick) replacementPick(cursor);
+              else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
                 selection.select(hit ? [hit.id] : [], selectionOperation(event));
               } else commitPoint(cursor);
@@ -862,7 +906,21 @@ export function Viewer({
               )?.centre;
               if (point) setCursor(point);
             }}
-          />
+          >
+            {editing?.onReplacement && activeLayer && selectableGeometry && (
+              <ReplacementPanel
+                key={activeLayer.id}
+                layer={activeLayer}
+                selection={selection}
+                editing={editing}
+                onOverlay={setReplacementOverlay}
+                onPick={setBoardPick}
+                onFit={(geometry) =>
+                  setCamera(fitCamera(unionBounds([board.boundsMm, geometry.boundsMm]), viewport))
+                }
+              />
+            )}
+          </PatternPanel>
         )}
       </div>
       <div className={styles.readout}>

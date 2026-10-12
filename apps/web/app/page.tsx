@@ -13,7 +13,7 @@ import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
 import { newArtworkLayer, nextArtworkLayerName, transferToNewLayer } from '../artwork/layers';
 import { bakeReplacements, replacementLayer } from '../artwork/operations';
-import { stencilInWorker } from '../artwork/stencil-worker';
+import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
@@ -55,7 +55,7 @@ export default function Home() {
   };
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [stencilApplying, setStencilApplying] = useState(false);
+  const [replacementApplying, setReplacementApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
   const [status, setStatus] = useState('Choose or drop Gerber files.');
@@ -96,7 +96,7 @@ export default function Home() {
   );
   const importBatch = (files: readonly ImportFile[]) => {
     if (replacementController.current) {
-      setStatus('Wait for the stencil operation before importing.');
+      setStatus('Wait for the pattern operation before importing.');
       return;
     }
     if (!files.length) return;
@@ -211,11 +211,14 @@ export default function Home() {
     controller.current?.abort();
     setStatus('Import cancelled; existing layers retained.');
   };
-  const updateLayer = (id: string, patch: Partial<BoardLayer<GeometryDocument>>) =>
+  const updateLayer = (id: string, patch: Partial<BoardLayer<GeometryDocument>>) => {
+    if (replacementController.current) return;
     setBoard((current) =>
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
+  };
   const removeLayers = (ids: readonly string[]) => {
+    if (replacementController.current) return;
     setArtworkHistory(emptyArtworkHistory);
     const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
     if (selected && ids.includes(selected)) {
@@ -245,7 +248,7 @@ export default function Home() {
     selectLayer(active);
   };
   const replayArtwork = (direction: 'undo' | 'redo') => {
-    if (busy || exporting || stencilApplying) return;
+    if (busy || exporting || replacementApplying) return;
     try {
       const restored = replayArtworkEdit(artworkHistory, board.layers, direction);
       if (!restored) return;
@@ -262,7 +265,7 @@ export default function Home() {
     }
   };
   const createLayer = () => {
-    if (busy || exporting || stencilApplying) return;
+    if (busy || exporting || replacementApplying) return;
     if (layerCount.current >= importLimits.files) {
       setStatus('32 layer limit reached; remove layers before creating a layer.');
       return;
@@ -272,7 +275,7 @@ export default function Home() {
     setStatus(`Created ${layer.displayName}.`);
   };
   const pasteToLayer = (id: string | null = selected) => {
-    if (busy || exporting || stencilApplying || !artworkClipboard || !id) return;
+    if (busy || exporting || replacementApplying || !artworkClipboard || !id) return;
     const target = board.layers.find((layer) => layer.id === id);
     if (!target?.geometry || target.state !== 'ready') {
       setStatus('Choose a ready layer before pasting artwork.');
@@ -302,7 +305,7 @@ export default function Home() {
   };
   const canPaste =
     !busy &&
-    !stencilApplying &&
+    !replacementApplying &&
     !exporting &&
     !!artworkClipboard &&
     !!board.layers.find(
@@ -314,7 +317,7 @@ export default function Home() {
     geometry: GeometryDocument,
     ids: readonly string[],
   ) => {
-    if (busy || exporting || stencilApplying || !ids.length) return;
+    if (busy || exporting || replacementApplying || !ids.length) return;
     const layer = board.layers.find((candidate) => candidate.id === layerId);
     if (layer?.geometry !== geometry) {
       setStatus('Selected artwork is no longer available.');
@@ -378,6 +381,7 @@ export default function Home() {
     }
   };
   const reorder = (id: string, target: LayerDrop) => {
+    if (replacementController.current) return;
     setBoard((current) => {
       const layers = reorderLayer(current.layers, id, target);
       return layers === current.layers ? current : withLayers(layers);
@@ -394,10 +398,10 @@ export default function Home() {
     if (busy || exporting || replacementController.current || !layer.geometry) return false;
     const controller = new AbortController();
     replacementController.current = controller;
-    setStencilApplying(true);
-    setStatus('Applying stencil operation…');
+    setReplacementApplying(true);
+    setStatus('Applying pattern operation…');
     try {
-      const geometry = await stencilInWorker(
+      const geometry = await replacementInWorker(
         { kind: 'replay', base: layer.artworkReplacementBase ?? layer.geometry, operations },
         controller.signal,
       );
@@ -412,11 +416,11 @@ export default function Home() {
       setStatus(`${label}; original source retained.`);
       return true;
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Stencil operation failed.');
+      setStatus(error instanceof Error ? error.message : 'Pattern operation failed.');
       return false;
     } finally {
       if (replacementController.current === controller) replacementController.current = null;
-      setStencilApplying(false);
+      setReplacementApplying(false);
     }
   };
   const applyReplacement = async (
@@ -450,11 +454,12 @@ export default function Home() {
     const operations = layer.artworkReplacements.map((item) =>
       item.id === operationId ? { ...item, enabled: !item.enabled } : item,
     );
-    void publishReplacementOperations(layer, operations, 'Toggle stencil replacement');
+    void publishReplacementOperations(layer, operations, 'Toggle pattern replacement');
   };
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   const save = (id: string, type: 'svg' | 'dxf') => {
+    if (replacementController.current) return;
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
     try {
@@ -471,6 +476,7 @@ export default function Home() {
     }
   };
   const saveBoard = (type: 'svg' | 'dxf') => {
+    if (replacementController.current) return;
     try {
       if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
@@ -485,6 +491,7 @@ export default function Home() {
     }
   };
   const saveZip = async () => {
+    if (replacementController.current || exporting) return;
     const abort = new AbortController();
     exportController.current = abort;
     setExporting(true);
@@ -614,10 +621,10 @@ export default function Home() {
           onExport={save}
           onCreate={createLayer}
           canCreate={
-            !busy && !exporting && !stencilApplying && layerCount.current < importLimits.files
+            !busy && !exporting && !replacementApplying && layerCount.current < importLimits.files
           }
           onPaste={pasteToLayer}
-          canPaste={!busy && !exporting && !stencilApplying && !!artworkClipboard}
+          canPaste={!busy && !exporting && !replacementApplying && !!artworkClipboard}
           onFiles={(files) => importBatch(selectedFiles(files))}
           details={
             <section className={styles.inspector} aria-label="Layer inspector">
@@ -724,18 +731,18 @@ export default function Home() {
           onInspect={selectLayer}
           activeLayerId={selected}
           editing={{
-            disabled: busy || exporting || stencilApplying,
+            disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
             canPaste,
             historyActions: [
               {
                 label: 'Undo',
-                disabled: busy || exporting || stencilApplying || !artworkHistory.past.length,
+                disabled: busy || exporting || replacementApplying || !artworkHistory.past.length,
                 run: () => replayArtwork('undo'),
               },
               {
                 label: 'Redo',
-                disabled: busy || exporting || stencilApplying || !artworkHistory.future.length,
+                disabled: busy || exporting || replacementApplying || !artworkHistory.future.length,
                 run: () => replayArtwork('redo'),
               },
             ],
@@ -756,7 +763,7 @@ export default function Home() {
                   disabled:
                     busy ||
                     exporting ||
-                    stencilApplying ||
+                    replacementApplying ||
                     layerCount.current >= importLimits.files,
                 },
               ],
@@ -805,7 +812,7 @@ export default function Home() {
         <span className={styles.statusMessage} title={status}>
           {status}
         </span>
-        {(busy || exporting || stencilApplying) && (
+        {(busy || exporting || replacementApplying) && (
           <div className={styles.activity}>
             {busy && <span>{importSeconds} s elapsed</span>}
             {busy && importPercent !== undefined && <span>Stage {importPercent}%</span>}
@@ -813,8 +820,8 @@ export default function Home() {
               aria-label={
                 busy
                   ? 'Import progress'
-                  : stencilApplying
-                    ? 'Stencil operation progress'
+                  : replacementApplying
+                    ? 'Pattern operation progress'
                     : 'Export progress'
               }
               max={100}
@@ -835,9 +842,9 @@ export default function Home() {
                 Cancel export
               </button>
             )}
-            {stencilApplying && (
+            {replacementApplying && (
               <button type="button" onClick={() => replacementController.current?.abort()}>
-                Cancel stencil operation
+                Cancel pattern operation
               </button>
             )}
           </div>

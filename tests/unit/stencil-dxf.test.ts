@@ -86,12 +86,12 @@ describe('independent S001 DXF stencil boundaries', () => {
   it('does not silently import unselected or unavailable CAD layers', () => {
     const input = readDxf(
       minimal(
-        path([
+        `${path([
           [0, 0],
           [2, 0],
           [2, 2],
           [0, 2],
-        ]) + '0\nTEXT\n8\nNOTES\n1\nannotation\n',
+        ])}0\nTEXT\n8\nNOTES\n1\nannotation\n`,
       ),
     );
     expect(() => resolveDxf(input, 'mm', input.layers)).toThrow('TEXT');

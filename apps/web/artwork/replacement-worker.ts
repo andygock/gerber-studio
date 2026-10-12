@@ -1,23 +1,27 @@
 import { freezeGeometry, type GeometryDocument } from '@gerber-studio/geometry';
-import type { StencilJob, StencilResponse, StencilResult } from '../workers/stencil';
+import type {
+  ReplacementJob,
+  ReplacementResponse,
+  ReplacementResult,
+} from '../workers/replacement';
 
-export interface StencilTransport {
-  onmessage: ((event: MessageEvent<StencilResponse>) => void) | null;
+export interface ReplacementTransport {
+  onmessage: ((event: MessageEvent<ReplacementResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
-  postMessage(request: { requestId: number; job: StencilJob }): void;
+  postMessage(request: { requestId: number; job: ReplacementJob }): void;
   terminate(): void;
 }
 let nextRequest = 0;
-const aborted = () => new DOMException('Stencil operation cancelled.', 'AbortError');
-export function stencilInWorker<T extends StencilJob>(
+const aborted = () => new DOMException('Pattern operation cancelled.', 'AbortError');
+export function replacementInWorker<T extends ReplacementJob>(
   job: T,
   signal: AbortSignal,
-  makeWorker: () => StencilTransport = () =>
-    new Worker(new URL('../workers/stencil.ts', import.meta.url), { type: 'module' }),
-): Promise<StencilResult<T>> {
+  makeWorker: () => ReplacementTransport = () =>
+    new Worker(new URL('../workers/replacement.ts', import.meta.url), { type: 'module' }),
+): Promise<ReplacementResult<T>> {
   if (signal.aborted) return Promise.reject(aborted());
   return new Promise((resolve, reject) => {
-    let worker: StencilTransport;
+    let worker: ReplacementTransport;
     try {
       worker = makeWorker();
     } catch (error) {
@@ -43,7 +47,7 @@ export function stencilInWorker<T extends StencilJob>(
     worker.onerror = (event) => {
       if (!settled) {
         clean();
-        reject(new Error(event.message || 'Stencil Worker failed.'));
+        reject(new Error(event.message || 'Pattern Worker failed.'));
       }
     };
     worker.onmessage = (event) => {
@@ -60,7 +64,7 @@ export function stencilInWorker<T extends StencilJob>(
       else if ('geometry' in result)
         for (const key of ['geometry', 'removed', 'inserted', 'unchanged', 'removalMask'] as const)
           freezeGeometry(result[key]);
-      resolve(result as StencilResult<T>);
+      resolve(result as ReplacementResult<T>);
     };
     try {
       worker.postMessage({ requestId, job });
