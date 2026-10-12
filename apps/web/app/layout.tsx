@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Gerber Studio',
-  description: 'Gerber import, preview and SVG/DXF export workspace.',
+  description: 'Gerber import, preview and SVG/DXF/PDF export workspace.',
 };
 
 // Global tokens/reset load once here; component styling stays in CSS Modules.

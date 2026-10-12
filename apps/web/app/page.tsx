@@ -1,6 +1,7 @@
 'use client';
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
+import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import {
   type GeometryDocument,
@@ -21,7 +22,7 @@ import { bakeReplacements, replacementLayer } from '../artwork/operations';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
-import { exportInWorker } from '../export/worker';
+import { exportInWorker, exportPdfInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
 import {
@@ -76,7 +77,16 @@ export default function Home() {
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf'>('svg');
+  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf' | 'pdf'>('svg');
+  const [pdfSettings, setPdfSettings] = useState<Required<PdfOptions>>({
+    mode: 'artwork',
+    appearance: 'colours',
+    pageSize: 'artwork',
+    orientation: 'portrait',
+    scale: 'actual',
+    marginMm: 0,
+    strokeWidthMm: 0.05,
+  });
   const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -505,25 +515,33 @@ export default function Home() {
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
-  const save = (id: string, type: 'svg' | 'dxf') => {
-    if (replacementController.current) return;
+  const save = (id: string, type: 'svg' | 'dxf' | 'pdf') => {
+    if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
+    const name =
+      (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
+      `.${type}`;
+    if (type === 'pdf') {
+      void savePdf([{ ...layer, visible: true }], name);
+      return;
+    }
     try {
       const data =
         type === 'svg'
           ? exportSvgLayers([{ ...layer, visible: true }], settings)
           : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
-      const name =
-        (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
-        `.${type}`;
       download(data, name, type === 'svg' ? 'image/svg+xml' : 'application/dxf');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveBoard = (type: 'svg' | 'dxf') => {
-    if (replacementController.current) return;
+  const saveBoard = (type: 'svg' | 'dxf' | 'pdf') => {
+    if (replacementController.current || exportController.current || busy) return;
+    if (type === 'pdf') {
+      void savePdf(board.layers, `board-${pdfSettings.mode}.pdf`);
+      return;
+    }
     try {
       if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
@@ -537,33 +555,30 @@ export default function Home() {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveZip = async () => {
-    if (replacementController.current || exporting) return;
+  // Workers need resolved artwork and diagnostics, not original source text or parser/object snapshots.
+  const exportSnapshot = (layers: readonly BoardLayer<GeometryDocument>[]) =>
+    layers.map((layer) => ({
+      ...layer,
+      source: '',
+      parseResult: null,
+      objectMetadata: [],
+    }));
+  // Async jobs retain the clicked snapshot; the controller guards repeat clicks before React rerenders.
+  const runExport = async (
+    render: (signal: AbortSignal) => Promise<Uint8Array>,
+    name: string,
+    mime: string,
+    complete: string,
+  ) => {
+    if (replacementController.current || exportController.current || busy) return;
     const abort = new AbortController();
     exportController.current = abort;
     setExporting(true);
     try {
-      const bytes = await exportInWorker(
-        {
-          // Workers need resolved artwork and diagnostics, not original source text or parser/object snapshots.
-          layers: board.layers.map((layer) => ({
-            ...layer,
-            source: '',
-            parseResult: null,
-            objectMetadata: [],
-          })),
-          options: { format: batchFormat, arrangement, svg: settings, dxf: dxfSettings },
-        },
-        abort.signal,
-        setStatus,
-      );
+      const bytes = await render(abort.signal);
       if (abort.signal.aborted) return;
-      download(
-        Uint8Array.from(bytes),
-        `board-${arrangement}-${batchFormat}.zip`,
-        'application/zip',
-      );
-      setStatus('ZIP exported; report.json includes every layer and diagnostic.');
+      download(Uint8Array.from(bytes), name, mime);
+      setStatus(complete);
     } catch (error) {
       setStatus(
         error instanceof Error && error.name === 'AbortError'
@@ -576,6 +591,35 @@ export default function Home() {
       if (exportController.current === abort) exportController.current = null;
       setExporting(false);
     }
+  };
+  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string) => {
+    const request = { layers: exportSnapshot(layers), options: pdfSettings };
+    return runExport(
+      (signal) => exportPdfInWorker(request, signal, setStatus),
+      name,
+      'application/pdf',
+      pdfSettings.scale === 'fit'
+        ? 'PDF exported; fitted scale is labelled on the page.'
+        : 'PDF exported at actual size; print at Actual size / 100%.',
+    );
+  };
+  const saveZip = () => {
+    const request = {
+      layers: exportSnapshot(board.layers),
+      options: {
+        format: batchFormat,
+        arrangement,
+        svg: settings,
+        dxf: dxfSettings,
+        pdf: pdfSettings,
+      },
+    };
+    return runExport(
+      (signal) => exportInWorker(request, signal, setStatus),
+      `board-${arrangement}-${batchFormat}.zip`,
+      'application/zip',
+      'ZIP exported; report.json includes every layer and diagnostic.',
+    );
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
@@ -652,6 +696,8 @@ export default function Home() {
           setDxfMode={setDxfMode}
           dxfUnits={dxfUnits}
           setDxfUnits={setDxfUnits}
+          pdf={pdfSettings}
+          setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
           batchFormat={batchFormat}
           setBatchFormat={setBatchFormat}
           arrangement={arrangement}
@@ -669,6 +715,7 @@ export default function Home() {
           onRemove={removeLayers}
           onReorder={reorder}
           onExport={save}
+          canExport={!busy && !exporting && !replacementApplying}
           onCopyLayers={copyLayers}
           canCopyLayers={!busy && !exporting && !replacementApplying}
           onCreate={createLayer}
@@ -827,18 +874,38 @@ export default function Home() {
                 {
                   label: 'Export visible SVG',
                   run: () => saveBoard('svg'),
-                  disabled: !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
                 },
                 {
                   label: 'Export visible DXF',
                   run: () => saveBoard('dxf'),
-                  disabled: !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible PDF',
+                  run: () => saveBoard('pdf'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
                 },
                 {
                   label: 'Export ZIP',
                   run: saveZip,
                   disabled:
-                    exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
                 },
                 { label: 'Export settings…', run: () => setSettingsOpen(true) },
               ],

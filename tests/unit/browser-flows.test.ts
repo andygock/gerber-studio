@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
+import type { BatchRequest, PdfRequest } from '../../apps/web/export/worker';
 import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
 import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
@@ -14,6 +15,35 @@ const workerMode = vi.hoisted(() => ({
   delay: false,
   report: null as ((message: string, progress?: ProcessingProgress) => void) | null,
 }));
+const exportMode = vi.hoisted(() => ({
+  delay: false,
+  requests: [] as (BatchRequest | PdfRequest)[],
+  bytes: null as Uint8Array | null,
+}));
+// Use the real serializers behind the transport seam; native Worker/download execution is checked separately.
+vi.mock('../../apps/web/export/worker', async () => {
+  const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
+  const { exportBatch } = await import('../../apps/web/export/batch');
+  const { abortError } = await import('../../apps/web/import/worker');
+  const run = async (request: BatchRequest | PdfRequest, signal: AbortSignal) => {
+    exportMode.requests.push(request);
+    if (exportMode.delay)
+      return new Promise<Uint8Array>((_, reject) =>
+        signal.addEventListener('abort', () => reject(abortError()), { once: true }),
+      );
+    const bytes =
+      'kind' in request
+        ? await exportPdfLayers(request.layers, request.options)
+        : await exportBatch(request.layers, request.options);
+    exportMode.bytes = bytes;
+    return bytes;
+  };
+  return {
+    exportInWorker: (request: BatchRequest, signal: AbortSignal) => run(request, signal),
+    exportPdfInWorker: (request: Omit<PdfRequest, 'kind'>, signal: AbortSignal) =>
+      run({ kind: 'pdf', ...request }, signal),
+  };
+});
 // These DOM flows use real interpreter results behind an in-process Worker stub; progress and cancel UI are exercised here, while Worker termination, stale-message handling and queue concurrency are covered in dedicated worker/import tests.
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../apps/web/import/worker.js')>();
@@ -42,6 +72,12 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
 });
 // jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: vi.fn(() => 'blob:pdf-test'),
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value(this: HTMLDialogElement) {
@@ -87,6 +123,10 @@ afterEach(() => {
   cleanup();
   workerMode.delay = false;
   workerMode.report = null;
+  exportMode.delay = false;
+  exportMode.requests = [];
+  exportMode.bytes = null;
+  vi.mocked(URL.createObjectURL).mockClear();
 });
 const file = (name: string, fixture: string) => {
   const text = readFileSync(fixture, 'utf8');
@@ -126,6 +166,118 @@ function dragAt(
 }
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('shares PDF settings with hidden per-layer exports and main visible PDF exports', async () => {
+    render(createElement(Home));
+    picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
+    fireEvent.change(screen.getByLabelText('PDF scale'), { target: { value: 'fit' } });
+    fireEvent.change(screen.getByLabelText('PDF orientation'), { target: { value: 'landscape' } });
+    fireEvent.change(screen.getByLabelText('PDF appearance'), { target: { value: 'black' } });
+    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '2' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
+    layerAction(1, 'Export layer PDF');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'fitted scale is labelled',
+      ),
+    );
+    const request = exportMode.requests[0] as PdfRequest;
+    expect(request.kind).toBe('pdf');
+    expect(request.layers[0]?.visible).toBe(true);
+    expect(request.layers[0]?.source).toBe('');
+    expect(request.options).toMatchObject({
+      pageSize: 'a4',
+      scale: 'fit',
+      orientation: 'landscape',
+      appearance: 'black',
+      marginMm: 2,
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'artwork' } });
+    expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).value).toBe('actual');
+    fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'outlines' } });
+    fireEvent.change(screen.getByLabelText('PDF outline width (mm)'), { target: { value: '0.2' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'print at Actual size / 100%',
+      ),
+    );
+    expect((exportMode.requests[1] as PdfRequest).options).toMatchObject({
+      mode: 'outlines',
+      pageSize: 'artwork',
+      scale: 'actual',
+      strokeWidthMm: 0.2,
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  });
+  it('exports PDF ZIP settings and cancels single PDF work without downloading', async () => {
+    render(createElement(Home));
+    picker([mm(), inch()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export preset'), { target: { value: 'pdf-artwork' } });
+    fireEvent.change(screen.getByLabelText('Batch arrangement'), { target: { value: 'grouped' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export ZIP' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('ZIP exported'),
+    );
+    expect((exportMode.requests[0] as BatchRequest).options).toMatchObject({
+      format: 'pdf',
+      arrangement: 'grouped',
+      pdf: { mode: 'artwork', scale: 'actual' },
+    });
+    exportMode.delay = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    expect(screen.getByLabelText('Export progress')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export visible PDF' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Export settings…' }), {
+      key: 'Escape',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/ }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Export cancelled'),
+    );
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+  it('shows PDF validation failures without downloading and disables empty layer PDF export', async () => {
+    render(createElement(Home));
+    picker([mm()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '-1' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    layerAction(1, 'Export layer PDF');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Invalid PDF settings'),
+    );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
+    openLayerMenu(2);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export layer PDF' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
   it('copies and cuts selected artwork without stealing shortcuts from text fields', async () => {
     render(createElement(Home));
     picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);

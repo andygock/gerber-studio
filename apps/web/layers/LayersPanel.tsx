@@ -23,6 +23,7 @@ export function LayersPanel({
   onRemove,
   onReorder,
   onExport,
+  canExport = true,
   onFiles,
   onCopyLayers,
   canCopyLayers = false,
@@ -39,7 +40,8 @@ export function LayersPanel({
   onUpdate: (id: string, patch: Partial<Layer>) => void;
   onRemove: (ids: readonly string[]) => void;
   onReorder: (id: string, target: LayerDrop) => void;
-  onExport: (id: string, format: 'svg' | 'dxf') => void;
+  onExport: (id: string, format: 'svg' | 'dxf' | 'pdf') => void;
+  canExport?: boolean;
   onFiles: (files: FileList) => void;
   details: ReactNode;
   onCopyLayers?: (merge: boolean) => void;
@@ -210,13 +212,18 @@ export function LayersPanel({
         { label: 'Layer diagnostics…', run: () => setDiagnosticId(menuLayer.id) },
         {
           label: 'Export layer SVG',
-          disabled: !menuLayer.geometry?.boundsMm,
+          disabled: !canExport || !menuLayer.geometry?.boundsMm,
           run: () => onExport(menuLayer.id, 'svg'),
         },
         {
           label: 'Export layer DXF',
-          disabled: !menuLayer.geometry?.boundsMm,
+          disabled: !canExport || !menuLayer.geometry?.boundsMm,
           run: () => onExport(menuLayer.id, 'dxf'),
+        },
+        {
+          label: 'Export layer PDF',
+          disabled: !canExport || !menuLayer.geometry?.boundsMm,
+          run: () => onExport(menuLayer.id, 'pdf'),
         },
         {
           label: selectedIds.length > 1 ? 'Delete selected layers' : 'Remove layer',

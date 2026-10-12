@@ -57,3 +57,17 @@
   width: 100%;
   min-width: 0;
 }
+/* Keep PDF controls compact while the native dialog's existing independent scroll handles short desktops. */
+.pdfOptions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-2);
+}
+.pdfOptions input {
+  width: 100%;
+  min-width: 0;
+}
+.hint {
+  margin: var(--spacing-2) 0 0;
+  font-size: 0.85rem;
+}

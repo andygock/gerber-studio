@@ -1,5 +1,6 @@
 'use client';
 
+import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { useEffect, useId, useRef } from 'react';
 
 import styles from './ExportSettingsDialog.module.css';
@@ -13,8 +14,10 @@ interface Props {
   setDxfMode: (value: 'outlines' | 'filled') => void;
   dxfUnits: 'mm' | 'in';
   setDxfUnits: (value: 'mm' | 'in') => void;
-  batchFormat: 'svg' | 'dxf';
-  setBatchFormat: (value: 'svg' | 'dxf') => void;
+  pdf: Required<PdfOptions>;
+  setPdf: (patch: Partial<PdfOptions>) => void;
+  batchFormat: 'svg' | 'dxf' | 'pdf';
+  setBatchFormat: (value: 'svg' | 'dxf' | 'pdf') => void;
   arrangement: 'individual' | 'grouped';
   setArrangement: (value: 'individual' | 'grouped') => void;
   onClose: () => void;
@@ -30,6 +33,8 @@ export function ExportSettingsDialog({
   setDxfMode,
   dxfUnits,
   setDxfUnits,
+  pdf,
+  setPdf,
   batchFormat,
   setBatchFormat,
   arrangement,
@@ -113,6 +118,103 @@ export function ExportSettingsDialog({
           </select>
         </label>
         <fieldset>
+          <legend>PDF</legend>
+          <div className={styles.pdfOptions}>
+            <label>
+              Output
+              <select
+                aria-label="PDF mode"
+                value={pdf.mode}
+                onChange={(event) => setPdf({ mode: event.target.value as 'artwork' | 'outlines' })}
+              >
+                <option value="artwork">Artwork</option>
+                <option value="outlines">Outlines</option>
+              </select>
+            </label>
+            <label>
+              Appearance
+              <select
+                aria-label="PDF appearance"
+                value={pdf.appearance}
+                onChange={(event) =>
+                  setPdf({ appearance: event.target.value as 'colours' | 'black' })
+                }
+              >
+                <option value="colours">Layer colours / opacity</option>
+                <option value="black">Black / opaque</option>
+              </select>
+            </label>
+            <label>
+              Page
+              <select
+                aria-label="PDF page size"
+                value={pdf.pageSize}
+                onChange={(event) => {
+                  const pageSize = event.target.value as 'artwork' | 'a4' | 'a3';
+                  // An artwork-sized page already fits at 1:1; never retain an invisible fit setting.
+                  setPdf({ pageSize, ...(pageSize === 'artwork' ? { scale: 'actual' } : {}) });
+                }}
+              >
+                <option value="artwork">Artwork bounds</option>
+                <option value="a4">A4</option>
+                <option value="a3">A3</option>
+              </select>
+            </label>
+            <label>
+              Orientation
+              <select
+                aria-label="PDF orientation"
+                value={pdf.orientation}
+                disabled={pdf.pageSize === 'artwork'}
+                onChange={(event) =>
+                  setPdf({ orientation: event.target.value as 'portrait' | 'landscape' })
+                }
+              >
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <label>
+              Scale
+              <select
+                aria-label="PDF scale"
+                value={pdf.scale}
+                disabled={pdf.pageSize === 'artwork'}
+                onChange={(event) => setPdf({ scale: event.target.value as 'actual' | 'fit' })}
+              >
+                <option value="actual">Actual size / 1:1</option>
+                <option value="fit">Fit to page / labelled</option>
+              </select>
+            </label>
+            <label>
+              Margin (mm)
+              <input
+                aria-label="PDF margin (mm)"
+                type="number"
+                min="0"
+                step="0.1"
+                value={pdf.marginMm}
+                onChange={(event) => setPdf({ marginMm: Number(event.target.value) })}
+              />
+            </label>
+            <label>
+              Outline width (mm)
+              <input
+                aria-label="PDF outline width (mm)"
+                type="number"
+                min="0.001"
+                step="0.01"
+                value={pdf.strokeWidthMm}
+                disabled={pdf.mode !== 'outlines'}
+                onChange={(event) => setPdf({ strokeWidthMm: Number(event.target.value) })}
+              />
+            </label>
+          </div>
+          <p className={styles.hint}>
+            For 1:1 printing, select Actual size / 100% in the PDF viewer.
+          </p>
+        </fieldset>
+        <fieldset>
           <legend>ZIP export</legend>
           <div className={styles.options}>
             <select
@@ -122,7 +224,9 @@ export function ExportSettingsDialog({
                   ? `svg-${svgMode}`
                   : batchFormat === 'dxf' && dxfUnits === 'mm'
                     ? `dxf-${dxfMode}`
-                    : 'custom'
+                    : batchFormat === 'pdf'
+                      ? `pdf-${pdf.mode}`
+                      : 'custom'
               }
               onChange={(e) => {
                 if (e.target.value === 'svg-artwork') {
@@ -141,6 +245,9 @@ export function ExportSettingsDialog({
                   setBatchFormat('dxf');
                   setDxfMode('filled');
                   setDxfUnits('mm');
+                } else if (e.target.value === 'pdf-artwork' || e.target.value === 'pdf-outlines') {
+                  setBatchFormat('pdf');
+                  setPdf({ mode: e.target.value === 'pdf-artwork' ? 'artwork' : 'outlines' });
                 }
               }}
             >
@@ -149,16 +256,19 @@ export function ExportSettingsDialog({
               <option value="svg-outlines">SVG outlines · mm</option>
               <option value="dxf-outlines">DXF outlines · mm</option>
               <option value="dxf-filled">DXF filled · mm</option>
+              <option value="pdf-artwork">PDF artwork · current page settings</option>
+              <option value="pdf-outlines">PDF outlines · current page settings</option>
             </select>
           </div>
           <div className={styles.options}>
             <select
               aria-label="Batch format"
               value={batchFormat}
-              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
+              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf' | 'pdf')}
             >
               <option value="svg">SVG</option>
               <option value="dxf">DXF</option>
+              <option value="pdf">PDF</option>
             </select>
             <select
               aria-label="Batch arrangement"

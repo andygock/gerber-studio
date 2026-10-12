@@ -1,5 +1,11 @@
 # Project progress
 
+## PDF export interface checkpoint — 2026-10-13
+
+Main Export visible PDF and layer-manager Export layer PDF use the same compact settings dialog: artwork/outlines, colours/opaque black, artwork/A4/A3 pages, orientation, actual/labelled fit, mm margins/stroke and PDF ZIP presets/arrangement. Hidden per-layer artwork exports explicitly; grouped exports honour visibility. Switching to artwork bounds resets fit to actual. One async controller guards duplicate requests; progress/cancellation/error paths never download partial output. Existing source/Worker snapshot comment was relocated to the shared snapshot helper because both PDF and ZIP now use it.
+
+PASS: 50 focused exporter/batch/Worker/browser-flows DOM tests, root/web types, lint/styles (five existing informational suggestions), production build and both whole-project formatter/check pairs. New DOM cases cover settings persistence, hidden layer PDF, visible PDF, binary PDF ZIP, cancellation, validation failure and empty-layer guards. No geometry/parser/approved reference changed; no remote action/branch/worktree. Native in-app download/desktop review and guarded full gates pending; next: independent/native evidence and M13 completion.
+
 ## PDF Worker and ZIP checkpoint — 2026-10-13
 
 Single PDFs and SVG/DXF/PDF ZIPs share terminable export transport; PDF loading is deferred to the requested format. Batch serialisation is now async/serial, retaining deterministic filenames/timestamps and encoded-byte limits; binary PDFs are stored without text conversion. Captured late progress after export cancellation is ignored. Existing Worker comments now describe async PDF as well as ZIP ownership.
