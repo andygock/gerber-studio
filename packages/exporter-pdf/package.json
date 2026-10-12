@@ -1,0 +1,20 @@
+{
+  "name": "@gerber-studio/exporter-pdf",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@gerber-studio/geometry": "workspace:*",
+    "pdf-lib": "1.17.1"
+  }
+}

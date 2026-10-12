@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## PDF independent references — 2026-10-13
+
+Five unrelated ReportLab PDFs and frozen SHA-256 hashes in `tests/fixtures/pdf/cases.json` cover F004's 48 mm² ring, F006's 2.54 mm radius inch circle, A001's aligned separate mixed-unit layers/opacity, F014's 68 mm² nested island and independently authored touching square holes (56 mm²). `docs/reference-fixtures/M13-REVIEW.md` records approval, mathematical Bernstein cubic bounds and separation of vector accuracy from raster evidence. No existing Gerber fixture changed. PDF production verification uses pypdf and Poppler, never production-generated expectations.
+
 ## S001 stencil DXF references — 2026-10-13
 
 Independent read-only reference-design review established expectations with elementary rectangle algebra and unrelated ezdxf1.4.3 before replacement geometry implementation. Parent recorded and independently constructed/re-read/AUDITed the DXFs with scripts/reference/stencil.py (no production imports). Frozen sources/checksums and numerical truth are in tests/fixtures/stencil/manifest.json. Reviewer: Codex and reference-design agent; approved2026-10-13 for this bounded boundary-input scope, not general DXF import.

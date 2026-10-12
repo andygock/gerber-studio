@@ -1,0 +1,59 @@
+[
+  {
+    "id": "ring",
+    "size_mm": [
+      8,
+      8
+    ],
+    "area_mm2": 48,
+    "holes": 1,
+    "reference_file": "ring-reference.pdf",
+    "sha256": "0cb2733142327a0894dce2d652c2ee30475c069c6d9f3f8f7a10f6462bb04613"
+  },
+  {
+    "id": "circle",
+    "size_mm": [
+      5.08,
+      5.08
+    ],
+    "area_mm2": 20.268299163899908,
+    "holes": 0,
+    "reference_file": "circle-reference.pdf",
+    "sha256": "61db67ee54f388ef0ff23658349394a6d8f9216ff2aab6129ed223aa375d0c37"
+  },
+  {
+    "id": "aligned",
+    "size_mm": [
+      6,
+      5.08
+    ],
+    "centre_mm": [
+      3,
+      2.54
+    ],
+    "reference_file": "aligned-reference.pdf",
+    "sha256": "84280292a4b68a3433e5a9f21ae926547b6380bc9b5fa755807630187053847c"
+  },
+  {
+    "id": "nested",
+    "size_mm": [
+      10,
+      10
+    ],
+    "area_mm2": 68,
+    "holes": 1,
+    "reference_file": "nested-reference.pdf",
+    "sha256": "976163d265ad7b72f1516ec4b938edb4831a9b101d0f2f4a0b81324b90f5075b"
+  },
+  {
+    "id": "touching",
+    "size_mm": [
+      8,
+      8
+    ],
+    "area_mm2": 56,
+    "holes": 2,
+    "reference_file": "touching-reference.pdf",
+    "sha256": "515a9687eb539c80b4e4eb1bcddb1a92b742c5335d19c9c1b94d6f5a9052f726"
+  }
+]

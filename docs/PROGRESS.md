@@ -1,5 +1,11 @@
 # Project progress
 
+## PDF exporter checkpoint — 2026-10-13
+
+M13 adds a UI-free pdf-lib 1.17.1 exporter of canonical contours: physical mm-to-point conversion, even-odd layer filling, layer colour/opacity or opaque black, outlines, margins, artwork/A4/A3 pages, portrait/landscape, explicit actual/fit scale and printed fit label. Coordinate/page/layer/contour/segment/output budgets fail explicitly. Independently derived Bernstein bounds reserve a separate 0.0001 mm cubic error budget; cardinal splits prevent curve clipping. Existing geometry/parser/approved Gerber references/comments unchanged.
+
+PASS: six focused exporter regressions, exporter build, root TypeScript; twelve independent pypdf vector/page cases and five unrelated ReportLab/Poppler raster comparisons, with holes/islands/alignment/opacity and radial samples; rendered ring/nested/touching/aligned PDFs visually reviewed. Reference generator ReportLab 4.4.9/pypdf 6.10.0; production readback pypdf 6.12.2, Poppler 26.07.0. Initial empty-XObject assertion was corrected to recognise pdf-lib's empty dictionary. ReportLab page rounding creates a one-pixel boundary snap at half-pixel edges; comparisons use a fixed independent grid, strict interior comparison and bounded edge allowance, while vector dimensions/radii remain separately checked. Whole-project pnpm/Python format/check pass before checkpoint. No remote operation/worktree/branch. Worker/ZIP/UI/native/full gates pending; next: cancellable PDF and binary ZIP integration.
+
 ## Layer copies and merged copies — 2026-10-13
 
 Added layer-actions menu commands to duplicate every selected ready layer separately or merge copies into one new layer, retaining originals. Existing Ctrl/Command/Shift/select-all selection is reused. Canonical world-mm material union combines overlaps, preserves remaining holes and feeds preview/export. Copies bake current artwork without fabricated Gerber source/provenance. Undo/Redo publishes/restores complete layer membership; invalid/error selections, busy operations and the 32-layer cap are guarded. Empty layers are supported. Existing comments and approved fixtures remain unchanged.
@@ -270,7 +276,7 @@ Committed the requested AGENTS.md formatting rule first. Root `pnpm format` chec
 PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
 
 **Status:** M12_COMPLETED
-**Active milestone:** M12
+**Active milestone:** M13
 **Last completed milestone:** M12
 **Current branch:** master
 **Last verified tag:** milestone/M12
