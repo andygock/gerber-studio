@@ -35,10 +35,24 @@ import {
   type ResolvedArc,
   reconstructArc,
 } from './arcs.js';
+import {
+  addExact,
+  type ExactCoordinate,
+  type ExactPoint,
+  equalArcRadii,
+  exactCoordinate,
+  exactNumber,
+  exactZero,
+  sameExactPoint,
+  subtractExact,
+} from './coordinates.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
 import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
 
 export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
+
+const absBigInt = (value: bigint) => (value < 0n ? -value : value);
+
 export {
   type CoordinateFormat,
   type InterpretationOptions,
@@ -186,12 +200,14 @@ export function interpretGerber(
   let selected = 0;
   let operation = 0;
   let point: PointMm | null = null;
+  let exactPoint: ExactPoint | null = null;
   const exposures: Exposure[] = [];
   let polarity: 'dark' | 'clear' = 'dark';
   let interpolation = 1;
   let quadrant: 74 | 75 | null = null;
   let region: Vertex[][] | null = null;
   let contour: Vertex[] = [];
+  let contourStart: ExactPoint | null = null;
   const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
@@ -201,7 +217,13 @@ export function interpretGerber(
     }
     const first = contour[0],
       last = contour.at(-1);
-    if (!first || !last || first[0] !== last[0] || first[1] !== last[1]) {
+    if (
+      !first ||
+      !last ||
+      !contourStart ||
+      !exactPoint ||
+      !sameExactPoint(contourStart, exactPoint)
+    ) {
       fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
       contour = [];
       return;
@@ -229,6 +251,7 @@ export function interpretGerber(
           frame.sources,
         );
     point = null;
+    exactPoint = null;
   };
   let commandsProcessed = 0;
   for (const [index, command] of parseResult.commands.entries()) {
@@ -383,6 +406,7 @@ export function interpretGerber(
               }),
             );
             point = null;
+            exactPoint = null;
           } else {
             const frame = frames.at(-1);
             if (frame?.kind !== 'AB' || frame.aperture === undefined)
@@ -395,6 +419,7 @@ export function interpretGerber(
               cache: new Map(),
             });
             point = null;
+            exactPoint = null;
           }
         } else if (p.code === 'SR') {
           if (frames.at(-1)?.kind === 'SR') closeRepeat();
@@ -492,6 +517,7 @@ export function interpretGerber(
         if (region) error('INVALID_REGION', 'Nested regions are invalid.');
         region = [];
         contour = [];
+        contourStart = null;
       } else if (g === 37) {
         if (!region) error('INVALID_REGION', 'G37 requires G36.');
         else {
@@ -542,9 +568,15 @@ export function interpretGerber(
       continue;
     }
     const activeFormat = format;
-    const decode = (raw: string | undefined, axis: 'x' | 'y', offset = false): number | null => {
+    const decode = (
+      raw: string | undefined,
+      axis: 'x' | 'y',
+      offset = false,
+    ): ExactCoordinate | null => {
       if (raw === undefined)
-        return offset ? 0 : (point?.[axis] ?? (activeFormat.notation === 'incremental' ? 0 : null));
+        return offset
+          ? exactZero
+          : (exactPoint?.[axis] ?? (activeFormat.notation === 'incremental' ? exactZero : null));
       const [integer, decimal] = activeFormat[axis];
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
@@ -553,10 +585,26 @@ export function interpretGerber(
         return null;
       }
       if (raw.includes('.')) {
-        const value = Number(raw) * (units === 'in' ? 25.4 : 1);
+        const [whole = '', fraction = ''] = digits.split('.');
+        let value: ExactCoordinate;
+        try {
+          value = exactCoordinate(
+            `${sign < 0 ? '-' : ''}${whole}${fraction}`,
+            fraction.length,
+            units === 'in',
+          );
+        } catch (cause) {
+          error(
+            'RESOURCE_LIMIT',
+            cause instanceof Error ? cause.message : 'Coordinate precision exceeded.',
+          );
+          return null;
+        }
         const result =
-          !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
-        if (!Number.isFinite(result) || Math.abs(result) > 100000) {
+          !offset && activeFormat.notation === 'incremental'
+            ? addExact(exactPoint?.[axis] ?? exactZero, value)
+            : value;
+        if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
           error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
           return null;
         }
@@ -573,33 +621,47 @@ export function interpretGerber(
         activeFormat.zeroSuppression === 'leading'
           ? digits.padStart(integer + decimal, '0')
           : digits.padEnd(integer + decimal, '0');
-      const value = ((sign * Number(padded)) / 10 ** decimal) * (units === 'in' ? 25.4 : 1);
+      const value = exactCoordinate(`${sign < 0 ? '-' : ''}${padded}`, decimal, units === 'in');
       const result =
-        !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
-      if (!Number.isFinite(result) || Math.abs(result) > 100000) {
+        !offset && activeFormat.notation === 'incremental'
+          ? addExact(exactPoint?.[axis] ?? exactZero, value)
+          : value;
+      if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
         error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
         return null;
       }
       return result;
     };
-    const x = decode(command.coordinates.x, 'x');
-    const y = decode(command.coordinates.y, 'y');
-    if (x === null || y === null) {
+    const exactX = decode(command.coordinates.x, 'x');
+    const exactY = decode(command.coordinates.y, 'y');
+    if (exactX === null || exactY === null) {
       error('MISSING_COORDINATE', 'Initial position requires X and Y.');
       continue;
     }
+    const x = exactNumber(exactX),
+      y = exactNumber(exactY);
+    const exactNext = { x: exactX, y: exactY };
     const next = { x, y };
     let arcs: readonly ResolvedArc[] | null = null;
     if (d === 1 && interpolation !== 1 && point) {
-      const i = decode(command.coordinates.i, 'x', true),
-        j = decode(command.coordinates.j, 'y', true);
-      if (!quadrant || i === null || j === null || (i === 0 && j === 0))
+      const exactI = decode(command.coordinates.i, 'x', true),
+        exactJ = decode(command.coordinates.j, 'y', true);
+      const i = exactI === null ? 0 : exactNumber(exactI),
+        j = exactJ === null ? 0 : exactNumber(exactJ);
+      if (!quadrant || exactI === null || exactJ === null || !exactPoint || (i === 0 && j === 0))
         error(
           'INVALID_ARC',
           'Circular interpolation requires G74/G75 and a non-zero centre offset.',
         );
       else {
         const start = point;
+        const coincident = sameExactPoint(exactPoint, exactNext);
+        const displacement = {
+          x: subtractExact(exactNext.x, exactPoint.x),
+          y: subtractExact(exactNext.y, exactPoint.y),
+        };
+        const dx = exactNumber(displacement.x),
+          dy = exactNumber(displacement.y);
         const candidates =
           quadrant === 75
             ? [[i, j]]
@@ -627,18 +689,32 @@ export function interpretGerber(
           for (const [ox = 0, oy = 0] of candidates) {
             const centre = { x: start.x + ox, y: start.y + oy };
             const radius = Math.hypot(ox, oy);
-            const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
-            const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
-              endAngle = Math.atan2(y - centre.y, x - centre.x);
+            const sourceOffset = {
+              x: {
+                ...exactI,
+                numerator: ox < 0 ? -absBigInt(exactI.numerator) : absBigInt(exactI.numerator),
+              },
+              y: {
+                ...exactJ,
+                numerator: oy < 0 ? -absBigInt(exactJ.numerator) : absBigInt(exactJ.numerator),
+              },
+            };
+            const exactRadii = equalArcRadii(displacement, sourceOffset);
+            const residual = exactRadii ? 0 : Math.abs(Math.hypot(dx - ox, dy - oy) - radius);
+            const startAngle = Math.atan2(-oy, -ox),
+              endAngle = Math.atan2(dy - oy, dx - ox);
             const direction = interpolation === 3 ? 1 : -1;
             let sweep = directedSweep(startAngle, endAngle, direction);
-            if (sweep < 1e-12)
-              sweep = quadrant === 75 && start.x === x && start.y === y ? 2 * Math.PI : 0;
+            if (sweep < 1e-12) sweep = quadrant === 75 && coincident ? 2 * Math.PI : 0;
             if (residual < nearestResidual) {
               nearestResidual = residual;
               nearestSweep = sweep;
             }
-            if (residual > maxDeviation + 1e-10) continue;
+            if (
+              (maxDeviation === 0 && !exactRadii) ||
+              residual > maxDeviation + Number.EPSILON * radius * 8
+            )
+              continue;
             const excess = sweep - Math.PI / 2;
             if (quadrant === 74) {
               if (!recoverQuarter && excess > 1e-9) continue;
@@ -654,7 +730,7 @@ export function interpretGerber(
               // A full circle's radius comes directly from I/J. Subtracting the rounded
               // absolute centre can invent a microscopic hole when stroke and track radii match.
               arcs =
-                quadrant === 75 && start.x === x && start.y === y
+                quadrant === 75 && coincident
                   ? [
                       {
                         start,
@@ -665,7 +741,25 @@ export function interpretGerber(
                         sweep: direction * sweep,
                       },
                     ]
-                  : reconstructArc(start, next, centre, direction * sweep);
+                  : exactRadii
+                    ? [{ start, end: next, centre, radius, startAngle, sweep: direction * sweep }]
+                    : reconstructArc(
+                        { x: 0, y: 0 },
+                        { x: dx, y: dy },
+                        { x: ox, y: oy },
+                        direction * sweep,
+                      ).map((arc, index, pieces) => ({
+                        ...arc,
+                        start:
+                          index === 0
+                            ? start
+                            : { x: start.x + arc.start.x, y: start.y + arc.start.y },
+                        end:
+                          index === pieces.length - 1
+                            ? next
+                            : { x: start.x + arc.end.x, y: start.y + arc.end.y },
+                        centre: { x: start.x + arc.centre.x, y: start.y + arc.centre.y },
+                      }));
               bestResidual = residual;
               recoveredSweep = recoverQuarter ? sweep : 0;
             } catch (cause) {
@@ -706,6 +800,7 @@ export function interpretGerber(
       else if (d === 2) {
         finishContour(command.span);
         contour = [[x, y, 0]];
+        contourStart = exactNext;
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
@@ -806,6 +901,7 @@ export function interpretGerber(
       }
     }
     point = next;
+    exactPoint = exactNext;
   }
   if (!format || !units) {
     const location = parseResult.commands.at(-1)?.span;

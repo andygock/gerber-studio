@@ -13,6 +13,31 @@ const errors = (result: ReturnType<typeof interpretGerber>) =>
   result.diagnostics.filter((d) => d.severity === 'error');
 
 describe('independently approved source arc deviation', () => {
+  it.each([0, 90000])(
+    'rejects a real sub-nanometre radius mismatch at zero budget after translation %s',
+    (offset) => {
+      const x = Math.round((offset + 1000) * 1e6),
+        y = offset * 1e6;
+      const endX = offset * 1e6 + 44721,
+        endY = offset * 1e6 + 999999999;
+      const source = `%FSLAX66Y66*%%MOMM*%%ADD10C,0.2*%D10*G75*G03*X${x}Y${y}D02*X${endX}Y${endY}I-1000000000J0D01*M02*`;
+      const result = interpretGerber(source, { maxArcDeviationMm: 0 });
+      expect(result.geometry).toBeNull();
+      expect(errors(result).some((diagnostic) => diagnostic.code === 'INVALID_ARC')).toBe(true);
+    },
+  );
+  it.each([0, 90000])('preserves an exact 3–4–5 source radius under translation %s', (offset) => {
+    const source = `%FSLAX66Y66*%%MOMM*%%ADD10C,0.1*%D10*G75*G03*X${offset * 1e6 + 300000}Y${offset * 1e6 + 400000}D02*X${offset * 1e6 - 300000}Y${offset * 1e6 - 400000}I-300000J-400000D01*M02*`;
+    const result = interpretGerber(source, { maxArcDeviationMm: 0 });
+    expect(errors(result)).toEqual([]);
+    const shape = result.geometry?.sourceOperations?.[0]?.shape;
+    expect(shape?.kind).toBe('arcStroke');
+    if (shape?.kind !== 'arcStroke') throw new Error('Missing exact arc');
+    expect(shape.trackRadius).toBe(0.5);
+    expect(shape.sweep).toBeCloseTo(Math.PI, 12);
+    expect(shape.centre).toEqual({ x: offset, y: offset });
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI * 0.5 * 0.1 + Math.PI * 0.05 ** 2, 8);
+  });
   for (let n = 47; n <= 52; n++) {
     const stem = `tests/fixtures/arc-compatibility/f${String(n).padStart(3, '0')}`;
     it(`F${n} retains physical bounds, area and topology`, () => {

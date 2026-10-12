@@ -22,6 +22,24 @@ const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it.each(['%FSLIX36Y36*%%MOMM*%', '%FSLIX36Y36*%%MOIN*%'])(
+    'closes incremental source decimals exactly under %s',
+    (format) => {
+      const source = `${format}G01*G36*X0Y0D02*X100000D01*X200000Y100000D01*X-300000Y-100000D01*G37*M02*`;
+      expect(errors(source)).toEqual([]);
+      const scale = format.includes('MOIN') ? 25.4 : 1;
+      expect(interpretGerber(source).geometry?.areaMm2).toBeCloseTo(0.005 * scale ** 2, 12);
+    },
+  );
+  it('closes explicit decimal incremental coordinates without epsilon closure', () => {
+    const prefix = '%FSLIX36Y36*%%MOMM*%G01*G36*X0Y0D02*X0.1D01*X0.2Y0.1D01*';
+    expect(errors(`${prefix}X-0.3Y-0.1D01*G37*M02*`)).toEqual([]);
+    expect(interpretGerber(`${prefix}X-0.299999999999Y-0.1D01*G37*M02*`).geometry).toBeNull();
+  });
+  it('rejects unbounded explicit-coordinate precision before exact arithmetic', () => {
+    const source = `${header}G36*X0.${'0'.repeat(1025)}1Y0D02*G37*M02*`;
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'RESOURCE_LIMIT')).toBe(true);
+  });
   it.each([false, true])(
     'unions overlapping contours independently of direction (reverse=%s)',
     (reverse) => {
