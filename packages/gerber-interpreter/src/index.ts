@@ -501,7 +501,11 @@ export function interpretGerber(
           else {
             try {
               append(
-                [{ shape: coordinateRegion(region, coordinateScale()), polarity }],
+                // Gerber fills each contour independently, then unions its material.
+                region.map((vertices) => ({
+                  shape: coordinateRegion([vertices], coordinateScale()),
+                  polarity,
+                })),
                 [metadata(null)],
               );
             } catch (cause) {

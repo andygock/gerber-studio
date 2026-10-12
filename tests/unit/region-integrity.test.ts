@@ -3,10 +3,51 @@ import { describe, expect, it } from 'vitest';
 
 const header = '%FSLAX36Y36*%%MOMM*%G01*';
 const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
+const rectangle = (x: number, y: number, width: number, height: number, reverse = false) => {
+  const vertices = [
+    [x, y],
+    [x + width, y],
+    [x + width, y + height],
+    [x, y + height],
+  ];
+  if (reverse) vertices.reverse();
+  return [...vertices, vertices[0]]
+    .map(
+      (point, index) =>
+        `X${(point?.[0] ?? 0) * 1e6}Y${(point?.[1] ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`,
+    )
+    .join('');
+};
 const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it.each([false, true])(
+    'unions overlapping contours independently of direction (reverse=%s)',
+    (reverse) => {
+      const source = `${header}G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2, reverse)}G37*M02*`;
+      expect(errors(source)).toEqual([]);
+      const geometry = interpretGerber(source).geometry;
+      expect(geometry?.areaMm2).toBe(6);
+      expect(geometry?.holes).toBe(0);
+      expect(geometry?.components).toBe(1);
+      expect(geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 3, y: 2 } });
+      expect(geometry?.sourceOperations).toHaveLength(2);
+      const clear = `${header}G36*${rectangle(-1, -1, 10, 10)}G37*%LPC*%G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2, reverse)}G37*M02*`;
+      expect(errors(clear)).toEqual([]);
+      expect(interpretGerber(clear).geometry?.areaMm2).toBe(94);
+      expect(interpretGerber(clear).geometry?.holes).toBe(1);
+    },
+  );
+  it.each([
+    [rectangle(0, 0, 4, 4) + rectangle(1, 1, 2, 2), 16],
+    [rectangle(0, 0, 2, 2) + rectangle(0, 0, 2, 2), 4],
+  ])('does not turn nested or coincident contours into holes', (contours, area) => {
+    const source = `${header}G36*${contours}G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBe(area);
+    expect(interpretGerber(source).geometry?.holes).toBe(0);
+  });
   it.each(['G37*', 'D02*G37*', 'X9000000Y9000000D02*G37*'])(
     'rejects an open contour terminated by %s',
     (ending) => {
