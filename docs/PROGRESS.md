@@ -1,5 +1,9 @@
 # Project progress
 
+## Guarded M12 timeout correction — 2026-10-13
+
+First pnpm milestone:complete M12 attempt preservedmaster/sourcefingerprint andrefusedcompletion/tag:13/14mandatorygates passed; fullunitgate had536passes andone60s timeout. The existing multi-milestone disposableGit scenario performs threeguardedcompletions/manyGitprocesses andfinished in66.788s underfull-suiteWindowscontention, withnoassertionfailure. Its individual timeout is now120s; application/geometrytestlimits/assertions unchanged. Firstattemptaudit/logs preserved inartifacts/milestones/M12-first-attempt. Alllint/types/build/approvedreferences/standaloneparserinstallation/layers/SVG/DXF/geometry/advanced/ZIP/legacy/freshreplacementgates passed. Next: format/check andsave this scopedtest/reportcheckpoint, then rerunall14mandatorycompletiongates. No tag/remoteoperation; no source changed duringfailedverification.
+
 ## Pattern replacement independent/native verification checkpoint — 2026-10-13
 
 Final generic Pattern replacement native1200×640 workflow passes: actual Gerber/DXF Workers and keyboardpickers, explicitmm/layer confirmation,48mm² preview/Fit, one namedapplication, disable/re-enable, savedrecipeXoffset2mm adjustment,Undo/Redo and nativeSVG/DXF downloads. OriginalF0028mm²/bounds(3,4)–(7,6) retained; adjustedS00148mm²/1component/3holes/bounds(1,1)–(13,9) independently reread in ezdxf1.4.3/XML with4closed DXFloops,mm,SVG12×8mm andzeroAUDITerrors/fixes. Source-fingerprint-bound browserreceipt records observations anddownloadhashes; finalscreenshots reviewedinline (not persisted as numericalgoldens). Expandedpanelclient/scrollwidth244px proves nohorizontaloverflow; verticalscrolling retained. Consoleerror/warn query returns[].
@@ -233,7 +237,7 @@ Committed the requested AGENTS.md formatting rule first. Root `pnpm format` chec
 PASS: `pnpm lint`, `pnpm format:check`, `.venv/Scripts/ruff.exe format --check .`, `pnpm test:reference`, `git diff --check`, and AST equality/compilation against HEAD for every tracked Python file. Browser checks/full milestone gates were not run for this formatting-only task. Next: save the formatting/report commit and fast-forward main, preserving existing milestone tags. No further milestone work is authorised.
 
 **Status:** M11_COMPLETED
-**Active milestone:** M11
+**Active milestone:** M12
 **Last completed milestone:** M11
 **Current branch:** master
 **Last verified tag:** milestone/M11

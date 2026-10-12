@@ -91,6 +91,7 @@ function syntheticApprovals(root: string) {
 }
 
 describe('single-checkout milestone workflow in disposable repositories', () => {
+  // Three guarded completions spawn many real Git processes; Windows full-suite contention can exceed 60 s.
   it('completes M01/M02 with distinct gates, commit titles and preserved prerequisite tags', () => {
     const checks: string[] = [];
     const { root, git, workflow } = repository((check) => {
@@ -142,7 +143,7 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
       expect(git('cat-file', '-t', `refs/tags/milestone/${id}`)).toBe('tag');
     }
     expect(git('status', '--porcelain')).toBe('');
-  });
+  }, 120_000);
   it('preserves separate checkpoints on master and creates an annotated tag', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);
