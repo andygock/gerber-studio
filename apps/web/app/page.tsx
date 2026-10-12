@@ -415,6 +415,12 @@ export default function Home() {
   return (
     <main
       className={styles.workspace}
+      onPasteCapture={(event) => {
+        if (!isEditingText(event.target) && canPaste) {
+          event.preventDefault();
+          pasteToLayer();
+        }
+      }}
       onKeyDown={(event) => {
         if (
           !event.defaultPrevented &&

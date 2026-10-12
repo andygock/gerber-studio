@@ -1,0 +1,57 @@
+{
+  "date": "2026-10-12",
+  "reviewer": "Codex",
+  "browser": "Codex in-app browser",
+  "target": "local production Next.js build at 127.0.0.1:3100",
+  "fixture_sources": [
+    {
+      "path": "tests/fixtures/selection/f045.gbr",
+      "sha256": "6a976d7272c8d180d831860a035179ccce5e9dda62174575b247b4e14544fd34"
+    },
+    {
+      "path": "tests/fixtures/gerber/f004-clear-hole.gbr",
+      "sha256": "c288056f6797b1bf5e73534137ba77276c4627de6fb6cc4b2c8ee4c87a775c7c"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "artifacts/ui/match-table-editing.jpg",
+      "sha256": "39cb1a1d184f9b2581b00e9202b96ddfc4cff6818f88bc167605d3f1a59509cc"
+    },
+    {
+      "path": "artifacts/ui/pasted-artwork.jpg",
+      "sha256": "7f22d1b5b1f8ae0475fb827eb0514f66fda1ea5daafd8f872cb3e5abc25ec7ab"
+    },
+    {
+      "path": "artifacts/ui/pasted-artwork.svg",
+      "sha256": "8a63951fabd6f5b625d2d45c5536f7b53bd70b333b5bc5504b666d5eac71befe"
+    },
+    {
+      "path": "artifacts/ui/pasted-artwork.dxf",
+      "sha256": "ecb72c421bcd0a85fd3866b408dd02946802e70267ac2e2f95ff01ccc5aab9c1"
+    }
+  ],
+  "observations": [
+    "F045 real file chooser/Worker import: 24 items; source item-0/item-2/item-3; default 0.10 mm returns seven matches.",
+    "Plain row 1, Ctrl row 2, Shift row 4, Ctrl+Shift row 6 selects rows 2-6 and 15 distinct artwork items; right-click row 2 preserves this group.",
+    "Match menu Copy copies 15 items; Copy to new layer creates 15; moving one copied ring creates one item and leaves source 14.",
+    "Empty new layer receives 15 session clipboard items through Edit/Paste; absolute board bounds remain unchanged.",
+    "Fresh F004 native Ctrl+C and Ctrl+X on its selected checkbox: copied one item, cut one item and source becomes empty.",
+    "Native Ctrl+V on newly created layer restores one item with exact 1,1-9,9 mm bounds and clear 3,3-7,7 mm hole.",
+    "Browser Use virtual clipboard refused Paste while empty; a dummy text trigger was seeded only in that test clipboard to allow the native paste command. Application geometry comes from its session clipboard, not that text.",
+    "Native layer SVG and DXF downloads read independently: SVG exact F004 alpha raster/8x8 mm viewBox; two exact closed DXF squares, signed areas 64 and -16 mm2, mm units and zero-error/fix ezdxf AUDIT.",
+    "Production browser console has no warnings/errors. Temporary server and review tab closed after verification."
+  ],
+  "scope": "Session-local resolved artwork, existing SVG/DXF exports; no modified Gerber output, OS artwork interchange, new fixture approval or new parser coverage.",
+  "automated_checks": {
+    "unit_tests": 425,
+    "unit_files": 40,
+    "excluded": "unrelated tests/unit/milestone.test.ts",
+    "types": "root and web PASS",
+    "lint_styles": "PASS, five existing informational suggestions",
+    "build": "production and workspace packages PASS",
+    "reference": "frozen manifest hashes and independent analytical seeds PASS",
+    "existing_exports": "thirteen M03 independent SVG/DXF checks PASS",
+    "format": "whole-project pnpm and Python ruff PASS"
+  }
+}

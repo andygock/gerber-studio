@@ -15,8 +15,13 @@ export interface ArtworkEditing {
 }
 
 export function isEditingText(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    !!target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')
+  if (!(target instanceof Element)) return false;
+  const field = target.closest(
+    'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
   );
+  if (field instanceof HTMLInputElement)
+    return !['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit', 'reset'].includes(
+      field.type,
+    );
+  return !!field;
 }

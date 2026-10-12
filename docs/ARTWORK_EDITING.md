@@ -11,8 +11,10 @@ References: docs/reference-fixtures/M00-REVIEW.md, M03-REVIEW.md and frozen mani
 ## Delivery checkpoints
 
 1. Dense match table and shared ordered multi-selection (complete).
-2. Exact resolved-item copy/cut, context menus and Ctrl/Command+C/X.
-3. Empty new layers and Ctrl/Command+V/context-menu paste.
-4. Atomic copy/move to new layer.
+2. Exact resolved-item copy/cut, context menus and Ctrl/Command+C/X (complete).
+3. Empty new layers and Ctrl/Command+V/context-menu paste (complete).
+4. Atomic copy/move to new layer (complete).
 
 Run focused regressions, type checks and appropriate SVG/DXF checks; final production build and local authorised in-app interaction review. Whole-project pnpm and Python formatting before each commit. Commit each checkpoint separately on master.
+
+Final verification: 425 applicable tests, types/lint/build/reference/export checks and actual production in-app flows pass. Native clipboard events are handled as well as keydown; see tests/e2e/artwork-editing-browser-evidence.json. All checkpoints are separate local master commits. Clipboard artwork stays within the session; original Gerber is historical source after an edit, and SVG/DXF use the edited shared geometry.

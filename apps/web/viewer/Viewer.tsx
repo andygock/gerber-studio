@@ -519,6 +519,20 @@ export function Viewer({
     <div
       className={styles.viewer}
       data-external-menus={!!menuHost}
+      onCopyCapture={(event) => {
+        const action = artworkActions[0];
+        if (!isEditingText(event.target) && action && !action.disabled) {
+          event.preventDefault();
+          action.run();
+        }
+      }}
+      onCutCapture={(event) => {
+        const action = artworkActions[1];
+        if (!isEditingText(event.target) && action && !action.disabled) {
+          event.preventDefault();
+          action.run();
+        }
+      }}
       onKeyDownCapture={(event) => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;

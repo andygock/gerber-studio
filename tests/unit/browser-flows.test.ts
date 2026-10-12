@@ -132,6 +132,8 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByLabelText('Select item-0'));
     const canvas = screen.getByLabelText(/Gerber canvas/);
     fireEvent.keyDown(canvas, { key: 'c', ctrlKey: true });
+    fireEvent.copy(canvas);
+    fireEvent.keyDown(screen.getByLabelText('Select item-0'), { key: 'c', metaKey: true });
     expect(screen.getByLabelText('Import status').textContent).toContain('Copied 1 artwork items.');
     fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
       key: 'x',
@@ -153,6 +155,13 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Import status').textContent).toContain(
       'Pasted artwork into Layer 1.',
     );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.paste(newLayer);
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.cut(canvas);
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.paste(newLayer);
     expect(screen.getByText('Items (1)')).toBeTruthy();
     layerAction(1, 'Paste artwork');
     expect(screen.getByLabelText('Import status').textContent).toContain(
