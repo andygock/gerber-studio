@@ -57,7 +57,10 @@
   width: 100%;
   text-align: left;
   margin-bottom: var(--spacing-1);
-  white-space: normal;
+  padding: 2px var(--spacing-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .results button[aria-pressed="true"] {
   border-color: var(--colour-accent);

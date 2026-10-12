@@ -135,12 +135,15 @@ export function PatternPanel({
                     type="button"
                     aria-label={`Focus match ${index + 1}`}
                     aria-pressed={selection.focused === index}
+                    onMouseEnter={() => selection.hover(index)}
+                    onMouseLeave={() => selection.hover(null)}
+                    onFocus={() => selection.hover(index)}
+                    onBlur={() => selection.hover(null)}
                     onClick={() => onFocus(index)}
                   >
-                    {point?.x.toFixed(3)}, {point?.y.toFixed(3)} mm ·{' '}
-                    {match.ambiguous
-                      ? 'Equivalent orientations'
-                      : `${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
+                    {point?.x.toFixed(3)}, {point?.y.toFixed(3)}
+                    {!match.ambiguous &&
+                      ` · ${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
                   </button>
                 </li>
               );

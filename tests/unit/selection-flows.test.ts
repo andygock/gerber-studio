@@ -352,8 +352,11 @@ describe('selection and matching viewer flows', () => {
     contextAction('Select');
     marquee();
     expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
-      '0.010',
+      '0.10',
     );
+    fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
+      target: { value: '0.010' },
+    });
     expect(canvas().dataset.selectedCount).toBe('3');
     click(-3.5, 5);
     expect(canvas().dataset.selectedCount).toBe('1');
@@ -370,7 +373,24 @@ describe('selection and matching viewer flows', () => {
     expect(drawing.fills).toContain('#ff735a');
     const previousScale = Number(canvas().dataset.scale),
       previousCentre = canvas().dataset.centreX;
-    fireEvent.click(screen.getByRole('button', { name: 'Focus match 1' }));
+    const matchButton = screen.getByRole('button', { name: 'Focus match 1' });
+    drawing.fills = [];
+    fireEvent.mouseEnter(matchButton);
+    expect(drawing.fills).toContain('#67e8f9');
+    expect(canvas().dataset.centreX).toBe(previousCentre);
+    expect(matchButton.getAttribute('aria-pressed')).toBe('false');
+    drawing.fills = [];
+    fireEvent.mouseLeave(matchButton);
+    expect(drawing.fills).not.toContain('#67e8f9');
+    fireEvent.click(matchButton);
+    expect(drawing.fills).toContain('#ffffff');
+    drawing.fills = [];
+    await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
+    drawing.fills = [];
+    fireEvent.click(matchButton);
+    expect(drawing.fills).toContain('#ffffff');
+    drawing.fills = [];
+    await waitFor(() => expect(drawing.fills).toContain('#67e8f9'));
     expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
       'true',
     );

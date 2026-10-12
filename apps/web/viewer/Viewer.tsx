@@ -280,17 +280,26 @@ export function Viewer({
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
       matches = new Set(selection.result?.matches.flatMap((match) => match.itemIds) ?? []);
+    const highlighted = selection.hovered ?? selection.focused;
     const focused = new Set(
-      selection.focused === null
+      highlighted === null ? [] : (selection.result?.matches[highlighted]?.itemIds ?? []),
+    );
+    const flashing = new Set(
+      selection.flashing === null
         ? []
-        : (selection.result?.matches[selection.focused]?.itemIds ?? []),
+        : (selection.result?.matches[selection.flashing]?.itemIds ?? []),
     );
     context.globalAlpha = 1;
     for (const item of session.items) {
       if (!selected.has(item.id) && !matches.has(item.id)) continue;
       if (matches.has(item.id) && !selected.has(item.id))
-        drawGeometry(context, item.geometry, focused.has(item.id) ? '#67e8f9' : '#ff735a');
-      context.lineWidth = (focused.has(item.id) ? 3 : 2) / camera.pixelsPerMm;
+        drawGeometry(
+          context,
+          item.geometry,
+          flashing.has(item.id) ? '#ffffff' : focused.has(item.id) ? '#67e8f9' : '#ff735a',
+        );
+      context.lineWidth =
+        (flashing.has(item.id) ? 5 : focused.has(item.id) ? 3 : 2) / camera.pixelsPerMm;
       context.setLineDash?.(
         selected.has(item.id) || focused.has(item.id)
           ? []
@@ -398,6 +407,8 @@ export function Viewer({
     selection.ids,
     selection.result,
     selection.focused,
+    selection.hovered,
+    selection.flashing,
     marquee,
     inspectedPick,
     relatedPicks,

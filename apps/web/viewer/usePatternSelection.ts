@@ -17,7 +17,22 @@ export function usePatternSelection(session: SelectionSession) {
     progress: number;
     focused: number | null;
   }>({ owner: session, ids: [], result: null, status: '', progress: 0, focused: null });
-  const [tolerance, setTolerance] = useState('0.010');
+  const [tolerance, setTolerance] = useState('0.10');
+  const [attention, setAttention] = useState<{
+    result: MatchingResult | null;
+    hovered: number | null;
+    flashing: number | null;
+    revision: number;
+  }>({ result: null, hovered: null, flashing: null, revision: 0 });
+  useEffect(() => {
+    if (attention.flashing === null) return;
+    const timer = window.setTimeout(() => {
+      setAttention((value) =>
+        value.revision === attention.revision ? { ...value, flashing: null } : value,
+      );
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [attention.flashing, attention.revision]);
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0),
     currentSession = useRef(session);
@@ -112,6 +127,10 @@ export function usePatternSelection(session: SelectionSession) {
   return {
     ...current,
     tolerance,
+    hovered: attention.result === current.result ? attention.hovered : null,
+    flashing: attention.result === current.result ? attention.flashing : null,
+    hover: (hovered: number | null) =>
+      setAttention((value) => ({ ...value, result: current.result, hovered })),
     select,
     clear,
     cancel,
@@ -121,7 +140,16 @@ export function usePatternSelection(session: SelectionSession) {
       setTolerance(value);
       setState({ ...current, result: null, status: '', focused: null });
     },
-    focus: (focused: number) => setState({ ...current, focused }),
+    focus: (focused: number) => {
+      setState({ ...current, focused });
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      setAttention((value) => ({
+        ...value,
+        result: current.result,
+        flashing: reducedMotion ? null : focused,
+        revision: value.revision + 1,
+      }));
+    },
   };
 }
 export type PatternSelection = ReturnType<typeof usePatternSelection>;
