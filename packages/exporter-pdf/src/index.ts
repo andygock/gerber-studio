@@ -74,10 +74,11 @@ export function pdfLayout(layers: readonly PdfLayer[], options: PdfOptions = {})
     !Number.isFinite(margin) ||
     margin < 0 ||
     !Number.isFinite(strokeWidth) ||
-    strokeWidth <= 0 ||
-    (pageSize === 'artwork' && scale === 'fit')
+    strokeWidth <= 0
   )
-    throw new Error('Invalid PDF settings; fit requires an A4 or A3 page.');
+    throw new Error('Invalid PDF settings; check the margin, outline width and page options.');
+  if (pageSize === 'artwork' && scale === 'fit')
+    throw new Error('PDF fit requires an A4 or A3 page.');
   if (layers.length > pdfLimits.layers) throw new Error('PDF export exceeds 32 layers.');
   const visible = layers.filter((layer) => layer.visible && layer.geometry?.boundsMm);
   const bounds = unionBounds(visible.map((layer) => layer.geometry?.boundsMm ?? null));
@@ -202,7 +203,8 @@ function contourOperators(
       n * halfPi < Math.max(start, end) - 1e-12;
       n++
     )
-      cuts.push(n * halfPi);
+      // A reconstructed endpoint can sit a few ulps from a cardinal; avoid a numerical zero-length piece.
+      if (n * halfPi > Math.min(start, end) + 1e-12) cuts.push(n * halfPi);
     cuts.sort((a, b) => (sweep > 0 ? a - b : b - a));
     for (let index = 0; index < cuts.length - 1; index++) {
       const from = cuts[index],

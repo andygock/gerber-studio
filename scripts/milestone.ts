@@ -182,6 +182,7 @@ export class MilestoneWorkflow {
         'M10',
         'M11',
         'M12',
+        'M13',
       ].includes(id)
     )
       throw new Error(`Verification gates NOT_IMPLEMENTED for ${id}.`);
@@ -194,14 +195,16 @@ export class MilestoneWorkflow {
     if (Number(id.slice(1)) >= 3) names.push('test:geometry');
     // M10 records fresh selection/viewer evidence separately; old browser receipts stay historical.
     // M11 also records fresh inspection evidence; earlier browser receipts stay historical.
-    // M12 carries fresh pattern-replacement evidence instead of relabelling historical browser receipts.
-    if (Number(id.slice(1)) >= 4 && !['M10', 'M11', 'M12'].includes(id)) names.push('test:e2e');
+    // M12/M13 carry fresh replacement/PDF evidence instead of relabelling historical browser receipts.
+    if (Number(id.slice(1)) >= 4 && !['M10', 'M11', 'M12', 'M13'].includes(id))
+      names.push('test:e2e');
     if (Number(id.slice(1)) >= 6) names.push('test:advanced');
     if (Number(id.slice(1)) >= 7) names.push('test:zip');
     if (id === 'M08') names.push('test:hardening', 'test:legacy');
     if (id === 'M10') names.push('test:legacy', 'test:selection');
     if (id === 'M11') names.push('test:legacy', 'test:inspection');
     if (id === 'M12') names.push('test:legacy', 'test:replacement');
+    if (id === 'M13') names.push('test:legacy', 'test:pdf');
     return names.map(pnpm).concat(
       id === 'M00'
         ? [
@@ -387,6 +390,7 @@ export class MilestoneWorkflow {
         M10: 'feat(m10): complete verified geometry selection and pattern matching',
         M11: 'feat(m11): complete verified artwork inspection and measurement',
         M12: 'feat(m12): complete verified DXF pattern replacement',
+        M13: 'feat(m13): complete verified vector PDF exports',
       }[id];
       if (!message) throw new Error(`Missing completion message for ${id}.`);
       this.checkpoint(id, message);

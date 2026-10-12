@@ -2,6 +2,8 @@
 
 Status: **PLANNED**. Version 1.2, 11 October 2026. This is a specification, not a claim of implemented functionality.
 
+Authorised extension, 13 October 2026: [M13](milestones/M13.md) adds local vector PDF export from the shared resolved geometry, including main/layer-manager actions, actual-size and explicitly labelled fitted artwork/A4/A3 pages, colours/opaque black, outlines, margins and PDF ZIPs. The new PDF conversion has its own independently bounded 0.0001 mm cubic approximation; it does not expand Gerber interpretation or alter SVG/DXF guarantees. Original milestone estimates below remain historical planning figures.
+
 ## 1. Purpose and success criteria
 
 Build a local-first web application that imports Gerber artwork, interprets it correctly, provides an interactive multi-layer browser preview, and exports accurate, standards-conforming **DXF** and **SVG**. Deliver the Gerber parser additionally as a **reusable, independently consumable TypeScript library**, without any dependency on the web application, viewer or exporters. Prioritise geometry equivalence, predictable interoperability, explicit diagnostics and measurable test evidence over feature-count claims.

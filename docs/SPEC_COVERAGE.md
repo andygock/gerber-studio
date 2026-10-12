@@ -1,5 +1,13 @@
 # Gerber specification coverage
 
+## Vector PDF export (M13)
+
+PDF consumes current canonical contours directly, including copied/edited artwork; it adds no Gerber syntax or interpretation support. Main and layer-manager exports share artwork/outlines, layer colours/opacity or opaque black, physical mm margin/stroke, artwork/A4/A3 pages, orientation and actual/explicit labelled-fit settings. Individual/grouped binary PDF ZIPs retain visibility accounting and reports. Single and batch PDF generation run locally in cancellable Workers.
+
+Independently verified scope: F004 holes, F006 inch-derived circle, A001 separate aligned layers/opacity, F014 nested island, negative-coordinate touching square holes, CW/CCW/major sectors, physical page boxes, outline stroke and labelled-fit matrices. Five unrelated ReportLab/Poppler raster comparisons and twelve pypdf vector/page cases are separate from the seven actual native PDF/ZIP download readbacks. Native desktop/settings/download receipt: `tests/e2e/pdf-browser-evidence.json`. Guarded completion status is recorded in M13; no broad PDF renderer, physical-printer or optional PDF-layer interoperability claim.
+
+PDF circular curves are cubic approximations with an additional 0.0001 mm world-space radial error budget; canonical geometry's existing uncertainty remains additive. Lines retain physical coordinates; cardinal splits keep curves inside analytic bounds. PDF page placement translates the common world origin for output and does not re-align source layers. Viewer print preferences request no scaling, but users must select Actual size/100% when printing at 1:1. Limits: 32 layers, 100000 contours, 200000 line/cubic segments, 8 MB/PDF and 5080 mm/page side; ZIP aggregate limit remains 32 MB. Unsupported precision/page/resource ranges fail explicitly.
+
 ## General DXF pattern replacement (M12)
 
 General artwork editing supports local ASCII model-space CIRCLE/closed2D LWPOLYLINE boundaries (including bulges), explicitmm/in unit/layer confirmation, nested holes/islands,1:1 rigid centre/origin/anchor/two-point alignment, offsets/rotation/explicitXreflection, matched-set placement/symmetry overrides, selected-item or explicitrectangular removal, canonical preview/result and reversible named operations. Unsupported selected entities, open/crossing/touching boundaries, fitted/3D/width/extrusion geometry and bounded-resource excess fail explicitly. No generalDXFentity coverage, automatic scaling, Gerber rewrite or manufacturing-toolpath claim follows.

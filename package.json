@@ -8,6 +8,7 @@
     "node": ">=22.14"
   },
   "scripts": {
+    "test:pdf": "pnpm build:packages && vitest run tests/unit/pdf.test.ts tests/unit/batch.test.ts tests/unit/archive-worker.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-pdf.ts && tsx scripts/check-pdf-browser.ts",
     "dev": "pnpm --filter @gerber-studio/web dev",
     "build": "pnpm -r build",
     "lint": "biome check . --error-on-warnings && pnpm check:styles",

@@ -1,5 +1,11 @@
 # Gerber Studio
 
+## PDF export
+
+Use **Export → Export visible PDF**, or a layer's **Layer actions → Export layer PDF** (including hidden layers). **Export settings** controls artwork/outlines, layer colours/opacity or opaque black, mm margins/outline width, artwork-sized/A4/A3 pages, orientation and actual size or labelled fit. For ZIPs choose PDF and Individual/Grouped; report.json accounts for hidden/rejected layers. Export uses the current resolved edits and runs locally in a cancellable Worker.
+
+Actual size is the default. Paper overflow produces a diagnostic; choosing Fit is explicit and prints its scale below the artwork. Print at **Actual size / 100%** for dimensional output. PDF curves add at most 0.0001 mm to existing geometry approximation; lines retain physical dimensions. Page limits and independent scope are documented in [M13](docs/milestones/M13.md) and [coverage](docs/SPEC_COVERAGE.md). pdf-lib 1.17.1 is MIT-licensed. `pnpm test:pdf` checks vectors, independent pypdf/Poppler references and recorded native downloads; install the pinned Python reference requirements and Poppler first.
+
 A local-first Gerber preview and SVG/DXF application, implemented one verified milestone at a time. M01 provides aligned multi-file import and exact circle/rectangle/circular-stroke preview and exports; M02 stabilises the portable parser, numeric/modal handling and package contract. M03 adds exact arcs, regions, ordered dark/clear Boolean resolution and hole topology. M04 adds an interactive desktop viewer, physical measurement, layer controls, grouped SVG artwork/outlines and cancellable Workers. See the milestone reports for completed gates and scope.
 
 ## Run locally

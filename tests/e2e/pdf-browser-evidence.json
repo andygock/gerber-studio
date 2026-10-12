@@ -1,0 +1,102 @@
+{
+  "browser": "Codex in-app browser",
+  "reviewer": "Codex",
+  "date": "2026-10-13",
+  "source_fingerprint": "c0f6bb6fdedef2a744a42d0bdda1523947d51d52272fc660b66bda893ac12677",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "checks": [
+    {
+      "name": "aligned-import",
+      "status": "PASS",
+      "evidence": "Final production localhost:3002 build; actual keyboard-activated multiple file chooser and Gerber Workers imported approved F005 mm rectangle/F006 inch circle. Shared bounds (22.4,10.16)-(28.4,15.24) mm, circle opacity 50%, Fit all reviewed."
+    },
+    {
+      "name": "main-pdf",
+      "status": "PASS",
+      "evidence": "Actual export Worker and native download: 6 by 5.08 mm page, two independent even-odd layer fills, original green/orange colours and 1/0.5 alpha, no raster images. Independently reopened with pypdf."
+    },
+    {
+      "name": "hidden-layer-pdf",
+      "status": "PASS",
+      "evidence": "Hidden F006 exported explicitly through layer menu. Black opaque, 1 mm margins, 7.08 mm square page, cubic vector circle; independent readback passes."
+    },
+    {
+      "name": "page-fit",
+      "status": "PASS",
+      "evidence": "Visible F005 only: A4 landscape 297 by 210 mm, 5 mm margins, labelled fit 4750.0000%; independent matrix/page/text readback. Poppler rendered page visually reviewed: separate readable scale label, artwork inside margins."
+    },
+    {
+      "name": "individual-grouped-zip",
+      "status": "PASS",
+      "evidence": "Actual grouped ZIP: selected F005 and hidden F006 report, board.pdf byte-identical to fitted native PDF. Actual individual ZIP: two selected layers, separate 6 by 4 and 5.08 square mm actual-size vector PDFs, unique names and report.json; unrelated ZipFile/pypdf readback passes."
+    },
+    {
+      "name": "outline-copy",
+      "status": "PASS",
+      "evidence": "F004 per-layer outline download: two closed contours, 0.2 mm stroke, 1 mm margins, 10.2 mm square page. Duplicated canonical F004 layer exports opaque filled 8 mm square PDF with retained central hole; unrelated readback/Poppler samples and visual review pass."
+    },
+    {
+      "name": "validation-error",
+      "status": "PASS",
+      "evidence": "Negative margin failed recoverably with Invalid PDF settings; check the margin, outline width and page options. Correcting margin to zero permitted a subsequent copied-layer PDF download. Cancellation/late results/resource guards are tested in focused Worker/DOM suites; no native cancellation claim."
+    },
+    {
+      "name": "desktop-settings",
+      "status": "PASS",
+      "evidence": "Final 1200 by 640 screenshots reviewed. Dialog clientWidth/scrollWidth 403/403 px, clientHeight/scrollHeight 590/658 px: no horizontal overflow, native vertical scroll and close controls available. Artwork-sized page resets fit to actual and disables paper-only controls. Viewport override reset afterwards."
+    },
+    {
+      "name": "console",
+      "status": "PASS",
+      "evidence": "Final CUA warning/error log query returned [] after import, main/layer PDF, fitted PDF, both ZIPs, outlines/copied artwork and validation failure."
+    }
+  ],
+  "downloads": [
+    {
+      "path": "tests/e2e/pdf-downloads/copy.pdf",
+      "sha256": "4c1872e91dfcec02f3fe470a1a9046fd2009159063ac85dcf34ef1ddd544419f"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/fit.pdf",
+      "sha256": "c1556cf490e38bb4304c537b58751a1efe94059e54bbb9da4e554fbcbc4000ab"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/grouped.zip",
+      "sha256": "b11d697e9e82fcb8a558c554ee7ed45bdc2b1ecac9e5d874c393a8d720790cd3"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/hidden.pdf",
+      "sha256": "dd59f89f56e61f2352e8dee0072b9bf532a1c4ce7e9ac5445ebc282998ec4772"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/individual.zip",
+      "sha256": "8feadcce2f81787e268de43f46cf1e17d274088dd0c2b480ff0027301b61227f"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/main.pdf",
+      "sha256": "5c54354f8300cb93d2ebca6258b69c0c89d8a3102ab3be3c7940af7e65fe7087"
+    },
+    {
+      "path": "tests/e2e/pdf-downloads/outlines.pdf",
+      "sha256": "bab4c1b9879722eb92b2a500277b1f2ef885595cf918a19505eebb9cdb65e4bb"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "tests/e2e/screenshots/pdf-settings.jpg",
+      "sha256": "eec74b12b125f905e470197e8d4473d444fa4107aa480be9b62bf5b12605bd50",
+      "width": 1200,
+      "height": 640
+    },
+    {
+      "path": "tests/e2e/screenshots/pdf-layer.jpg",
+      "sha256": "eab684efc81641a1538d039d02c21f1f9f27251530061cf2d8b3d8b13c356cfd",
+      "width": 1200,
+      "height": 640
+    }
+  ],
+  "limits": "Native checks cover actual-size/artwork and A4 landscape fit, shared colours/opacity, black printing, hidden per-layer export, binary ZIPs and copied artwork. A3/portrait, numerical bounds, arc sweeps, cancellation and resource failures are covered separately by unit/vector/reference suites. PDF cubics add at most 0.0001 mm to existing canonical uncertainty; no physical-printer or CAD/PDF optional-layer interoperability claim."
+}

@@ -96,6 +96,7 @@ def inspect_arc(name, centre):
     document, page = reader(name)
     current = None
     count = 0
+    signed_sweep = 0
     for operands, operator in ContentStream(page.get_contents(), document).operations:
         if operator == b"m":
             current = tuple(float(value) for value in operands)
@@ -105,6 +106,31 @@ def inspect_arc(name, centre):
                 tuple(float(value) for value in operands[i : i + 2])
                 for i in range(0, 6, 2)
             ]
+            unit = [
+                ((point[0] - centre[0]) / 100, (point[1] - centre[1]) / 100)
+                for point in points
+            ]
+            # Prove the emitted controls themselves satisfy the Bernstein bound, not just sampled radii.
+            coefficients = [
+                sum(
+                    math.comb(3, i)
+                    * math.comb(3, m - i)
+                    / math.comb(6, m)
+                    * sum(a * b for a, b in zip(unit[i], unit[m - i]))
+                    for i in range(4)
+                    if 0 <= m - i <= 3
+                )
+                for m in range(7)
+            ]
+            assert (
+                100 * max(abs(value - 1) for value in coefficients) < TOLERANCE_MM / 2
+            ), name
+            angle = math.atan2(unit[-1][1], unit[-1][0]) - math.atan2(
+                unit[0][1], unit[0][0]
+            )
+            angle = (angle + math.pi) % (2 * math.pi) - math.pi
+            assert angle < 0 if name == "arc-cw" else angle > 0
+            signed_sweep += angle
             # Recover radius from independently supplied centre; each cubic must remain within 0.1 µm.
             for n in range(1001):
                 t = n / 1000
@@ -123,6 +149,14 @@ def inspect_arc(name, centre):
         elif operator == b"l":
             current = tuple(float(value) for value in operands)
     assert count >= 8, name
+    expected = (
+        -math.pi / 2
+        if name == "arc-cw"
+        else 3 * math.pi / 2
+        if name == "arc-major"
+        else math.pi / 2
+    )
+    assert abs(signed_sweep - expected) < 1e-10, name
 
 
 cases = json.loads((ROOT / "tests/fixtures/pdf/cases.json").read_text())
@@ -175,8 +209,22 @@ operations = ContentStream(page.get_contents(), document).operations
 assert any(operator == b"S" for _, operator in operations)
 assert not any(operator == b"f*" for _, operator in operations)
 size("a4", 210, 297)
+document, page = reader("a4")
+matrix = next(
+    args
+    for args, op in ContentStream(page.get_contents(), document).operations
+    if op == b"cm"
+)
+assert abs(float(matrix[4]) / PT - 101) < 1e-8
+assert abs(float(matrix[5]) / PT - 144.5) < 1e-8
 document, page = size("fit", 420, 297)
 assert "Scale 3462.5000% - Fit to page" in page.extract_text()
+matrix = next(
+    args
+    for args, op in ContentStream(page.get_contents(), document).operations
+    if op == b"cm"
+)
+assert abs(float(matrix[0]) / PT - 34.625) < 1e-8
 for name, centre in [
     ("arc-ccw", (0, 0)),
     ("arc-cw", (0, 100)),

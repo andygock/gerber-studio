@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Vector PDF export
+
+[M13](milestones/M13.md) adds direct pdf-lib vector export, physical page/scale/appearance settings, main and layer-manager downloads, cancellable Workers and individual/grouped PDF ZIPs. Andy authorised all advised options and separate feature checkpoints on 2026-10-13. M12 is complete; M09 remains deferred. Preserve separate master commits and existing milestone tags.
+
 ## Active stencil modification feature
 
 [M12](milestones/M12.md) implements uploaded DXF stencil replacements, alignment, matching-set placement, preview and reversible operations, authorised on 2026-10-13. M09 remains deferred. Save each feature/checkpoint separately on master.

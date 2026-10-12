@@ -259,6 +259,20 @@ describe('single-checkout milestone workflow in disposable repositories', () => 
     expect(names).toContain('test:legacy');
     expect(names).not.toContain('test:e2e');
   });
+  it('assigns fresh PDF evidence to M13 while retaining physical and parser gates', () => {
+    const names = new MilestoneWorkflow(process.cwd()).checks('M13').map((check) => check.name);
+    for (const name of [
+      'test:pdf',
+      'test:parser-package',
+      'test:svg',
+      'test:dxf',
+      'test:legacy',
+      'test:zip',
+    ])
+      expect(names).toContain(name);
+    expect(names).not.toContain('test:e2e');
+    expect(names).not.toContain('test:replacement');
+  });
   it('verifies completed milestone follow-ups on master while preserving tags and commits', () => {
     const { root, git, workflow } = repository();
     syntheticApprovals(root);

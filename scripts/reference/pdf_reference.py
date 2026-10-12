@@ -9,7 +9,8 @@ from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
 ROOT = Path(__file__).resolve().parents[2]
-DEST = ROOT / "tests/fixtures/pdf"
+# After approval, reruns construct candidates only; frozen references must never be replaced automatically.
+DEST = ROOT / "artifacts/pdf-reference-candidate"
 PT = 72 / 25.4
 
 

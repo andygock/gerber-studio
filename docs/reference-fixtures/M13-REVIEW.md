@@ -19,3 +19,5 @@ Independent Python computes Bernstein coefficients and sampled radial distances 
 ## Review evidence
 
 PASS: independent mathematical source/reference review and five ReportLab/pypdf page-box readbacks. Poppler visual/reference-output comparison, production vector controls, paper layout and native downloads are implementation gates and remain pending. Dependency pdf-lib 1.17.1 was published in 2021, eligible under unchanged pnpm minimumReleaseAge; no override used. No existing approved reference changed.
+
+Final M13 verification: twelve production vector/page cases, five unrelated Poppler reference comparisons and seven native PDF/ZIP download readbacks pass, including emitted Bernstein bounds, signed sweeps and fit/actual placement matrices. Frozen reference construction used ReportLab 4.4.9/pypdf 6.10.0; production readback uses pypdf 6.12.2 and Poppler 26.07.0. Generator reruns now write only ignored `artifacts/pdf-reference-candidate`; existing approved references/hashes cannot be replaced by that command.
