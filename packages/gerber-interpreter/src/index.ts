@@ -48,6 +48,7 @@ import {
 } from './coordinates.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
 import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
+import { validateRegionLines } from './regions.js';
 
 export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
 
@@ -208,6 +209,8 @@ export function interpretGerber(
   let region: Vertex[][] | null = null;
   let contour: Vertex[] = [];
   let contourStart: ExactPoint | null = null;
+  let contourPoints: ExactPoint[] = [];
+  let contourLinear: boolean[] = [];
   const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
@@ -225,6 +228,14 @@ export function interpretGerber(
       !sameExactPoint(contourStart, exactPoint)
     ) {
       fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
+      contour = [];
+      return;
+    }
+    try {
+      validateRegionLines(contourPoints, contourLinear);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Invalid region contour.';
+      fail(message.includes('exceeds') ? 'RESOURCE_LIMIT' : 'INVALID_REGION', message, span);
       contour = [];
       return;
     }
@@ -801,9 +812,20 @@ export function interpretGerber(
         finishContour(command.span);
         contour = [[x, y, 0]];
         contourStart = exactNext;
+        contourPoints = [exactNext];
+        contourLinear = [];
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
+        if (!arcs && exactPoint && sameExactPoint(exactPoint, exactNext))
+          error('INVALID_REGION', 'Region contours cannot contain zero-length draws.');
+        if (arcs?.every((arc) => arc.sweep === 0)) {
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
+        contourLinear.push(!arcs);
+        contourPoints.push(exactNext);
         for (const arc of arcs ?? []) {
           const last = contour.at(-1);
           if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 4)];

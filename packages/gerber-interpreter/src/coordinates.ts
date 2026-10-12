@@ -32,6 +32,34 @@ export function sameExact(a: ExactCoordinate, b: ExactCoordinate): boolean {
 export const sameExactPoint = (a: ExactPoint, b: ExactPoint) =>
   sameExact(a.x, b.x) && sameExact(a.y, b.y);
 
+export function exactPointKey(point: ExactPoint): string {
+  const key = (coordinate: ExactCoordinate) => {
+    let { numerator, places } = coordinate;
+    while (places > 0 && numerator % 10n === 0n) {
+      numerator /= 10n;
+      places--;
+    }
+    return `${numerator}/${places}`;
+  };
+  return `${key(point.x)}|${key(point.y)}`;
+}
+
+export function orientation(a: ExactPoint, b: ExactPoint, c: ExactPoint): number {
+  const dx = subtractExact(b.x, a.x),
+    dy = subtractExact(b.y, a.y),
+    ex = subtractExact(c.x, a.x),
+    ey = subtractExact(c.y, a.y);
+  const left = exactNumber(dx) * exactNumber(ey),
+    right = exactNumber(dy) * exactNumber(ex);
+  const cross = left - right;
+  if (Math.abs(cross) > Number.EPSILON * 16 * (Math.abs(left) + Math.abs(right)))
+    return Math.sign(cross);
+  const places = Math.max(dx.places, dy.places, ex.places, ey.places);
+  const exact =
+    aligned(dx, places) * aligned(ey, places) - aligned(dy, places) * aligned(ex, places);
+  return exact < 0n ? -1 : exact > 0n ? 1 : 0;
+}
+
 export function equalArcRadii(displacement: ExactPoint, offset: ExactPoint): boolean {
   const places = Math.max(
     displacement.x.places,

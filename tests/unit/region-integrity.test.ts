@@ -22,6 +22,93 @@ const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it.each([
+    ['%SFA2B3*%', 36],
+    ['%MIA1B0*%', 6],
+    ['%IR90*%', 6],
+  ])('preserves independent contour union through %s', (transform, area) => {
+    const source = `${transform}${header}G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2)}G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBe(area);
+    expect(interpretGerber(source).geometry?.holes).toBe(0);
+  });
+  it.each([
+    [
+      [0, 0],
+      [4, 0],
+      [1, 3],
+      [4, 3],
+      [0, 1],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [4, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [1, 1],
+      [2, 2],
+      [0, 2],
+      [1, 1],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+      [0, 2],
+      [1, 2],
+      [0, 2],
+      [0, 0],
+    ],
+  ])('rejects invalid line walks before filling (%j)', (...points) => {
+    const body = points
+      .map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`)
+      .join('');
+    const source = `${header}G36*${body}G37*M02*`;
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('retains a valid horizontal cut-in hole and rejects a diagonal bridge', () => {
+    const points = [
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [0, 6],
+      [0, 2],
+      [2, 2],
+      [2, 4],
+      [4, 4],
+      [4, 2],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ];
+    const source = (vertices: number[][]) =>
+      `${header}G36*${vertices.map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`).join('')}G37*M02*`;
+    expect(errors(source(points))).toEqual([]);
+    expect(interpretGerber(source(points)).geometry?.areaMm2).toBe(32);
+    expect(interpretGerber(source(points)).geometry?.holes).toBe(1);
+    const diagonal = points.map((point, index) => [
+      point[0] ?? 0,
+      index === 4 || index === 10 ? 1 : (point[1] ?? 0),
+    ]);
+    expect(interpretGerber(source(diagonal)).geometry).toBeNull();
+  });
   it.each(['%FSLIX36Y36*%%MOMM*%', '%FSLIX36Y36*%%MOIN*%'])(
     'closes incremental source decimals exactly under %s',
     (format) => {
