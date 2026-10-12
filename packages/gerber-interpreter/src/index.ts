@@ -211,6 +211,8 @@ export function interpretGerber(
   let contourStart: ExactPoint | null = null;
   let contourPoints: ExactPoint[] = [];
   let contourLinear: boolean[] = [];
+  let regionNoOps = 0;
+  let regionNoOpSpan: SourceSpan | null = null;
   const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
@@ -529,9 +531,18 @@ export function interpretGerber(
         region = [];
         contour = [];
         contourStart = null;
+        regionNoOps = 0;
+        regionNoOpSpan = null;
       } else if (g === 37) {
         if (!region) error('INVALID_REGION', 'G37 requires G36.');
         else {
+          if (regionNoOps && regionNoOpSpan)
+            diagnostics.push({
+              severity: 'warning',
+              code: 'LEGACY_REGION_NOOP',
+              message: `Ignored ${regionNoOps} redundant zero-length linear draw(s) in this region.`,
+              span: regionNoOpSpan,
+            });
           finishContour(command.span);
           if (!region.length || region.some((c) => c.length < 2))
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
@@ -817,8 +828,17 @@ export function interpretGerber(
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
-        if (!arcs && exactPoint && sameExactPoint(exactPoint, exactNext))
-          error('INVALID_REGION', 'Region contours cannot contain zero-length draws.');
+        if (interpolation === 1 && exactPoint && sameExactPoint(exactPoint, exactNext)) {
+          if (options.allowLegacySyntax === false)
+            error('INVALID_REGION', 'Region contours cannot contain zero-length draws.');
+          else {
+            regionNoOps++;
+            regionNoOpSpan ??= command.span;
+          }
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
         if (arcs?.every((arc) => arc.sweep === 0)) {
           point = next;
           exactPoint = exactNext;

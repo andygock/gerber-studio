@@ -22,6 +22,27 @@ const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it('ignores redundant linear region draws with one compatibility warning per region', () => {
+    const source = `${header}G36*X0Y0D02*X2000000Y0D01*D01*X2000000D01*Y0D01*X0Y2000000D01*X0Y0D01*D01*D02*G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBe(2);
+    expect(result.geometry?.contours).toHaveLength(1);
+    expect(
+      result.diagnostics.filter((diagnostic) => diagnostic.code === 'LEGACY_REGION_NOOP'),
+    ).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        span: expect.any(Object),
+        message: expect.stringContaining('4'),
+      }),
+    ]);
+    const strict = interpretGerber(source, { allowLegacySyntax: false });
+    expect(strict.geometry).toBeNull();
+    expect(strict.diagnostics.some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(
+      true,
+    );
+  });
   it('applies the same line integrity rules to macro outlines before rotation', () => {
     const source = (points: number[][]) =>
       `%FSLAX36Y36*%%MOMM*%%AMOutline*4,1,${points.length - 1},${points.flat().join(',')},0*%%ADD10Outline*%D10*X0Y0D03*M02*`;
@@ -88,13 +109,6 @@ describe('specification-derived region integrity', () => {
       [1, 3],
       [4, 3],
       [0, 1],
-      [0, 0],
-    ],
-    [
-      [0, 0],
-      [2, 0],
-      [2, 0],
-      [0, 2],
       [0, 0],
     ],
     [
