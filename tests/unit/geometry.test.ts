@@ -12,6 +12,29 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 describe('M03 approved independent geometry', () => {
+  it('retains the source full-circle radius without inventing microscopic holes', () => {
+    for (const direction of ['G02', 'G03']) {
+      const result = interpretGerber(
+        `%FSLAX44Y44*%%MOMM*%%ADD10C,0.6000*%D10*G75*${direction}*X99090Y919910D02*X99090Y919910I-3000J0D01*M02*`,
+      );
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI * 0.6 ** 2, 12);
+      expect(result.geometry?.holes).toBe(0);
+      expect(result.geometry?.components).toBe(1);
+      expect(result.geometry?.contours).toHaveLength(1);
+      expect(result.geometry?.contours[0]?.kind).toBe('circle');
+      expect(result.geometry?.boundsMm?.min.x).toBeCloseTo(9.009, 12);
+      expect(result.geometry?.boundsMm?.min.y).toBeCloseTo(91.391, 12);
+      expect(result.geometry?.boundsMm?.max.x).toBeCloseTo(10.209, 12);
+      expect(result.geometry?.boundsMm?.max.y).toBeCloseTo(92.591, 12);
+    }
+    const ring = interpretGerber(
+      '%FSLAX44Y44*%%MOMM*%%ADD10C,0.6000*%D10*G75*G03*X99090Y919910D02*X99090Y919910I-3001J0D01*M02*',
+    );
+    expect(ring.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(ring.geometry?.holes).toBe(1);
+    expect(ring.geometry?.areaMm2).toBeCloseTo(Math.PI * (0.6001 ** 2 - 0.0001 ** 2), 12);
+  });
   it('ignores move-only pending contours without losing F013 material or holes', () => {
     const source = readFileSync('tests/fixtures/m03/f013.gbr', 'utf8');
     for (const moves of ['D02*', 'D02*\nX20000000Y20000000D02*\nD02*']) {

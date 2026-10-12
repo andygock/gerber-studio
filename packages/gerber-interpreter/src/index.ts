@@ -642,7 +642,21 @@ export function interpretGerber(
             }
             if (residual >= bestResidual) continue;
             try {
-              arcs = reconstructArc(start, next, centre, direction * sweep);
+              // A full circle's radius comes directly from I/J. Subtracting the rounded
+              // absolute centre can invent a microscopic hole when stroke and track radii match.
+              arcs =
+                quadrant === 75 && start.x === x && start.y === y
+                  ? [
+                      {
+                        start,
+                        end: next,
+                        centre,
+                        radius,
+                        startAngle: Math.atan2(-oy, -ox),
+                        sweep: direction * sweep,
+                      },
+                    ]
+                  : reconstructArc(start, next, centre, direction * sweep);
               bestResidual = residual;
               recoveredSweep = recoverQuarter ? sweep : 0;
             } catch (cause) {
