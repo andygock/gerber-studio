@@ -218,7 +218,12 @@ describe('specification-derived region integrity', () => {
   });
   it('requires the closing endpoint to coincide exactly, even below the clipping grid', () => {
     const source =
-      '%FSLAX39Y39*%%MOMM*%G01*G36*X0Y0D02*X2000000000Y0D01*X0Y2000000000D01*X1Y0D01*G37*M02*';
+      '%FSLAX36Y36*%%MOMM*%G01*G36*X0Y0D02*X2000000Y0D01*X0Y2000000D01*X0.000000000001Y0D01*G37*M02*';
+    expect(
+      interpretGerber(source).parseResult.diagnostics.filter(
+        (diagnostic) => diagnostic.severity === 'error',
+      ),
+    ).toEqual([]);
     expect(interpretGerber(source).geometry).toBeNull();
     expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
   });

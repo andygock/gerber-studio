@@ -36,7 +36,7 @@ describe('independent integer-grid translation stability', () => {
     ).toEqual(new Set(['0,0', '1,0', '0,2']));
   });
   it.each([0, 100000000, -100000000])(
-    'preserves translated overlapping material and holes at %s mm',
+    'preserves translated overlapping material at %s mm',
     (base) => {
       const geometry = resolveShapes([
         { kind: 'rectangle', centre: { x: base, y: base }, width: 4, height: 4 },
