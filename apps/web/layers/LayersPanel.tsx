@@ -486,6 +486,7 @@ export function LayersPanel({
               </select>
             </label>
             <p className={styles.source}>
+              {active.artworkEdited ? 'Edited artwork · ' : ''}
               {active.sourceName} · {active.sourceUnits ?? '—'} · {active.state}
             </p>
             {details}

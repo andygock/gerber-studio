@@ -1,6 +1,8 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
 import { useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
+import { ContextMenu } from './ContextMenu';
+import type { MenuAction } from './MenuBar';
 import styles from './PatternPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -10,8 +12,10 @@ export function PatternPanel({
   error,
   selection,
   onFocus,
+  actions = [],
 }: {
   items: readonly SelectionItem[];
+  actions?: readonly MenuAction[];
   name: string | null;
   error: string | null;
   selection: PatternSelection;
@@ -19,6 +23,7 @@ export function PatternPanel({
 }) {
   const [page, setPage] = useState(0),
     [resultPage, setResultPage] = useState(0);
+  const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
   const busy = selection.status === 'Searching',
     matches = selection.result?.matches ?? [];
   const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
@@ -150,6 +155,12 @@ export function PatternPanel({
                     onMouseEnter={() => selection.hover(index)}
                     onMouseLeave={() => selection.hover(null)}
                     onClick={(event) => onFocus(index, event)}
+                    onContextMenu={(event) => {
+                      if (!actions.length) return;
+                      event.preventDefault();
+                      if (!selection.matchIndices.includes(index)) onFocus(index);
+                      setMenu({ index, x: event.clientX, y: event.clientY });
+                    }}
                     onKeyDown={(event) => {
                       if (
                         event.target === event.currentTarget &&
@@ -165,6 +176,17 @@ export function PatternPanel({
                         type="button"
                         aria-label={`Focus match ${index + 1}`}
                         aria-pressed={selection.matchIndices.includes(index)}
+                        onKeyDown={(event) => {
+                          if (
+                            actions.length &&
+                            (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+                          ) {
+                            event.preventDefault();
+                            if (!selection.matchIndices.includes(index)) onFocus(index);
+                            const bounds = event.currentTarget.getBoundingClientRect();
+                            setMenu({ index, x: bounds.left, y: bounds.bottom });
+                          }
+                        }}
                         onFocus={() => selection.hover(index)}
                         onBlur={() => selection.hover(null)}
                       >
@@ -184,6 +206,22 @@ export function PatternPanel({
             </tbody>
           </table>
         </>
+      )}
+      {menu && matches[menu.index] && (
+        <ContextMenu
+          label="Artwork actions"
+          position={menu}
+          actions={actions}
+          onClose={(restore) => {
+            setMenu(null);
+            if (restore)
+              document
+                .querySelector<HTMLButtonElement>(
+                  `button[aria-label="Focus match ${menu.index + 1}"]`,
+                )
+                ?.focus();
+          }}
+        />
       )}
     </aside>
   );

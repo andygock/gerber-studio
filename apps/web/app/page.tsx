@@ -2,9 +2,15 @@
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
-import type { GeometryDocument, ProcessingProgress } from '@gerber-studio/geometry';
+import {
+  type GeometryDocument,
+  type ProcessingProgress,
+  selectionItems,
+} from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
+import { artworkSubset } from '../artwork/geometry';
+import type { ArtworkAction } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
@@ -35,6 +41,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 }
 export default function Home() {
   const [board, setBoard] = useState(emptyBoard);
+  const [, setArtworkClipboard] = useState<GeometryDocument | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
@@ -211,6 +218,44 @@ export default function Home() {
       names.current = layers.map((layer) => layer.sourceName);
       return withLayers(layers);
     });
+  };
+  const editArtwork = (
+    action: ArtworkAction,
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+  ) => {
+    if (busy || exporting || !ids.length) return;
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (layer?.geometry !== geometry) {
+      setStatus('Selected artwork is no longer available.');
+      return;
+    }
+    try {
+      const copied = artworkSubset(geometry, ids);
+      const remaining =
+        action === 'cut'
+          ? artworkSubset(
+              geometry,
+              selectionItems(geometry)
+                .filter((item) => !ids.includes(item.id))
+                .map((item) => item.id),
+            )
+          : null;
+      setArtworkClipboard(copied);
+      if (remaining)
+        updateLayer(layerId, {
+          geometry: remaining,
+          boundsMm: remaining.boundsMm,
+          artworkEdited: true,
+          objectMetadata: [],
+        });
+      setStatus(`${action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`);
+    } catch (error) {
+      setStatus(
+        `Artwork ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   };
   const reorder = (id: string, target: LayerDrop) => {
     setBoard((current) => {
@@ -453,6 +498,7 @@ export default function Home() {
           board={board}
           onInspect={selectLayer}
           activeLayerId={selected}
+          editing={{ disabled: busy || exporting, onAction: editArtwork }}
           menuHost={menuHost}
           applicationMenus={[
             { label: 'File', actions: [{ label: 'Open…', run: () => input.current?.click() }] },

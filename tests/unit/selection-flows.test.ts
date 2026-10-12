@@ -348,7 +348,15 @@ describe('selection and matching viewer flows', () => {
     },
   );
   it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
-    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    const onAction = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: { disabled: false, onAction },
+      }),
+    );
     contextAction('Select');
     marquee();
     expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
@@ -403,6 +411,13 @@ describe('selection and matching viewer flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Focus match 2' }), { ctrlKey: true });
     expect(canvas().dataset.selectedCount).toBe('6');
     expect(canvas().dataset.matchCount).toBe('6');
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Focus match 1' }), {
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy artwork' }));
+    expect(onAction.mock.calls[0]?.[0]).toBe('copy');
+    expect(onAction.mock.calls[0]?.[3]).toHaveLength(6);
     fireEvent.click(screen.getByRole('button', { name: 'Focus match 3' }), { shiftKey: true });
     expect(screen.getByRole('button', { name: 'Focus match 1' }).getAttribute('aria-pressed')).toBe(
       'false',

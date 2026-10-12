@@ -54,6 +54,7 @@ export interface BoardLayer<Geometry> {
   readonly colour: string;
   readonly opacity: number;
   readonly processingMs?: number;
+  readonly artworkEdited?: boolean;
   readonly objectMetadata?: readonly ObjectAttributeSnapshot[];
 }
 

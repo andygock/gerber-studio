@@ -9,6 +9,7 @@ import {
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
@@ -45,8 +46,10 @@ export function Viewer({
   activeLayerId = null,
   menuHost,
   applicationMenus = [],
+  editing,
 }: {
   board: BoardDocument<GeometryDocument>;
+  editing?: ArtworkEditing;
   onInspect: (id: string) => void;
   activeLayerId?: string | null;
   menuHost?: HTMLElement | null;
@@ -219,6 +222,26 @@ export function Viewer({
     }
   }, [selectableGeometry, activeLayerId]);
   const selection = usePatternSelection(session);
+  const artworkActions: readonly MenuAction[] = editing
+    ? [
+        {
+          label: 'Copy artwork',
+          disabled: editing.disabled || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('copy', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+        {
+          label: 'Cut artwork',
+          disabled: editing.disabled || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('cut', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+      ]
+    : [];
   const selectionIndex = useMemo(() => new SelectionIndex(session.items), [session]);
   // A gesture cannot cross an active-layer or geometry replacement.
   // biome-ignore lint/correctness/useExhaustiveDependencies: session identity is the invalidation boundary.
@@ -462,11 +485,25 @@ export function Viewer({
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
   return (
-    <div className={styles.viewer} data-external-menus={!!menuHost}>
+    <div
+      className={styles.viewer}
+      data-external-menus={!!menuHost}
+      onKeyDownCapture={(event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
+          return;
+        const key = event.key.toLowerCase();
+        const action = key === 'c' ? artworkActions[0] : key === 'x' ? artworkActions[1] : null;
+        if (action && !action.disabled) {
+          event.preventDefault();
+          action.run();
+        }
+      }}
+    >
       <MenuBar
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
+          ...(artworkActions.length ? [{ label: 'Edit', actions: artworkActions }] : []),
           {
             label: 'View',
             actions: [
@@ -543,6 +580,7 @@ export function Viewer({
           position={contextMenu}
           onClose={closeContextMenu}
           actions={[
+            ...artworkActions,
             {
               label: 'Fit all',
               run: () => setCamera(fitCamera(bounds, viewport)),
@@ -580,6 +618,10 @@ export function Viewer({
           onContextMenu={(event) => {
             event.preventDefault();
             if (drag.current || selectionDrag.current) return;
+            if (mode === 'select') {
+              const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
+              if (hit && !selection.ids.includes(hit.id)) selection.select([hit.id], 'replace');
+            }
             setContextMenu({ x: event.clientX, y: event.clientY });
           }}
           onPointerDown={(event) => {
@@ -745,6 +787,7 @@ export function Viewer({
             name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
             error={session.error}
             selection={selection}
+            actions={artworkActions}
             onFocus={(index, modifiers) => {
               const match = selection.result?.matches[index];
               if (!match) return;

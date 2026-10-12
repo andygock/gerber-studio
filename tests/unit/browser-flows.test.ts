@@ -123,6 +123,28 @@ function dragAt(
 }
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('copies and cuts selected artwork without stealing shortcuts from text fields', async () => {
+    render(createElement(Home));
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select pattern' }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const canvas = screen.getByLabelText(/Gerber canvas/);
+    fireEvent.keyDown(canvas, { key: 'c', ctrlKey: true });
+    expect(screen.getByLabelText('Import status').textContent).toContain('Copied 1 artwork items.');
+    fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
+      key: 'x',
+      ctrlKey: true,
+    });
+    expect(screen.getByLabelText('Selected items').textContent).toBe('1 selected');
+    fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cut artwork' }));
+    expect(screen.getByLabelText('Import status').textContent).toContain('Cut 1 artwork items.');
+    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    expect(screen.getByText(/Edited artwork/)).toBeTruthy();
+  });
   it('places all menus at the top and retains settings through modal dismissal', () => {
     render(createElement(Home));
     const menus = screen.getByRole('navigation', { name: 'Application menus' });
@@ -131,7 +153,7 @@ describe('DOM picker/drop and desktop controls', () => {
       within(menus)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['File', 'Export', 'View', 'Inspect', 'Measure']);
+    ).toEqual(['File', 'Export', 'Edit', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
     const input = screen.getByLabelText('Choose Gerber files');
     const open = vi.spyOn(input, 'click');
