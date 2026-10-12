@@ -9,8 +9,9 @@ import {
 } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
-import { artworkSubset } from '../artwork/geometry';
-import type { ArtworkAction } from '../artwork/types';
+import { artworkSubset, pasteArtwork } from '../artwork/geometry';
+import { newArtworkLayer } from '../artwork/layers';
+import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
@@ -41,7 +42,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 }
 export default function Home() {
   const [board, setBoard] = useState(emptyBoard);
-  const [, setArtworkClipboard] = useState<GeometryDocument | null>(null);
+  const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
@@ -219,6 +220,49 @@ export default function Home() {
       return withLayers(layers);
     });
   };
+  const createLayer = () => {
+    if (busy || exporting) return;
+    if (layerCount.current >= importLimits.files) {
+      setStatus('32 layer limit reached; remove layers before creating a layer.');
+      return;
+    }
+    let number = 1;
+    while (board.layers.some((layer) => layer.displayName === `Layer ${number}`)) number++;
+    const layer = newArtworkLayer(crypto.randomUUID(), `Layer ${number}`);
+    layerCount.current++;
+    names.current = [...names.current, layer.sourceName];
+    setBoard((current) => withLayers([...current.layers, layer]));
+    selectLayer(layer.id);
+    setStatus(`Created ${layer.displayName}.`);
+  };
+  const pasteToLayer = (id: string | null = selected) => {
+    if (busy || exporting || !artworkClipboard || !id) return;
+    const target = board.layers.find((layer) => layer.id === id);
+    if (!target?.geometry || target.state !== 'ready') {
+      setStatus('Choose a ready layer before pasting artwork.');
+      return;
+    }
+    try {
+      const geometry = pasteArtwork(target.geometry, artworkClipboard);
+      updateLayer(id, {
+        geometry,
+        boundsMm: geometry.boundsMm,
+        artworkEdited: true,
+        objectMetadata: [],
+      });
+      selectLayer(id);
+      setStatus(`Pasted artwork into ${target.displayName}.`);
+    } catch (error) {
+      setStatus(`Artwork paste failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const canPaste =
+    !busy &&
+    !exporting &&
+    !!artworkClipboard &&
+    !!board.layers.find(
+      (layer) => layer.id === selected && layer.state === 'ready' && layer.geometry,
+    );
   const editArtwork = (
     action: ArtworkAction,
     layerId: string,
@@ -350,7 +394,22 @@ export default function Home() {
     ).entries(),
   ];
   return (
-    <main className={styles.workspace}>
+    <main
+      className={styles.workspace}
+      onKeyDown={(event) => {
+        if (
+          !event.defaultPrevented &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'v' &&
+          !isEditingText(event.target) &&
+          canPaste
+        ) {
+          event.preventDefault();
+          pasteToLayer();
+        }
+      }}
+    >
       <header className={styles.header}>
         <h1>Gerber Studio</h1>
         <div ref={setMenuHost} className={styles.menuHost} />
@@ -393,6 +452,10 @@ export default function Home() {
           onRemove={removeLayers}
           onReorder={reorder}
           onExport={save}
+          onCreate={createLayer}
+          canCreate={!busy && !exporting && layerCount.current < importLimits.files}
+          onPaste={pasteToLayer}
+          canPaste={!busy && !exporting && !!artworkClipboard}
           onFiles={(files) => importBatch(selectedFiles(files))}
           details={
             <section className={styles.inspector} aria-label="Layer inspector">
@@ -498,10 +561,25 @@ export default function Home() {
           board={board}
           onInspect={selectLayer}
           activeLayerId={selected}
-          editing={{ disabled: busy || exporting, onAction: editArtwork }}
+          editing={{
+            disabled: busy || exporting,
+            onAction: editArtwork,
+            canPaste,
+            onPaste: () => pasteToLayer(),
+          }}
           menuHost={menuHost}
           applicationMenus={[
-            { label: 'File', actions: [{ label: 'Open…', run: () => input.current?.click() }] },
+            {
+              label: 'File',
+              actions: [
+                { label: 'Open…', run: () => input.current?.click() },
+                {
+                  label: 'New layer',
+                  run: createLayer,
+                  disabled: busy || exporting || layerCount.current >= importLimits.files,
+                },
+              ],
+            },
             {
               label: 'Export',
               actions: [

@@ -3,6 +3,8 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 export type ArtworkAction = 'copy' | 'cut';
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  readonly canPaste?: boolean;
+  readonly onPaste?: () => void;
   readonly onAction: (
     action: ArtworkAction,
     layerId: string,

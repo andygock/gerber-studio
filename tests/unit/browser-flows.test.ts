@@ -144,6 +144,24 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
     expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByText(/Edited artwork/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    const newLayer = screen.getByRole('button', { name: /Select layer 2: Layer 1/ });
+    fireEvent.keyDown(newLayer, { key: 'v', ctrlKey: true });
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Pasted artwork into Layer 1.',
+    );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    layerAction(1, 'Paste artwork');
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Pasted artwork into hole.gbr.',
+    );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Bounds: (1.000, 1.000)–(9.000, 9.000) mm',
+    );
   });
   it('places all menus at the top and retains settings through modal dismissal', () => {
     render(createElement(Home));

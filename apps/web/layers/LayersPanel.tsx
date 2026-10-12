@@ -22,6 +22,10 @@ export function LayersPanel({
   onReorder,
   onExport,
   onFiles,
+  onCreate,
+  canCreate = false,
+  onPaste,
+  canPaste = false,
   details,
 }: {
   layers: readonly Layer[];
@@ -34,6 +38,10 @@ export function LayersPanel({
   onExport: (id: string, format: 'svg' | 'dxf') => void;
   onFiles: (files: FileList) => void;
   details: ReactNode;
+  onCreate?: () => void;
+  canCreate?: boolean;
+  onPaste?: (id: string) => void;
+  canPaste?: boolean;
 }) {
   const display = [...layers].reverse();
   const anchor = useRef<string | null>(null);
@@ -113,6 +121,16 @@ export function LayersPanel({
   };
   const actions: MenuAction[] = menuLayer
     ? [
+        ...(onCreate ? [{ label: 'New layer', disabled: !canCreate, run: onCreate }] : []),
+        ...(onPaste
+          ? [
+              {
+                label: 'Paste artwork',
+                disabled: !canPaste || menuLayer.state !== 'ready' || !menuLayer.geometry,
+                run: () => onPaste(menuLayer.id),
+              },
+            ]
+          : []),
         {
           label:
             selectedIds.length > 1

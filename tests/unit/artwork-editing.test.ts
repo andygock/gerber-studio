@@ -4,7 +4,8 @@ import { exportSvg } from '@gerber-studio/exporter-svg';
 import { containsPoint, selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
-import { artworkSubset } from '../../apps/web/artwork/geometry.js';
+import { artworkSubset, pasteArtwork } from '../../apps/web/artwork/geometry.js';
+import { newArtworkLayer } from '../../apps/web/artwork/layers.js';
 
 function fixture(path: string) {
   const geometry = interpretGerber(readFileSync(path, 'utf8')).geometry;
@@ -60,5 +61,49 @@ describe('resolved artwork editing against approved mathematical references', ()
     const { contourParents: _parents, ...legacy } = source;
     expect(() => artworkSubset(legacy, [])).toThrow('ownership');
     expect(source.areaMm2).toBe(68);
+  });
+  it('pastes exact F014 into an empty layer and unions it idempotently with itself', () => {
+    const source = fixture('tests/fixtures/m03/f014.gbr');
+    const copied = artworkSubset(
+      source,
+      selectionItems(source).map((item) => item.id),
+    );
+    const layer = newArtworkLayer('new', 'Layer 1');
+    if (!layer.geometry) throw new Error('Missing new layer geometry.');
+    const first = pasteArtwork(layer.geometry, copied);
+    expect(first).toBe(copied);
+    const second = pasteArtwork(
+      first,
+      artworkSubset(
+        source,
+        selectionItems(source).map((item) => item.id),
+      ),
+    );
+    expect(second.areaMm2).toBe(68);
+    expect(second.boundsMm).toEqual(source.boundsMm);
+    expect(second.components).toBe(2);
+    expect(second.holes).toBe(1);
+    expect(second.sourceOperations).toBeUndefined();
+    expect(layer.geometry.boundsMm).toBeNull();
+    expect(layer.source).toBe('');
+    expect(() => pasteArtwork(first, layer.geometry as typeof first)).toThrow('clipboard is empty');
+  });
+  it('retains the independently specified F019 0.001 mm gap across cut and paste', () => {
+    const source = fixture('tests/fixtures/m03/f019.gbr');
+    const items = selectionItems(source);
+    const a = items[0],
+      b = items[1];
+    if (!a || !b) throw new Error('Missing gap items.');
+    const left = artworkSubset(source, [a.id]);
+    const right = artworkSubset(source, [b.id]);
+    expect(left.areaMm2).toBe(4);
+    expect(right.areaMm2).toBeCloseTo(4, 12);
+    const restored = pasteArtwork(left, right);
+    expect(restored.areaMm2).toBeCloseTo(8, 12);
+    expect(restored.components).toBe(2);
+    expect(restored.boundsMm).toEqual(source.boundsMm);
+    expect(selectionItems(restored).map((item) => item.bounds)).toEqual(
+      items.map((item) => item.bounds),
+    );
   });
 });

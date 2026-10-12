@@ -3,6 +3,7 @@ import {
   contourBounds,
   freezeGeometry,
   type GeometryDocument,
+  resolveExposures,
   selectionItems,
   unionBounds,
   validateContourParents,
@@ -56,5 +57,38 @@ export function artworkSubset(
     components: contours.filter((contour) => contour.depth % 2 === 0).length,
     toleranceMm: document.toleranceMm,
     approximated: document.approximated,
+  });
+}
+
+/** Paste is a material union, including when the same artwork is pasted twice. */
+export function pasteArtwork(target: GeometryDocument, copied: GeometryDocument): GeometryDocument {
+  if (!copied.contours.length) throw new Error('The artwork clipboard is empty.');
+  validateContourParents(target);
+  validateContourParents(copied);
+  if (!target.contours.length) return copied;
+  if (target === copied) return target;
+  const resolved = resolveExposures(
+    [target, copied].map((geometry) => ({
+      polarity: 'dark' as const,
+      shape: {
+        kind: 'compound' as const,
+        contours: geometry.contours,
+        approximated: geometry.approximated,
+      },
+    })),
+  );
+  const previousError = Math.max(
+    target.approximated ? target.toleranceMm : 0,
+    copied.approximated ? copied.toleranceMm : 0,
+  );
+  return freezeGeometry({
+    ...resolved,
+    shapes: [],
+    // A second clipping pass can add error to already approximated boundaries.
+    toleranceMm: Math.max(
+      target.toleranceMm,
+      copied.toleranceMm,
+      previousError + (resolved.approximated ? resolved.toleranceMm : 0),
+    ),
   });
 }

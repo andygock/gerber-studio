@@ -242,6 +242,16 @@ export function Viewer({
         },
       ]
     : [];
+  const editActions: readonly MenuAction[] = editing
+    ? [
+        ...artworkActions,
+        {
+          label: 'Paste artwork',
+          disabled: editing.disabled || !editing.canPaste,
+          run: () => editing.onPaste?.(),
+        },
+      ]
+    : [];
   const selectionIndex = useMemo(() => new SelectionIndex(session.items), [session]);
   // A gesture cannot cross an active-layer or geometry replacement.
   // biome-ignore lint/correctness/useExhaustiveDependencies: session identity is the invalidation boundary.
@@ -503,7 +513,7 @@ export function Viewer({
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
-          ...(artworkActions.length ? [{ label: 'Edit', actions: artworkActions }] : []),
+          ...(artworkActions.length ? [{ label: 'Edit', actions: editActions }] : []),
           {
             label: 'View',
             actions: [
@@ -580,7 +590,7 @@ export function Viewer({
           position={contextMenu}
           onClose={closeContextMenu}
           actions={[
-            ...artworkActions,
+            ...editActions,
             {
               label: 'Fit all',
               run: () => setCamera(fitCamera(bounds, viewport)),
@@ -787,7 +797,7 @@ export function Viewer({
             name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
             error={session.error}
             selection={selection}
-            actions={artworkActions}
+            actions={editActions}
             onFocus={(index, modifiers) => {
               const match = selection.result?.matches[index];
               if (!match) return;
