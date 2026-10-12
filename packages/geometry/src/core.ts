@@ -132,16 +132,24 @@ export function contourArea(contour: Contour): number {
   }
   return Math.abs(area);
 }
-export function tessellate(contour: Contour, tolerance = DEFAULT_TOLERANCE_MM): PointMm[] {
+export function tessellate(
+  contour: Contour,
+  tolerance = DEFAULT_TOLERANCE_MM,
+  maxVertices = 200_000,
+): PointMm[] {
   if (!(tolerance > 0) || !Number.isFinite(tolerance))
     throw new Error('Invalid tessellation tolerance.');
+  if (!Number.isSafeInteger(maxVertices) || maxVertices < 1 || maxVertices > 200_000)
+    throw new Error('Input artwork exceeds the available 200000 vertex budget.');
+  if (contour.kind === 'path' && contour.vertices.length > maxVertices)
+    throw new Error('Input artwork exceeds the available 200000 vertex budget.');
   const points: PointMm[] = [];
   const arcPoints = (centre: PointMm, radius: number, start: number, sweep: number) => {
     if (!(radius > 0) || !Number.isFinite(radius)) throw new Error('Invalid curve radius.');
     const step = 2 * Math.acos(Math.max(-1, 1 - Math.min(tolerance / radius, 1)));
     const required = Math.max(1, Math.ceil(Math.abs(sweep) / step));
     const n = Math.abs(sweep) >= TAU - 1e-12 ? Math.max(4, Math.ceil(required / 4) * 4) : required;
-    if (!Number.isFinite(n) || n > 200_000 || points.length + n > 200_000)
+    if (!Number.isFinite(n) || n > maxVertices || points.length + n > maxVertices)
       throw new Error('Tessellation exceeds 200000 vertices.');
     for (let i = 0; i < n; i++) {
       const angle = start + (sweep * i) / n;
@@ -158,7 +166,10 @@ export function tessellate(contour: Contour, tolerance = DEFAULT_TOLERANCE_MM): 
       if (a[2] && b) {
         const arc = bulgeArc(a, b);
         arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep);
-      } else points.push({ x: a[0], y: a[1] });
+      } else {
+        if (points.length >= maxVertices) throw new Error('Tessellation exceeds 200000 vertices.');
+        points.push({ x: a[0], y: a[1] });
+      }
     }
   return points;
 }
@@ -241,14 +252,19 @@ export function boundary(
   ];
 }
 export function shapeContours(shape: Shape): Contour[] {
-  if (shape.kind === 'compound') return [...shape.contours];
+  if (shape.kind === 'compound') {
+    if (shape.contours.length > 200_000) throw new Error('Input artwork exceeds 200000 contours.');
+    return [...shape.contours];
+  }
   if (shape.kind === 'rectangle' && (!(shape.width > 0) || !(shape.height > 0)))
     throw new Error('Invalid aperture dimensions.');
   if (shape.kind !== 'rectangle' && shape.kind !== 'region' && !(shape.radius > 0))
     throw new Error('Invalid aperture radius.');
   if (shape.kind === 'circle') return [{ ...shape, depth: 0 }];
-  if (shape.kind === 'region')
+  if (shape.kind === 'region') {
+    if (shape.contours.length > 200_000) throw new Error('Input artwork exceeds 200000 contours.');
     return shape.contours.map((vertices) => ({ kind: 'path', vertices, depth: 0 }));
+  }
   if (shape.kind === 'arcStroke' && Math.abs(Math.abs(shape.sweep) - TAU) < 1e-10) {
     const outer: Contour = {
       kind: 'circle',
@@ -308,8 +324,8 @@ function integerArea2(path: Clipper.Path): number {
   }
   return Number(exact);
 }
-function integerPath(contour: Contour): Clipper.Path {
-  const path = tessellate(contour).map((p) => ({
+function integerPath(contour: Contour, maxVertices = 200_000): Clipper.Path {
+  const path = tessellate(contour, DEFAULT_TOLERANCE_MM, maxVertices).map((p) => ({
     X: scaledCoordinate(p.x),
     Y: scaledCoordinate(p.y),
   }));
@@ -699,17 +715,22 @@ export function resolveExposures(
     let shape = prepared.get(exposure.shape);
     if (!shape) {
       const contours = shapeContours(exposure.shape);
-      const paths = contours.map(integerPath);
+      const paths: Clipper.Paths = [];
+      for (const contour of contours) {
+        const path = integerPath(contour, 200_000 - inputVertices);
+        inputVertices += path.length;
+        paths.push(path);
+      }
       const bounds = unionBounds(contours.map(contourBounds));
       if (!bounds) throw new Error('Empty shape.');
       shape = { contours, paths, bounds };
       prepared.set(exposure.shape, shape);
-    }
-    for (const path of shape.paths) {
-      inputVertices += path.length;
-      if (inputVertices > 200_000)
-        throw new Error('Input artwork exceeds 200000 tessellated vertices.');
-    }
+    } else
+      for (const path of shape.paths) {
+        inputVertices += path.length;
+        if (inputVertices > 200_000)
+          throw new Error('Input artwork exceeds 200000 tessellated vertices.');
+      }
     onProgress?.({
       stage: 'Checking geometry operations',
       completed: index + 1,
