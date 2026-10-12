@@ -10,6 +10,7 @@ import {
 import type { BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
+import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
 import { newArtworkLayer, nextArtworkLayerName, transferToNewLayer } from '../artwork/layers';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
@@ -42,6 +43,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 }
 export default function Home() {
   const [board, setBoard] = useState(emptyBoard);
+  const [artworkHistory, setArtworkHistory] = useState(emptyArtworkHistory);
   const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
@@ -163,6 +165,7 @@ export default function Home() {
               }),
           });
           if (token !== generation.current) return;
+          setArtworkHistory(emptyArtworkHistory);
           layerCount.current += layers.length;
           names.current = [...names.current, ...layers.map((l) => l.sourceName)];
           setBoard((current) => withLayers([...current.layers, ...layers]));
@@ -206,6 +209,7 @@ export default function Home() {
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
   const removeLayers = (ids: readonly string[]) => {
+    setArtworkHistory(emptyArtworkHistory);
     const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
     if (selected && ids.includes(selected)) {
       const next = remaining.at(-1)?.id ?? null;
@@ -220,6 +224,36 @@ export default function Home() {
       return withLayers(layers);
     });
   };
+  const publishArtworkEdit = (
+    label: string,
+    layers: readonly BoardLayer<GeometryDocument>[],
+    active: string | null,
+  ) => {
+    setArtworkHistory((current) =>
+      recordArtworkEdit(current, label, board.layers, layers, selected, active),
+    );
+    layerCount.current = layers.length;
+    names.current = layers.map((layer) => layer.sourceName);
+    setBoard(withLayers(layers));
+    selectLayer(active);
+  };
+  const replayArtwork = (direction: 'undo' | 'redo') => {
+    if (busy || exporting) return;
+    try {
+      const restored = replayArtworkEdit(artworkHistory, board.layers, direction);
+      if (!restored) return;
+      setArtworkHistory(restored.history);
+      layerCount.current = restored.layers.length;
+      names.current = restored.layers.map((layer) => layer.sourceName);
+      setBoard(withLayers(restored.layers));
+      selectLayer(restored.active);
+      setStatus(`${direction === 'undo' ? 'Undid' : 'Redid'} ${restored.label.toLowerCase()}.`);
+    } catch (error) {
+      setStatus(
+        `Artwork ${direction} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
   const createLayer = () => {
     if (busy || exporting) return;
     if (layerCount.current >= importLimits.files) {
@@ -227,10 +261,7 @@ export default function Home() {
       return;
     }
     const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
-    layerCount.current++;
-    names.current = [...names.current, layer.sourceName];
-    setBoard((current) => withLayers([...current.layers, layer]));
-    selectLayer(layer.id);
+    publishArtworkEdit('New layer', [...board.layers, layer], layer.id);
     setStatus(`Created ${layer.displayName}.`);
   };
   const pasteToLayer = (id: string | null = selected) => {
@@ -242,13 +273,21 @@ export default function Home() {
     }
     try {
       const geometry = pasteArtwork(target.geometry, artworkClipboard);
-      updateLayer(id, {
-        geometry,
-        boundsMm: geometry.boundsMm,
-        artworkEdited: true,
-        objectMetadata: [],
-      });
-      selectLayer(id);
+      publishArtworkEdit(
+        'Paste artwork',
+        board.layers.map((layer) =>
+          layer.id === id
+            ? {
+                ...layer,
+                geometry,
+                boundsMm: geometry.boundsMm,
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : layer,
+        ),
+        id,
+      );
       setStatus(`Pasted artwork into ${target.displayName}.`);
     } catch (error) {
       setStatus(`Artwork paste failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -285,10 +324,11 @@ export default function Home() {
           action === 'moveToNew',
           importLimits.files,
         );
-        layerCount.current = layers.length;
-        names.current = layers.map((candidate) => candidate.sourceName);
-        setBoard(withLayers(layers));
-        selectLayer(id);
+        publishArtworkEdit(
+          action === 'moveToNew' ? 'Move to new layer' : 'Copy to new layer',
+          layers,
+          id,
+        );
         setStatus(
           `${action === 'moveToNew' ? 'Moved' : 'Copied'} ${new Set(ids).size} artwork items to ${layers.at(-1)?.displayName}.`,
         );
@@ -307,12 +347,21 @@ export default function Home() {
           : null;
       setArtworkClipboard(copied);
       if (remaining)
-        updateLayer(layerId, {
-          geometry: remaining,
-          boundsMm: remaining.boundsMm,
-          artworkEdited: true,
-          objectMetadata: [],
-        });
+        publishArtworkEdit(
+          'Cut artwork',
+          board.layers.map((candidate) =>
+            candidate.id === layerId
+              ? {
+                  ...candidate,
+                  geometry: remaining,
+                  boundsMm: remaining.boundsMm,
+                  artworkEdited: true,
+                  objectMetadata: [],
+                }
+              : candidate,
+          ),
+          layerId,
+        );
       setStatus(`${action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`);
     } catch (error) {
       setStatus(
@@ -422,6 +471,16 @@ export default function Home() {
         }
       }}
       onKeyDown={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'z' &&
+          !isEditingText(event.target)
+        ) {
+          event.preventDefault();
+          replayArtwork(event.shiftKey ? 'redo' : 'undo');
+          return;
+        }
         if (
           !event.defaultPrevented &&
           (event.ctrlKey || event.metaKey) &&
@@ -590,6 +649,18 @@ export default function Home() {
             disabled: busy || exporting,
             onAction: editArtwork,
             canPaste,
+            historyActions: [
+              {
+                label: 'Undo',
+                disabled: busy || exporting || !artworkHistory.past.length,
+                run: () => replayArtwork('undo'),
+              },
+              {
+                label: 'Redo',
+                disabled: busy || exporting || !artworkHistory.future.length,
+                run: () => replayArtwork('redo'),
+              },
+            ],
             canCreate: layerCount.current < importLimits.files,
             onPaste: () => pasteToLayer(),
           }}

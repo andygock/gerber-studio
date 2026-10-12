@@ -5,6 +5,11 @@ import { containsPoint, selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 import { artworkSubset, pasteArtwork } from '../../apps/web/artwork/geometry.js';
+import {
+  emptyArtworkHistory,
+  recordArtworkEdit,
+  replayArtworkEdit,
+} from '../../apps/web/artwork/history.js';
 import { newArtworkLayer, transferToNewLayer } from '../../apps/web/artwork/layers.js';
 
 function fixture(path: string) {
@@ -136,5 +141,91 @@ describe('resolved artwork editing against approved mathematical references', ()
       transferToNewLayer([layer], layer.id, { ...source }, [ring.id], 'stale', true),
     ).toThrow('no longer');
     expect(layer.geometry).toBe(source);
+  });
+});
+
+describe('artwork undo and redo transactions', () => {
+  it('restores immutable geometry without reverting later presentation changes', () => {
+    const original = fixture('tests/fixtures/gerber/f004-clear-hole.gbr');
+    const layer = newArtworkLayer('source', 'Original', original);
+    const cut = { ...layer, geometry: artworkSubset(original, []), boundsMm: null };
+    const history = recordArtworkEdit(
+      emptyArtworkHistory,
+      'Cut artwork',
+      [layer],
+      [cut],
+      layer.id,
+      layer.id,
+    );
+    const undo = replayArtworkEdit(
+      history,
+      [{ ...cut, displayName: 'Renamed', colour: '#ff0000' }],
+      'undo',
+    );
+    if (!undo) throw new Error('Missing undo.');
+    expect(undo.layers[0]?.geometry).toBe(original);
+    expect(undo.layers[0]?.displayName).toBe('Renamed');
+    expect(undo.layers[0]?.colour).toBe('#ff0000');
+    expect(replayArtworkEdit(undo.history, undo.layers, 'redo')?.layers[0]?.geometry).toBe(
+      cut.geometry,
+    );
+    expect(() => replayArtworkEdit(history, [layer], 'undo')).toThrow('history no longer matches');
+  });
+  it('undoes a move in one step and recreates the same destination on redo', () => {
+    const original = fixture('tests/fixtures/m03/f014.gbr');
+    const layer = newArtworkLayer('source', 'Original', original);
+    const ring = selectionItems(original).find((item) => item.geometry.holes === 1);
+    if (!ring) throw new Error('Missing ring.');
+    const moved = transferToNewLayer([layer], layer.id, original, [ring.id], 'destination', true);
+    const history = recordArtworkEdit(
+      emptyArtworkHistory,
+      'Move to new layer',
+      [layer],
+      moved,
+      layer.id,
+      'destination',
+    );
+    const undo = replayArtworkEdit(
+      history,
+      moved.map((item) =>
+        item.id === 'destination' ? { ...item, displayName: 'Renamed destination' } : item,
+      ),
+      'undo',
+    );
+    if (!undo) throw new Error('Missing undo.');
+    expect(undo.layers).toHaveLength(1);
+    expect(undo.layers[0]?.geometry).toBe(original);
+    expect(undo.active).toBe(layer.id);
+    const redo = replayArtworkEdit(undo.history, undo.layers, 'redo');
+    expect(redo?.layers[0]?.geometry?.areaMm2).toBe(4);
+    expect(redo?.layers[1]?.geometry?.areaMm2).toBe(64);
+    expect(redo?.layers[1]?.id).toBe('destination');
+    expect(redo?.layers[1]?.displayName).toBe('Renamed destination');
+    expect(redo?.active).toBe('destination');
+  });
+  it('caps history and clears redo when a new geometry edit replaces its branch', () => {
+    const layer = newArtworkLayer('source', 'Original');
+    let layers = [layer],
+      history = emptyArtworkHistory;
+    for (let n = 0; n < 105; n++) {
+      const next = [
+        { ...layer, geometry: { ...(layer.geometry as NonNullable<typeof layer.geometry>) } },
+      ];
+      history = recordArtworkEdit(history, 'Paste artwork', layers, next, layer.id, layer.id);
+      layers = next;
+    }
+    expect(history.past).toHaveLength(100);
+    const undo = replayArtworkEdit(history, layers, 'undo');
+    if (!undo) throw new Error('Missing undo.');
+    expect(undo.history.future).toHaveLength(1);
+    const branch = recordArtworkEdit(
+      undo.history,
+      'New paste',
+      undo.layers,
+      layers,
+      layer.id,
+      layer.id,
+    );
+    expect(branch.future).toEqual([]);
   });
 });

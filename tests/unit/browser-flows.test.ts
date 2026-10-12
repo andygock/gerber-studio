@@ -146,6 +146,16 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
     expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByText(/Edited artwork/)).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
+      key: 'z',
+      ctrlKey: true,
+    });
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
     expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
@@ -192,6 +202,16 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Import status').textContent).toContain(
       'Moved 1 artwork items to Layer 2.',
     );
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), {
+      key: 'z',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy();
+
     expect(screen.getByText('Items (1)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Select layer 2: Layer 1/ }));
     expect(screen.getByText('Items (0)')).toBeTruthy();

@@ -264,6 +264,7 @@ export function Viewer({
     : [];
   const editActions: readonly MenuAction[] = editing
     ? [
+        ...(editing.historyActions ?? []),
         ...artworkActions,
         ...transferActions,
         {

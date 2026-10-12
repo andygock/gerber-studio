@@ -18,3 +18,7 @@ References: docs/reference-fixtures/M00-REVIEW.md, M03-REVIEW.md and frozen mani
 Run focused regressions, type checks and appropriate SVG/DXF checks; final production build and local authorised in-app interaction review. Whole-project pnpm and Python formatting before each commit. Commit each checkpoint separately on master.
 
 Final verification: 425 applicable tests, types/lint/build/reference/export checks and actual production in-app flows pass. Native clipboard events are handled as well as keydown; see tests/e2e/artwork-editing-browser-evidence.json. All checkpoints are separate local master commits. Clipboard artwork stays within the session; original Gerber is historical source after an edit, and SVG/DXF use the edited shared geometry.
+
+## Undo and redo
+
+Geometry edits and layer creation retain up to 100 immutable transactions. Ctrl/Command+Z undoes; Ctrl/Command+Shift+Z redoes; the Edit menu exposes both. Clipboard changes are independent. Names, colours and other display changes are retained. A new edit discards the redo branch; successful imports and manual layer deletion reset the history. Undoing a move removes its destination and restores the source in one step. Session history does not persist across reloads.
