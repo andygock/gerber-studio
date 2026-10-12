@@ -459,3 +459,6 @@ Undo checkpoint1f6b14b, tables1164806 and single-item matching5ca5c92 retained s
 
 Added Isolate layer to the layer context menu: show the context target and hide every other layer, retaining multi-selection. PASS: browser-flows DOM suite (17 tests), whole-project pnpm format/check and Python ruff format/check. Browser/build/full milestone checks skipped for this scoped visibility action. Existing comments preserved; samples remain untracked user inputs. Next: longer three-pulse match feedback, then sample region investigation.
 
+## Three-pulse match feedback — 2026-10-13
+
+Match clicks now flash three times for 600 ms each with 300 ms pauses (2.4 seconds total). Repeated clicks restart the sequence; reduced-motion suppression and timer cleanup remain. PASS: 17 selection-flows tests including exact pulse phases, web TypeScript; scoped lint and whole-project format checks recorded below. Browser/build/full milestone checks skipped for this timer-only follow-up. Existing comments preserved. Next: sample region trailing-move fix.

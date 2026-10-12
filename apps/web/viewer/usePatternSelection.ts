@@ -38,15 +38,23 @@ export function usePatternSelection(session: SelectionSession) {
     flashing: number | null;
     revision: number;
   }>({ result: null, hovered: null, flashing: null, revision: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a click revision starts the whole pulse sequence; phase changes must not restart it.
   useEffect(() => {
     if (attention.flashing === null) return;
-    const timer = window.setTimeout(() => {
-      setAttention((value) =>
-        value.revision === attention.revision ? { ...value, flashing: null } : value,
-      );
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [attention.flashing, attention.revision]);
+    const target = attention.flashing;
+    const timers = [600, 900, 1500, 1800, 2400].map((delay, index) =>
+      window.setTimeout(() => {
+        setAttention((value) =>
+          value.revision === attention.revision
+            ? { ...value, flashing: index % 2 === 0 ? null : target }
+            : value,
+        );
+      }, delay),
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [attention.revision]);
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0),
     currentSession = useRef(session);

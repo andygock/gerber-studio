@@ -426,10 +426,26 @@ describe('selection and matching viewer flows', () => {
     drawing.fills = [];
     fireEvent.mouseLeave(matchRow);
     expect(drawing.fills).not.toContain('#67e8f9');
-    fireEvent.click(matchRow);
-    expect(drawing.fills).toContain('#ffffff');
-    drawing.fills = [];
-    await waitFor(() => expect(drawing.fills).toContain('#ff4fd8'));
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(matchRow);
+      expect(drawing.fills).toContain('#ffffff');
+      for (const [delay, colour] of [
+        [600, '#ff4fd8'],
+        [300, '#ffffff'],
+        [600, '#ff4fd8'],
+        [300, '#ffffff'],
+        [600, '#ff4fd8'],
+      ] as const) {
+        drawing.fills = [];
+        await act(async () => {
+          vi.advanceTimersByTime(delay);
+        });
+        expect(drawing.fills).toContain(colour);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
     drawing.fills = [];
     fireEvent.click(matchRow);
     expect(drawing.fills).toContain('#ffffff');
