@@ -58,7 +58,7 @@ export function PatternPanel({
         <button
           type="button"
           onClick={() => void selection.run()}
-          disabled={busy || selection.ids.length < 2 || selection.ids.length > 64}
+          disabled={busy || !selection.ids.length || selection.ids.length > 64}
         >
           Find matches
         </button>

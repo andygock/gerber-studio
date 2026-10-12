@@ -206,9 +206,114 @@ describe('geometry-based arbitrary-angle patterns', () => {
       'incomplete',
     );
     expect(() => findPatternMatches(items, ['old'], options)).toThrow(/earlier/);
-    expect(() => findPatternMatches(items, ['item-0'], options)).toThrow(/two/);
+    expect(() => findPatternMatches(items, [], options)).toThrow(/one/);
     expect(() => findPatternMatches(items, ['item-0', 'item-2'], { toleranceMm: NaN })).toThrow(
       /tolerance/,
     );
+  });
+});
+
+describe('single resolved aperture matching', () => {
+  it.each(['item-0', 'item-2', 'item-3'])(
+    'finds the seven independent F045 copies of %s, including rotated copies',
+    (id) => {
+      const items = selectionItems(imported('f045'));
+      const result = findPatternMatches(items, [id], { toleranceMm: 0.005 });
+      expect(result.status).toBe('complete');
+      expect(result.matches).toHaveLength(7);
+      expect(
+        result.matches.every((match) => match.itemIds.length === 1 && match.itemIds[0] !== id),
+      ).toBe(true);
+      if (id !== 'item-3') expect(result.matches.every((match) => match.ambiguous)).toBe(true);
+      else expect(result.matches.every((match) => !match.ambiguous)).toBe(true);
+    },
+  );
+  it('matches individual independently rotated F046 curve, hole and compound-piece families', () => {
+    const expected = JSON.parse(readFileSync('tests/fixtures/selection/f046.json', 'utf8')) as {
+      groups: { start: number; end: number }[][];
+    };
+    const items = selectionItems(imported('f046'));
+    for (const pair of expected.groups) {
+      const a = pair[0],
+        b = pair[1];
+      if (!a || !b) throw new Error('Missing group.');
+      const source = items.find((item) => Number(item.id.slice(5)) === a.start);
+      const target = items.find((item) => Number(item.id.slice(5)) === b.start);
+      if (!source || !target) throw new Error('Missing material item.');
+      const result = findPatternMatches(items, [source.id], { toleranceMm: 0.005 });
+      expect(result.status).toBe('complete');
+      expect(result.matches.some((match) => match.itemIds[0] === target.id)).toBe(true);
+    }
+  });
+  it('derives orientation from offset circular holes rather than assuming zero rotation', () => {
+    const angle = (37.5 * Math.PI) / 180;
+    const contours: Contour[] = [
+      { kind: 'circle', depth: 0, centre: { x: 0, y: 0 }, radius: 2 },
+      { kind: 'circle', depth: 1, centre: { x: 0.8, y: 0 }, radius: 0.3 },
+      { kind: 'circle', depth: 0, centre: { x: 30, y: 0 }, radius: 2 },
+      {
+        kind: 'circle',
+        depth: 1,
+        centre: { x: 30 + 0.8 * Math.cos(angle), y: 0.8 * Math.sin(angle) },
+        radius: 0.3,
+      },
+    ];
+    const result = findPatternMatches(selectionItems(document(contours)), ['item-0'], {
+      toleranceMm: 0.005,
+    });
+    expect(result.matches[0]?.itemIds).toEqual(['item-2']);
+    expect(result.matches[0]?.transform.angle).toBeCloseTo(angle, 10);
+    expect(result.matches[0]?.ambiguous).toBe(false);
+  });
+  it('checks hole arrangement and rejects a chiral reflection', () => {
+    const rectangle: Contour = {
+      kind: 'path',
+      depth: 0,
+      vertices: [
+        [-4, -3, 0],
+        [4, -3, 0],
+        [4, 3, 0],
+        [-4, 3, 0],
+      ],
+    };
+    const holes: Contour[] = [
+      { kind: 'circle', depth: 1, centre: { x: 1, y: 1 }, radius: 0.2 },
+      { kind: 'circle', depth: 1, centre: { x: -1, y: -0.5 }, radius: 0.35 },
+    ];
+    const originals = [rectangle, ...holes];
+    const mirrored = originals.map(
+      (c): Contour =>
+        c.kind === 'circle'
+          ? { ...c, centre: { x: 20 - c.centre.x, y: c.centre.y } }
+          : { ...c, vertices: c.vertices.map(([x, y, b]) => [20 - x, y, -b]) },
+    );
+    expect(
+      findPatternMatches(selectionItems(document([...originals, ...mirrored])), ['item-0'], {
+        toleranceMm: 0.005,
+      }).matches,
+    ).toEqual([]);
+  });
+  it('retains tolerance, uncertainty, resource limits and cancellation for one-item searches', () => {
+    const contours: Contour[] = [1, 1.004, 1.006].map((radius, index) => ({
+      kind: 'circle',
+      depth: 0,
+      centre: { x: index * 10, y: 0 },
+      radius,
+    }));
+    const items = selectionItems(document(contours));
+    expect(
+      findPatternMatches(items, ['item-0'], { toleranceMm: 0.005 }).matches.map((m) => m.itemIds),
+    ).toEqual([['item-1']]);
+    expect(
+      findPatternMatches(selectionItems(document(contours, true)), ['item-0'], {
+        toleranceMm: 0.005,
+      }).uncertain,
+    ).toBeGreaterThan(0);
+    expect(findPatternMatches(items, ['item-0'], { toleranceMm: 0.005, maxWork: 1 }).status).toBe(
+      'incomplete',
+    );
+    expect(
+      findPatternMatches(items, ['item-0'], { toleranceMm: 0.005, cancelled: () => true }).reason,
+    ).toBe('Cancelled');
   });
 });

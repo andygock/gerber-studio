@@ -167,3 +167,9 @@ Stopping rule: follow the guarded M10 completion status and stop once complete, 
 ## Viewport policy
 
 Match focus changes highlights and coordinate readout only. Preserve the user’s camera across mode changes, imports and resizing. Keep the pattern dock stable across modes; fit, zoom and pan require explicit user input.
+
+## Single-item follow-up - 12 October 2026
+
+Andy requested single-aperture matching. This extends the existing scope to one resolved connected material item, including its holes, with arbitrary rotation and translation. It does not compare D-codes or modify geometry. Independently specified truth before implementation: unchanged approved F045 has eight identical concentric radius-0.6/0.25 mm rings, eight 1.2 × 0.7 mm rectangles and eight congruent L items under independently authored rotations, including the arrangement-spacing distractor. A one-item search therefore finds seven other items of its family; that distractor is correctly included when arrangement spacing is irrelevant. Each corresponding F046 item retains the independently authored 37.5-degree rotated partner, including holes, curved contours and disconnected compound pieces treated individually.
+
+Hypotheses come from analytic straight-edge directions, circle/arc-centre vectors and boundary landmarks relative to material centroid, then undergo the existing complete boundary and hole assignment verification. Resource limits/cancellation and approximation uncertainty remain explicit. Circle and rotationally symmetric items retain ambiguous orientation. Scale, reflection and matching solely from descriptors remain excluded. Use independent F045/F046 and directly authored mathematical circle/rectangle/chiral-hole expectations for regression truth; no new fixture approval or reference byte changes.

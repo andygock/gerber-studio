@@ -155,6 +155,16 @@ function marquee(reverse = false) {
   fireEvent.pointerUp(canvas(), b);
 }
 describe('selection and matching viewer flows', () => {
+  it('finds matching single apertures through the enabled search control', async () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    expect(
+      (screen.getByRole('button', { name: 'Find matches' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    await waitFor(() => expect(canvas().dataset.matchCount).toBe('7'));
+    expect(screen.getByRole('row', { name: 'Match 1' })).toBeTruthy();
+  });
   it('opens canvas actions by right click and keyboard without changing camera or selection', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
     expect(screen.queryByRole('toolbar', { name: 'Viewer tools' })).toBeNull();

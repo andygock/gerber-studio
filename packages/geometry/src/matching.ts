@@ -205,6 +205,148 @@ function verifyItem(
 }
 class SearchLimit extends Error {}
 
+function searchBudget(options: MatchingOptions): () => void {
+  let steps = 0;
+  const start = Date.now();
+  return () => {
+    steps++;
+    if ((steps === 1 || steps % 256 === 0) && options.cancelled?.())
+      throw new SearchLimit('Cancelled');
+    if (steps > (options.maxWork ?? 5_000_000)) throw new SearchLimit('Search work limit reached');
+    if (steps % 256 === 0 && Date.now() - start > (options.maxTimeMs ?? 15_000))
+      throw new SearchLimit('Search time limit reached');
+  };
+}
+
+interface OrientationVector extends PointMm {
+  readonly kind: 'line' | 'centre' | 'vertex';
+}
+function orientationVectors(item: SelectionItem, work: () => void): OrientationVector[] {
+  const vectors: OrientationVector[] = [];
+  const add = (kind: OrientationVector['kind'], x: number, y: number) => {
+    work();
+    if (Math.hypot(x, y) > GEOMETRY_GRID_MM) vectors.push({ kind, x, y });
+  };
+  for (const contour of item.geometry.contours) {
+    if (contour.kind === 'circle')
+      add('centre', contour.centre.x - item.centre.x, contour.centre.y - item.centre.y);
+    else
+      for (const edge of boundaryEdges(contour)) {
+        if (!edge.arc) add('line', edge.end.x - edge.start.x, edge.end.y - edge.start.y);
+        else add('centre', edge.arc.centre.x - item.centre.x, edge.arc.centre.y - item.centre.y);
+        add('vertex', edge.start.x - item.centre.x, edge.start.y - item.centre.y);
+      }
+  }
+  return vectors;
+}
+
+function findSingleMatches(
+  items: readonly SelectionItem[],
+  source: SelectionItem,
+  options: MatchingOptions,
+): MatchingResult {
+  const work = searchBudget(options),
+    matches: PatternMatch[] = [];
+  let uncertain = 0,
+    hypotheses = 0,
+    reason: string | null = null;
+  try {
+    const vectors = orientationVectors(source, work);
+    // Straight directions survive collinear segmentation changes; analytic centres
+    // anchor circular artwork with offset holes, where a pad pair cannot supply rotation.
+    const kind = vectors.some((v) => v.kind === 'line')
+      ? 'line'
+      : vectors.some((v) => v.kind === 'centre')
+        ? 'centre'
+        : 'vertex';
+    const preferred = vectors.filter((vector) => vector.kind === kind);
+    const anchor = preferred.reduce<OrientationVector | null>(
+      (best, vector) =>
+        !best || Math.hypot(vector.x, vector.y) > Math.hypot(best.x, best.y) ? vector : best,
+      null,
+    );
+    for (const [index, candidate] of items.entries()) {
+      work();
+      options.onProgress?.(index / Math.max(1, items.length));
+      if (
+        candidate.id === source.id ||
+        !compatible(
+          source,
+          candidate,
+          options.toleranceMm + source.uncertaintyMm + candidate.uncertaintyMm,
+        )
+      )
+        continue;
+      const angles = new Map<string, number>();
+      const addAngle = (angle: number) => {
+        const normalised = Math.atan2(Math.sin(angle), Math.cos(angle));
+        angles.set(normalised.toFixed(12), normalised);
+        if (angles.size > 4096) throw new SearchLimit('Geometry refinement limit reached');
+      };
+      addAngle(0);
+      addAngle(Math.PI);
+      if (anchor)
+        for (const vector of orientationVectors(candidate, work)) {
+          if (vector.kind !== anchor.kind) continue;
+          const angle = Math.atan2(vector.y, vector.x) - Math.atan2(anchor.y, anchor.x);
+          addAngle(angle);
+          addAngle(angle + Math.PI);
+        }
+      const verified: PatternMatch[] = [];
+      let unverified = false,
+        ambiguous = false;
+      for (const angle of angles.values()) {
+        work();
+        hypotheses++;
+        const rotated = transformPoint(source.centre, { angle, translation: { x: 0, y: 0 } });
+        const transform = {
+          angle,
+          translation: {
+            x: candidate.centre.x - rotated.x,
+            y: candidate.centre.y - rotated.y,
+          },
+        };
+        const comparison = verifyItem(source, candidate, transform, options.toleranceMm, work);
+        if (comparison.status === 'uncertain') unverified = true;
+        if (comparison.status !== 'pass') continue;
+        const previous = verified[0];
+        if (!previous)
+          verified.push({
+            itemIds: [candidate.id],
+            correspondence: [candidate.id],
+            transform,
+            residualMm: comparison.residual,
+            ambiguous: false,
+          });
+        else if (
+          Math.abs(
+            Math.atan2(
+              Math.sin(previous.transform.angle - angle),
+              Math.cos(previous.transform.angle - angle),
+            ),
+          ) > 1e-5
+        )
+          ambiguous = true;
+      }
+      const match = verified[0];
+      if (match) matches.push({ ...match, ambiguous });
+      else if (unverified) uncertain++;
+      if (matches.length > 10_000) throw new SearchLimit('Result limit reached');
+    }
+    options.onProgress?.(1);
+  } catch (error) {
+    if (!(error instanceof SearchLimit)) throw error;
+    reason = error.message;
+  }
+  return {
+    status: reason ? 'incomplete' : 'complete',
+    matches: matches.sort((a, b) => a.itemIds[0]?.localeCompare(b.itemIds[0] ?? '') ?? 0),
+    uncertain,
+    hypotheses,
+    reason,
+  };
+}
+
 function refinedTransforms(
   template: readonly SelectionItem[],
   candidates: readonly SelectionItem[],
@@ -291,7 +433,8 @@ export function findPatternMatches(
     if (!item) throw new Error('Selection belongs to an earlier geometry version.');
     return item;
   });
-  if (template.length < 2) throw new Error('Select at least two items.');
+  if (!template.length) throw new Error('Select at least one item.');
+  if (template.length === 1) return findSingleMatches(items, template[0] as SelectionItem, options);
   if (template.length > 64) throw new Error('Select at most 64 items for one pattern.');
   let left = 0,
     right = 1,
@@ -323,17 +466,9 @@ export function findPatternMatches(
   const found = new Map<string, PatternMatch>(),
     uncertainKeys = new Set<string>(),
     tried = new Set<string>();
-  let steps = 0,
-    hypotheses = 0,
+  let hypotheses = 0,
     reason: string | null = null;
-  const start = Date.now();
-  const work = () => {
-    steps++;
-    if (steps % 256 === 0 && options.cancelled?.()) throw new SearchLimit('Cancelled');
-    if (steps > (options.maxWork ?? 5_000_000)) throw new SearchLimit('Search work limit reached');
-    if (steps % 256 === 0 && Date.now() - start > (options.maxTimeMs ?? 15_000))
-      throw new SearchLimit('Search time limit reached');
-  };
+  const work = searchBudget(options);
   try {
     for (const [progress, first] of firstCandidates.entries()) {
       options.onProgress?.(progress / Math.max(1, firstCandidates.length));
