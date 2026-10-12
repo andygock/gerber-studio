@@ -306,6 +306,25 @@ function samePath(a: Clipper.Path, b: Clipper.Path): boolean {
     )
   );
 }
+function splitClosedWalk(path: Clipper.Path): Clipper.Paths {
+  const loops: Clipper.Paths = [],
+    walk: Clipper.Path = [];
+  const positions = new Map<string, number>();
+  for (const point of [...path, ...(path[0] ? [path[0]] : [])]) {
+    const key = `${point.X},${point.Y}`;
+    const position = positions.get(key);
+    if (position === undefined) {
+      positions.set(key, walk.length);
+      walk.push(point);
+    } else {
+      const loop = walk.slice(position);
+      if (loop.length >= 3) loops.push(loop);
+      for (const removed of walk.slice(position + 1)) positions.delete(`${removed.X},${removed.Y}`);
+      walk.length = position + 1;
+    }
+  }
+  return loops;
+}
 function clip(
   subject: Clipper.Paths,
   operand: Clipper.Paths,
@@ -315,7 +334,13 @@ function clip(
   const engine = new Clipper.Clipper();
   engine.StrictlySimple = true;
   engine.AddPaths(subject, Clipper.PolyType.ptSubject, true);
-  engine.AddPaths(operand, Clipper.PolyType.ptClip, true);
+  // Splitting at identical grid vertices preserves EvenOdd fill; two-edge
+  // backtracks cancel. This avoids repeatedly splitting the same long closed walk.
+  engine.AddPaths(
+    fill === Clipper.PolyFillType.pftEvenOdd ? operand.flatMap(splitClosedWalk) : operand,
+    Clipper.PolyType.ptClip,
+    true,
+  );
   const tree = new Clipper.PolyTree();
   if (!engine.Execute(type, tree, Clipper.PolyFillType.pftNonZero, fill))
     throw new Error('Polygon clipping failed.');

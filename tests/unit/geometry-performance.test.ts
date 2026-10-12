@@ -1,5 +1,11 @@
 import { createRequire } from 'node:module';
-import { freezeGeometry, resolveExposures, type Shape } from '@gerber-studio/geometry';
+import {
+  containsPoint,
+  freezeGeometry,
+  resolveExposures,
+  type Shape,
+  type Vertex,
+} from '@gerber-studio/geometry';
 import { describe, expect, it, vi } from 'vitest';
 
 const Clipper = createRequire(new URL('../../packages/geometry/package.json', import.meta.url))(
@@ -13,6 +19,65 @@ const rectangle = (x: number, y: number, width: number, height: number): Shape =
   height,
 });
 describe('analytical clipping optimisation regressions', () => {
+  it('resolves a bridged EvenOdd closed walk as 600 independently defined square holes', () => {
+    // A 100×100 square minus 600 disjoint 1×1 squares is 9400 mm².
+    // Every connecting bridge is traversed twice, so it has zero EvenOdd material.
+    const vertices: Vertex[] = [
+      [0, 0, 0],
+      [100, 0, 0],
+      [100, 100, 0],
+      [0, 100, 0],
+      [0, 0, 0],
+    ];
+    for (let i = 0; i < 600; i++) {
+      const x = (i % 30) * 3 + 2,
+        y = Math.floor(i / 30) * 3 + 2;
+      vertices.push(
+        [x, y, 0],
+        [x + 1, y, 0],
+        [x + 1, y + 1, 0],
+        [x, y + 1, 0],
+        [x, y, 0],
+        [0, 0, 0],
+      );
+    }
+    const geometry = resolveExposures([
+      { polarity: 'dark', shape: { kind: 'region', contours: [vertices] } },
+    ]);
+    expect(geometry.areaMm2).toBe(9400);
+    expect(geometry.holes).toBe(600);
+    expect(geometry.components).toBe(1);
+    expect(geometry.approximated).toBe(false);
+    expect(containsPoint(geometry, { x: 2.5, y: 2.5 })).toBe(false);
+    expect(containsPoint(geometry, { x: 99, y: 99 })).toBe(true);
+    expect(geometry.contourParents?.filter((parent) => parent === null)).toHaveLength(1);
+  });
+
+  it('preserves EvenOdd cancellation, reversed loops and ordered restoration', () => {
+    const loop: Vertex[] = [
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 4, 0],
+      [0, 4, 0],
+    ];
+    const twice: Shape = { kind: 'region', contours: [[...loop, ...loop]] };
+    expect(resolveExposures([{ polarity: 'dark', shape: twice }]).areaMm2).toBe(0);
+    const bridged: Shape = {
+      kind: 'region',
+      contours: [
+        [...loop, [0, 0, 0], [1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0], [1, 1, 0], [0, 0, 0]],
+      ],
+    };
+    const geometry = resolveExposures([
+      { polarity: 'dark', shape: rectangle(2, 2, 6, 6) },
+      { polarity: 'clear', shape: bridged },
+      { polarity: 'dark', shape: rectangle(0.5, 0.5, 0.5, 0.5) },
+    ]);
+    expect(geometry.areaMm2).toBe(36 - (16 - 4) + 0.25);
+    expect(containsPoint(geometry, { x: 2, y: 2 })).toBe(true);
+    expect(containsPoint(geometry, { x: 0.5, y: 0.5 })).toBe(true);
+    expect(containsPoint(geometry, { x: 3.5, y: 3.5 })).toBe(false);
+  });
   it('batches strictly convex rectangular regions with unchanged area and hole topology', () => {
     const execute = vi.spyOn(Clipper.Clipper.prototype, 'Execute');
     try {
