@@ -142,6 +142,12 @@ export function LayersPanel({
                 : 'Show layer',
           run: () => updateSelected({ visible: !menuLayer.visible }),
         },
+        {
+          label: 'Isolate layer',
+          run: () => {
+            for (const layer of layers) onUpdate(layer.id, { visible: layer.id === menuLayer.id });
+          },
+        },
         { label: 'Rename…', run: () => startRename(menuLayer) },
         {
           label: 'Move up',

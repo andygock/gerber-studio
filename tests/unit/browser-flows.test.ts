@@ -368,6 +368,18 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Select layer 1: middle/ })).toBeTruthy();
   });
+  it('isolates the context layer even within a multi-selection and shows a hidden target', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    layerAction(2, 'Isolate layer');
+    expect((screen.getByLabelText('Visible board.gbr') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(true);
+    layerAction(1, 'Isolate layer');
+    expect((screen.getByLabelText('Visible board.gbr') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(false);
+  });
   it('supports select-all and delete-all while protecting name editing from Delete', async () => {
     render(createElement(Home));
     picker([mm(), { ...inch(), name: 'top.gbr' }]);
