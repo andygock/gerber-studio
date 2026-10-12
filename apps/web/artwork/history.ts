@@ -34,7 +34,8 @@ export function recordArtworkEdit(
   const changes = [...new Set([...old.keys(), ...next.keys()])].flatMap((id): Change[] => {
     const a = old.get(id) ?? null,
       b = next.get(id) ?? null;
-    if (a && b && a.geometry === b.geometry) return [];
+    if (a && b && a.geometry === b.geometry && a.artworkReplacements === b.artworkReplacements)
+      return [];
     return [{ id, before: a, after: b, index: after.findIndex((layer) => layer.id === id) }];
   });
   if (!changes.length) return history;
@@ -81,6 +82,8 @@ export function replayArtworkEdit(
               geometry: target.geometry,
               boundsMm: target.boundsMm,
               artworkEdited: target.artworkEdited ?? false,
+              artworkReplacementBase: target.artworkReplacementBase ?? null,
+              artworkReplacements: target.artworkReplacements ?? [],
               objectMetadata: target.objectMetadata ?? [],
             }
           : layer,

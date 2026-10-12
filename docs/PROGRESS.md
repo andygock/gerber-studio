@@ -1,5 +1,11 @@
 # Project progress
 
+## Stencil Worker and operation-history checkpoint — 2026-10-13
+
+M12 adds bounded read/import/preview/replay Worker jobs, cancellation/termination, stale request filtering and immutable geometry restoration after structured clone. Shared generic layer records retain named enabled operations, physical removal/insertion masks, input snapshot and local recipe; canonical replay supports toggle/adjust without selection-ID drift. Undo/redo restores operation metadata as well as geometry. Other cut/paste/move edits explicitly bake visible replacement geometry. Home applies/replays atomically in a cancellable Worker and guards imports/artwork edits during application. Gerber parser independent/unchanged.
+
+PASS:12 focused Worker/history/artwork tests,workspace package builds,root/web TypeScript,scoped Biome,both project format/check pairs,diff review. UI/native/full integration gates pending. No existing comments removed. Next: compact DXF/unit/layer/alignment panel, per-match selection/rotation, overlay, operation controls and interaction regressions.
+
 ## Stencil alignment and geometry checkpoint — 2026-10-13
 
 M12 adds centre/origin/anchor/two-point rigid placement, physical offsets, additional rotation and explicit X reflection with bulge reversal. Two-point distance mismatch fails without scaling. Replacement follows each accepted match transform; ambiguous orientations require overrides and shared openings fail. Selected-object removal preserves unselected material/hole ownership; explicit rectangular clearing is separately transformed per instance. Canonical removed/inserted/retained/final documents power later preview/export. Overlap and bounded boundary-separation/minimum-web diagnostics include approximation uncertainty; this separation check does not claim comprehensive narrow-neck manufacturing analysis.

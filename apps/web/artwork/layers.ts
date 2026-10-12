@@ -1,6 +1,7 @@
 import { type GeometryDocument, resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { artworkSubset } from './geometry';
+import { bakeReplacements } from './operations';
 
 export function nextArtworkLayerName(layers: readonly BoardLayer<GeometryDocument>[]): string {
   let number = 1;
@@ -68,7 +69,7 @@ export function transferToNewLayer(
     ...layers.map((layer) =>
       layer.id === sourceId && remaining
         ? {
-            ...layer,
+            ...bakeReplacements(layer),
             geometry: remaining,
             boundsMm: remaining.boundsMm,
             artworkEdited: true,

@@ -7,11 +7,13 @@ import {
   type ProcessingProgress,
   selectionItems,
 } from '@gerber-studio/geometry';
-import type { BoardLayer } from '@gerber-studio/shared';
+import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
 import { newArtworkLayer, nextArtworkLayerName, transferToNewLayer } from '../artwork/layers';
+import { bakeReplacements, replacementLayer } from '../artwork/operations';
+import { stencilInWorker } from '../artwork/stencil-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportInWorker } from '../export/worker';
@@ -53,6 +55,7 @@ export default function Home() {
   };
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [stencilApplying, setStencilApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
   const [status, setStatus] = useState('Choose or drop Gerber files.');
@@ -92,6 +95,10 @@ export default function Home() {
     [],
   );
   const importBatch = (files: readonly ImportFile[]) => {
+    if (replacementController.current) {
+      setStatus('Wait for the stencil operation before importing.');
+      return;
+    }
     if (!files.length) return;
     const token = generation.current;
     pending.current++;
@@ -238,7 +245,7 @@ export default function Home() {
     selectLayer(active);
   };
   const replayArtwork = (direction: 'undo' | 'redo') => {
-    if (busy || exporting) return;
+    if (busy || exporting || stencilApplying) return;
     try {
       const restored = replayArtworkEdit(artworkHistory, board.layers, direction);
       if (!restored) return;
@@ -255,7 +262,7 @@ export default function Home() {
     }
   };
   const createLayer = () => {
-    if (busy || exporting) return;
+    if (busy || exporting || stencilApplying) return;
     if (layerCount.current >= importLimits.files) {
       setStatus('32 layer limit reached; remove layers before creating a layer.');
       return;
@@ -265,7 +272,7 @@ export default function Home() {
     setStatus(`Created ${layer.displayName}.`);
   };
   const pasteToLayer = (id: string | null = selected) => {
-    if (busy || exporting || !artworkClipboard || !id) return;
+    if (busy || exporting || stencilApplying || !artworkClipboard || !id) return;
     const target = board.layers.find((layer) => layer.id === id);
     if (!target?.geometry || target.state !== 'ready') {
       setStatus('Choose a ready layer before pasting artwork.');
@@ -278,7 +285,7 @@ export default function Home() {
         board.layers.map((layer) =>
           layer.id === id
             ? {
-                ...layer,
+                ...bakeReplacements(layer),
                 geometry,
                 boundsMm: geometry.boundsMm,
                 artworkEdited: true,
@@ -295,6 +302,7 @@ export default function Home() {
   };
   const canPaste =
     !busy &&
+    !stencilApplying &&
     !exporting &&
     !!artworkClipboard &&
     !!board.layers.find(
@@ -306,7 +314,7 @@ export default function Home() {
     geometry: GeometryDocument,
     ids: readonly string[],
   ) => {
-    if (busy || exporting || !ids.length) return;
+    if (busy || exporting || stencilApplying || !ids.length) return;
     const layer = board.layers.find((candidate) => candidate.id === layerId);
     if (layer?.geometry !== geometry) {
       setStatus('Selected artwork is no longer available.');
@@ -352,7 +360,7 @@ export default function Home() {
           board.layers.map((candidate) =>
             candidate.id === layerId
               ? {
-                  ...candidate,
+                  ...bakeReplacements(candidate),
                   geometry: remaining,
                   boundsMm: remaining.boundsMm,
                   artworkEdited: true,
@@ -375,6 +383,74 @@ export default function Home() {
       return layers === current.layers ? current : withLayers(layers);
     });
     setStatus('Layer order updated; topmost layer is shown first.');
+  };
+  const replacementController = useRef<AbortController | null>(null);
+  useEffect(() => () => replacementController.current?.abort(), []);
+  const publishReplacementOperations = async (
+    layer: BoardLayer<GeometryDocument>,
+    operations: readonly ArtworkReplacement<GeometryDocument>[],
+    label: string,
+  ): Promise<boolean> => {
+    if (busy || exporting || replacementController.current || !layer.geometry) return false;
+    const controller = new AbortController();
+    replacementController.current = controller;
+    setStencilApplying(true);
+    setStatus('Applying stencil operation…');
+    try {
+      const geometry = await stencilInWorker(
+        { kind: 'replay', base: layer.artworkReplacementBase ?? layer.geometry, operations },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return false;
+      publishArtworkEdit(
+        label,
+        board.layers.map((candidate) =>
+          candidate.id === layer.id ? replacementLayer(layer, operations, geometry) : candidate,
+        ),
+        layer.id,
+      );
+      setStatus(`${label}; original source retained.`);
+      return true;
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Stencil operation failed.');
+      return false;
+    } finally {
+      if (replacementController.current === controller) replacementController.current = null;
+      setStencilApplying(false);
+    }
+  };
+  const applyReplacement = async (
+    layerId: string,
+    expectedGeometry: GeometryDocument,
+    operation: ArtworkReplacement<GeometryDocument>,
+    adjustId?: string,
+  ): Promise<boolean> => {
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (layer?.geometry !== expectedGeometry) {
+      setStatus('Replacement preview is stale; preview again.');
+      return false;
+    }
+    const previous = layer.artworkReplacements ?? [];
+    if (adjustId && !previous.some((item) => item.id === adjustId)) {
+      setStatus('Replacement operation is no longer available.');
+      return false;
+    }
+    const operations = adjustId
+      ? previous.map((item) => (item.id === adjustId ? { ...operation, id: adjustId } : item))
+      : [...previous, operation];
+    return publishReplacementOperations(
+      layer,
+      operations,
+      `${adjustId ? 'Adjust' : 'Apply'} ${operation.name}`,
+    );
+  };
+  const toggleReplacement = (layerId: string, operationId: string) => {
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (!layer?.artworkReplacements?.some((item) => item.id === operationId)) return;
+    const operations = layer.artworkReplacements.map((item) =>
+      item.id === operationId ? { ...item, enabled: !item.enabled } : item,
+    );
+    void publishReplacementOperations(layer, operations, 'Toggle stencil replacement');
   };
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
@@ -537,9 +613,11 @@ export default function Home() {
           onReorder={reorder}
           onExport={save}
           onCreate={createLayer}
-          canCreate={!busy && !exporting && layerCount.current < importLimits.files}
+          canCreate={
+            !busy && !exporting && !stencilApplying && layerCount.current < importLimits.files
+          }
           onPaste={pasteToLayer}
-          canPaste={!busy && !exporting && !!artworkClipboard}
+          canPaste={!busy && !exporting && !stencilApplying && !!artworkClipboard}
           onFiles={(files) => importBatch(selectedFiles(files))}
           details={
             <section className={styles.inspector} aria-label="Layer inspector">
@@ -646,23 +724,25 @@ export default function Home() {
           onInspect={selectLayer}
           activeLayerId={selected}
           editing={{
-            disabled: busy || exporting,
+            disabled: busy || exporting || stencilApplying,
             onAction: editArtwork,
             canPaste,
             historyActions: [
               {
                 label: 'Undo',
-                disabled: busy || exporting || !artworkHistory.past.length,
+                disabled: busy || exporting || stencilApplying || !artworkHistory.past.length,
                 run: () => replayArtwork('undo'),
               },
               {
                 label: 'Redo',
-                disabled: busy || exporting || !artworkHistory.future.length,
+                disabled: busy || exporting || stencilApplying || !artworkHistory.future.length,
                 run: () => replayArtwork('redo'),
               },
             ],
             canCreate: layerCount.current < importLimits.files,
             onPaste: () => pasteToLayer(),
+            onReplacement: applyReplacement,
+            onReplacementToggle: toggleReplacement,
           }}
           menuHost={menuHost}
           applicationMenus={[
@@ -673,7 +753,11 @@ export default function Home() {
                 {
                   label: 'New layer',
                   run: createLayer,
-                  disabled: busy || exporting || layerCount.current >= importLimits.files,
+                  disabled:
+                    busy ||
+                    exporting ||
+                    stencilApplying ||
+                    layerCount.current >= importLimits.files,
                 },
               ],
             },
@@ -721,12 +805,18 @@ export default function Home() {
         <span className={styles.statusMessage} title={status}>
           {status}
         </span>
-        {(busy || exporting) && (
+        {(busy || exporting || stencilApplying) && (
           <div className={styles.activity}>
             {busy && <span>{importSeconds} s elapsed</span>}
             {busy && importPercent !== undefined && <span>Stage {importPercent}%</span>}
             <progress
-              aria-label={busy ? 'Import progress' : 'Export progress'}
+              aria-label={
+                busy
+                  ? 'Import progress'
+                  : stencilApplying
+                    ? 'Stencil operation progress'
+                    : 'Export progress'
+              }
               max={100}
               value={busy ? importPercent : undefined}
               aria-valuetext={
@@ -743,6 +833,11 @@ export default function Home() {
             {exporting && (
               <button type="button" onClick={() => exportController.current?.abort()}>
                 Cancel export
+              </button>
+            )}
+            {stencilApplying && (
+              <button type="button" onClick={() => replacementController.current?.abort()}>
+                Cancel stencil operation
               </button>
             )}
           </div>

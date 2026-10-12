@@ -1,4 +1,5 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
+import type { ArtworkReplacement } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
 export type ArtworkAction = 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
@@ -8,6 +9,13 @@ export interface ArtworkEditing {
   readonly canPaste?: boolean;
   readonly canCreate?: boolean;
   readonly onPaste?: () => void;
+  readonly onReplacement?: (
+    layerId: string,
+    expectedGeometry: GeometryDocument,
+    operation: ArtworkReplacement<GeometryDocument>,
+    adjustId?: string,
+  ) => Promise<boolean>;
+  readonly onReplacementToggle?: (layerId: string, operationId: string) => void;
   readonly onAction: (
     action: ArtworkAction,
     layerId: string,

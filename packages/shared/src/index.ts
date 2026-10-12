@@ -35,6 +35,17 @@ export interface ObjectAttributeSnapshot {
 }
 
 /** Geometry stays generic so document/layer contracts do not couple the parser to a renderer. */
+export interface ArtworkReplacement<Geometry> {
+  readonly id: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly removalMask: Geometry;
+  readonly inserted: Geometry;
+  readonly inputGeometry: Geometry;
+  /** Local edit recipe; never interpreted by core parser/exporter packages. */
+  readonly recipe: string;
+}
+
 export interface BoardLayer<Geometry> {
   readonly id: string;
   readonly sourceName: string;
@@ -55,6 +66,8 @@ export interface BoardLayer<Geometry> {
   readonly opacity: number;
   readonly processingMs?: number;
   readonly artworkEdited?: boolean;
+  readonly artworkReplacementBase?: Geometry | null;
+  readonly artworkReplacements?: readonly ArtworkReplacement<Geometry>[];
   readonly objectMetadata?: readonly ObjectAttributeSnapshot[];
 }
 
