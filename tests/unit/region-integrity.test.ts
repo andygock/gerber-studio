@@ -1,0 +1,46 @@
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { describe, expect, it } from 'vitest';
+
+const header = '%FSLAX36Y36*%%MOMM*%G01*';
+const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
+const errors = (source: string) =>
+  interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+
+describe('specification-derived region integrity', () => {
+  it.each(['G37*', 'D02*G37*', 'X9000000Y9000000D02*G37*'])(
+    'rejects an open contour terminated by %s',
+    (ending) => {
+      const source = `${header}G36*${triangle}${ending}M02*`;
+      expect(interpretGerber(source).geometry).toBeNull();
+      expect(errors(source)).toContainEqual(expect.objectContaining({ code: 'INVALID_REGION' }));
+      expect(errors(source).some((diagnostic) => diagnostic.span)).toBe(true);
+    },
+  );
+  it('rejects an open later contour without returning earlier material', () => {
+    const source = `${header}G36*${triangle}X0Y0D01*${triangle}G37*M02*`;
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('requires the closing endpoint to coincide exactly, even below the clipping grid', () => {
+    const source =
+      '%FSLAX39Y39*%%MOMM*%G01*G36*X0Y0D02*X2000000000Y0D01*X0Y2000000000D01*X1Y0D01*G37*M02*';
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('retains explicitly closed material after any move-only pending starts', () => {
+    const source = `${header}G36*X9000000Y9000000D02*${triangle}X0Y0D01*D02*X9000000Y9000000D02*G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    const geometry = interpretGerber(source).geometry;
+    expect(geometry?.areaMm2).toBe(2);
+    expect(geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 2, y: 2 } });
+    expect(geometry?.components).toBe(1);
+    expect(geometry?.holes).toBe(0);
+  });
+  it('checks curved contour closure and preserves a closed two-semicircle disc', () => {
+    const start = `${header}G75*G36*X1000000Y0D02*G03X-1000000Y0I-1000000J0D01*`;
+    expect(interpretGerber(`${start}G37*M02*`).geometry).toBeNull();
+    const source = `${start}X1000000Y0I1000000J0D01*G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBeCloseTo(Math.PI, 12);
+  });
+});

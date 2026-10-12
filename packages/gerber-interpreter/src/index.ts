@@ -192,7 +192,7 @@ export function interpretGerber(
   let quadrant: 74 | 75 | null = null;
   let region: Vertex[][] | null = null;
   let contour: Vertex[] = [];
-  const finishContour = () => {
+  const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
     if (contour.length === 1) {
@@ -201,7 +201,12 @@ export function interpretGerber(
     }
     const first = contour[0],
       last = contour.at(-1);
-    if (first && last && first[0] === last[0] && first[1] === last[1]) contour.pop();
+    if (!first || !last || first[0] !== last[0] || first[1] !== last[1]) {
+      fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
+      contour = [];
+      return;
+    }
+    contour.pop();
     region.push(contour);
     contour = [];
   };
@@ -490,7 +495,7 @@ export function interpretGerber(
       } else if (g === 37) {
         if (!region) error('INVALID_REGION', 'G37 requires G36.');
         else {
-          finishContour();
+          finishContour(command.span);
           if (!region.length || region.some((c) => c.length < 2))
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
           else {
@@ -695,7 +700,7 @@ export function interpretGerber(
     if (region) {
       if (d === 3) error('INVALID_REGION', 'Flashes are not permitted in a region.');
       else if (d === 2) {
-        finishContour();
+        finishContour(command.span);
         contour = [[x, y, 0]];
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
