@@ -22,6 +22,55 @@ const errors = (source: string) =>
   interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 
 describe('specification-derived region integrity', () => {
+  it('applies the same line integrity rules to macro outlines before rotation', () => {
+    const source = (points: number[][]) =>
+      `%FSLAX36Y36*%%MOMM*%%AMOutline*4,1,${points.length - 1},${points.flat().join(',')},0*%%ADD10Outline*%D10*X0Y0D03*M02*`;
+    const valid = source([
+      [0, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(errors(valid)).toEqual([]);
+    expect(interpretGerber(valid).geometry?.areaMm2).toBe(2);
+    const crossing = source([
+      [0, 0],
+      [4, 0],
+      [1, 3],
+      [4, 3],
+      [0, 1],
+      [0, 0],
+    ]);
+    expect(interpretGerber(crossing).geometry).toBeNull();
+    expect(errors(crossing).some((diagnostic) => diagnostic.code === 'UNSUPPORTED_APERTURE')).toBe(
+      true,
+    );
+    const zeroEdge = source([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(interpretGerber(zeroEdge).geometry).toBeNull();
+    const cutIn = source([
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [0, 6],
+      [0, 2],
+      [2, 2],
+      [2, 4],
+      [4, 4],
+      [4, 2],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(errors(cutIn)).toEqual([]);
+    expect(interpretGerber(cutIn).geometry?.areaMm2).toBe(32);
+    expect(interpretGerber(cutIn).geometry?.holes).toBe(1);
+  });
   it.each([
     ['%SFA2B3*%', 36],
     ['%MIA1B0*%', 6],

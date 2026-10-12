@@ -15,6 +15,16 @@ export function exactCoordinate(digits: string, places: number, inch: boolean): 
   const numerator = BigInt(digits);
   return { numerator: inch ? numerator * 254n : numerator, places: places + (inch ? 1 : 0) };
 }
+export function exactFromNumber(value: number): ExactCoordinate {
+  const [coefficient = '0', exponent = '0'] = value.toString().split('e');
+  const [whole = '0', fraction = ''] = coefficient.split('.');
+  const places = fraction.length - Number(exponent);
+  return exactCoordinate(
+    `${whole}${fraction}${places < 0 ? '0'.repeat(-places) : ''}`,
+    Math.max(0, places),
+    false,
+  );
+}
 const aligned = (value: ExactCoordinate, places: number) =>
   value.numerator * 10n ** BigInt(places - value.places);
 export function addExact(a: ExactCoordinate, b: ExactCoordinate): ExactCoordinate {

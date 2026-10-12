@@ -9,6 +9,8 @@ import {
 } from '@gerber-studio/geometry';
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
 import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
+import { exactFromNumber } from './coordinates.js';
+import { validateRegionLines } from './regions.js';
 
 export interface Transform {
   readonly mirror: 'N' | 'X' | 'Y' | 'XY';
@@ -484,6 +486,11 @@ export function macroAperture(
         );
         if (vertices[0]?.[0] !== vertices.at(-1)?.[0] || vertices[0]?.[1] !== vertices.at(-1)?.[1])
           throw new Error('Macro outline must close explicitly.');
+        // Outline primitives obey the same line-contour and cut-in rules as G36/G37.
+        validateRegionLines(
+          vertices.map(([x, y]) => ({ x: exactFromNumber(x), y: exactFromNumber(y) })),
+          Array.from({ length: count }, () => true),
+        );
         vertices.pop();
         shape = { kind: 'region', contours: [vertices] };
         rotation = get(p.length - 1);
