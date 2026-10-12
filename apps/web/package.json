@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@gerber-studio/exporter-dxf": "workspace:*",
+    "@gerber-studio/exporter-pdf": "workspace:*",
     "@gerber-studio/exporter-svg": "workspace:*",
     "@gerber-studio/geometry": "workspace:*",
     "@gerber-studio/gerber-interpreter": "workspace:*",

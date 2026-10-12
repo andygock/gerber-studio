@@ -1,3 +1,4 @@
+import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { abortError } from '../import/worker';
@@ -6,20 +7,43 @@ export interface BatchRequest {
   layers: readonly BoardLayer<GeometryDocument>[];
   options: BatchOptions;
 }
+// Single-file and ZIP jobs use the same transport/cancellation ownership, but keep distinct settings contracts.
+export interface PdfRequest {
+  kind: 'pdf';
+  layers: readonly BoardLayer<GeometryDocument>[];
+  options: PdfOptions;
+}
+export type ExportRequest = BatchRequest | PdfRequest;
 export type BatchResponse =
   | { kind: 'progress'; message: string }
   | { kind: 'result'; bytes: Uint8Array }
   | { kind: 'error'; message: string };
-// Export a supplied snapshot off-thread; termination interrupts synchronous serialisation/ZIP packing.
+// Export a supplied snapshot off-thread; termination interrupts paths, async PDF serialisation and ZIP packing.
 export function exportInWorker(
   request: BatchRequest,
+  signal: AbortSignal,
+  progress: (message: string) => void,
+): Promise<Uint8Array> {
+  return runExportWorker(request, signal, progress);
+}
+export function exportPdfInWorker(
+  request: Omit<PdfRequest, 'kind'>,
+  signal: AbortSignal,
+  progress: (message: string) => void,
+): Promise<Uint8Array> {
+  return runExportWorker({ kind: 'pdf', ...request }, signal, progress);
+}
+function runExportWorker(
+  request: ExportRequest,
   signal: AbortSignal,
   progress: (message: string) => void,
 ): Promise<Uint8Array> {
   if (signal.aborted) return Promise.reject(abortError());
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('../workers/export.ts', import.meta.url), { type: 'module' });
+    let settled = false;
     const clean = () => {
+      settled = true;
       signal.removeEventListener('abort', cancel);
       worker.terminate();
       worker.onmessage = null;
@@ -40,6 +64,8 @@ export function exportInWorker(
       reject(new Error('Export response could not be read.'));
     };
     worker.onmessage = (event: MessageEvent<BatchResponse>) => {
+      // Captured handlers or queued progress after cancellation must not overwrite a newer job's status.
+      if (settled) return;
       const response = event.data;
       if (response.kind === 'progress') progress(response.message);
       else if (response.kind === 'error') {

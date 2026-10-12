@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { exportInWorker } from '../../apps/web/export/worker';
+import { exportInWorker, exportPdfInWorker } from '../../apps/web/export/worker';
 import { extractInWorker } from '../../apps/web/import/archive-worker';
 
 class Transport {
@@ -18,19 +18,25 @@ class Transport {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe('archive and export Worker ownership', () => {
-  for (const kind of ['archive', 'export']) {
+  for (const kind of ['archive', 'export', 'pdf']) {
     const start = (signal: AbortSignal, progress: (message: string) => void) =>
       kind === 'archive'
         ? extractInWorker(new Uint8Array(), signal, progress)
-        : exportInWorker(
-            { layers: [], options: { format: 'svg', arrangement: 'individual', svg: {}, dxf: {} } },
-            signal,
-            progress,
-          );
+        : kind === 'pdf'
+          ? exportPdfInWorker({ layers: [], options: {} }, signal, progress)
+          : exportInWorker(
+              {
+                layers: [],
+                options: { format: 'svg', arrangement: 'individual', svg: {}, dxf: {} },
+              },
+              signal,
+              progress,
+            );
     it(`${kind} terminates live work on abort and ignores late results`, async () => {
       vi.stubGlobal('Worker', Transport);
       const controller = new AbortController();
-      const promise = start(controller.signal, () => {});
+      const progress = vi.fn();
+      const promise = start(controller.signal, progress);
       const worker = Transport.latest;
       const late = worker.onmessage;
       controller.abort();
@@ -43,6 +49,10 @@ describe('archive and export Worker ownership', () => {
             ? { kind: 'result', entries: [] }
             : { kind: 'result', bytes: new Uint8Array() },
       });
+      if (kind !== 'archive') {
+        late?.({ data: { kind: 'progress', message: 'Stale PDF export' } });
+        expect(progress).not.toHaveBeenCalled();
+      }
     });
     it(`${kind} releases work on deserialisation failure`, async () => {
       vi.stubGlobal('Worker', Transport);

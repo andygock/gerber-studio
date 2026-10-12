@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { exportDxfLayers } from '@gerber-studio/exporter-dxf';
+import { exportPdfLayers } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers } from '@gerber-studio/exporter-svg';
 import { strFromU8, unzipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { exportBatch } from '../../apps/web/export/batch';
 import { expandArchives } from '../../apps/web/import/archive';
@@ -50,6 +52,56 @@ describe('attributes-first classification', () => {
   });
 });
 describe('bounded deterministic batch exports', () => {
+  for (const arrangement of ['individual', 'grouped'] as const)
+    it(`PDF/${arrangement} stores reproducible binary vectors and accounts for hidden/rejected layers`, async () => {
+      const original = await load();
+      const layers = original.map((layer, index) =>
+        index === 5 ? { ...layer, visible: false } : layer,
+      );
+      const options = {
+        format: 'pdf' as const,
+        arrangement,
+        svg: {},
+        dxf: {},
+        pdf: { appearance: 'black' as const },
+      };
+      const bytes = await exportBatch(layers, options);
+      expect(bytes).toEqual(await exportBatch(layers, options));
+      const entries = unzipSync(bytes);
+      const report = JSON.parse(strFromU8(required(entries['report.json'])));
+      expect(report.files.map((file: { state: string }) => file.state)).toEqual([
+        'selected',
+        'selected',
+        'selected',
+        'rejected',
+        'rejected',
+        'hidden',
+      ]);
+      expect(report.options.pdf.appearance).toBe('black');
+      if (arrangement === 'grouped') {
+        const pdf = required(entries['board.pdf']);
+        expect(pdf).toEqual(await exportPdfLayers(layers, options.pdf));
+        expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+      } else {
+        for (const index of [0, 1, 2]) {
+          const pdf = required(entries[report.files[index].output]);
+          expect(pdf).toEqual(await exportPdfLayers([required(layers[index])], options.pdf));
+          expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+        }
+      }
+      expect(Object.keys(entries)).toHaveLength(arrangement === 'individual' ? 4 : 2);
+    });
+  it('propagates PDF paper overflow without publishing a partial ZIP', async () => {
+    await expect(
+      exportBatch(await load(), {
+        format: 'pdf',
+        arrangement: 'individual',
+        svg: {},
+        dxf: {},
+        pdf: { pageSize: 'a4', marginMm: 110 },
+      }),
+    ).rejects.toThrow(/dimensions/);
+  });
   for (const format of ['svg', 'dxf'] as const)
     for (const units of ['mm', 'in'] as const)
       for (const arrangement of ['individual', 'grouped'] as const)
@@ -64,8 +116,8 @@ describe('bounded deterministic batch exports', () => {
             svg: { mode: 'artwork' as const, units },
             dxf: { mode: 'filled' as const, units },
           };
-          const bytes = exportBatch(layers, options);
-          expect(bytes).toEqual(exportBatch(layers, options));
+          const bytes = await exportBatch(layers, options);
+          expect(bytes).toEqual(await exportBatch(layers, options));
           const entries = unzipSync(bytes);
           const report = JSON.parse(strFromU8(required(entries['report.json'])));
           expect(report.files.map((f: { state: string }) => f.state)).toEqual([
@@ -98,12 +150,12 @@ describe('bounded deterministic batch exports', () => {
       svg: {},
       dxf: {},
     };
-    expect(() => exportBatch([], options)).toThrow(/No visible/);
-    expect(() =>
+    await expect(exportBatch([], options)).rejects.toThrow(/No visible/);
+    await expect(
       exportBatch(
         Array.from({ length: 33 }, () => required(layers[0])),
         options,
       ),
-    ).toThrow(/32 layers/);
+    ).rejects.toThrow(/32 layers/);
   });
 });

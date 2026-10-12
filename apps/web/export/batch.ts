@@ -1,37 +1,43 @@
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
+import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
 export interface BatchOptions {
-  format: 'svg' | 'dxf';
+  format: 'svg' | 'dxf' | 'pdf';
   arrangement: 'individual' | 'grouped';
   svg: SvgOptions;
   dxf: DxfOptions;
+  pdf?: PdfOptions;
 }
 export const batchLimits = { entryBytes: 8_000_000, totalBytes: 32_000_000, layers: 32 } as const;
 // Package canonical visible artwork plus a report accounting for hidden/rejected inputs.
-export function exportBatch(
+export async function exportBatch(
   layers: readonly BoardLayer<GeometryDocument>[],
   options: BatchOptions,
   progress: (message: string) => void = () => {},
-): Uint8Array {
+): Promise<Uint8Array> {
   if (layers.length > batchLimits.layers) throw new Error('Batch export exceeds 32 layers.');
   const files: Record<string, Uint8Array> = {};
   let total = 0;
-  const add = (name: string, text: string) => {
-    // Limits apply to encoded bytes, including report.json, rather than JavaScript string length.
-    const data = strToU8(text);
+  const add = (name: string, value: string | Uint8Array) => {
+    // Limits apply to encoded text or binary PDF bytes, including report.json, rather than string length.
+    const data = typeof value === 'string' ? strToU8(value) : value;
     total += data.length;
     if (data.length > batchLimits.entryBytes || total > batchLimits.totalBytes)
       throw new Error('Export exceeds 8 MB per file or 32 MB total.');
     files[name] = data;
   };
-  const render = (selected: readonly BoardLayer<GeometryDocument>[]) =>
-    options.format === 'svg'
-      ? exportSvgLayers(selected, options.svg)
-      : exportDxfLayers(selected, options.dxf);
-  const records = layers.map((layer, index) => {
+  const render = async (selected: readonly BoardLayer<GeometryDocument>[]) => {
+    if (options.format === 'svg') return exportSvgLayers(selected, options.svg);
+    if (options.format === 'dxf') return exportDxfLayers(selected, options.dxf);
+    if (options.format !== 'pdf') throw new Error('Unsupported batch export format.');
+    // Load the PDF dependency only for PDF exports; serial iteration bounds simultaneous document memory.
+    const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
+    return exportPdfLayers(selected, options.pdf);
+  };
+  const records = layers.map((layer) => {
     const record = {
       source: layer.sourceName,
       archivePath: layer.archivePath,
@@ -45,7 +51,11 @@ export function exportBatch(
       output: null as string | null,
       diagnostics: layer.diagnostics,
     };
-    if (record.state === 'selected' && options.arrangement === 'individual') {
+    return record;
+  });
+  for (const [index, layer] of layers.entries()) {
+    const record = records[index];
+    if (record?.state === 'selected' && options.arrangement === 'individual') {
       const base =
         layer.displayName
           .replace(/\.[^.]+$/, '')
@@ -54,15 +64,14 @@ export function exportBatch(
       // Source position keeps duplicate or sanitised names from overwriting ZIP entries.
       const name = `${String(index + 1).padStart(2, '0')}-${base}.${options.format}`;
       progress(`Exporting ${index + 1}/${layers.length} · ${layer.displayName}`);
-      add(name, render([layer]));
+      add(name, await render([layer]));
       record.output = name;
     }
-    return record;
-  });
+  }
   if (options.arrangement === 'grouped' && records.some((record) => record.state === 'selected')) {
     progress('Exporting visible layers');
     const name = `board.${options.format}`;
-    add(name, render(layers));
+    add(name, await render(layers));
     for (const record of records) if (record.state === 'selected') record.output = name;
   }
   if (!records.some((record) => record.output))

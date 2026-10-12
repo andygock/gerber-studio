@@ -1,5 +1,11 @@
 # Project progress
 
+## PDF Worker and ZIP checkpoint — 2026-10-13
+
+Single PDFs and SVG/DXF/PDF ZIPs share terminable export transport; PDF loading is deferred to the requested format. Batch serialisation is now async/serial, retaining deterministic filenames/timestamps and encoded-byte limits; binary PDFs are stored without text conversion. Captured late progress after export cancellation is ignored. Existing Worker comments now describe async PDF as well as ZIP ownership.
+
+PASS: 23 batch/Worker tests (including unchanged SVG/DXF bytes, individual/grouped binary PDFs, hidden/rejected reports, paper failure and PDF cancellation/deserialisation/progress), root/web TypeScript and production workspace build. Both whole-project formatter/check pairs pass before checkpoint. Main and layer-manager actions/settings/native evidence remain pending. No approved reference/geometry/parser changed; no remote operation/worktree/branch. Next: compact PDF settings and both export entry points.
+
 ## PDF exporter checkpoint — 2026-10-13
 
 M13 adds a UI-free pdf-lib 1.17.1 exporter of canonical contours: physical mm-to-point conversion, even-odd layer filling, layer colour/opacity or opaque black, outlines, margins, artwork/A4/A3 pages, portrait/landscape, explicit actual/fit scale and printed fit label. Coordinate/page/layer/contour/segment/output budgets fail explicitly. Independently derived Bernstein bounds reserve a separate 0.0001 mm cubic error budget; cardinal splits prevent curve clipping. Existing geometry/parser/approved Gerber references/comments unchanged.
