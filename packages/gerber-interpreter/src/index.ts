@@ -211,6 +211,19 @@ export function interpretGerber(
   let contourStart: ExactPoint | null = null;
   let contourPoints: ExactPoint[] = [];
   let contourLinear: boolean[] = [];
+  type ContourSegment = {
+    readonly vertexIndex: number;
+    readonly before: Vertex;
+    readonly circle: ExactPoint | null;
+    readonly interpolation: number;
+  };
+  let contourSegments: ContourSegment[] = [];
+  const reverseSegments = (a: ContourSegment, b: ContourSegment) =>
+    (a.interpolation === 1 && b.interpolation === 1) ||
+    (a.circle !== null &&
+      b.circle !== null &&
+      a.interpolation !== b.interpolation &&
+      sameExactPoint(a.circle, b.circle));
   let regionNoOps = 0;
   let regionNoOpSpan: SourceSpan | null = null;
   let regionRetraces = 0;
@@ -239,20 +252,30 @@ export function interpretGerber(
     // Check explicit source closure first and retain the original current point.
     if (options.allowLegacySyntax !== false) {
       let peeled = 0;
-      while (
-        contourPoints.length - 2 * peeled > 3 &&
-        contourLinear[peeled] &&
-        contourLinear.at(-1 - peeled)
-      ) {
+      while (contourPoints.length - 2 * peeled > 3) {
+        const firstSegment = contourSegments[peeled],
+          lastSegment = contourSegments.at(-1 - peeled);
+        if (!firstSegment || !lastSegment || !reverseSegments(firstSegment, lastSegment)) break;
         const second = contourPoints[1 + peeled],
           penultimate = contourPoints.at(-2 - peeled);
         if (!second || !penultimate || !sameExactPoint(second, penultimate)) break;
         peeled++;
       }
       if (peeled) {
+        const firstRemaining = contourSegments[peeled],
+          firstRemoved = contourSegments.at(-peeled);
+        if (!firstRemaining || !firstRemoved) {
+          fail('INVALID_REGION', 'Missing region contour segment.', span);
+          contour = [];
+          return;
+        }
         contourPoints = contourPoints.slice(peeled, -peeled);
         contourLinear = contourLinear.slice(peeled, -peeled);
-        contour = contour.slice(peeled, -peeled);
+        contour = contour.slice(firstRemaining.vertexIndex, firstRemoved.vertexIndex + 1);
+        contourSegments = contourSegments.slice(peeled, -peeled).map((segment) => ({
+          ...segment,
+          vertexIndex: segment.vertexIndex - firstRemaining.vertexIndex,
+        }));
         regionRetraces += peeled;
         regionRetraceSpan ??= span;
       }
@@ -590,7 +613,7 @@ export function interpretGerber(
             diagnostics.push({
               severity: 'warning',
               code: 'LEGACY_REGION_RETRACE',
-              message: `Removed ${regionRetraces} exact out-and-back linear retrace pair(s) from this region.`,
+              message: `Removed ${regionRetraces} exact out-and-back retrace pair(s) from this region.`,
               span: regionRetraceSpan,
             });
           if (!region.length || region.some((c) => c.length < 2))
@@ -714,6 +737,7 @@ export function interpretGerber(
     const exactNext = { x: exactX, y: exactY };
     const next = { x, y };
     let arcs: readonly ResolvedArc[] | null = null;
+    let arcCircle: ExactPoint | null = null;
     if (d === 1 && interpolation !== 1 && point) {
       const exactI = decode(command.coordinates.i, 'x', true),
         exactJ = decode(command.coordinates.j, 'y', true);
@@ -726,6 +750,7 @@ export function interpretGerber(
         );
       else {
         const start = point;
+        const exactStart = exactPoint;
         const coincident = sameExactPoint(exactPoint, exactNext);
         const displacement = {
           x: subtractExact(exactNext.x, exactPoint.x),
@@ -831,6 +856,13 @@ export function interpretGerber(
                             : { x: start.x + arc.end.x, y: start.y + arc.end.y },
                         centre: { x: start.x + arc.centre.x, y: start.y + arc.centre.y },
                       }));
+              arcCircle =
+                exactRadii && sweep !== 0
+                  ? {
+                      x: addExact(exactStart.x, sourceOffset.x),
+                      y: addExact(exactStart.y, sourceOffset.y),
+                    }
+                  : null;
               bestResidual = residual;
               recoveredSweep = recoverQuarter ? sweep : 0;
             } catch (cause) {
@@ -874,6 +906,7 @@ export function interpretGerber(
         contourStart = exactNext;
         contourPoints = [exactNext];
         contourLinear = [];
+        contourSegments = [];
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
@@ -888,30 +921,41 @@ export function interpretGerber(
           exactPoint = exactNext;
           continue;
         }
-        const previous = contourPoints.at(-2);
+        if (arcs?.every((arc) => arc.sweep === 0)) {
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
+        const vertexIndex = contour.length - 1,
+          before = contour[vertexIndex];
+        if (!before) {
+          error('INVALID_REGION', 'Missing region contour vertex.');
+          continue;
+        }
+        const segment: ContourSegment = { vertexIndex, before, circle: arcCircle, interpolation };
+        const previous = contourPoints.at(-2),
+          previousSegment = contourSegments.at(-1);
         if (
           options.allowLegacySyntax !== false &&
-          interpolation === 1 &&
-          contourLinear.at(-1) &&
+          previousSegment &&
+          reverseSegments(previousSegment, segment) &&
           previous &&
           sameExactPoint(previous, exactNext)
         ) {
-          // Only consecutive exact reverse lines cancel; a real cut-in encloses a
+          // Only consecutive exact reverse segments cancel; a real cut-in encloses a
           // boundary between the two traversals and must retain that material/hole.
-          contour.pop();
+          contour.length = previousSegment.vertexIndex + 1;
+          contour[previousSegment.vertexIndex] = previousSegment.before;
           contourPoints.pop();
           contourLinear.pop();
+          contourSegments.pop();
           regionRetraces++;
           regionRetraceSpan ??= command.span;
           point = next;
           exactPoint = exactNext;
           continue;
         }
-        if (arcs?.every((arc) => arc.sweep === 0)) {
-          point = next;
-          exactPoint = exactNext;
-          continue;
-        }
+        contourSegments.push(segment);
         contourLinear.push(!arcs);
         contourPoints.push(exactNext);
         for (const arc of arcs ?? []) {
