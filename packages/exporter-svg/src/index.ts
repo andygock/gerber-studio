@@ -5,6 +5,7 @@ import {
   unionBounds,
 } from '@gerber-studio/geometry';
 
+// Margin and stroke remain millimetres even when outer document dimensions use inches.
 export interface SvgOptions {
   readonly mode?: 'artwork' | 'outlines';
   readonly units?: 'mm' | 'in';
@@ -19,6 +20,7 @@ export interface SvgLayer {
   readonly colour: string;
   readonly opacity: number;
 }
+// Source names/IDs are untrusted text; strip XML-invalid code points before escaping attributes.
 const escapeXml = (value: string) =>
   Array.from(value)
     .filter((c) => {
@@ -45,10 +47,12 @@ const escapeXml = (value: string) =>
     .split('\r')
     .join('&#13;');
 
+// Preserve exact circles and bulge arcs instead of tessellating boundaries for SVG.
 export function contourPath(contour: Contour): string {
   if (contour.kind === 'circle') {
     const { x, y } = contour.centre,
       r = contour.radius;
+    // A full SVG circle needs two arcs because coincident arc endpoints do not describe a circle.
     return `M ${x - r} ${y} A ${r} ${r} 0 1 1 ${x + r} ${y} A ${r} ${r} 0 1 1 ${x - r} ${y} Z`;
   }
   const first = contour.vertices[0];
@@ -84,6 +88,7 @@ export function exportSvgLayers(layers: readonly SvgLayer[], options: SvgOptions
   const pad = margin + (mode === 'outlines' ? stroke / 2 : 0),
     width = b.max.x - b.min.x + 2 * pad,
     height = b.max.y - b.min.y + 2 * pad;
+  // Paths/viewBox stay in mm; only outer physical dimensions convert to the requested units.
   const divisor = units === 'in' ? 25.4 : 1;
   if (![width, height, b.min.x - pad, -b.max.y - pad].every(Number.isFinite))
     throw new Error('SVG dimensions exceed the finite coordinate range.');
@@ -102,6 +107,7 @@ export function exportSvgLayers(layers: readonly SvgLayer[], options: SvgOptions
         mode === 'artwork'
           ? `fill="${layer.colour}" fill-rule="evenodd"`
           : `fill="none" stroke="${layer.colour}" stroke-width="${stroke}" stroke-linejoin="round"`;
+      // Compound paths apply hole parity within each layer, never across separate layer groups.
       const paths =
         mode === 'artwork'
           ? `<path d="${geometry.contours.map(contourPath).join(' ')}"/>`
@@ -111,6 +117,7 @@ export function exportSvgLayers(layers: readonly SvgLayer[], options: SvgOptions
       return `<g id="layer-${index}" data-source-id="${escapeXml(layer.id)}" opacity="${layer.opacity}" ${style}><title>${escapeXml(layer.displayName)}</title>${paths}</g>`;
     })
     .join('');
+  // Flip Y once; the negated top bound places world-mm artwork in the SVG viewport.
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width / divisor}${units}" height="${height / divisor}${units}" viewBox="${b.min.x - pad} ${-b.max.y - pad} ${width} ${height}"><g transform="scale(1,-1)" fill-rule="evenodd">${groups}</g></svg>\n`;
 }
 export function exportSvg(geometry: GeometryDocument, options: SvgOptions = {}): string {

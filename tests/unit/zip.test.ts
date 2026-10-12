@@ -4,7 +4,22 @@ import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { crc32, extractZip, zipLimits } from '../../apps/web/import/zip.js';
 
+// The committed M07 archives were independently assembled with Python zipfile; fflate here creates small controlled members for focused corruption cases, not the hostile archive references.
 describe('bounded ZIP inspection and inflation', () => {
+  it('reports member counts before work and after successful extraction', () => {
+    const updates: number[] = [];
+    const bytes = zipSync(
+      { 'a.gbr': new TextEncoder().encode('first'), 'b.gbr': new TextEncoder().encode('second') },
+      { level: 0 },
+    );
+    expect(
+      extractZip(bytes, (_name, completed, total) => {
+        expect(total).toBe(2);
+        updates.push(completed);
+      }),
+    ).toHaveLength(2);
+    expect(updates).toEqual([0, 1, 1, 2]);
+  });
   it.each(['nested-stored.zip', 'nested-deflated.zip'])(
     'preserves archive order and duplicate paths: %s',
     (name) => {
@@ -22,9 +37,11 @@ describe('bounded ZIP inspection and inflation', () => {
       ).toThrow();
     },
   );
+  // These mutations cover corruption/flags/EOCD and size caps; they do not exercise the ZIP64 sentinel guards.
   it('checks CRC and rejects truncation, size lies, encryption and ZIP64 before decompression', () => {
     const original = zipSync({ 'safe.gbr': new TextEncoder().encode('Gerber text') }, { level: 0 });
     const data = new Uint8Array(original);
+    // safe.gbr is eight bytes, so offset 38 is the first payload byte after the 30-byte local header and filename; changing payload while retaining its CRC must fail integrity validation.
     data[38] = (data[38] ?? 0) ^ 1;
     expect(() => extractZip(data)).toThrow();
     for (const index of [6, original.length - 6]) {
@@ -40,6 +57,7 @@ describe('bounded ZIP inspection and inflation', () => {
     const original = zipSync({ 'lie.gbr': new Uint8Array(200000).fill(65) }, { level: 6 });
     const data = original.slice(),
       view = new DataView(data.buffer);
+    // Offset 22 is the local-header uncompressed-size field; the central-directory size is forged below as well, while the compressed payload still expands to 200,000 bytes.
     view.setUint32(22, 100, true);
     let central = -1;
     for (let i = 0; i < data.length - 4; i++)

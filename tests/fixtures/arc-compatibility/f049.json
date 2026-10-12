@@ -1,0 +1,39 @@
+{
+  "fixture_id": "F049",
+  "name": "rounded-quarter-region",
+  "review_status": "approved",
+  "tolerance_mm": 0.005,
+  "area_tolerance_mm2": 0.02,
+  "area_mm2": 12.566402030310707,
+  "bounds_mm": [
+    0,
+    0,
+    4,
+    4.00001
+  ],
+  "holes": 0,
+  "components": 1,
+  "start_radius_mm": 4,
+  "end_radius_mm": 4.00001,
+  "source_sweep": 1.5707963267948966,
+  "pieces": [
+    {
+      "start": [
+        4.0,
+        0.0
+      ],
+      "end": [
+        2.449299721528702e-16,
+        4.00001
+      ],
+      "centre": [
+        -4.999993749700207e-06,
+        5.000006249684582e-06
+      ],
+      "radius": 4.000004999996874,
+      "start_angle": -1.2499999999224477e-06,
+      "sweep": 1.5707963267980216
+    }
+  ],
+  "derivation": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps."
+}

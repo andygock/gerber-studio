@@ -18,7 +18,15 @@ describe('explicit historical syntax', () => {
         for (const command of parsed.commands)
           expect(source.slice(command.span.startOffset, command.span.endOffset)).toBe(command.raw);
       }
-      expect(interpretGerber(source).geometry).toEqual(interpretGerber(reference).geometry);
+      const actual = interpretGerber(source).geometry,
+        expected = interpretGerber(reference).geometry;
+      if (!actual || !expected) throw new Error('Missing approved F001 geometry');
+      const { sourceOperations: actualSources, ...actualArtwork } = actual;
+      const { sourceOperations: expectedSources, ...expectedArtwork } = expected;
+      expect(actualArtwork).toEqual(expectedArtwork);
+      expect(actualSources?.[0]?.metadata.span.startOffset).toBe(
+        (expectedSources?.[0]?.metadata.span.startOffset ?? 0) + prefix.length,
+      );
       const [layer] = await importFiles(
         [{ name: 'leading-star.gbr', size: source.length, text: async () => source }],
         () => 'leading-star',

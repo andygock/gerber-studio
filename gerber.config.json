@@ -1,4 +1,6 @@
 {
+  "maxExpandedExposures": 10000,
+  "maxArcDeviationMm": 0.005,
   "hideDeprecationWarnings": true,
   "allowMacroVariableReassignment": true,
   "negativeImageBoundsMm": null,

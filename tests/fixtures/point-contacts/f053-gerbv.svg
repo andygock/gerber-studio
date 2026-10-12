@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="500" height="500" viewBox="0 0 500 500">
+<defs>
+  <style>
+    .c0{fill:rgb(0,0,0);}
+    .c1{fill:rgb(255,255,255);}
+  </style>
+</defs>
+<g transform="translate(18.101,481.899) scale(2921.64,-2921.64)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+    </g>
+    <g>
+      <g>
+      </g>
+      <g>
+        <path class="c0" d="M 0,0 L 0.079,0 L 0.079,0.079 L 0,0.079 L 0,0 Z"/>
+      </g>
+    </g>
+    <g>
+      <g>
+        <path class="c0" d="M 0.079,0.079 L 0.157,0.079 L 0.157,0.157 L 0.079,0.157 L 0.079,0.079 Z"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

@@ -1,0 +1,35 @@
+{
+  "reviewer": "Codex",
+  "reviewed_at": "2026-10-12",
+  "reason": "Align ezdxf-generated CRLF bytes with repository LF rules so hashes survive fresh checkouts; exact entity geometry unchanged",
+  "files": [
+    {
+      "path": "arc-compatibility/f047-centreline.dxf",
+      "old_sha256": "9380d2e2b8c89ab39416973b41eb4bebd454d720ad6f51114ced3d446319e3e3",
+      "new_sha256": "4c7aa336f8ae21d37587c4cb1c7b7ca8759a900161ba7e0966916021a6585ab9",
+      "arc_entities_unchanged": true,
+      "audit_errors": 0
+    },
+    {
+      "path": "arc-compatibility/f048-centreline.dxf",
+      "old_sha256": "32f31658fa1a76f2464d28acc530e4deb534859f469098a1b718c674ed354c3c",
+      "new_sha256": "bf548dea2bcbc0385ed988eafd9a4eaeae7f22a1619c547f8a73ca8f8e0b3c8d",
+      "arc_entities_unchanged": true,
+      "audit_errors": 0
+    },
+    {
+      "path": "arc-compatibility/f049-centreline.dxf",
+      "old_sha256": "f550f1fd96d38946c774f4b2a5c3a315b2b57c82b9d40101abe5dba4bfa3f130",
+      "new_sha256": "eca3b1cc7e41fc0994718e073b228a52dec7e28846e785d3a314090ceb3902b5",
+      "arc_entities_unchanged": true,
+      "audit_errors": 0
+    },
+    {
+      "path": "arc-compatibility/f050-centreline.dxf",
+      "old_sha256": "da9853df1bab58037e08426e0fda2ea0b5b909fd37a152aa5d5a8ce65f7eddc0",
+      "new_sha256": "2556e0ba825c57e4a7b11a8f00ba25c8cf01f7f4f47ec71b792567bb373d69a5",
+      "arc_entities_unchanged": true,
+      "audit_errors": 0
+    }
+  ]
+}

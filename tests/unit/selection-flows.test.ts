@@ -1,0 +1,543 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import { findPatternMatches, type MatchingResult } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { measureClearance } from '../../apps/web/viewer/clearance.js';
+import { Viewer } from '../../apps/web/viewer/Viewer.js';
+
+const delayed = vi.hoisted(() => ({
+  active: false,
+  resolve: null as null | ((result: MatchingResult & { processingMs: number }) => void),
+}));
+const drawing = vi.hoisted(() => ({
+  fills: [] as string[],
+  strokes: [] as string[],
+  transform: [] as number[],
+  labels: [] as { text: string; transform: number[] }[],
+}));
+const viewport = vi.hoisted(() => ({
+  width: 850,
+  height: 550,
+  notify: null as null | (() => void),
+}));
+vi.mock('../../apps/web/viewer/clearance-worker', () => ({
+  clearanceInWorker: vi.fn((a, b) => Promise.resolve(measureClearance(a, b))),
+}));
+// This mock keeps viewer-flow tests deterministic while still running the real matching algorithm; transport cancellation and stale-message behaviour are covered by matching-worker.test.ts.
+vi.mock('../../apps/web/viewer/matching-worker', () => ({
+  searchInWorker: vi.fn((items, ids, tolerance) =>
+    delayed.active
+      ? new Promise((resolve) => {
+          delayed.resolve = resolve;
+        })
+      : Promise.resolve({
+          ...findPatternMatches(items, ids, { toleranceMm: tolerance }),
+          processingMs: 1,
+        }),
+  ),
+}));
+beforeAll(() => {
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: () => void) {
+        viewport.notify = callback;
+      }
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    },
+  );
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => viewport.width,
+  });
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => viewport.height,
+  });
+  HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  HTMLCanvasElement.prototype.hasPointerCapture = () => false;
+  HTMLCanvasElement.prototype.releasePointerCapture = () => {};
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    () =>
+      ({
+        fillStyle: '',
+        clearRect() {},
+        setTransform(...values: number[]) {
+          drawing.transform = values;
+        },
+        fillText(text: string) {
+          drawing.labels.push({ text, transform: drawing.transform });
+        },
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        arc() {},
+        rect() {},
+        stroke(this: CanvasRenderingContext2D) {
+          drawing.strokes.push(String(this.strokeStyle));
+        },
+        closePath() {},
+        fill(this: CanvasRenderingContext2D) {
+          drawing.fills.push(String(this.fillStyle));
+        },
+        setLineDash() {},
+      }) as unknown as CanvasRenderingContext2D,
+  );
+});
+afterEach(() => {
+  cleanup();
+  delayed.active = false;
+  delayed.resolve = null;
+  drawing.fills = [];
+  drawing.strokes = [];
+  drawing.labels = [];
+  viewport.width = 850;
+  viewport.height = 550;
+  viewport.notify = null;
+});
+function board(): BoardDocument<GeometryDocument> {
+  const geometry = interpretGerber(
+    readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),
+  ).geometry;
+  if (!geometry) throw new Error();
+  const layer: BoardLayer<GeometryDocument> = {
+    id: 'paste',
+    sourceName: 'paste.gbr',
+    displayName: 'Paste',
+    source: '',
+    sourceUnits: 'mm',
+    attributes: {},
+    diagnostics: [],
+    state: 'ready',
+    parseResult: null,
+    geometry,
+    boundsMm: geometry.boundsMm,
+    visible: true,
+    colour: '#8ab6ed',
+    opacity: 1,
+  };
+  return { id: 'board', worldUnits: 'mm', layers: [layer], boundsMm: geometry.boundsMm };
+}
+function contextAction(label: string) {
+  fireEvent.contextMenu(canvas(), { clientX: 400, clientY: 200 });
+  fireEvent.click(
+    screen.getByRole(
+      ['Fit all', 'Zoom in', 'Zoom out'].includes(label) ? 'menuitem' : 'menuitemcheckbox',
+      { name: label },
+    ),
+  );
+}
+function canvas(): HTMLCanvasElement {
+  return screen.getByLabelText(/Gerber canvas/) as HTMLCanvasElement;
+}
+function point(x: number, y: number) {
+  const element = canvas(),
+    scale = Number(element.dataset.scale),
+    cx = Number(element.dataset.centreX),
+    cy = Number(element.dataset.centreY);
+  return { clientX: 425 + (x - cx) * scale, clientY: 275 - (y - cy) * scale };
+}
+function click(x: number, y: number, modifiers = {}) {
+  const at = point(x, y);
+  fireEvent.pointerDown(canvas(), { ...at, ...modifiers });
+  fireEvent.pointerUp(canvas(), { ...at, ...modifiers });
+}
+function marquee(reverse = false) {
+  contextAction('Fit all');
+  const a = point(reverse ? 2 : -4, reverse ? 10 : 4),
+    b = point(reverse ? -4 : 2, reverse ? 4 : 10);
+  fireEvent.pointerDown(canvas(), a);
+  fireEvent.pointerMove(canvas(), b);
+  fireEvent.pointerUp(canvas(), b);
+}
+describe('selection and matching viewer flows', () => {
+  it('recolours selected material and draws contrast/corner marks even on a pink layer', () => {
+    const original = board();
+    render(
+      createElement(Viewer, {
+        board: {
+          ...original,
+          layers: original.layers.map((layer) => ({ ...layer, colour: '#ff4fd8' })),
+        },
+        activeLayerId: 'paste',
+        onInspect: () => {},
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    expect(drawing.fills.at(-1)).toBe('#ff4fd8');
+    expect(drawing.strokes).toContain('#101518');
+    expect(drawing.strokes).toContain('#ffffff');
+    expect(
+      screen.getByRole('list', { name: 'Highlight legend' }).querySelectorAll('svg'),
+    ).toHaveLength(4);
+    expect(canvas().dataset.selectedCount).toBe('1');
+    expect(original.layers[0]?.geometry?.holes).toBeGreaterThan(0);
+  });
+  it('finds matching single apertures through the enabled search control', async () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    expect(
+      (screen.getByRole('button', { name: 'Find matches' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    await waitFor(() => expect(canvas().dataset.matchCount).toBe('7'));
+    expect(screen.getByRole('row', { name: 'Match 1' })).toBeTruthy();
+  });
+  it('opens canvas actions by right click and keyboard without changing camera or selection', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    expect(screen.queryByRole('toolbar', { name: 'Viewer tools' })).toBeNull();
+    const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+    fireEvent.pointerDown(canvas(), { button: 2, clientX: 400, clientY: 200 });
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 400,
+      clientY: 200,
+    });
+    fireEvent(canvas(), event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Fit all' }));
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Canvas actions' }), { key: 'End' });
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitemcheckbox', { name: 'Crosshair' }),
+    );
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(canvas());
+    fireEvent.keyDown(canvas(), { key: 'F10', shiftKey: true });
+    expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+      before,
+    );
+    expect(canvas().dataset.selectedCount).toBe('0');
+  });
+  it('highlights related source D-codes without starting geometry matching or moving the camera', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    contextAction('Fit all');
+    contextAction('Inspect');
+    expect(document.activeElement).toBe(canvas());
+    const scale = canvas().dataset.scale;
+    click(1, 5);
+    fireEvent.click(screen.getByRole('button', { name: 'Same D-code' }));
+    expect(screen.getByLabelText('Related source operands').textContent).toContain(
+      'Related D-code (8)',
+    );
+    expect(canvas().dataset.scale).toBe(scale);
+    expect(canvas().dataset.matchCount).toBe('0');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear inspection' }));
+    expect(screen.queryByLabelText('Related source operands')).toBeNull();
+  });
+  it('pins labelled measurements in screen space through tool changes and invalidates removed geometry', () => {
+    const initial = board();
+    const view = render(
+      createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect: () => {} }),
+    );
+    contextAction('Fit all');
+    contextAction('Measure');
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
+    click(-3, 5);
+    click(1, 5);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin measurement' }));
+    fireEvent.change(screen.getByLabelText('Label for measurement 1'), {
+      target: { value: 'Pad pitch' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear measurement' }));
+    contextAction('Pan');
+    expect(drawing.labels.at(-1)).toEqual({ text: 'Pad pitch', transform: [1, 0, 0, 1, 0, 0] });
+    contextAction('Measure');
+    expect(screen.getByLabelText('Pinned measurements').textContent).toContain('4.000000 mm');
+    view.rerender(
+      createElement(Viewer, {
+        board: { ...initial, layers: [] },
+        activeLayerId: null,
+        onInspect: () => {},
+      }),
+    );
+    expect(screen.getByLabelText('Pinned measurements').textContent).toContain('(0)');
+  });
+  it('measures the independently specified 2.8 mm F045 pad gap and draws closest endpoints', async () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    contextAction('Fit all');
+    contextAction('Measure');
+    fireEvent.change(screen.getByLabelText('Measurement method'), {
+      target: { value: 'clearance' },
+    });
+    click(-3, 5);
+    click(1, 5);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Measured distance').textContent).toContain('2.800 mm'),
+    );
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Separated');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear measurement' }));
+    expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
+  });
+  it('measures snapped and centre distances without altering selection or camera', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    contextAction('Fit all');
+    contextAction('Measure');
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'centre' } });
+    const scale = canvas().dataset.scale;
+    click(-3, 5);
+    click(1, 5);
+    expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('0.000°');
+    expect(canvas().dataset.scale).toBe(scale);
+    expect(canvas().dataset.selectedCount).toBe('0');
+    fireEvent.change(screen.getByLabelText('Measurement method'), { target: { value: 'point' } });
+    click(-3.01, 5.01);
+    click(1.01, 5.01);
+    expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Centroid');
+  });
+  it('pins item inspection, cycles source operands and clears removed-layer details without moving camera', () => {
+    const initial = board(),
+      onInspect = vi.fn();
+    const view = render(
+      createElement(Viewer, { board: initial, activeLayerId: 'paste', onInspect }),
+    );
+    contextAction('Fit all');
+    contextAction('Inspect');
+    const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+    click(1, 5);
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('Resolved artwork');
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('D11');
+    click(1, 5);
+    expect(screen.getByLabelText('Item inspector').textContent).toContain('Source operand');
+    expect(onInspect).toHaveBeenCalledWith('paste');
+    expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+      before,
+    );
+    view.rerender(
+      createElement(Viewer, { board: { ...initial, layers: [] }, activeLayerId: null, onInspect }),
+    );
+    expect(screen.getByLabelText('Item inspector').textContent).not.toContain('D11');
+  });
+  it('never refits on import bounds, mode changes or canvas resizing', () => {
+    const initial = board(),
+      props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };
+    const view = render(createElement(Viewer, props));
+    const camera = () => [
+      canvas().dataset.centreX,
+      canvas().dataset.centreY,
+      canvas().dataset.scale,
+    ];
+    expect(camera()).toEqual(['0', '0', '1']);
+    contextAction('Fit all');
+    contextAction('Zoom in');
+    const before = camera();
+    for (const mode of ['Select', 'Measure', 'Inspect', 'Pan']) {
+      contextAction(mode);
+      expect(camera()).toEqual(before);
+    }
+    act(() => {
+      viewport.width = 650;
+      viewport.height = 450;
+      viewport.notify?.();
+    });
+    expect(camera()).toEqual(before);
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: { ...initial, boundsMm: { min: { x: -100, y: -100 }, max: { x: 100, y: 100 } } },
+      }),
+    );
+    expect(camera()).toEqual(before);
+  });
+  it('ends middle-button panning when another held mouse button is released last', () => {
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    contextAction('Select');
+    fireEvent.pointerDown(canvas(), { button: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas(), { buttons: 6, clientX: 260, clientY: 230 });
+    fireEvent.pointerUp(canvas(), { button: 2, buttons: 0, clientX: 260, clientY: 230 });
+    const centre = canvas().dataset.centreX;
+    fireEvent.pointerMove(canvas(), { buttons: 0, clientX: 300, clientY: 250 });
+    expect(canvas().dataset.centreX).toBe(centre);
+  });
+  it.each(['Select', 'Measure', 'Inspect', 'Pan'])(
+    'middle-button drag pans in %s without selecting or adding points',
+    (mode) => {
+      const onInspect = vi.fn();
+      render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect }));
+      contextAction('Select');
+      marquee();
+      contextAction(mode);
+      const element = canvas(),
+        before = Number(element.dataset.centreX),
+        scale = Number(element.dataset.scale);
+      fireEvent.pointerDown(element, { button: 1, clientX: 200, clientY: 200 });
+      fireEvent.pointerMove(element, { buttons: 4, clientX: 260, clientY: 230 });
+      fireEvent.pointerUp(element, { button: 1, clientX: 260, clientY: 230 });
+      expect(Number(element.dataset.centreX)).toBeCloseTo(before - 60 / scale, 9);
+      expect(element.dataset.selectedCount).toBe('3');
+      expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
+      expect(onInspect).not.toHaveBeenCalled();
+    },
+  );
+  it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
+    const onAction = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: { disabled: false, onAction },
+      }),
+    );
+    contextAction('Select');
+    marquee();
+    expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
+      '0.10',
+    );
+    fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
+      target: { value: '0.010' },
+    });
+    expect(canvas().dataset.selectedCount).toBe('3');
+    click(-3.5, 5);
+    expect(canvas().dataset.selectedCount).toBe('1');
+    click(1, 5, { shiftKey: true });
+    expect(canvas().dataset.selectedCount).toBe('2');
+    click(-3.5, 5, { ctrlKey: true });
+    expect(canvas().dataset.selectedCount).toBe('1');
+    click(-3, 5);
+    expect(canvas().dataset.selectedCount).toBe('0');
+    marquee(true);
+    expect(canvas().dataset.selectedCount).toBe('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    await waitFor(() => expect(canvas().dataset.matchCount).toBe('6'));
+    await waitFor(() => expect(drawing.fills).toContain('#ff735a'));
+    const previousScale = Number(canvas().dataset.scale),
+      previousCentre = canvas().dataset.centreX;
+    const matchRow = screen.getByRole('row', { name: 'Match 1' });
+    drawing.fills = [];
+    fireEvent.mouseEnter(matchRow);
+    expect(drawing.fills).toContain('#67e8f9');
+    expect(canvas().dataset.centreX).toBe(previousCentre);
+    expect(matchRow.getAttribute('aria-selected')).toBe('false');
+    drawing.fills = [];
+    fireEvent.mouseLeave(matchRow);
+    expect(drawing.fills).not.toContain('#67e8f9');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(matchRow);
+      expect(drawing.fills).toContain('#ffffff');
+      for (const [delay, colour] of [
+        [600, '#ff4fd8'],
+        [300, '#ffffff'],
+        [600, '#ff4fd8'],
+        [300, '#ffffff'],
+        [600, '#ff4fd8'],
+      ] as const) {
+        drawing.fills = [];
+        await act(async () => {
+          vi.advanceTimersByTime(delay);
+        });
+        expect(drawing.fills).toContain(colour);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    drawing.fills = [];
+    fireEvent.click(matchRow);
+    expect(drawing.fills).toContain('#ffffff');
+    drawing.fills = [];
+    await waitFor(() => expect(drawing.fills).toContain('#ff4fd8'));
+    expect(screen.getByRole('row', { name: 'Match 1' }).getAttribute('aria-selected')).toBe('true');
+    expect(drawing.fills).toContain('#ff4fd8');
+    expect(canvas().dataset.selectedCount).toBe('3');
+    expect(Number(canvas().dataset.scale)).toBe(previousScale);
+    expect(canvas().dataset.centreX).toBe(previousCentre);
+    expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
+    expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
+    expect(screen.getByRole('table', { name: 'Items' })).toBeTruthy();
+    expect(matchRow.querySelector('button')).toBeNull();
+    expect(matchRow.querySelector('td')?.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 2' }), { ctrlKey: true });
+    expect(canvas().dataset.selectedCount).toBe('6');
+    expect(canvas().dataset.matchCount).toBe('6');
+    fireEvent.contextMenu(screen.getByRole('row', { name: 'Match 1' }), {
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy artwork' }));
+    expect(onAction.mock.calls[0]?.[0]).toBe('copy');
+    expect(onAction.mock.calls[0]?.[3]).toHaveLength(6);
+    fireEvent.click(screen.getByRole('row', { name: 'Match 3' }), { shiftKey: true });
+    expect(screen.getByRole('row', { name: 'Match 1' }).getAttribute('aria-selected')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('row', { name: 'Match 2' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('row', { name: 'Match 3' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 5' }), {
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole('row', { name: 'Match 4' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('row', { name: 'Match 2' }), { metaKey: true });
+    expect(screen.getByRole('row', { name: 'Match 2' }).getAttribute('aria-selected')).toBe(
+      'false',
+    );
+    fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
+      target: { value: '0.02' },
+    });
+    expect(canvas().dataset.matchCount).toBe('0');
+  });
+  it('preserves selections on rename and pan/zoom but clears when the layer becomes hidden', () => {
+    const initial = board(),
+      props = { board: initial, activeLayerId: 'paste', onInspect: () => {} };
+    const view = render(createElement(Viewer, props));
+    contextAction('Select');
+    marquee();
+    contextAction('Zoom in');
+    expect(canvas().dataset.selectedCount).toBe('3');
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: {
+          ...initial,
+          layers: initial.layers.map((l) => ({ ...l, displayName: 'Renamed' })),
+        },
+      }),
+    );
+    expect(canvas().dataset.selectedCount).toBe('3');
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: { ...initial, layers: initial.layers.map((l) => ({ ...l, visible: false })) },
+      }),
+    );
+    expect(canvas().dataset.selectedCount).toBe('0');
+  });
+  it('ignores a late search result after selection changes and supports keyboard item selection', async () => {
+    delayed.active = true;
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+    contextAction('Select');
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByLabelText('Select item-2'));
+    fireEvent.click(screen.getByLabelText('Select item-3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Find matches' }));
+    expect(screen.getByRole('button', { name: 'Cancel search' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    delayed.resolve?.({
+      status: 'complete',
+      matches: [],
+      uncertain: 0,
+      hypotheses: 1,
+      reason: null,
+      processingMs: 1,
+    });
+    await waitFor(() => expect(canvas().dataset.selectedCount).toBe('0'));
+    expect(screen.getByLabelText('Pattern search status').textContent).toBe('');
+  });
+});

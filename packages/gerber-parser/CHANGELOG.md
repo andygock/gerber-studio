@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept unambiguous X/Y/I/J coordinate-word permutations with FIELD_ORDER warnings in default legacy mode. Controls must precede coordinates and D operations must remain last; duplicates and malformed instructions remain errors. Modern-only mode retains canonical ordering.
+
 - Accept a standalone leading `*` as an inert, warned compatibility exception. Modern-only mode rejects it; comments still require their terminator and later empty commands remain errors.
 
 ## 0.3.0

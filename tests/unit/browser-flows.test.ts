@@ -1,21 +1,66 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
-import type { ImportFile } from '../../apps/web/import/board.js';
+import type { BatchRequest, PdfRequest } from '../../apps/web/export/worker';
+import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
+import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
 
-const workerMode = vi.hoisted(() => ({ delay: false }));
+const workerMode = vi.hoisted(() => ({
+  delay: false,
+  report: null as ((message: string, progress?: ProcessingProgress) => void) | null,
+}));
+const exportMode = vi.hoisted(() => ({
+  delay: false,
+  requests: [] as (BatchRequest | PdfRequest)[],
+  bytes: null as Uint8Array | null,
+}));
+// Use the real serializers behind the transport seam; native Worker/download execution is checked separately.
+vi.mock('../../apps/web/export/worker', async () => {
+  const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
+  const { exportBatch } = await import('../../apps/web/export/batch');
+  const { abortError } = await import('../../apps/web/import/worker');
+  const run = async (request: BatchRequest | PdfRequest, signal: AbortSignal) => {
+    exportMode.requests.push(request);
+    if (exportMode.delay)
+      return new Promise<Uint8Array>((_, reject) =>
+        signal.addEventListener('abort', () => reject(abortError()), { once: true }),
+      );
+    const bytes =
+      'kind' in request
+        ? await exportPdfLayers(request.layers, request.options)
+        : await exportBatch(request.layers, request.options);
+    exportMode.bytes = bytes;
+    return bytes;
+  };
+  return {
+    exportInWorker: (request: BatchRequest, signal: AbortSignal) => run(request, signal),
+    exportPdfInWorker: (request: Omit<PdfRequest, 'kind'>, signal: AbortSignal) =>
+      run({ kind: 'pdf', ...request }, signal),
+  };
+});
+// These DOM flows use real interpreter results behind an in-process Worker stub; progress and cancel UI are exercised here, while Worker termination, stale-message handling and queue concurrency are covered in dedicated worker/import tests.
 vi.mock('../../apps/web/import/worker', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../apps/web/import/worker.js')>();
   return {
     ...original,
     processInWorker: vi.fn(
-      (source: string, signal: AbortSignal, onProgress: (message: string) => void) => {
-        onProgress('Parsing and resolving geometry');
+      (
+        source: string,
+        signal: AbortSignal,
+        onProgress: (message: string, progress?: ProcessingProgress) => void,
+      ) => {
+        workerMode.report = onProgress;
+        onProgress('Combining geometry operations: 64/128', {
+          stage: 'Combining geometry operations',
+          completed: 64,
+          total: 128,
+        });
         if (workerMode.delay)
           return new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(original.abortError()), { once: true }),
@@ -25,7 +70,27 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
     ),
   };
 });
+// jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: vi.fn(() => 'blob:pdf-test'),
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+      this.querySelector<HTMLButtonElement>('button')?.focus();
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    },
+  });
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -57,6 +122,11 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   workerMode.delay = false;
+  workerMode.report = null;
+  exportMode.delay = false;
+  exportMode.requests = [];
+  exportMode.bytes = null;
+  vi.mocked(URL.createObjectURL).mockClear();
 });
 const file = (name: string, fixture: string) => {
   const text = readFileSync(fixture, 'utf8');
@@ -67,7 +137,533 @@ const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circ
 const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
 
+function openLayerMenu(index: number) {
+  fireEvent.contextMenu(screen.getByRole('region', { name: `Layer ${index}` }), {
+    clientX: 100,
+    clientY: 100,
+  });
+}
+function layerAction(index: number, label: string) {
+  openLayerMenu(index);
+  fireEvent.click(screen.getByRole('menuitem', { name: label }));
+}
+function renameLayer(index: number, value: string) {
+  layerAction(index, 'Rename…');
+  const input = screen.getByLabelText(`Name of layer ${index}`);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+}
+// jsdom does not supply a native file-drop DataTransfer flow here; this helper injects a synthetic transfer into a MouseEvent to exercise the application drop handler, not OS dragging or browser drag semantics.
+function dragAt(
+  target: HTMLElement,
+  type: 'dragover' | 'drop',
+  dataTransfer: object,
+  clientY: number,
+) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  fireEvent(target, event);
+}
+
 describe('DOM picker/drop and desktop controls', () => {
+  it('shares PDF settings with hidden per-layer exports and main visible PDF exports', async () => {
+    render(createElement(Home));
+    picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
+    fireEvent.change(screen.getByLabelText('PDF scale'), { target: { value: 'fit' } });
+    fireEvent.change(screen.getByLabelText('PDF orientation'), { target: { value: 'landscape' } });
+    fireEvent.change(screen.getByLabelText('PDF appearance'), { target: { value: 'black' } });
+    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '2' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
+    layerAction(1, 'Export layer PDF');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'fitted scale is labelled',
+      ),
+    );
+    const request = exportMode.requests[0] as PdfRequest;
+    expect(request.kind).toBe('pdf');
+    expect(request.layers[0]?.visible).toBe(true);
+    expect(request.layers[0]?.source).toBe('');
+    expect(request.options).toMatchObject({
+      pageSize: 'a4',
+      scale: 'fit',
+      orientation: 'landscape',
+      appearance: 'black',
+      marginMm: 2,
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'artwork' } });
+    expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).value).toBe('actual');
+    fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'outlines' } });
+    fireEvent.change(screen.getByLabelText('PDF outline width (mm)'), { target: { value: '0.2' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'print at Actual size / 100%',
+      ),
+    );
+    expect((exportMode.requests[1] as PdfRequest).options).toMatchObject({
+      mode: 'outlines',
+      pageSize: 'artwork',
+      scale: 'actual',
+      strokeWidthMm: 0.2,
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  });
+  it('exports PDF ZIP settings and cancels single PDF work without downloading', async () => {
+    render(createElement(Home));
+    picker([mm(), inch()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export preset'), { target: { value: 'pdf-artwork' } });
+    fireEvent.change(screen.getByLabelText('Batch arrangement'), { target: { value: 'grouped' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export ZIP' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('ZIP exported'),
+    );
+    expect((exportMode.requests[0] as BatchRequest).options).toMatchObject({
+      format: 'pdf',
+      arrangement: 'grouped',
+      pdf: { mode: 'artwork', scale: 'actual' },
+    });
+    exportMode.delay = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    expect(screen.getByLabelText('Export progress')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export visible PDF' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Export settings…' }), {
+      key: 'Escape',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/ }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Export cancelled'),
+    );
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+  it('shows PDF validation failures without downloading and disables empty layer PDF export', async () => {
+    render(createElement(Home));
+    picker([mm()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '-1' } });
+    fireEvent.click(screen.getByLabelText('Close export settings'));
+    layerAction(1, 'Export layer PDF');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Invalid PDF settings'),
+    );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
+    openLayerMenu(2);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export layer PDF' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+  it('copies and cuts selected artwork without stealing shortcuts from text fields', async () => {
+    render(createElement(Home));
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select pattern' }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const canvas = screen.getByLabelText(/Gerber canvas/);
+    fireEvent.keyDown(canvas, { key: 'c', ctrlKey: true });
+    fireEvent.copy(canvas);
+    fireEvent.keyDown(screen.getByLabelText('Select item-0'), { key: 'c', metaKey: true });
+    expect(screen.getByLabelText('Import status').textContent).toContain('Copied 1 artwork items.');
+    fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
+      key: 'x',
+      ctrlKey: true,
+    });
+    expect(screen.getByLabelText('Selected items').textContent).toBe('1 selected');
+    fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cut artwork' }));
+    expect(screen.getByLabelText('Import status').textContent).toContain('Cut 1 artwork items.');
+    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    expect(screen.getByText(/Edited artwork/)).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
+      key: 'z',
+      ctrlKey: true,
+    });
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    const newLayer = screen.getByRole('button', { name: /Select layer 2: Layer 1/ });
+    fireEvent.keyDown(newLayer, { key: 'v', ctrlKey: true });
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Pasted artwork into Layer 1.',
+    );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.paste(newLayer);
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.cut(canvas);
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.paste(newLayer);
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    layerAction(1, 'Paste artwork');
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Pasted artwork into hole.gbr.',
+    );
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Bounds: (1.000, 1.000)–(9.000, 9.000) mm',
+    );
+  });
+  it('copies and moves selected hole artwork to new layers in separate atomic actions', async () => {
+    render(createElement(Home));
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select pattern' }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy to new layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Copied 1 artwork items to Layer 1.',
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.contextMenu(screen.getByLabelText(/Gerber canvas/), { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to new layer' }));
+    expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Moved 1 artwork items to Layer 2.',
+    );
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), {
+      key: 'z',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy();
+
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Select layer 2: Layer 1/ }));
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Select layer 1: hole.gbr/ }));
+    expect(screen.getByText('Items (1)')).toBeTruthy();
+  });
+  it('places all menus at the top and retains settings through modal dismissal', () => {
+    render(createElement(Home));
+    const menus = screen.getByRole('navigation', { name: 'Application menus' });
+    expect(menus.closest('header')).toBeTruthy();
+    expect(
+      within(menus)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['File', 'Export', 'Edit', 'View', 'Inspect', 'Measure']);
+    expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
+    const input = screen.getByLabelText('Choose Gerber files');
+    const open = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open…' }));
+    expect(open).toHaveBeenCalledOnce();
+    const exportMenu = screen.getByRole('button', { name: 'Export menu' });
+    fireEvent.click(exportMenu);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export visible SVG' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export settings' });
+    fireEvent.change(within(dialog).getByLabelText('SVG units'), { target: { value: 'in' } });
+    fireEvent.change(within(dialog).getByLabelText('Batch arrangement'), {
+      target: { value: 'grouped' },
+    });
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(exportMenu);
+    fireEvent.click(exportMenu);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    expect((screen.getByLabelText('SVG units') as HTMLSelectElement).value).toBe('in');
+    expect((screen.getByLabelText('Batch arrangement') as HTMLSelectElement).value).toBe('grouped');
+  });
+  it('opens layer errors in a modal from the badge and context menu, with clipboard and fallback', async () => {
+    render(createElement(Home));
+    picker([{ name: 'bad.gbr', size: 4, text: async () => 'M02*' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    const badge = screen.getByTitle('Show layer diagnostics');
+    expect(badge.getAttribute('data-error')).toBe('true');
+    expect(badge.querySelector('svg circle')).not.toBeNull();
+    badge.focus();
+    fireEvent.click(badge);
+    let dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(within(dialog).getByText('MISSING_STATE')).toBeTruthy();
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }));
+      await waitFor(() => expect(within(dialog).getByText('Copied to clipboard.')).toBeTruthy());
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('ERROR MISSING_STATE'));
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Source: bad.gbr'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(badge);
+      layerAction(1, 'Layer diagnostics…');
+      dialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+      expect(
+        (within(dialog).getByRole('combobox', { name: 'Diagnostic severity' }) as HTMLSelectElement)
+          .value,
+      ).toBe('error');
+      writeText.mockRejectedValue(new Error('Denied'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }));
+      const manual = await within(dialog).findByLabelText('Diagnostics to copy');
+      expect((manual as HTMLTextAreaElement).value).toContain('ERROR MISSING_STATE');
+      fireEvent(dialog, new Event('cancel', { cancelable: true }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+  it('filters diagnostics by severity and copies only matching messages', async () => {
+    const [base] = await importFiles([mm()], () => 'diagnostic-test');
+    if (!base) throw new Error('Missing test layer');
+    const layer = {
+      ...base,
+      diagnostics: [
+        { severity: 'error' as const, code: 'TEST_ERROR', message: 'Error detail' },
+        { severity: 'warning' as const, code: 'TEST_WARNING', message: 'Warning detail' },
+        { severity: 'warning' as const, code: 'LEGACY_SYNTAX', message: 'Hidden warning' },
+      ],
+    };
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const view = render(createElement(DiagnosticsDialog, { layer, onClose: vi.fn() }));
+      const filter = screen.getByRole('combobox', { name: 'Diagnostic severity' });
+      expect(screen.getByRole('option', { name: 'All (2)' })).toBeTruthy();
+      expect((filter as HTMLSelectElement).value).toBe('error');
+      expect(screen.getByText('Error detail')).toBeTruthy();
+      expect(screen.queryByText('Warning detail')).toBeNull();
+      expect(screen.queryByText('Hidden warning')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+      await waitFor(() => expect(screen.getByText('Copied to clipboard.')).toBeTruthy());
+      expect(writeText.mock.calls[0]?.[0]).toContain('ERROR TEST_ERROR');
+      expect(writeText.mock.calls[0]?.[0]).not.toContain('TEST_WARNING');
+      fireEvent.change(filter, { target: { value: 'warning' } });
+      expect(screen.queryByText('Copied to clipboard.')).toBeNull();
+      expect(screen.queryByText('Error detail')).toBeNull();
+      expect(screen.getByText('Warning detail')).toBeTruthy();
+      writeText.mockRejectedValue(new Error('Denied'));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+      const manual = (await screen.findByLabelText('Diagnostics to copy')) as HTMLTextAreaElement;
+      expect(manual.value).toContain('WARNING TEST_WARNING');
+      expect(manual.value).not.toContain('TEST_ERROR');
+      fireEvent.change(filter, { target: { value: 'all' } });
+      expect(screen.queryByLabelText('Diagnostics to copy')).toBeNull();
+      expect(screen.getByText('Error detail')).toBeTruthy();
+      expect(screen.getByText('Warning detail')).toBeTruthy();
+      view.rerender(
+        createElement(DiagnosticsDialog, {
+          layer: {
+            ...layer,
+            diagnostics: layer.diagnostics.filter((item) => item.severity === 'error'),
+          },
+          onClose: vi.fn(),
+        }),
+      );
+      fireEvent.change(filter, { target: { value: 'warning' } });
+      expect(screen.getByText('No diagnostics match this filter.')).toBeTruthy();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+  it('selects layer ranges and toggles layers, applies bulk visibility and deletes the selection', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'middle.gbr' }, { ...mm(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy());
+    const rows = screen.getAllByRole('button', { name: /^Select layer/ });
+    fireEvent.click(rows[0] as HTMLElement);
+    fireEvent.click(rows[2] as HTMLElement, { shiftKey: true });
+    expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    fireEvent.click(rows[1] as HTMLElement, { ctrlKey: true });
+    expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
+    openLayerMenu(3);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide selected layers' }));
+    expect((screen.getByLabelText('Visible middle.gbr') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(false);
+    fireEvent.change(screen.getByLabelText('Selected layer colour'), {
+      target: { value: '#ff0000' },
+    });
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'Delete' });
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Select layer 1: middle/ })).toBeTruthy();
+  });
+  it('isolates the context layer even within a multi-selection and shows a hidden target', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    layerAction(2, 'Isolate layer');
+    expect((screen.getByLabelText('Visible board.gbr') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(true);
+    layerAction(1, 'Isolate layer');
+    expect((screen.getByLabelText('Visible board.gbr') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(false);
+  });
+  it('supports select-all and delete-all while protecting name editing from Delete', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    const row = screen.getByRole('button', { name: /Select layer 2: top/ });
+    fireEvent.keyDown(row, { key: 'a', metaKey: true });
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Select layer/ })
+        .every((button) => button.getAttribute('aria-pressed') === 'true'),
+    ).toBe(true);
+    fireEvent.keyDown(row, { key: 'F2' });
+    fireEvent.keyDown(screen.getByLabelText('Name of layer 2'), { key: 'Delete' });
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Name of layer 2'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Delete all' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    picker([mm()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+  });
+  it('uses a compact topmost-first stack, shared controls and keyboard layer actions', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    expect(screen.queryByTitle('Show layer diagnostics')).toBeNull();
+    const stack = screen.getByRole('region', { name: 'Layer stack: topmost first' });
+    const rows = within(stack).getAllByRole('button', { name: /^Select layer/ });
+    expect(rows.map((row) => row.textContent)).toEqual(['top.gbr', 'board.gbr']);
+    expect(screen.getAllByLabelText('Selected layer colour')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    fireEvent.keyDown(rows[1] as HTMLElement, { key: 'ArrowUp' });
+    expect(rows[0]?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'F10', shiftKey: true });
+    expect((screen.getByRole('menuitem', { name: 'Move up' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Layer actions' }), { key: 'Escape' });
+    expect(document.activeElement).toBe(rows[0]);
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'ArrowDown', altKey: true });
+    expect(
+      within(stack)
+        .getAllByRole('button', { name: /^Select layer/ })
+        .map((row) => row.textContent),
+    ).toEqual(['board.gbr', 'top.gbr']);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Select layer 1: top.gbr' }), {
+      key: 'F2',
+    });
+    const input = screen.getByLabelText('Name of layer 1');
+    fireEvent.change(input, { target: { value: 'Uncommitted' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Select layer 1: top.gbr' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Layer actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove layer' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Select layer 1: board.gbr' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+  it('reorders with internal drag/drop, distinguishes external files and clears cancelled feedback', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    const canvas = screen.getByLabelText(/^Gerber canvas:/);
+    const camera = [
+      canvas.getAttribute('data-scale'),
+      canvas.getAttribute('data-centre-x'),
+      canvas.getAttribute('data-centre-y'),
+    ];
+    const transfer = {
+      types: ['application/x-gerber-studio-layer'],
+      files: [],
+      setData: vi.fn(),
+      effectAllowed: '',
+      dropEffect: '',
+    };
+    const source = screen.getByRole('button', { name: 'Select layer 1: board.gbr' });
+    const target = screen.getByRole('region', { name: 'Layer 2' });
+    fireEvent.dragStart(source, { dataTransfer: transfer });
+    expect(transfer.effectAllowed).toBe('move');
+    dragAt(target, 'dragover', transfer, -1);
+    expect(target.dataset.drop).toBe('before');
+    expect(transfer.dropEffect).toBe('move');
+    dragAt(target, 'drop', transfer, -1);
+    const stack = screen.getByRole('region', { name: 'Layer stack: topmost first' });
+    expect(
+      within(stack)
+        .getAllByRole('button', { name: /^Select layer/ })
+        .map((row) => row.textContent),
+    ).toEqual(['board.gbr', 'top.gbr']);
+    expect(stack.querySelector('[data-drop]')).toBeNull();
+    expect([
+      canvas.getAttribute('data-scale'),
+      canvas.getAttribute('data-centre-x'),
+      canvas.getAttribute('data-centre-y'),
+    ]).toEqual(camera);
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+      '(22.400, 10.160)–(28.400, 15.240)',
+    );
+    const moved = screen.getByRole('button', { name: 'Select layer 2: board.gbr' });
+    const bottom = screen.getByRole('region', { name: 'Layer 1' });
+    fireEvent.dragStart(moved, { dataTransfer: transfer });
+    dragAt(bottom, 'dragover', transfer, 10);
+    expect(bottom.dataset.drop).toBe('after');
+    fireEvent.dragEnd(moved, { dataTransfer: transfer });
+    expect(stack.querySelector('[data-drop]')).toBeNull();
+    dragAt(bottom, 'drop', transfer, 10);
+    expect(within(stack).getAllByRole('button', { name: /^Select layer/ })[0]?.textContent).toBe(
+      'board.gbr',
+    );
+    fireEvent.dragStart(moved, { dataTransfer: transfer });
+    dragAt(stack, 'dragover', transfer, 100);
+    dragAt(stack, 'drop', transfer, 100);
+    expect(
+      within(stack)
+        .getAllByRole('button', { name: /^Select layer/ })
+        .map((row) => row.textContent),
+    ).toEqual(['top.gbr', 'board.gbr']);
+    const preview = screen.getByRole('region', { name: 'Aligned Gerber preview' });
+    fireEvent.dragOver(preview, { dataTransfer: transfer });
+    expect(screen.queryByText('Drop files to append layers')).toBeNull();
+    fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
+      dataTransfer: { types: ['Files'], files: [mm()] },
+    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy());
+  });
   it('hides G54 deprecation warnings by default while retaining source diagnostics', async () => {
     const source = readFileSync(
       'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr',
@@ -94,10 +690,30 @@ describe('DOM picker/drop and desktop controls', () => {
       picker([{ name: 'reassigned.gbr', size: source.length, text: async () => source }]);
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
       const layer = screen.getByRole('region', { name: 'Layer 1' });
-      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
-      fireEvent.change(screen.getByLabelText('Name of layer 1'), { target: { value: 'Paste' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+      expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+      renameLayer(1, 'Paste');
       fireEvent.click(within(layer).getByRole('checkbox'));
-      expect(within(layer).getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
+      const warningBadge = screen.getByTitle('Show layer diagnostics');
+      expect(warningBadge.getAttribute('data-error')).toBe('false');
+      expect(warningBadge.querySelector('svg')).not.toBeNull();
+      expect(warningBadge.querySelector('svg circle')).toBeNull();
+      fireEvent.click(warningBadge);
+      const diagnosticDialog = screen.getByRole('dialog', { name: 'Layer diagnostics' });
+      expect(within(diagnosticDialog).getByText('No errors reported.')).toBeTruthy();
+      fireEvent.change(
+        within(diagnosticDialog).getByRole('combobox', { name: 'Diagnostic severity' }),
+        {
+          target: { value: 'warning' },
+        },
+      );
+      expect(
+        within(screen.getByRole('dialog', { name: 'Layer diagnostics' })).getAllByText(
+          'MACRO_VARIABLE_REASSIGNMENT',
+        ),
+      ).toHaveLength(4);
       expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
@@ -108,6 +724,7 @@ describe('DOM picker/drop and desktop controls', () => {
     render(createElement(Home));
     picker([file('attributes.gbr', 'tests/fixtures/m06/f037.gbr')]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
     const inspector = screen.getByRole('region', { name: 'Layer inspector' });
     expect(within(inspector).getByText('Copper, L1, Top')).toBeTruthy();
     expect(within(inspector).getByText('.N: N1 · .P: U1, 1')).toBeTruthy();
@@ -128,6 +745,7 @@ describe('DOM picker/drop and desktop controls', () => {
     expect((within(layer).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
     const drop = screen.getByRole('region', { name: 'Aligned Gerber preview' }),
       dataTransfer = {
+        types: ['Files'],
         files: [mm(), { name: 'bad.gbr', size: 4, text: async () => 'M02*' }],
         dropEffect: '',
       };
@@ -146,27 +764,33 @@ describe('DOM picker/drop and desktop controls', () => {
         ) as HTMLInputElement
       ).checked,
     ).toBe(false);
-    expect(
-      within(screen.getByRole('region', { name: 'Layer 4' }))
-        .getByRole('button', { name: 'SVG artwork' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    layerAction(4, 'Layer details');
     expect(screen.getByText(/MISSING_STATE:/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    openLayerMenu(4);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Export layer SVG' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
   it('rename, opacity, reorder/remove and keyboard zoom leave physical measurements invariant', async () => {
     render(createElement(Home));
     picker([mm(), inch()]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Name of layer 1'), { target: { value: 'Copper' } });
-    fireEvent.change(screen.getByLabelText('Colour of layer 1'), { target: { value: '#4488cc' } });
-    expect((screen.getByLabelText('Colour of layer 1') as HTMLInputElement).value).toBe('#4488cc');
-    fireEvent.change(screen.getByLabelText('Opacity of layer 1'), { target: { value: '0.5' } });
+    renameLayer(1, 'Copper');
+    fireEvent.change(screen.getByLabelText('Selected layer colour'), {
+      target: { value: '#4488cc' },
+    });
+    expect((screen.getByLabelText('Selected layer colour') as HTMLInputElement).value).toBe(
+      '#4488cc',
+    );
+    fireEvent.change(screen.getByLabelText('Opacity'), { target: { value: '0.5' } });
     expect(screen.getByText('50%')).toBeTruthy();
     const canvas = screen.getByLabelText(/^Gerber canvas:/),
       scale = Number(canvas.getAttribute('data-scale'));
     fireEvent.keyDown(canvas, { key: '+' });
     expect(Number(canvas.getAttribute('data-scale'))).toBeCloseTo(scale * 1.5, 8);
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Measure' }));
     const point = (x: string, y: string) => {
       fireEvent.change(screen.getByLabelText('Measure X (mm)'), { target: { value: x } });
       fireEvent.change(screen.getByLabelText('Measure Y (mm)'), { target: { value: y } });
@@ -177,13 +801,9 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Measured distance').textContent).toContain('5.000 mm');
     fireEvent.keyDown(canvas, { key: '-' });
     expect(screen.getByLabelText('Measured distance').textContent).toContain('5.000 mm');
-    fireEvent.click(screen.getByLabelText('Move layer 1 down'));
-    expect((screen.getByLabelText('Name of layer 2') as HTMLInputElement).value).toBe('Copper');
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Layer 2' })).getByRole('button', {
-        name: 'Remove',
-      }),
-    );
+    layerAction(1, 'Move up');
+    expect(screen.getByRole('button', { name: 'Select layer 2: Copper' })).toBeTruthy();
+    layerAction(2, 'Remove layer');
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     fireEvent.keyDown(canvas, { key: 'Escape' });
     expect(screen.getByLabelText('Measured distance').textContent).toBe('No measurement');
@@ -231,18 +851,53 @@ describe('DOM picker/drop and desktop controls', () => {
     picker([inch()]);
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
-        'Parsing and resolving geometry',
+        'Combining geometry operations: 64/128',
       ),
+    );
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain('File 1/1');
+    expect(screen.getByText('Stage 50%')).toBeTruthy();
+    const progress = screen.getByRole('progressbar', { name: 'Import progress' });
+    expect(progress.getAttribute('value')).toBe('50');
+    expect(progress.getAttribute('max')).toBe('100');
+    act(() =>
+      workerMode.report?.('Reconstructing contours: 1/4', {
+        stage: 'Reconstructing contours',
+        completed: 1,
+        total: 4,
+      }),
+    );
+    expect(screen.getByText('Stage 25%')).toBeTruthy();
+    expect(progress.getAttribute('value')).toBe('25');
+    act(() => workerMode.report?.('Preparing preview'));
+    expect(progress.hasAttribute('value')).toBe(false);
+    expect(screen.queryByText('Stage 25%')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+      '0 s elapsed',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Cancel import' }).hasAttribute('disabled')).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull());
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
       'Import cancelled; existing layers retained',
     );
   });
+});
+
+// Exercise the actual layer-menu/session boundary, including history membership restoration.
+it('duplicates and merges selected layers while retaining originals', async () => {
+  render(createElement(Home));
+  picker([mm(), { ...inch(), name: 'top.gbr' }]);
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Layer actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate selected layers' }));
+  expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Layer actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Merge copies into new layer' }));
+  expect(screen.getByRole('heading', { name: 'Layers (5)' })).toBeTruthy();
+  expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
+    'Originals retained',
+  );
+  fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
+  expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
 });

@@ -1,0 +1,324 @@
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { describe, expect, it } from 'vitest';
+
+const header = '%FSLAX36Y36*%%MOMM*%G01*';
+const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
+const rectangle = (x: number, y: number, width: number, height: number, reverse = false) => {
+  const vertices = [
+    [x, y],
+    [x + width, y],
+    [x + width, y + height],
+    [x, y + height],
+  ];
+  if (reverse) vertices.reverse();
+  return [...vertices, vertices[0]]
+    .map(
+      (point, index) =>
+        `X${(point?.[0] ?? 0) * 1e6}Y${(point?.[1] ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`,
+    )
+    .join('');
+};
+const errors = (source: string) =>
+  interpretGerber(source).diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+
+describe('specification-derived region integrity', () => {
+  it.each([
+    [
+      [0, 0],
+      [2, 0],
+      [3, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [3, 1],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [3, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+      [2, 0],
+      [3, 0],
+    ],
+  ])('removes only exact paired linear spikes in compatibility mode (%j)', (...points) => {
+    const body = points
+      .map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`)
+      .join('');
+    const source = `${header}G36*${body}G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBe(2);
+    expect(result.geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 2, y: 2 } });
+    expect(
+      result.diagnostics.filter((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE'),
+    ).toEqual([expect.objectContaining({ severity: 'warning', span: expect.any(Object) })]);
+    expect(interpretGerber(source, { allowLegacySyntax: false }).geometry).toBeNull();
+  });
+  it('removes nested seam spikes without moving the source current point', () => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*G01*G36*X4000000Y0D02*X3000000D01*X2000000D01*X0Y2000000D01*X0Y0D01*X2000000D01*X3000000D01*X4000000D01*G37*D03*M02*';
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(2 + Math.PI / 4, 12);
+    expect(result.geometry?.sourceOperations?.[1]?.shape).toEqual({
+      kind: 'circle',
+      centre: { x: 4, y: 0 },
+      radius: 0.5,
+    });
+    expect(
+      result.diagnostics.find((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE')?.message,
+    ).toContain('2');
+  });
+  // The exact area is 16−π mm²; for a radius-1 boundary approximated within ε, 2πε+πε² bounds the annular area error used here.
+  it('retains a genuine circular cut-in hole rather than cancelling its bridge', () => {
+    const source = `${header}G75*G36*X0Y0D02*X4000000Y0D01*Y4000000D01*X0D01*Y2000000D01*X1000000D01*G02X1000000Y2000000I1000000J0D01*G01X0Y2000000D01*Y0D01*G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    if (!result.geometry) throw new Error('Missing cut-in geometry');
+    const tolerance = result.geometry.toleranceMm;
+    expect(Math.abs(result.geometry.areaMm2 - (16 - Math.PI))).toBeLessThan(
+      2 * Math.PI * tolerance + Math.PI * tolerance ** 2,
+    );
+    expect(result.geometry.approximated).toBe(true);
+    expect(result.geometry?.holes).toBe(1);
+    expect(
+      result.diagnostics.some((diagnostic) => diagnostic.code === 'LEGACY_REGION_RETRACE'),
+    ).toBe(false);
+  });
+  it('ignores redundant linear region draws with one compatibility warning per region', () => {
+    const source = `${header}G36*X0Y0D02*X2000000Y0D01*D01*X2000000D01*Y0D01*X0Y2000000D01*X0Y0D01*D01*D02*G37*M02*`;
+    const result = interpretGerber(source);
+    expect(errors(source)).toEqual([]);
+    expect(result.geometry?.areaMm2).toBe(2);
+    expect(result.geometry?.contours).toHaveLength(1);
+    expect(
+      result.diagnostics.filter((diagnostic) => diagnostic.code === 'LEGACY_REGION_NOOP'),
+    ).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        span: expect.any(Object),
+        message: expect.stringContaining('4'),
+      }),
+    ]);
+    const strict = interpretGerber(source, { allowLegacySyntax: false });
+    expect(strict.geometry).toBeNull();
+    expect(strict.diagnostics.some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(
+      true,
+    );
+  });
+  it('applies the same line integrity rules to macro outlines before rotation', () => {
+    const source = (points: number[][]) =>
+      `%FSLAX36Y36*%%MOMM*%%AMOutline*4,1,${points.length - 1},${points.flat().join(',')},0*%%ADD10Outline*%D10*X0Y0D03*M02*`;
+    const valid = source([
+      [0, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(errors(valid)).toEqual([]);
+    expect(interpretGerber(valid).geometry?.areaMm2).toBe(2);
+    const crossing = source([
+      [0, 0],
+      [4, 0],
+      [1, 3],
+      [4, 3],
+      [0, 1],
+      [0, 0],
+    ]);
+    expect(interpretGerber(crossing).geometry).toBeNull();
+    expect(errors(crossing).some((diagnostic) => diagnostic.code === 'UNSUPPORTED_APERTURE')).toBe(
+      true,
+    );
+    const zeroEdge = source([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(errors(zeroEdge)).toEqual([]);
+    expect(interpretGerber(zeroEdge).geometry?.areaMm2).toBe(2);
+    expect(interpretGerber(zeroEdge, { allowLegacySyntax: false }).geometry).toBeNull();
+    const cutIn = source([
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [0, 6],
+      [0, 2],
+      [2, 2],
+      [2, 4],
+      [4, 4],
+      [4, 2],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ]);
+    expect(errors(cutIn)).toEqual([]);
+    expect(interpretGerber(cutIn).geometry?.areaMm2).toBe(32);
+    expect(interpretGerber(cutIn).geometry?.holes).toBe(1);
+  });
+  it.each([
+    ['%SFA2B3*%', 36],
+    ['%MIA1B0*%', 6],
+    ['%IR90*%', 6],
+  ])('preserves independent contour union through %s', (transform, area) => {
+    const source = `${transform}${header}G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2)}G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBe(area);
+    expect(interpretGerber(source).geometry?.holes).toBe(0);
+  });
+  it.each([
+    [
+      [0, 0],
+      [4, 0],
+      [1, 3],
+      [4, 3],
+      [0, 1],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [4, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [1, 1],
+      [2, 2],
+      [0, 2],
+      [1, 1],
+      [0, 0],
+    ],
+  ])('rejects invalid line walks before filling (%j)', (...points) => {
+    const body = points
+      .map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`)
+      .join('');
+    const source = `${header}G36*${body}G37*M02*`;
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('retains a valid horizontal cut-in hole and rejects a diagonal bridge', () => {
+    const points = [
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [0, 6],
+      [0, 2],
+      [2, 2],
+      [2, 4],
+      [4, 4],
+      [4, 2],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ];
+    const source = (vertices: number[][]) =>
+      `${header}G36*${vertices.map(([x, y], index) => `X${(x ?? 0) * 1e6}Y${(y ?? 0) * 1e6}D0${index === 0 ? 2 : 1}*`).join('')}G37*M02*`;
+    expect(errors(source(points))).toEqual([]);
+    expect(interpretGerber(source(points)).geometry?.areaMm2).toBe(32);
+    expect(interpretGerber(source(points)).geometry?.holes).toBe(1);
+    const diagonal = points.map((point, index) => [
+      point[0] ?? 0,
+      index === 4 || index === 10 ? 1 : (point[1] ?? 0),
+    ]);
+    expect(interpretGerber(source(diagonal)).geometry).toBeNull();
+  });
+  it.each(['%FSLIX36Y36*%%MOMM*%', '%FSLIX36Y36*%%MOIN*%'])(
+    'closes incremental source decimals exactly under %s',
+    (format) => {
+      const source = `${format}G01*G36*X0Y0D02*X100000D01*X200000Y100000D01*X-300000Y-100000D01*G37*M02*`;
+      expect(errors(source)).toEqual([]);
+      const scale = format.includes('MOIN') ? 25.4 : 1;
+      expect(interpretGerber(source).geometry?.areaMm2).toBeCloseTo(0.005 * scale ** 2, 12);
+    },
+  );
+  it('closes explicit decimal incremental coordinates without epsilon closure', () => {
+    const prefix = '%FSLIX36Y36*%%MOMM*%G01*G36*X0Y0D02*X0.1D01*X0.2Y0.1D01*';
+    expect(errors(`${prefix}X-0.3Y-0.1D01*G37*M02*`)).toEqual([]);
+    expect(interpretGerber(`${prefix}X-0.299999999999Y-0.1D01*G37*M02*`).geometry).toBeNull();
+  });
+  it('rejects unbounded explicit-coordinate precision before exact arithmetic', () => {
+    const source = `${header}G36*X0.${'0'.repeat(1025)}1Y0D02*G37*M02*`;
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'RESOURCE_LIMIT')).toBe(true);
+  });
+  it.each([false, true])(
+    'unions overlapping contours independently of direction (reverse=%s)',
+    (reverse) => {
+      const source = `${header}G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2, reverse)}G37*M02*`;
+      expect(errors(source)).toEqual([]);
+      const geometry = interpretGerber(source).geometry;
+      expect(geometry?.areaMm2).toBe(6);
+      expect(geometry?.holes).toBe(0);
+      expect(geometry?.components).toBe(1);
+      expect(geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 3, y: 2 } });
+      expect(geometry?.sourceOperations).toHaveLength(2);
+      const clear = `${header}G36*${rectangle(-1, -1, 10, 10)}G37*%LPC*%G36*${rectangle(0, 0, 2, 2)}${rectangle(1, 0, 2, 2, reverse)}G37*M02*`;
+      expect(errors(clear)).toEqual([]);
+      expect(interpretGerber(clear).geometry?.areaMm2).toBe(94);
+      expect(interpretGerber(clear).geometry?.holes).toBe(1);
+    },
+  );
+  it.each([
+    [rectangle(0, 0, 4, 4) + rectangle(1, 1, 2, 2), 16],
+    [rectangle(0, 0, 2, 2) + rectangle(0, 0, 2, 2), 4],
+  ])('does not turn nested or coincident contours into holes', (contours, area) => {
+    const source = `${header}G36*${contours}G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBe(area);
+    expect(interpretGerber(source).geometry?.holes).toBe(0);
+  });
+  // Ucamco 2026.05 §4.10 finalises only explicitly closed drawn contours; G37/D02 do not add a closing edge, so even an otherwise valid open programme must fail with null geometry.
+  it.each(['G37*', 'D02*G37*', 'X9000000Y9000000D02*G37*'])(
+    'rejects an open contour terminated by %s',
+    (ending) => {
+      const source = `${header}G36*${triangle}${ending}M02*`;
+      expect(interpretGerber(source).geometry).toBeNull();
+      expect(errors(source)).toContainEqual(expect.objectContaining({ code: 'INVALID_REGION' }));
+      expect(errors(source).some((diagnostic) => diagnostic.span)).toBe(true);
+    },
+  );
+  it('rejects an open later contour without returning earlier material', () => {
+    const source = `${header}G36*${triangle}X0Y0D01*${triangle}G37*M02*`;
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  // The nonzero 1e-12 mm source offset is below the 1 nm Boolean grid; test closure before quantisation without epsilon repair.
+  it('requires the closing endpoint to coincide exactly, even below the clipping grid', () => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%G01*G36*X0Y0D02*X2000000Y0D01*X0Y2000000D01*X0.000000000001Y0D01*G37*M02*';
+    expect(
+      interpretGerber(source).parseResult.diagnostics.filter(
+        (diagnostic) => diagnostic.severity === 'error',
+      ),
+    ).toEqual([]);
+    expect(interpretGerber(source).geometry).toBeNull();
+    expect(errors(source).some((diagnostic) => diagnostic.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('retains explicitly closed material after any move-only pending starts', () => {
+    const source = `${header}G36*X9000000Y9000000D02*${triangle}X0Y0D01*D02*X9000000Y9000000D02*G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    const geometry = interpretGerber(source).geometry;
+    expect(geometry?.areaMm2).toBe(2);
+    expect(geometry?.boundsMm).toEqual({ min: { x: 0, y: 0 }, max: { x: 2, y: 2 } });
+    expect(geometry?.components).toBe(1);
+    expect(geometry?.holes).toBe(0);
+  });
+  it('checks curved contour closure and preserves a closed two-semicircle disc', () => {
+    const start = `${header}G75*G36*X1000000Y0D02*G03X-1000000Y0I-1000000J0D01*`;
+    expect(interpretGerber(`${start}G37*M02*`).geometry).toBeNull();
+    const source = `${start}X1000000Y0I1000000J0D01*G37*M02*`;
+    expect(errors(source)).toEqual([]);
+    expect(interpretGerber(source).geometry?.areaMm2).toBeCloseTo(Math.PI, 12);
+  });
+});

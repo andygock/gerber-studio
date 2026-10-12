@@ -1,24 +1,44 @@
 'use client';
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
+import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
-import type { GeometryDocument } from '@gerber-studio/geometry';
-import type { BoardLayer } from '@gerber-studio/shared';
+import {
+  type GeometryDocument,
+  type ProcessingProgress,
+  selectionItems,
+} from '@gerber-studio/geometry';
+import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
-import { exportInWorker } from '../export/worker';
+import { artworkSubset, pasteArtwork } from '../artwork/geometry';
+import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
+import {
+  copySelectedLayers,
+  newArtworkLayer,
+  nextArtworkLayerName,
+  transferToNewLayer,
+} from '../artwork/layers';
+import { bakeReplacements, replacementLayer } from '../artwork/operations';
+import { replacementInWorker } from '../artwork/replacement-worker';
+import { type ArtworkAction, isEditingText } from '../artwork/types';
+import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
+import { exportInWorker, exportPdfInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
 import {
   emptyBoard,
   type ImportFile,
+  importConcurrency,
   importFiles,
   importLimits,
   selectedFiles,
   withLayers,
 } from '../import/board';
-import { layerKinds } from '../import/classification';
-import { isDiagnosticVisible } from '../import/config';
+import { progressPercent } from '../import/progress';
 import { processInWorker } from '../import/worker';
+import { LayersPanel } from '../layers/LayersPanel';
+import { type LayerDrop, reorderLayer } from '../layers/order';
+import { PaneBoundary } from '../viewer/PaneBoundary';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
 
@@ -28,29 +48,65 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
   link.href = url;
   link.download = name;
   link.click();
+  // Give the browser time to start consuming the Blob before releasing its session URL.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// Owns session data and publishes board edits; the viewer owns transient camera/tool state.
 export default function Home() {
+  const [leftWidth, setLeftWidth] = useState(280);
   const [board, setBoard] = useState(emptyBoard);
+  const [artworkHistory, setArtworkHistory] = useState(emptyArtworkHistory);
+  const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
+  // Active inspection is separate from the layer group selected for bulk actions.
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
+    setSelected(id);
+    setSelectedIds(ids);
+  };
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [replacementApplying, setReplacementApplying] = useState(false);
+  const [importSeconds, setImportSeconds] = useState(0);
+  const [importPercent, setImportPercent] = useState<number | undefined>();
   const [status, setStatus] = useState('Choose or drop Gerber files.');
   const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>('artwork');
   const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
   const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>('outlines');
   const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>('mm');
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf'>('svg');
+  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf' | 'pdf'>('svg');
+  const [pdfSettings, setPdfSettings] = useState<Required<PdfOptions>>({
+    mode: 'artwork',
+    appearance: 'colours',
+    pageSize: 'artwork',
+    orientation: 'portrait',
+    scale: 'actual',
+    marginMm: 0,
+    strokeWidthMm: 0.05,
+  });
   const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Serialise batches so capacity reservations see earlier imports; files within a batch run in parallel.
   const queue = useRef(Promise.resolve());
   const layerCount = useRef(0),
     pending = useRef(0),
     generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const names = useRef<readonly string[]>([]);
+  useEffect(() => {
+    setImportSeconds(0);
+    if (!busy) return;
+    const started = performance.now();
+    const timer = setInterval(
+      () => setImportSeconds(Math.floor((performance.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [busy]);
   useEffect(
     () => () => {
       generation.current++;
@@ -60,7 +116,12 @@ export default function Home() {
     [],
   );
   const importBatch = (files: readonly ImportFile[]) => {
+    if (replacementController.current) {
+      setStatus('Wait for the pattern operation before importing.');
+      return;
+    }
     if (!files.length) return;
+    // Cancellation invalidates queued batches as well as callbacks from the currently running Workers.
     const token = generation.current;
     pending.current++;
     setBusy(true);
@@ -76,13 +137,38 @@ export default function Home() {
         const candidates = files.slice(0, capacity);
         const abort = new AbortController();
         controller.current = abort;
+        setImportPercent(undefined);
+        setStatus('Preparing imports');
         const expanded = await expandArchives(candidates, {
           signal: abort.signal,
-          extract: (bytes) => extractInWorker(bytes, abort.signal, setStatus),
+          extract: (bytes) => {
+            setStatus('Inspecting archive');
+            setImportPercent(undefined);
+            return extractInWorker(bytes, abort.signal, (message, progress) => {
+              if (token !== generation.current) return;
+              setStatus(message);
+              setImportPercent(progressPercent(progress));
+            });
+          },
         });
         const chosen = expanded.slice(0, capacity),
           omitted = expanded.length - chosen.length + files.length - candidates.length;
-        let currentName = '';
+        const active = new Map<
+          number,
+          { name: string; message: string; progress?: ProcessingProgress }
+        >();
+        let completedFiles = 0;
+        // Show the earliest unfinished file consistently rather than jumping between Worker messages.
+        const report = () => {
+          if (token !== generation.current) return;
+          const index = Math.min(...active.keys()),
+            current = active.get(index);
+          setImportPercent(progressPercent(current?.progress));
+          if (current)
+            setStatus(
+              `File ${index + 1}/${chosen.length} · ${current.name} · ${current.message} · ${completedFiles}/${chosen.length} files complete · ${active.size} active`,
+            );
+        };
         const duplicate = chosen.filter(
           (file, index) =>
             names.current.includes(file.name) ||
@@ -91,20 +177,30 @@ export default function Home() {
         try {
           const layers = await importFiles(chosen, () => crypto.randomUUID(), layerCount.current, {
             signal: abort.signal,
-            onProgress: (completed, total, name) => {
-              currentName = name;
-              setStatus(`${completed}/${total} · Reading ${name}`);
+            concurrency: importConcurrency(navigator.hardwareConcurrency ?? 4),
+            onProgress: (_completed, _total, name, index) => {
+              active.set(index, { name, message: 'Reading source' });
+              report();
             },
-            process: (source) =>
-              processInWorker(source, abort.signal, (message) =>
-                setStatus(`${currentName} · ${message}`),
-              ),
+            onSettled: (completed, _total, index) => {
+              completedFiles = completed;
+              active.delete(index);
+              report();
+            },
+            process: (source, file, index) =>
+              processInWorker(source, abort.signal, (message, progress) => {
+                if (!active.has(index)) return;
+                active.set(index, { name: file.name, message, ...(progress ? { progress } : {}) });
+                report();
+              }),
           });
           if (token !== generation.current) return;
+          // Append only a fully settled batch; partial cancelled work must never enter the board/history.
+          setArtworkHistory(emptyArtworkHistory);
           layerCount.current += layers.length;
           names.current = [...names.current, ...layers.map((l) => l.sourceName)];
           setBoard((current) => withLayers([...current.layers, ...layers]));
-          setSelected(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
+          selectLayer(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
           const rejected = layers.filter((l) => l.state === 'error').length + omitted;
           setStatus(
             `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} inputs/entries exceed the layer limit` : ''}.`,
@@ -139,49 +235,313 @@ export default function Home() {
     controller.current?.abort();
     setStatus('Import cancelled; existing layers retained.');
   };
-  const updateLayer = (id: string, patch: Partial<BoardLayer<GeometryDocument>>) =>
+  const updateLayer = (id: string, patch: Partial<BoardLayer<GeometryDocument>>) => {
+    if (replacementController.current) return;
     setBoard((current) =>
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
-  const removeLayer = (id: string) =>
+  };
+  // Removing a layer breaks artwork-history ownership, so discard transactions before changing membership.
+  const removeLayers = (ids: readonly string[]) => {
+    if (replacementController.current) return;
+    setArtworkHistory(emptyArtworkHistory);
+    const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
+    if (selected && ids.includes(selected)) {
+      const next = remaining.at(-1)?.id ?? null;
+      selectLayer(next);
+    } else {
+      setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+    }
     setBoard((current) => {
-      const layers = current.layers.filter((l) => l.id !== id);
+      const layers = current.layers.filter((layer) => !ids.includes(layer.id));
       layerCount.current = layers.length;
-      names.current = layers.map((l) => l.sourceName);
-      if (selected === id) setSelected(null);
+      names.current = layers.map((layer) => layer.sourceName);
       return withLayers(layers);
     });
-  const moveLayer = (id: string, delta: number) =>
+  };
+  // Publish multi-layer edits and their history together, including the active-layer destination.
+  const publishArtworkEdit = (
+    label: string,
+    layers: readonly BoardLayer<GeometryDocument>[],
+    active: string | null,
+  ) => {
+    setArtworkHistory((current) =>
+      recordArtworkEdit(current, label, board.layers, layers, selected, active),
+    );
+    layerCount.current = layers.length;
+    names.current = layers.map((layer) => layer.sourceName);
+    setBoard(withLayers(layers));
+    selectLayer(active);
+  };
+  const replayArtwork = (direction: 'undo' | 'redo') => {
+    if (busy || exporting || replacementApplying) return;
+    try {
+      const restored = replayArtworkEdit(artworkHistory, board.layers, direction);
+      if (!restored) return;
+      setArtworkHistory(restored.history);
+      layerCount.current = restored.layers.length;
+      names.current = restored.layers.map((layer) => layer.sourceName);
+      setBoard(withLayers(restored.layers));
+      selectLayer(restored.active);
+      setStatus(`${direction === 'undo' ? 'Undid' : 'Redid'} ${restored.label.toLowerCase()}.`);
+    } catch (error) {
+      setStatus(
+        `Artwork ${direction} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
+  const createLayer = () => {
+    if (busy || exporting || replacementApplying) return;
+    if (layerCount.current >= importLimits.files) {
+      setStatus('32 layer limit reached; remove layers before creating a layer.');
+      return;
+    }
+    const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
+    publishArtworkEdit('New layer', [...board.layers, layer], layer.id);
+    setStatus(`Created ${layer.displayName}.`);
+  };
+  // Prepare all copies before publishing: a failed union/capacity check leaves originals untouched.
+  const copyLayers = (merge: boolean) => {
+    if (busy || exporting || replacementApplying) return;
+    try {
+      const layers = copySelectedLayers(
+        board.layers,
+        selectedIds,
+        merge,
+        () => crypto.randomUUID(),
+        importLimits.files,
+      );
+      const copies = layers.slice(board.layers.length);
+      publishArtworkEdit(
+        merge ? 'Merge layer copies' : 'Duplicate layers',
+        layers,
+        copies.at(-1)?.id ?? null,
+      );
+      setSelectedIds(copies.map((layer) => layer.id));
+      setStatus(
+        merge
+          ? `Merged ${selectedIds.length} layer copies into ${copies[0]?.displayName}. Originals retained.`
+          : `Duplicated ${copies.length} layers.`,
+      );
+    } catch (error) {
+      setStatus(`Layer copy failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const pasteToLayer = (id: string | null = selected) => {
+    if (busy || exporting || replacementApplying || !artworkClipboard || !id) return;
+    const target = board.layers.find((layer) => layer.id === id);
+    if (!target?.geometry || target.state !== 'ready') {
+      setStatus('Choose a ready layer before pasting artwork.');
+      return;
+    }
+    try {
+      const geometry = pasteArtwork(target.geometry, artworkClipboard);
+      publishArtworkEdit(
+        'Paste artwork',
+        board.layers.map((layer) =>
+          layer.id === id
+            ? {
+                ...bakeReplacements(layer),
+                geometry,
+                boundsMm: geometry.boundsMm,
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : layer,
+        ),
+        id,
+      );
+      setStatus(`Pasted artwork into ${target.displayName}.`);
+    } catch (error) {
+      setStatus(`Artwork paste failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const canPaste =
+    !busy &&
+    !replacementApplying &&
+    !exporting &&
+    !!artworkClipboard &&
+    !!board.layers.find(
+      (layer) => layer.id === selected && layer.state === 'ready' && layer.geometry,
+    );
+  // Commands carry the geometry that was selected; reject stale IDs before copying or cutting material.
+  const editArtwork = (
+    action: ArtworkAction,
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+  ) => {
+    if (busy || exporting || replacementApplying || !ids.length) return;
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (layer?.geometry !== geometry) {
+      setStatus('Selected artwork is no longer available.');
+      return;
+    }
+    try {
+      if (action === 'copyToNew' || action === 'moveToNew') {
+        const id = crypto.randomUUID();
+        const layers = transferToNewLayer(
+          board.layers,
+          layerId,
+          geometry,
+          ids,
+          id,
+          action === 'moveToNew',
+          importLimits.files,
+        );
+        publishArtworkEdit(
+          action === 'moveToNew' ? 'Move to new layer' : 'Copy to new layer',
+          layers,
+          id,
+        );
+        setStatus(
+          `${action === 'moveToNew' ? 'Moved' : 'Copied'} ${new Set(ids).size} artwork items to ${layers.at(-1)?.displayName}.`,
+        );
+        return;
+      }
+      const chosen = new Set(ids);
+      const copied = artworkSubset(geometry, ids);
+      const remaining =
+        action === 'cut'
+          ? artworkSubset(
+              geometry,
+              selectionItems(geometry)
+                .filter((item) => !chosen.has(item.id))
+                .map((item) => item.id),
+            )
+          : null;
+      setArtworkClipboard(copied);
+      if (remaining)
+        publishArtworkEdit(
+          'Cut artwork',
+          board.layers.map((candidate) =>
+            candidate.id === layerId
+              ? {
+                  ...bakeReplacements(candidate),
+                  geometry: remaining,
+                  boundsMm: remaining.boundsMm,
+                  artworkEdited: true,
+                  objectMetadata: [],
+                }
+              : candidate,
+          ),
+          layerId,
+        );
+      setStatus(`${action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`);
+    } catch (error) {
+      setStatus(
+        `Artwork ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
+  const reorder = (id: string, target: LayerDrop) => {
+    if (replacementController.current) return;
     setBoard((current) => {
-      const layers = [...current.layers],
-        index = layers.findIndex((l) => l.id === id),
-        next = index + delta;
-      if (index < 0 || next < 0 || next >= layers.length) return current;
-      const layer = layers[index];
-      if (!layer) return current;
-      layers.splice(index, 1);
-      layers.splice(next, 0, layer);
-      return withLayers(layers);
+      const layers = reorderLayer(current.layers, id, target);
+      return layers === current.layers ? current : withLayers(layers);
     });
+    setStatus('Layer order updated; topmost layer is shown first.');
+  };
+  const replacementController = useRef<AbortController | null>(null);
+  useEffect(() => () => replacementController.current?.abort(), []);
+  // Layer/import mutations are guarded during replay so its result can be published as one consistent history edit.
+  const publishReplacementOperations = async (
+    layer: BoardLayer<GeometryDocument>,
+    operations: readonly ArtworkReplacement<GeometryDocument>[],
+    label: string,
+  ): Promise<boolean> => {
+    if (busy || exporting || replacementController.current || !layer.geometry) return false;
+    const controller = new AbortController();
+    replacementController.current = controller;
+    setReplacementApplying(true);
+    setStatus('Applying pattern operation…');
+    try {
+      const geometry = await replacementInWorker(
+        { kind: 'replay', base: layer.artworkReplacementBase ?? layer.geometry, operations },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return false;
+      publishArtworkEdit(
+        label,
+        board.layers.map((candidate) =>
+          candidate.id === layer.id ? replacementLayer(layer, operations, geometry) : candidate,
+        ),
+        layer.id,
+      );
+      setStatus(`${label}; original source retained.`);
+      return true;
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Pattern operation failed.');
+      return false;
+    } finally {
+      if (replacementController.current === controller) replacementController.current = null;
+      setReplacementApplying(false);
+    }
+  };
+  // Worker previews carry an ownership snapshot; stale results must not overwrite subsequent artwork edits.
+  const applyReplacement = async (
+    layerId: string,
+    expectedGeometry: GeometryDocument,
+    operation: ArtworkReplacement<GeometryDocument>,
+    adjustId?: string,
+  ): Promise<boolean> => {
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (layer?.geometry !== expectedGeometry) {
+      setStatus('Replacement preview is stale; preview again.');
+      return false;
+    }
+    const previous = layer.artworkReplacements ?? [];
+    if (adjustId && !previous.some((item) => item.id === adjustId)) {
+      setStatus('Replacement operation is no longer available.');
+      return false;
+    }
+    const operations = adjustId
+      ? previous.map((item) => (item.id === adjustId ? { ...operation, id: adjustId } : item))
+      : [...previous, operation];
+    return publishReplacementOperations(
+      layer,
+      operations,
+      `${adjustId ? 'Adjust' : 'Apply'} ${operation.name}`,
+    );
+  };
+  const toggleReplacement = (layerId: string, operationId: string) => {
+    const layer = board.layers.find((candidate) => candidate.id === layerId);
+    if (!layer?.artworkReplacements?.some((item) => item.id === operationId)) return;
+    const operations = layer.artworkReplacements.map((item) =>
+      item.id === operationId ? { ...item, enabled: !item.enabled } : item,
+    );
+    void publishReplacementOperations(layer, operations, 'Toggle pattern replacement');
+  };
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
-  const save = (id: string, type: 'svg' | 'dxf') => {
+  // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
+  const save = (id: string, type: 'svg' | 'dxf' | 'pdf') => {
+    if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
+    const name =
+      (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
+      `.${type}`;
+    if (type === 'pdf') {
+      void savePdf([{ ...layer, visible: true }], name);
+      return;
+    }
     try {
       const data =
         type === 'svg'
           ? exportSvgLayers([{ ...layer, visible: true }], settings)
           : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
-      const name =
-        (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
-        `.${type}`;
       download(data, name, type === 'svg' ? 'image/svg+xml' : 'application/dxf');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveBoard = (type: 'svg' | 'dxf') => {
+  const saveBoard = (type: 'svg' | 'dxf' | 'pdf') => {
+    if (replacementController.current || exportController.current || busy) return;
+    if (type === 'pdf') {
+      void savePdf(board.layers, `board-${pdfSettings.mode}.pdf`);
+      return;
+    }
     try {
       if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
@@ -195,31 +555,30 @@ export default function Home() {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveZip = async () => {
+  // Workers need resolved artwork and diagnostics, not original source text or parser/object snapshots.
+  const exportSnapshot = (layers: readonly BoardLayer<GeometryDocument>[]) =>
+    layers.map((layer) => ({
+      ...layer,
+      source: '',
+      parseResult: null,
+      objectMetadata: [],
+    }));
+  // Async jobs retain the clicked snapshot; the controller guards repeat clicks before React rerenders.
+  const runExport = async (
+    render: (signal: AbortSignal) => Promise<Uint8Array>,
+    name: string,
+    mime: string,
+    complete: string,
+  ) => {
+    if (replacementController.current || exportController.current || busy) return;
     const abort = new AbortController();
     exportController.current = abort;
     setExporting(true);
     try {
-      const bytes = await exportInWorker(
-        {
-          layers: board.layers.map((layer) => ({
-            ...layer,
-            source: '',
-            parseResult: null,
-            objectMetadata: [],
-          })),
-          options: { format: batchFormat, arrangement, svg: settings, dxf: dxfSettings },
-        },
-        abort.signal,
-        setStatus,
-      );
+      const bytes = await render(abort.signal);
       if (abort.signal.aborted) return;
-      download(
-        Uint8Array.from(bytes),
-        `board-${arrangement}-${batchFormat}.zip`,
-        'application/zip',
-      );
-      setStatus('ZIP exported; report.json includes every layer and diagnostic.');
+      download(Uint8Array.from(bytes), name, mime);
+      setStatus(complete);
     } catch (error) {
       setStatus(
         error instanceof Error && error.name === 'AbortError'
@@ -233,8 +592,38 @@ export default function Home() {
       setExporting(false);
     }
   };
+  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string) => {
+    const request = { layers: exportSnapshot(layers), options: pdfSettings };
+    return runExport(
+      (signal) => exportPdfInWorker(request, signal, setStatus),
+      name,
+      'application/pdf',
+      pdfSettings.scale === 'fit'
+        ? 'PDF exported; fitted scale is labelled on the page.'
+        : 'PDF exported at actual size; print at Actual size / 100%.',
+    );
+  };
+  const saveZip = () => {
+    const request = {
+      layers: exportSnapshot(board.layers),
+      options: {
+        format: batchFormat,
+        arrangement,
+        svg: settings,
+        dxf: dxfSettings,
+        pdf: pdfSettings,
+      },
+    };
+    return runExport(
+      (signal) => exportInWorker(request, signal, setStatus),
+      `board-${arrangement}-${batchFormat}.zip`,
+      'application/zip',
+      'ZIP exported; report.json includes every layer and diagnostic.',
+    );
+  };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
+  // Repeated/block-expanded operands may share metadata; deduplicate the compact source summary only.
   const attributeObjects = [
     ...new Map(
       (inspected?.objectMetadata ?? [])
@@ -249,12 +638,42 @@ export default function Home() {
     ).entries(),
   ];
   return (
-    <main className={styles.workspace}>
+    <main
+      className={styles.workspace}
+      style={{ gridTemplateColumns: `${leftWidth}px 6px minmax(0, 1fr)` }}
+      onPasteCapture={(event) => {
+        if (!isEditingText(event.target) && canPaste) {
+          event.preventDefault();
+          pasteToLayer();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'z' &&
+          !isEditingText(event.target)
+        ) {
+          event.preventDefault();
+          replayArtwork(event.shiftKey ? 'redo' : 'undo');
+          return;
+        }
+        if (
+          !event.defaultPrevented &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'v' &&
+          !isEditingText(event.target) &&
+          canPaste
+        ) {
+          event.preventDefault();
+          pasteToLayer();
+        }
+      }}
+    >
       <header className={styles.header}>
         <h1>Gerber Studio</h1>
-        <button type="button" onClick={() => input.current?.click()}>
-          Choose files
-        </button>
+        <div ref={setMenuHost} className={styles.menuHost} />
         <input
           ref={input}
           className={styles.fileInput}
@@ -266,338 +685,132 @@ export default function Home() {
             event.target.value = '';
           }}
         />
-        <button type="button" disabled={!busy} onClick={cancel}>
-          Cancel import
-        </button>
-        <label>
-          SVG{' '}
-          <select
-            aria-label="SVG mode"
-            value={svgMode}
-            onChange={(e) => setSvgMode(e.target.value as 'artwork' | 'outlines')}
-          >
-            <option value="artwork">Artwork</option>
-            <option value="outlines">Outlines</option>
-          </select>
-        </label>
-        <label>
-          Units{' '}
-          <select
-            aria-label="SVG units"
-            value={svgUnits}
-            onChange={(e) => setSvgUnits(e.target.value as 'mm' | 'in')}
-          >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-          onClick={() => saveBoard('svg')}
-        >
-          Export visible SVG
-        </button>
-        <label>
-          DXF{' '}
-          <select
-            aria-label="DXF mode"
-            value={dxfMode}
-            onChange={(e) => setDxfMode(e.target.value as 'outlines' | 'filled')}
-          >
-            <option value="outlines">Outlines</option>
-            <option value="filled">Filled HATCH</option>
-          </select>
-        </label>
-        <label>
-          Units{' '}
-          <select
-            aria-label="DXF units"
-            value={dxfUnits}
-            onChange={(e) => setDxfUnits(e.target.value as 'mm' | 'in')}
-          >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          disabled={!board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-          onClick={() => saveBoard('dxf')}
-        >
-          Export visible DXF
-        </button>
       </header>
+      {settingsOpen && (
+        <ExportSettingsDialog
+          svgMode={svgMode}
+          setSvgMode={setSvgMode}
+          svgUnits={svgUnits}
+          setSvgUnits={setSvgUnits}
+          dxfMode={dxfMode}
+          setDxfMode={setDxfMode}
+          dxfUnits={dxfUnits}
+          setDxfUnits={setDxfUnits}
+          pdf={pdfSettings}
+          setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
+          batchFormat={batchFormat}
+          setBatchFormat={setBatchFormat}
+          arrangement={arrangement}
+          setArrangement={setArrangement}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
-        <div className={styles.layers}>
-          <section className={styles.batch} aria-label="Batch export">
-            <h2>Batch export</h2>
-            <div className={styles.row}>
-              <select
-                aria-label="Export preset"
-                value={
-                  batchFormat === 'svg' && svgUnits === 'mm'
-                    ? `svg-${svgMode}`
-                    : batchFormat === 'dxf' && dxfUnits === 'mm'
-                      ? `dxf-${dxfMode}`
-                      : 'custom'
-                }
-                onChange={(e) => {
-                  if (e.target.value === 'svg-artwork') {
-                    setBatchFormat('svg');
-                    setSvgMode('artwork');
-                    setSvgUnits('mm');
-                  } else if (e.target.value === 'svg-outlines') {
-                    setBatchFormat('svg');
-                    setSvgMode('outlines');
-                    setSvgUnits('mm');
-                  } else if (e.target.value === 'dxf-outlines') {
-                    setBatchFormat('dxf');
-                    setDxfMode('outlines');
-                    setDxfUnits('mm');
-                  } else if (e.target.value === 'dxf-filled') {
-                    setBatchFormat('dxf');
-                    setDxfMode('filled');
-                    setDxfUnits('mm');
-                  }
-                }}
-              >
-                <option value="custom">Current settings</option>
-                <option value="svg-artwork">SVG artwork · mm</option>
-                <option value="svg-outlines">SVG outlines · mm</option>
-                <option value="dxf-outlines">DXF outlines · mm</option>
-                <option value="dxf-filled">DXF filled · mm</option>
-              </select>
-            </div>
-            <div className={styles.row}>
-              <select
-                aria-label="Batch format"
-                value={batchFormat}
-                onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf')}
-              >
-                <option value="svg">SVG</option>
-                <option value="dxf">DXF</option>
-              </select>
-              <select
-                aria-label="Batch arrangement"
-                value={arrangement}
-                onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
-              >
-                <option value="individual">Individual</option>
-                <option value="grouped">Grouped</option>
-              </select>
-              <button
-                type="button"
-                disabled={exporting || !board.layers.some((l) => l.visible && l.geometry?.boundsMm)}
-                onClick={saveZip}
-              >
-                Export ZIP
-              </button>
-            </div>
-            {exporting && (
-              <button type="button" onClick={() => exportController.current?.abort()}>
-                Cancel export
-              </button>
-            )}
-          </section>
-          <h2>Layers ({board.layers.length})</h2>
-          {board.layers.map((layer, index) => (
-            <section
-              key={layer.id}
-              className={styles.layer}
-              aria-label={`Layer ${index + 1}`}
-              data-selected={layer.id === selected}
-            >
-              <div className={styles.row}>
-                <input
-                  type="checkbox"
-                  aria-label={`Visible ${layer.displayName}`}
-                  checked={layer.visible}
-                  onChange={(e) => updateLayer(layer.id, { visible: e.target.checked })}
-                />
-                <input
-                  className={styles.name}
-                  aria-label={`Name of layer ${index + 1}`}
-                  value={layer.displayName}
-                  onFocus={() => setSelected(layer.id)}
-                  onChange={(e) => updateLayer(layer.id, { displayName: e.target.value })}
-                />
-              </div>
-              <span>
-                {layer.sourceUnits ?? '—'} · {layer.state} · {layer.sourceName}
-              </span>
-              <div className={styles.row}>
-                <select
-                  aria-label={`Type of layer ${index + 1}`}
-                  value={layer.classification ?? 'Unknown'}
-                  onChange={(e) =>
-                    updateLayer(layer.id, {
-                      classification: e.target.value,
-                      classificationSource: 'manual',
-                    })
-                  }
-                >
-                  {layerKinds.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {kind}
-                    </option>
-                  ))}
-                </select>
-                <span>{layer.classificationSource ?? 'unknown'}</span>
-              </div>
-              <div className={styles.row}>
-                <input
-                  type="color"
-                  aria-label={`Colour of layer ${index + 1}`}
-                  value={layer.colour}
-                  onChange={(e) => updateLayer(layer.id, { colour: e.target.value })}
-                />
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  aria-label={`Opacity of layer ${index + 1}`}
-                  value={layer.opacity}
-                  onChange={(e) => updateLayer(layer.id, { opacity: Number(e.target.value) })}
-                />
-                <output>{Math.round(layer.opacity * 100)}%</output>
-              </div>
-              <div className={styles.row}>
-                <button
-                  type="button"
-                  aria-label={`Move layer ${index + 1} up`}
-                  disabled={index === 0}
-                  onClick={() => moveLayer(layer.id, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move layer ${index + 1} down`}
-                  disabled={index === board.layers.length - 1}
-                  onClick={() => moveLayer(layer.id, 1)}
-                >
-                  ↓
-                </button>
-                <button type="button" onClick={() => setSelected(layer.id)}>
-                  Inspect
-                </button>
-                <button type="button" onClick={() => removeLayer(layer.id)}>
-                  Remove
-                </button>
-              </div>
-              {layer.diagnostics
-                .filter((diagnostic) => isDiagnosticVisible(diagnostic))
-                .map((diagnostic, diagnosticIndex) => (
-                  <p
-                    // biome-ignore lint/suspicious/noArrayIndexKey: This immutable import result can contain identical diagnostics for separate macro instantiations.
-                    key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${diagnosticIndex}`}
-                  >
-                    {diagnostic.span
-                      ? `${diagnostic.span.startLine}:${diagnostic.span.startColumn} `
-                      : ''}
-                    {diagnostic.code}: {diagnostic.message}
-                  </p>
-                ))}
-              <div className={styles.row}>
-                <button
-                  type="button"
-                  disabled={!layer.geometry?.boundsMm}
-                  onClick={() => save(layer.id, 'svg')}
-                >
-                  SVG {svgMode}
-                </button>
-                <button
-                  type="button"
-                  disabled={!layer.geometry?.boundsMm}
-                  onClick={() => save(layer.id, 'dxf')}
-                >
-                  DXF {dxfMode}
-                </button>
-              </div>
-            </section>
-          ))}
-        </div>
-        <section className={styles.inspector} aria-label="Layer inspector">
-          <h2>Inspector</h2>
-          {inspected ? (
-            <>
-              <strong>{inspected.displayName}</strong>
-              {inspected.archivePath && <p>{inspected.archivePath}</p>}
-              {inspected.boundsMm && (
-                <dl>
-                  <dt>Bounds mm</dt>
-                  <dd>
-                    ({inspected.boundsMm.min.x.toFixed(3)}, {inspected.boundsMm.min.y.toFixed(3)})–(
-                    {inspected.boundsMm.max.x.toFixed(3)}, {inspected.boundsMm.max.y.toFixed(3)})
-                  </dd>
-                  <dt>Size mm</dt>
-                  <dd>
-                    {(inspected.boundsMm.max.x - inspected.boundsMm.min.x).toFixed(3)} ×{' '}
-                    {(inspected.boundsMm.max.y - inspected.boundsMm.min.y).toFixed(3)}
-                  </dd>
-                  <dt>Area mm²</dt>
-                  <dd>{inspected.geometry?.areaMm2.toFixed(6)}</dd>
-                  <dt>Topology</dt>
-                  <dd>
-                    {inspected.geometry?.components} components · {inspected.geometry?.holes} holes
-                  </dd>
-                  <dt>Curves</dt>
-                  <dd>
-                    {inspected.geometry?.approximated
-                      ? `Approximated ≤ ${inspected.geometry.toleranceMm} mm`
-                      : 'Exact boundaries'}
-                  </dd>
-                  <dt>Processing</dt>
-                  <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
-                </dl>
-              )}
-              {Object.keys(inspected.attributes).length > 0 && (
+        <LayersPanel
+          layers={board.layers}
+          selected={selected}
+          selectedIds={selectedIds}
+          onSelect={selectLayer}
+          onUpdate={updateLayer}
+          onRemove={removeLayers}
+          onReorder={reorder}
+          onExport={save}
+          canExport={!busy && !exporting && !replacementApplying}
+          onCopyLayers={copyLayers}
+          canCopyLayers={!busy && !exporting && !replacementApplying}
+          onCreate={createLayer}
+          canCreate={
+            !busy && !exporting && !replacementApplying && layerCount.current < importLimits.files
+          }
+          onPaste={pasteToLayer}
+          canPaste={!busy && !exporting && !replacementApplying && !!artworkClipboard}
+          onFiles={(files) => importBatch(selectedFiles(files))}
+          details={
+            <section className={styles.inspector} aria-label="Layer inspector">
+              {inspected ? (
                 <>
-                  <h3>File attributes</h3>
-                  <dl>
-                    {Object.entries(inspected.attributes).map(([name, fields]) => (
-                      <div key={name}>
-                        <dt>{name}</dt>
-                        <dd>{fields.join(', ') || '(empty)'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-              {attributeObjects.length > 0 && (
-                <>
-                  <h3>Object attributes</h3>
-                  {attributeObjects.length > 20 && (
-                    <p>20 of {attributeObjects.length} source records</p>
+                  <strong>{inspected.displayName}</strong>
+                  {inspected.archivePath && <p>{inspected.archivePath}</p>}
+                  {inspected.boundsMm && (
+                    <dl>
+                      <dt>Bounds mm</dt>
+                      <dd>
+                        ({inspected.boundsMm.min.x.toFixed(3)},{' '}
+                        {inspected.boundsMm.min.y.toFixed(3)})–(
+                        {inspected.boundsMm.max.x.toFixed(3)}, {inspected.boundsMm.max.y.toFixed(3)}
+                        )
+                      </dd>
+                      <dt>Size mm</dt>
+                      <dd>
+                        {(inspected.boundsMm.max.x - inspected.boundsMm.min.x).toFixed(3)} ×{' '}
+                        {(inspected.boundsMm.max.y - inspected.boundsMm.min.y).toFixed(3)}
+                      </dd>
+                      <dt>Area mm²</dt>
+                      <dd>{inspected.geometry?.areaMm2.toFixed(6)}</dd>
+                      <dt>Topology</dt>
+                      <dd>
+                        {inspected.geometry?.components} components · {inspected.geometry?.holes}{' '}
+                        holes
+                      </dd>
+                      <dt>Curves</dt>
+                      <dd>
+                        {inspected.geometry?.approximated
+                          ? `Approximated ≤ ${inspected.geometry.toleranceMm} mm`
+                          : 'Exact boundaries'}
+                      </dd>
+                      <dt>Processing</dt>
+                      <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
+                    </dl>
                   )}
-                  <dl>
-                    {attributeObjects.slice(0, 20).map(([key, object]) => (
-                      <div key={key}>
-                        <dt>
-                          Line {object.span.startLine} · D{object.aperture ?? 'region'}
-                        </dt>
-                        <dd>
-                          {Object.entries(object.objectAttributes)
-                            .map(([name, fields]) => `${name}: ${fields.join(', ')}`)
-                            .join(' · ')}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {Object.keys(inspected.attributes).length > 0 && (
+                    <>
+                      <h3>File attributes</h3>
+                      <dl>
+                        {Object.entries(inspected.attributes).map(([name, fields]) => (
+                          <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>{fields.join(', ') || '(empty)'}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  )}
+                  {attributeObjects.length > 0 && (
+                    <>
+                      <h3>Object attributes</h3>
+                      {attributeObjects.length > 20 && (
+                        <p>20 of {attributeObjects.length} source records</p>
+                      )}
+                      <dl>
+                        {attributeObjects.slice(0, 20).map(([key, object]) => (
+                          <div key={key}>
+                            <dt>
+                              Line {object.span.startLine} · D{object.aperture ?? 'region'}
+                            </dt>
+                            <dd>
+                              {Object.entries(object.objectAttributes)
+                                .map(([name, fields]) => `${name}: ${fields.join(', ')}`)
+                                .join(' · ')}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  )}
                 </>
+              ) : (
+                <p>Select a layer or use Inspect on the canvas.</p>
               )}
-            </>
-          ) : (
-            <p>Select a layer or use Inspect on the canvas.</p>
-          )}
-        </section>
+            </section>
+          }
+        />
       </aside>
+      <PaneBoundary label="Resize left pane" side="left" width={leftWidth} onWidth={setLeftWidth} />
       <section
         aria-label="Aligned Gerber preview"
         className={`${styles.preview} ${dragActive ? styles.dragActive : ''}`}
         onDragOver={(event) => {
+          if (!Array.from(event.dataTransfer.types).includes('Files')) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
           setDragActive(true);
@@ -607,12 +820,98 @@ export default function Home() {
             setDragActive(false);
         }}
         onDrop={(event) => {
+          if (!event.dataTransfer.files.length) return;
           event.preventDefault();
           setDragActive(false);
           importBatch(selectedFiles(event.dataTransfer.files));
         }}
       >
-        <Viewer board={board} onInspect={setSelected} />
+        <Viewer
+          board={board}
+          onInspect={selectLayer}
+          activeLayerId={selected}
+          editing={{
+            disabled: busy || exporting || replacementApplying,
+            onAction: editArtwork,
+            canPaste,
+            historyActions: [
+              {
+                label: 'Undo',
+                disabled: busy || exporting || replacementApplying || !artworkHistory.past.length,
+                run: () => replayArtwork('undo'),
+              },
+              {
+                label: 'Redo',
+                disabled: busy || exporting || replacementApplying || !artworkHistory.future.length,
+                run: () => replayArtwork('redo'),
+              },
+            ],
+            canCreate: layerCount.current < importLimits.files,
+            onPaste: () => pasteToLayer(),
+            onReplacement: applyReplacement,
+            onReplacementToggle: toggleReplacement,
+          }}
+          menuHost={menuHost}
+          applicationMenus={[
+            {
+              label: 'File',
+              actions: [
+                { label: 'Open…', run: () => input.current?.click() },
+                {
+                  label: 'New layer',
+                  run: createLayer,
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    layerCount.current >= importLimits.files,
+                },
+              ],
+            },
+            {
+              label: 'Export',
+              actions: [
+                {
+                  label: 'Export visible SVG',
+                  run: () => saveBoard('svg'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible DXF',
+                  run: () => saveBoard('dxf'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible PDF',
+                  run: () => saveBoard('pdf'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export ZIP',
+                  run: saveZip,
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                { label: 'Export settings…', run: () => setSettingsOpen(true) },
+              ],
+            },
+          ]}
+        />
         {(!board.layers.length || dragActive) && (
           <button
             type="button"
@@ -630,7 +929,46 @@ export default function Home() {
         aria-live="polite"
         aria-busy={busy}
       >
-        <span>{status}</span>
+        <span className={styles.statusMessage} title={status}>
+          {status}
+        </span>
+        {(busy || exporting || replacementApplying) && (
+          <div className={styles.activity}>
+            {busy && <span>{importSeconds} s elapsed</span>}
+            {busy && importPercent !== undefined && <span>Stage {importPercent}%</span>}
+            <progress
+              aria-label={
+                busy
+                  ? 'Import progress'
+                  : replacementApplying
+                    ? 'Pattern operation progress'
+                    : 'Export progress'
+              }
+              max={100}
+              value={busy ? importPercent : undefined}
+              aria-valuetext={
+                busy && importPercent !== undefined
+                  ? `${importPercent}% of displayed stage`
+                  : undefined
+              }
+            />
+            {busy && (
+              <button type="button" onClick={cancel}>
+                Cancel import
+              </button>
+            )}
+            {exporting && (
+              <button type="button" onClick={() => exportController.current?.abort()}>
+                Cancel export
+              </button>
+            )}
+            {replacementApplying && (
+              <button type="button" onClick={() => replacementController.current?.abort()}>
+                Cancel pattern operation
+              </button>
+            )}
+          </div>
+        )}
         {bounds && (
           <span>
             Bounds: ({bounds.min.x.toFixed(3)}, {bounds.min.y.toFixed(3)})–(

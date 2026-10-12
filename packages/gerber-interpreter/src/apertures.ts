@@ -8,8 +8,12 @@ import {
   type Vertex,
 } from '@gerber-studio/geometry';
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
-import type { PointMm } from '@gerber-studio/shared';
+import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
+import { exactFromNumber, exactNumber } from './coordinates.js';
+import { normaliseLinearContour, validateRegionLines } from './regions.js';
 
+// Aperture-local mirror/rotation/scale: rotation is degrees, scale is a positive multiplier, and the result
+// is then translated by the optional world-mm origin.
 export interface Transform {
   readonly mirror: 'N' | 'X' | 'Y' | 'XY';
   readonly rotation: number;
@@ -17,7 +21,7 @@ export interface Transform {
 }
 export const identity: Transform = { mirror: 'N', rotation: 0, scale: 1 };
 export type Attributes = Readonly<Record<string, readonly string[]>>;
-export interface ObjectMetadata {
+export interface ObjectMetadata extends ObjectAttributeSnapshot {
   readonly span: SourceSpan;
   readonly polarity: 'dark' | 'clear';
   readonly aperture: number | null;
@@ -25,6 +29,8 @@ export interface ObjectMetadata {
   readonly objectAttributes: Attributes;
   readonly contained?: readonly ObjectMetadata[];
 }
+// Compiled aperture representation: simple is the exact fast-path shape, objects retain macro exposure
+// groups, block retains ordered block operations, and cache stores local resolved geometry by transform.
 export interface Aperture {
   readonly objects?: readonly {
     readonly operations: readonly Exposure[];
@@ -38,6 +44,8 @@ export interface Aperture {
   readonly attributes: Attributes;
   readonly cache: Map<string, GeometryDocument>;
 }
+// Mirror in aperture-local axes, then rotate counter-clockwise and scale about the origin before adding `at`;
+// all lengths and translations are millimetres.
 export function transformContours(
   contours: readonly Contour[],
   transform: Transform,
@@ -64,6 +72,8 @@ export function transformContours(
             ...contour,
             vertices: contour.vertices.map(([x, y, b]): Vertex => {
               const p = point(x, y);
+              // Bulge sign records traversal direction, so a single-axis mirror reverses each arc and two
+              // mirrors preserve it.
               return [p.x, p.y, b * sx * sy];
             }),
           },
@@ -128,6 +138,8 @@ export function flashAperture(
       polarity:
         polarity === 'dark' ? object.polarity : object.polarity === 'dark' ? 'clear' : 'dark',
     }));
+  // Cache the aperture-local resolved result by transform only; flash position is applied after lookup and
+  // polarity is supplied by the caller.
   const key = JSON.stringify(transform);
   let geometry = aperture.cache.get(key);
   if (!geometry) {
@@ -183,6 +195,8 @@ function polygon(count: number, diameter: number, centre: PointMm, rotation: num
     ],
   };
 }
+// Compile standard C/R/O/P apertures; scale converts source-unit lengths to mm, while polygon angles stay
+// degrees.
 export function standardAperture(
   template: string,
   values: readonly number[],
@@ -305,6 +319,7 @@ export function evaluateExpression(
     if (!Number.isFinite(value)) throw new Error('Invalid macro number.');
     return value;
   };
+  // Multiplication and division are left-associative and bind more tightly than addition/subtraction.
   const product = (depth: number): number => {
     let value = atom(depth);
     while (['x', 'X', '/'].includes(tokens[index] ?? '')) {
@@ -329,6 +344,8 @@ export function evaluateExpression(
     throw new Error('Invalid or excessive macro result.');
   return result;
 }
+// Evaluate macro statements in order with `$1..$n` seeded from modifiers; dimensions use scale-to-mm,
+// rotations remain degrees, and exposure-off primitives become clear object groups.
 export function macroAperture(
   statements: readonly MacroStatement[],
   modifiers: readonly number[],
@@ -336,6 +353,10 @@ export function macroAperture(
   attributes: Attributes,
   allowReassignment = true,
   onReassignment?: (span: SourceSpan) => void,
+  contourCompatibility: {
+    readonly allowLegacySyntax?: boolean;
+    readonly onCompatibility?: (kind: 'noop' | 'retrace', count: number, span: SourceSpan) => void;
+  } = {},
 ): Aperture {
   const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
@@ -478,12 +499,29 @@ export function macroAperture(
         const count = get(1);
         if (!Number.isInteger(count) || count < 3 || count > 5000 || p.length !== 2 * count + 5)
           throw new Error('Invalid macro outline vertex count.');
-        const vertices = Array.from(
+        let vertices = Array.from(
           { length: count + 1 },
           (_, i): Vertex => [mm(2 + i * 2), mm(3 + i * 2), 0],
         );
         if (vertices[0]?.[0] !== vertices.at(-1)?.[0] || vertices[0]?.[1] !== vertices.at(-1)?.[1])
           throw new Error('Macro outline must close explicitly.');
+        // Outline primitives obey the same line-contour and cut-in rules as G36/G37.
+        let points = vertices.map(([x, y]) => ({ x: exactFromNumber(x), y: exactFromNumber(y) }));
+        if (contourCompatibility.allowLegacySyntax !== false) {
+          const normalised = normaliseLinearContour(points);
+          if (normalised.noOps)
+            contourCompatibility.onCompatibility?.('noop', normalised.noOps, statement.span);
+          if (normalised.retraces)
+            contourCompatibility.onCompatibility?.('retrace', normalised.retraces, statement.span);
+          points = [...normalised.points];
+          vertices = points.map((point): Vertex => [exactNumber(point.x), exactNumber(point.y), 0]);
+        }
+        if (vertices.length < 4)
+          throw new Error('Macro outline requires three non-degenerate vertices.');
+        validateRegionLines(
+          points,
+          Array.from({ length: vertices.length - 1 }, () => true),
+        );
         vertices.pop();
         shape = { kind: 'region', contours: [vertices] };
         rotation = get(p.length - 1);

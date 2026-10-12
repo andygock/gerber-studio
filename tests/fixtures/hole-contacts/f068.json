@@ -1,0 +1,81 @@
+{
+  "fixture_id": "F068",
+  "review_status": "approved",
+  "tolerance_mm": 1e-06,
+  "area_mm2": 593.5472,
+  "bounds_mm": [
+    0,
+    0,
+    25.4,
+    25.4
+  ],
+  "boundaries": [
+    [
+      [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          25.4,
+          0.0
+        ],
+        [
+          25.4,
+          25.4
+        ],
+        [
+          0.0,
+          25.4
+        ]
+      ],
+      0
+    ],
+    [
+      [
+        [
+          5.08,
+          5.08
+        ],
+        [
+          10.16,
+          5.08
+        ],
+        [
+          10.16,
+          10.16
+        ],
+        [
+          5.08,
+          10.16
+        ]
+      ],
+      1
+    ],
+    [
+      [
+        [
+          10.16,
+          10.16
+        ],
+        [
+          15.240000000000002,
+          10.16
+        ],
+        [
+          15.240000000000002,
+          15.240000000000002
+        ],
+        [
+          10.16,
+          15.240000000000002
+        ]
+      ],
+      1
+    ]
+  ],
+  "holes": 2,
+  "components": 1,
+  "contours": 3,
+  "derivation": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner."
+}

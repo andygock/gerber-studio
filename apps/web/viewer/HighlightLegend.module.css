@@ -1,0 +1,19 @@
+.legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-1);
+  list-style: none;
+  padding: 0;
+  margin: var(--spacing-1) 0 var(--spacing-2);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+/* Preserve marker size in dense labels so contrast strokes and selection brackets remain distinguishable. */
+.swatch {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}

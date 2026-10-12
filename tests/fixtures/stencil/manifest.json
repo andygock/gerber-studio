@@ -1,0 +1,111 @@
+{
+  "id": "S001",
+  "status": "approved",
+  "reviewer": "Codex; independent read-only reference-design agent and parent",
+  "date": "2026-10-13",
+  "tool": "ezdxf 1.4.3",
+  "licence": "Project-authored mathematical fixtures",
+  "evidence": "Independent ezdxf construction/readback/AUDIT and rectangle shoelace areas; no production imports",
+  "sources": [
+    {
+      "source": "tests/fixtures/stencil/units-mm.dxf",
+      "sha256": "a3885d403668ac70960d33f88c3aa2bd0c9ce552f2a49c2fd2af9f911101759c",
+      "loopAreasDrawingUnits": [
+        1290.32,
+        161.28999999999996
+      ]
+    },
+    {
+      "source": "tests/fixtures/stencil/units-in.dxf",
+      "sha256": "65fb01e78b9e960a69b5bae56785da050268cbdffb20a6b981b54223eace0389",
+      "loopAreasDrawingUnits": [
+        2.0,
+        0.25
+      ]
+    },
+    {
+      "source": "tests/fixtures/stencil/windows.dxf",
+      "sha256": "77676ccc004d0606341fe88d48ea6bfed22f80e7b51b9d0f4571c45a2c1d5839",
+      "loopAreasDrawingUnits": [
+        96.0,
+        18.0,
+        18.0,
+        12.0
+      ]
+    }
+  ],
+  "unitsExpected": {
+    "areaMm2": 1129.03,
+    "bounds": [
+      0,
+      0,
+      50.8,
+      25.4
+    ],
+    "holes": 1
+  },
+  "windowsExpected": {
+    "areaMm2": 48,
+    "bounds": [
+      0,
+      0,
+      12,
+      8
+    ],
+    "holes": 3
+  },
+  "alignment": {
+    "source": [
+      [
+        10,
+        20
+      ],
+      [
+        30,
+        20
+      ]
+    ],
+    "target": [
+      [
+        100,
+        50
+      ],
+      [
+        100,
+        70
+      ]
+    ],
+    "angleDegrees": 90,
+    "translation": [
+      120,
+      40
+    ],
+    "windowBounds": [
+      112,
+      40,
+      120,
+      52
+    ]
+  },
+  "subtractionAreasMm2": [
+    196,
+    152
+  ],
+  "overlapUnionAreaMm2": 24,
+  "semicircle": {
+    "radius": 2,
+    "areaFormula": "2*pi",
+    "bounds": [
+      0,
+      -2,
+      4,
+      0
+    ],
+    "mirroredBounds": [
+      -4,
+      -2,
+      0,
+      0
+    ]
+  }
+}

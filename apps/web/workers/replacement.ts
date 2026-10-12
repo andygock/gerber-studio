@@ -1,0 +1,101 @@
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import type { ArtworkReplacement } from '@gerber-studio/shared';
+import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import { replayReplacements } from '../artwork/operations';
+import {
+  combineArtwork,
+  prepareReplacement,
+  type ReplacementPreview,
+  type ReplacementRequest,
+} from '../artwork/replacement';
+
+// Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
+export type ReplacementJob =
+  | { readonly kind: 'read'; readonly text: string }
+  | {
+      readonly kind: 'import';
+      readonly pattern: DxfPattern;
+      readonly units: 'mm' | 'in';
+      readonly layers: readonly string[];
+    }
+  | {
+      readonly kind: 'preview';
+      readonly request: ReplacementRequest;
+      readonly operationContext?: {
+        readonly current: GeometryDocument;
+        readonly baseline: GeometryDocument;
+        readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+        readonly adjustId: string | null;
+      };
+    }
+  | {
+      readonly kind: 'replay';
+      readonly base: GeometryDocument;
+      readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+    };
+export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
+  ? DxfPattern
+  : T extends { kind: 'preview' }
+    ? ReplacementPreview
+    : GeometryDocument;
+export type ReplacementResponse =
+  | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
+  | {
+      readonly requestId: number;
+      readonly kind: 'result';
+      readonly result: DxfPattern | GeometryDocument | ReplacementPreview;
+    };
+// Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
+export function executeReplacementJob(
+  job: ReplacementJob,
+): DxfPattern | GeometryDocument | ReplacementPreview {
+  if (job.kind === 'read') return readDxf(job.text);
+  if (job.kind === 'import') return resolveDxf(job.pattern, job.units, job.layers);
+  if (job.kind === 'preview') {
+    const prepared = prepareReplacement(job.request),
+      context = job.operationContext;
+    if (!context) return prepared;
+    const operation: ArtworkReplacement<GeometryDocument> = {
+      id: context.adjustId ?? 'preview',
+      name: 'Preview',
+      enabled: true,
+      inputGeometry: job.request.base,
+      recipe: '',
+      removalMask: prepared.removalMask,
+      inserted: prepared.inserted,
+    };
+    // Adjusting an earlier operation must replay later operations too, exactly as the board commit will.
+    const operations = context.adjustId
+      ? context.operations.map((item) => (item.id === context.adjustId ? operation : item))
+      : [...context.operations, operation];
+    const geometry = replayReplacements(context.baseline, operations);
+    // Overlay removals are relative to the current visible layer, not the older reference-input snapshot.
+    const removed = combineArtwork([
+      { geometry: context.current, polarity: 'dark' },
+      { geometry, polarity: 'clear' },
+    ]);
+    const unchanged = combineArtwork([
+      { geometry: context.current, polarity: 'dark' },
+      { geometry: removed, polarity: 'clear' },
+    ]);
+    return { ...prepared, geometry, removed, unchanged };
+  }
+  return replayReplacements(job.base, job.operations);
+}
+if (typeof self !== 'undefined')
+  self.onmessage = (event: MessageEvent<{ requestId: number; job: ReplacementJob }>) => {
+    const { requestId, job } = event.data;
+    try {
+      self.postMessage({
+        requestId,
+        kind: 'result',
+        result: executeReplacementJob(job),
+      } satisfies ReplacementResponse);
+    } catch (error) {
+      self.postMessage({
+        requestId,
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Pattern operation failed.',
+      } satisfies ReplacementResponse);
+    }
+  };

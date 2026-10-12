@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// This is a deliberately small source/config policy scan for prohibited styling systems, not a CSS parser;
+// keep its exclusions aligned with the repository's CSS Modules and globals.css rules.
 export function checkStyles(root: string): string[] {
   const failures: string[] = [];
   function visit(directory: string) {

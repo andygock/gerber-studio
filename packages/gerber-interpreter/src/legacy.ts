@@ -94,6 +94,7 @@ function hull(points: readonly PointMm[]): Vertex[] {
   return [...half(sorted), ...half([...sorted].reverse())].map((p): Vertex => [p.x, p.y, 0]);
 }
 
+// A straight translation of a fixed convex rectangle is the convex hull of its endpoint copies.
 function rectangularSweep(corners: readonly Vertex[], start: PointMm, end: PointMm): Shape {
   return {
     kind: 'region',

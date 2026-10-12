@@ -1,6 +1,9 @@
 import {
+  DEFAULT_MAX_EXPANDED_EXPOSURES,
   type Exposure,
+  freezeGeometry,
   type GeometryDocument,
+  type ProgressReporter,
   resolveExposures,
   type Shape,
   type Vertex,
@@ -26,9 +29,30 @@ import {
   type Transform,
   transformShape,
 } from './apertures.js';
-
+import {
+  DEFAULT_MAX_ARC_DEVIATION_MM,
+  directedSweep,
+  type ResolvedArc,
+  reconstructArc,
+} from './arcs.js';
+import {
+  addExact,
+  type ExactCoordinate,
+  type ExactPoint,
+  equalArcRadii,
+  exactCoordinate,
+  exactNumber,
+  exactZero,
+  sameExactPoint,
+  subtractExact,
+} from './coordinates.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
 import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
+import { validateRegionLines } from './regions.js';
+
+export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
+
+const absBigInt = (value: bigint) => (value < 0n ? -value : value);
 
 export {
   type CoordinateFormat,
@@ -36,6 +60,7 @@ export {
   validateInterpretationOptions,
 } from './options.js';
 
+// Geometry is nullable on failure; diagnostics and parsed source remain available for inspection.
 export interface Interpretation {
   readonly parseResult: GerberParseResult;
   readonly diagnostics: readonly GerberDiagnostic[];
@@ -44,15 +69,21 @@ export interface Interpretation {
   readonly fileAttributes: Attributes;
   readonly objects: readonly ObjectMetadata[];
 }
+// Own modal Gerber semantics, then resolve ordered exposures into world-mm artwork.
+// Keep this interpretation boundary separate from the standalone syntax parser.
 export function interpretGerber(
   source: GerberSource,
   options: InterpretationOptions = {},
+  onProgress?: ProgressReporter,
 ): Interpretation {
+  const sourceLength = source.length;
+  onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
   const parseResult = parseGerber(source, {
     maxSourceLength: 1_000_000,
     maxCommands: 20_000,
     allowLegacySyntax: options.allowLegacySyntax !== false,
   });
+  onProgress?.({ stage: 'Parsing source', completed: sourceLength, total: sourceLength });
   const diagnostics = [...parseResult.diagnostics];
   try {
     validateInterpretationOptions(options);
@@ -66,6 +97,7 @@ export function interpretGerber(
   }
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
+  const maxExpandedExposures = options.maxExpandedExposures ?? DEFAULT_MAX_EXPANDED_EXPOSURES;
   let units: 'mm' | 'in' | null = options.standardGerber?.units ?? null;
   let formatDeclared = false,
     unitsDeclared = false;
@@ -76,6 +108,7 @@ export function interpretGerber(
     notation: 'absolute' | 'incremental';
   } | null = options.standardGerber?.format ?? null;
   const apertures = new Map<number, Aperture>();
+  const definitions = new Map<number, NonNullable<ObjectMetadata['definition']>>();
   const macros = new Map<string, readonly MacroStatement[]>();
   const fileAttributes = new Map<string, readonly string[]>(),
     apertureAttributes = new Map<string, readonly string[]>(),
@@ -85,10 +118,12 @@ export function interpretGerber(
       Object.fromEntries([...map].map(([name, fields]) => [name, Object.freeze([...fields])])),
     );
   const objects: ObjectMetadata[] = [];
+  const sourceRecords: ObjectMetadata[] = [];
   const frames: {
     kind: 'AB' | 'SR';
     operations: Exposure[];
     objects: ObjectMetadata[];
+    sources: ObjectMetadata[];
     aperture?: number;
     repeat?: { xCount: number; yCount: number; xStep: number; yStep: number };
   }[] = [];
@@ -122,6 +157,15 @@ export function interpretGerber(
             {},
           ),
         );
+        definitions.set(
+          number,
+          Object.freeze({
+            template: definition.template,
+            modifiers: Object.freeze(definition.modifiers.map(String)),
+            units: standard.units,
+            raw: 'External aperture wheel',
+          }),
+        );
       }
       diagnostics.push({
         severity: 'warning',
@@ -136,11 +180,17 @@ export function interpretGerber(
       });
     }
   }
-  const append = (operations: readonly Exposure[], records: readonly ObjectMetadata[]) => {
+  // Preserve command provenance for every expanded exposure; blocks and repeats pass explicit per-operation
+  // source snapshots.
+  const append = (
+    operations: readonly Exposure[],
+    records: readonly ObjectMetadata[],
+    sources?: readonly ObjectMetadata[],
+  ) => {
     const frame = frames.at(-1),
       target = frame?.operations ?? exposures;
-    if (target.length + operations.length > 1000)
-      throw new Error('Expanded exposure limit exceeded (1000).');
+    if (target.length + operations.length > maxExpandedExposures)
+      throw new Error(`Expanded exposure limit exceeded (${maxExpandedExposures}).`);
     if (!frames.some((f) => f.kind === 'AB') && records.length) {
       if (negativeImage && !graphicStarted && records[0]?.polarity !== 'dark')
         throw new Error('IPNEG requires the first graphical object to be dark.');
@@ -148,21 +198,102 @@ export function interpretGerber(
     }
     target.push(...operations);
     (frame?.objects ?? objects).push(...records);
+    const mapping = sources ?? operations.map(() => records[0]);
+    if (mapping.length !== operations.length || mapping.some((record) => !record))
+      throw new Error('Missing source operation provenance.');
+    (frame?.sources ?? sourceRecords).push(...(mapping as ObjectMetadata[]));
   };
   let selected = 0;
   let operation = 0;
   let point: PointMm | null = null;
+  let exactPoint: ExactPoint | null = null;
   const exposures: Exposure[] = [];
   let polarity: 'dark' | 'clear' = 'dark';
   let interpolation = 1;
   let quadrant: 74 | 75 | null = null;
   let region: Vertex[][] | null = null;
   let contour: Vertex[] = [];
-  const finishContour = () => {
+  let contourStart: ExactPoint | null = null;
+  let contourPoints: ExactPoint[] = [];
+  let contourLinear: boolean[] = [];
+  type ContourSegment = {
+    readonly vertexIndex: number;
+    readonly before: Vertex;
+    readonly circle: ExactPoint | null;
+    readonly interpolation: number;
+  };
+  let contourSegments: ContourSegment[] = [];
+  const reverseSegments = (a: ContourSegment, b: ContourSegment) =>
+    (a.interpolation === 1 && b.interpolation === 1) ||
+    (a.circle !== null &&
+      b.circle !== null &&
+      a.interpolation !== b.interpolation &&
+      sameExactPoint(a.circle, b.circle));
+  let regionNoOps = 0;
+  let regionNoOpSpan: SourceSpan | null = null;
+  let regionRetraces = 0;
+  let regionRetraceSpan: SourceSpan | null = null;
+  const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
+    // D02 starts a pending contour; without any D01 segments it contributes no boundary.
+    if (contour.length === 1) {
+      contour = [];
+      return;
+    }
     const first = contour[0],
       last = contour.at(-1);
-    if (first && last && first[0] === last[0] && first[1] === last[1]) contour.pop();
+    if (
+      !first ||
+      !last ||
+      !contourStart ||
+      !exactPoint ||
+      !sameExactPoint(contourStart, exactPoint)
+    ) {
+      fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
+      contour = [];
+      return;
+    }
+    // A paired reverse edge at the source seam is as inert as an interior spike.
+    // Check explicit source closure first and retain the original current point.
+    if (options.allowLegacySyntax !== false) {
+      let peeled = 0;
+      while (contourPoints.length - 2 * peeled > 3) {
+        const firstSegment = contourSegments[peeled],
+          lastSegment = contourSegments.at(-1 - peeled);
+        if (!firstSegment || !lastSegment || !reverseSegments(firstSegment, lastSegment)) break;
+        const second = contourPoints[1 + peeled],
+          penultimate = contourPoints.at(-2 - peeled);
+        if (!second || !penultimate || !sameExactPoint(second, penultimate)) break;
+        peeled++;
+      }
+      if (peeled) {
+        const firstRemaining = contourSegments[peeled],
+          firstRemoved = contourSegments.at(-peeled);
+        if (!firstRemaining || !firstRemoved) {
+          fail('INVALID_REGION', 'Missing region contour segment.', span);
+          contour = [];
+          return;
+        }
+        contourPoints = contourPoints.slice(peeled, -peeled);
+        contourLinear = contourLinear.slice(peeled, -peeled);
+        contour = contour.slice(firstRemaining.vertexIndex, firstRemoved.vertexIndex + 1);
+        contourSegments = contourSegments.slice(peeled, -peeled).map((segment) => ({
+          ...segment,
+          vertexIndex: segment.vertexIndex - firstRemaining.vertexIndex,
+        }));
+        regionRetraces += peeled;
+        regionRetraceSpan ??= span;
+      }
+    }
+    try {
+      validateRegionLines(contourPoints, contourLinear);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Invalid region contour.';
+      fail(message.includes('exceeds') ? 'RESOURCE_LIMIT' : 'INVALID_REGION', message, span);
+      contour = [];
+      return;
+    }
+    contour.pop();
     region.push(contour);
     contour = [];
   };
@@ -171,8 +302,8 @@ export function interpretGerber(
     if (frame?.kind !== 'SR' || !frame.repeat) throw new Error('SR closing without opening.');
     frames.pop();
     const repeat = frame.repeat;
-    if (repeat.xCount * repeat.yCount * frame.operations.length > 1000)
-      throw new Error('Expanded repeat exceeds 1000 exposures.');
+    if (repeat.xCount * repeat.yCount * frame.operations.length > maxExpandedExposures)
+      throw new Error(`Expanded repeat exceeds ${maxExpandedExposures} exposures.`);
     // Coordinate-only MI/SF was applied when plotting; I/J copy distances remain physical.
     for (let x = 0; x < repeat.xCount; x++)
       for (let y = 0; y < repeat.yCount; y++)
@@ -182,24 +313,35 @@ export function interpretGerber(
             shape: transformShape(e.shape, identity, { x: x * repeat.xStep, y: y * repeat.yStep }),
           })),
           frame.objects,
+          frame.sources,
         );
     point = null;
+    exactPoint = null;
   };
-  for (const command of parseResult.commands) {
+  let commandsProcessed = 0;
+  for (const [index, command] of parseResult.commands.entries()) {
+    if (index % 64 === 0)
+      onProgress?.({
+        stage: 'Interpreting commands',
+        completed: index,
+        total: parseResult.commands.length,
+      });
     const error = (code: string, message: string) => fail(code, message, command.span);
     if (
-      exposures.length > 1000 ||
+      exposures.length > maxExpandedExposures ||
       (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > 20000
     ) {
       error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
       break;
     }
+    commandsProcessed = index + 1;
     if (command.kind === 'unknown') {
       error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
       continue;
     }
     const metadata = (aperture: number | null): ObjectMetadata => {
       const definition = aperture === null ? undefined : apertures.get(aperture);
+      const apertureDefinition = aperture === null ? undefined : definitions.get(aperture);
       return Object.freeze({
         span: command.span,
         polarity,
@@ -210,6 +352,8 @@ export function interpretGerber(
             : (apertures.get(aperture)?.attributes ?? {}),
         objectAttributes: snapshot(objectAttributes),
         ...(definition?.blockMetadata ? { contained: definition.blockMetadata } : {}),
+        ...(apertureDefinition ? { definition: apertureDefinition } : {}),
+        transform: Object.freeze({ ...transform }),
       });
     };
     if (command.kind === 'parameter') {
@@ -284,8 +428,34 @@ export function interpretGerber(
                       message: 'Historical macro variable reassignment allowed by configuration.',
                       span,
                     }),
+                  {
+                    allowLegacySyntax: options.allowLegacySyntax !== false,
+                    onCompatibility: (kind, count, span) =>
+                      diagnostics.push({
+                        severity: 'warning',
+                        code:
+                          kind === 'noop'
+                            ? 'LEGACY_MACRO_OUTLINE_NOOP'
+                            : 'LEGACY_MACRO_OUTLINE_RETRACE',
+                        message:
+                          kind === 'noop'
+                            ? `Ignored ${count} redundant zero-length macro outline edge(s).`
+                            : `Removed ${count} exact out-and-back macro outline retrace pair(s).`,
+                        span,
+                      }),
+                  },
                 )
               : standardAperture(p.template, values, scale, attributes),
+          );
+          definitions.set(
+            number,
+            Object.freeze({
+              template: p.template,
+              modifiers: Object.freeze([...p.modifiers]),
+              units,
+              raw: command.raw,
+              span: command.span,
+            }),
           );
         } else if (p.code === 'LP') {
           if (region) throw new Error('Polarity cannot change within a region.');
@@ -305,8 +475,19 @@ export function interpretGerber(
               frames.some((f) => f.kind === 'AB' && f.aperture === number)
             )
               throw new Error('Invalid duplicate or deeply nested aperture block.');
-            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [] });
+            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [], sources: [] });
+            definitions.set(
+              number,
+              Object.freeze({
+                template: 'Aperture block',
+                modifiers: [],
+                units: units ?? 'mm',
+                raw: command.raw,
+                span: command.span,
+              }),
+            );
             point = null;
+            exactPoint = null;
           } else {
             const frame = frames.at(-1);
             if (frame?.kind !== 'AB' || frame.aperture === undefined)
@@ -319,18 +500,20 @@ export function interpretGerber(
               cache: new Map(),
             });
             point = null;
+            exactPoint = null;
           }
         } else if (p.code === 'SR') {
           if (frames.at(-1)?.kind === 'SR') closeRepeat();
           const repeat = p.repeat;
           if (repeat && (repeat.xCount !== 1 || repeat.yCount !== 1)) {
-            if (!units || frames.length || repeat.xCount * repeat.yCount > 1000)
+            if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
             const scale = units === 'in' ? 25.4 : 1;
             frames.push({
               kind: 'SR',
               operations: [],
               objects: [],
+              sources: [],
               repeat: {
                 xCount: repeat.xCount,
                 yCount: repeat.yCount,
@@ -415,16 +598,39 @@ export function interpretGerber(
         if (region) error('INVALID_REGION', 'Nested regions are invalid.');
         region = [];
         contour = [];
+        contourStart = null;
+        regionNoOps = 0;
+        regionNoOpSpan = null;
+        regionRetraces = 0;
+        regionRetraceSpan = null;
       } else if (g === 37) {
         if (!region) error('INVALID_REGION', 'G37 requires G36.');
         else {
-          finishContour();
+          finishContour(command.span);
+          if (regionNoOps && regionNoOpSpan)
+            diagnostics.push({
+              severity: 'warning',
+              code: 'LEGACY_REGION_NOOP',
+              message: `Ignored ${regionNoOps} redundant zero-length linear draw(s) in this region.`,
+              span: regionNoOpSpan,
+            });
+          if (regionRetraces && regionRetraceSpan)
+            diagnostics.push({
+              severity: 'warning',
+              code: 'LEGACY_REGION_RETRACE',
+              message: `Removed ${regionRetraces} exact out-and-back retrace pair(s) from this region.`,
+              span: regionRetraceSpan,
+            });
           if (!region.length || region.some((c) => c.length < 2))
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
           else {
             try {
               append(
-                [{ shape: coordinateRegion(region, coordinateScale()), polarity }],
+                // Gerber fills each contour independently, then unions its material.
+                region.map((vertices) => ({
+                  shape: coordinateRegion([vertices], coordinateScale()),
+                  polarity,
+                })),
                 [metadata(null)],
               );
             } catch (cause) {
@@ -461,9 +667,15 @@ export function interpretGerber(
       continue;
     }
     const activeFormat = format;
-    const decode = (raw: string | undefined, axis: 'x' | 'y', offset = false): number | null => {
+    const decode = (
+      raw: string | undefined,
+      axis: 'x' | 'y',
+      offset = false,
+    ): ExactCoordinate | null => {
       if (raw === undefined)
-        return offset ? 0 : (point?.[axis] ?? (activeFormat.notation === 'incremental' ? 0 : null));
+        return offset
+          ? exactZero
+          : (exactPoint?.[axis] ?? (activeFormat.notation === 'incremental' ? exactZero : null));
       const [integer, decimal] = activeFormat[axis];
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
@@ -472,10 +684,26 @@ export function interpretGerber(
         return null;
       }
       if (raw.includes('.')) {
-        const value = Number(raw) * (units === 'in' ? 25.4 : 1);
+        const [whole = '', fraction = ''] = digits.split('.');
+        let value: ExactCoordinate;
+        try {
+          value = exactCoordinate(
+            `${sign < 0 ? '-' : ''}${whole}${fraction}`,
+            fraction.length,
+            units === 'in',
+          );
+        } catch (cause) {
+          error(
+            'RESOURCE_LIMIT',
+            cause instanceof Error ? cause.message : 'Coordinate precision exceeded.',
+          );
+          return null;
+        }
         const result =
-          !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
-        if (!Number.isFinite(result) || Math.abs(result) > 100000) {
+          !offset && activeFormat.notation === 'incremental'
+            ? addExact(exactPoint?.[axis] ?? exactZero, value)
+            : value;
+        if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
           error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
           return null;
         }
@@ -492,33 +720,49 @@ export function interpretGerber(
         activeFormat.zeroSuppression === 'leading'
           ? digits.padStart(integer + decimal, '0')
           : digits.padEnd(integer + decimal, '0');
-      const value = ((sign * Number(padded)) / 10 ** decimal) * (units === 'in' ? 25.4 : 1);
+      const value = exactCoordinate(`${sign < 0 ? '-' : ''}${padded}`, decimal, units === 'in');
       const result =
-        !offset && activeFormat.notation === 'incremental' ? (point?.[axis] ?? 0) + value : value;
-      if (!Number.isFinite(result) || Math.abs(result) > 100000) {
+        !offset && activeFormat.notation === 'incremental'
+          ? addExact(exactPoint?.[axis] ?? exactZero, value)
+          : value;
+      if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
         error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
         return null;
       }
       return result;
     };
-    const x = decode(command.coordinates.x, 'x');
-    const y = decode(command.coordinates.y, 'y');
-    if (x === null || y === null) {
+    const exactX = decode(command.coordinates.x, 'x');
+    const exactY = decode(command.coordinates.y, 'y');
+    if (exactX === null || exactY === null) {
       error('MISSING_COORDINATE', 'Initial position requires X and Y.');
       continue;
     }
+    const x = exactNumber(exactX),
+      y = exactNumber(exactY);
+    const exactNext = { x: exactX, y: exactY };
     const next = { x, y };
-    let arc: { centre: PointMm; radius: number; startAngle: number; sweep: number } | null = null;
+    let arcs: readonly ResolvedArc[] | null = null;
+    let arcCircle: ExactPoint | null = null;
     if (d === 1 && interpolation !== 1 && point) {
-      const i = decode(command.coordinates.i, 'x', true),
-        j = decode(command.coordinates.j, 'y', true);
-      if (!quadrant || i === null || j === null || (i === 0 && j === 0))
+      const exactI = decode(command.coordinates.i, 'x', true),
+        exactJ = decode(command.coordinates.j, 'y', true);
+      const i = exactI === null ? 0 : exactNumber(exactI),
+        j = exactJ === null ? 0 : exactNumber(exactJ);
+      if (!quadrant || exactI === null || exactJ === null || !exactPoint || (i === 0 && j === 0))
         error(
           'INVALID_ARC',
           'Circular interpolation requires G74/G75 and a non-zero centre offset.',
         );
       else {
         const start = point;
+        const exactStart = exactPoint;
+        const coincident = sameExactPoint(exactPoint, exactNext);
+        const displacement = {
+          x: subtractExact(exactNext.x, exactPoint.x),
+          y: subtractExact(exactNext.y, exactPoint.y),
+        };
+        const dx = exactNumber(displacement.x),
+          dy = exactNumber(displacement.y);
         const candidates =
           quadrant === 75
             ? [[i, j]]
@@ -529,34 +773,128 @@ export function interpretGerber(
                 [-Math.abs(i), -Math.abs(j)],
               ];
         let bestResidual = Infinity;
-        for (const [ox = 0, oy = 0] of candidates) {
-          const centre = { x: start.x + ox, y: start.y + oy };
-          const radius = Math.hypot(ox, oy);
-          // Bound source rounding independently of the viewer and clipping tolerances.
-          const resolution =
-            (units === 'in' ? 25.4 : 1) * 10 ** -Math.min(activeFormat.x[1], activeFormat.y[1]);
-          const residual = Math.abs(Math.hypot(x - centre.x, y - centre.y) - radius);
-          if (residual > Math.min(2 * resolution, 0.000005) + 1e-10) continue;
-          const startAngle = Math.atan2(start.y - centre.y, start.x - centre.x),
-            endAngle = Math.atan2(y - centre.y, x - centre.x);
-          const direction = interpolation === 3 ? 1 : -1;
-          let sweep =
-            (((direction * (endAngle - startAngle)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-          if (sweep < 1e-12) sweep = quadrant === 74 ? 0 : 2 * Math.PI;
-          if (quadrant === 74 && sweep > Math.PI / 2 + 1e-9) continue;
-          if (residual >= bestResidual) continue;
-          bestResidual = residual;
-          arc = { centre, radius, startAngle, sweep: direction * sweep };
+        let nearestResidual = Infinity;
+        let nearestSweep = 0;
+        let reconstructionFailure = '';
+        let recoveredSweep = 0;
+        // Bound source rounding independently of the viewer and clipping tolerances.
+        const maxDeviation = options.maxArcDeviationMm ?? DEFAULT_MAX_ARC_DEVIATION_MM;
+        // Prefer a specification-eligible centre before considering rounded legacy quarters.
+        for (const recoverQuarter of [false, true]) {
+          if (
+            arcs ||
+            (recoverQuarter &&
+              (quadrant !== 74 || options.allowLegacySyntax === false || maxDeviation === 0))
+          )
+            break;
+          for (const [ox = 0, oy = 0] of candidates) {
+            const centre = { x: start.x + ox, y: start.y + oy };
+            const radius = Math.hypot(ox, oy);
+            const sourceOffset = {
+              x: {
+                ...exactI,
+                numerator: ox < 0 ? -absBigInt(exactI.numerator) : absBigInt(exactI.numerator),
+              },
+              y: {
+                ...exactJ,
+                numerator: oy < 0 ? -absBigInt(exactJ.numerator) : absBigInt(exactJ.numerator),
+              },
+            };
+            const exactRadii = equalArcRadii(displacement, sourceOffset);
+            const residual = exactRadii ? 0 : Math.abs(Math.hypot(dx - ox, dy - oy) - radius);
+            const startAngle = Math.atan2(-oy, -ox),
+              endAngle = Math.atan2(dy - oy, dx - ox);
+            const direction = interpolation === 3 ? 1 : -1;
+            let sweep = directedSweep(startAngle, endAngle, direction);
+            if (sweep < 1e-12) sweep = quadrant === 75 && coincident ? 2 * Math.PI : 0;
+            if (residual < nearestResidual) {
+              nearestResidual = residual;
+              nearestSweep = sweep;
+            }
+            if (
+              (maxDeviation === 0 && !exactRadii) ||
+              residual > maxDeviation + Number.EPSILON * radius * 8
+            )
+              continue;
+            const excess = sweep - Math.PI / 2;
+            if (quadrant === 74) {
+              if (!recoverQuarter && excess > 1e-9) continue;
+              if (
+                recoverQuarter &&
+                (excess <= 1e-9 ||
+                  excess > Math.min(Math.atan2(maxDeviation, radius), Math.PI / 180))
+              )
+                continue;
+            }
+            if (residual >= bestResidual) continue;
+            try {
+              // A full circle's radius comes directly from I/J. Subtracting the rounded
+              // absolute centre can invent a microscopic hole when stroke and track radii match.
+              arcs =
+                quadrant === 75 && coincident
+                  ? [
+                      {
+                        start,
+                        end: next,
+                        centre,
+                        radius,
+                        startAngle: Math.atan2(-oy, -ox),
+                        sweep: direction * sweep,
+                      },
+                    ]
+                  : exactRadii
+                    ? [{ start, end: next, centre, radius, startAngle, sweep: direction * sweep }]
+                    : reconstructArc(
+                        { x: 0, y: 0 },
+                        { x: dx, y: dy },
+                        { x: ox, y: oy },
+                        direction * sweep,
+                      ).map((arc, index, pieces) => ({
+                        ...arc,
+                        start:
+                          index === 0
+                            ? start
+                            : { x: start.x + arc.start.x, y: start.y + arc.start.y },
+                        end:
+                          index === pieces.length - 1
+                            ? next
+                            : { x: start.x + arc.end.x, y: start.y + arc.end.y },
+                        centre: { x: start.x + arc.centre.x, y: start.y + arc.centre.y },
+                      }));
+              arcCircle =
+                exactRadii && sweep !== 0
+                  ? {
+                      x: addExact(exactStart.x, sourceOffset.x),
+                      y: addExact(exactStart.y, sourceOffset.y),
+                    }
+                  : null;
+              bestResidual = residual;
+              recoveredSweep = recoverQuarter ? sweep : 0;
+            } catch (cause) {
+              reconstructionFailure =
+                cause instanceof Error ? cause.message : 'Arc reconstruction failed.';
+            }
+          }
         }
-        if (arc && bestResidual > 1e-9)
+        if (arcs && recoveredSweep)
+          diagnostics.push({
+            severity: 'warning',
+            code: 'ARC_QUADRANT_ROUNDING',
+            message: `Legacy G74 quarter-arc recovery: directed sweep ${(recoveredSweep * 180) / Math.PI}° slightly exceeds 90°; bounded by the ${maxDeviation} mm source-deviation budget and 1° maximum excess. Exact endpoint preserved.`,
+            span: command.span,
+          });
+        if (arcs && bestResidual > 1e-9)
           diagnostics.push({
             severity: 'warning',
             code: 'ARC_ROUNDING',
-            message: `Arc endpoint radius differs by ${bestResidual} mm; bounded source rounding applied.`,
+            message: `Arc endpoint radius differs by ${bestResidual} mm (limit ${maxDeviation} mm); reconstructed ${arcs.length} endpoint-preserving arc segment(s) inside the source radial band.`,
             span: command.span,
           });
-        if (!arc)
-          error('INVALID_ARC', 'Arc endpoints do not agree with the centre/radius or quadrant.');
+        if (!arcs)
+          error(
+            'INVALID_ARC',
+            `Arc rejected: nearest radius deviation ${nearestResidual} mm (limit ${maxDeviation} mm), directed sweep ${(nearestSweep * 180) / Math.PI}° in G${quadrant}. ${reconstructionFailure || (nearestResidual > maxDeviation + 1e-10 ? 'Source deviation exceeds the configured budget.' : 'No centre candidate satisfies the quadrant limit.')}`,
+          );
       }
     } else if (
       d === 1 &&
@@ -568,23 +906,77 @@ export function interpretGerber(
     if (region) {
       if (d === 3) error('INVALID_REGION', 'Flashes are not permitted in a region.');
       else if (d === 2) {
-        finishContour();
+        finishContour(command.span);
         contour = [[x, y, 0]];
+        contourStart = exactNext;
+        contourPoints = [exactNext];
+        contourLinear = [];
+        contourSegments = [];
       } else if (!point || !contour.length)
         error('INVALID_REGION', 'Region drawing requires an initial move.');
       else {
-        const last = contour.at(-1);
-        if (last)
-          contour[contour.length - 1] = [last[0], last[1], arc ? Math.tan(arc.sweep / 4) : 0];
-        if (arc && Math.abs(arc.sweep) > Math.PI * 1.999999) {
-          const mid = {
-            x: arc.centre.x + arc.radius * Math.cos(arc.startAngle + arc.sweep / 2),
-            y: arc.centre.y + arc.radius * Math.sin(arc.startAngle + arc.sweep / 2),
-          };
-          if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 8)];
-          contour.push([mid.x, mid.y, Math.tan(arc.sweep / 8)]);
+        if (interpolation === 1 && exactPoint && sameExactPoint(exactPoint, exactNext)) {
+          if (options.allowLegacySyntax === false)
+            error('INVALID_REGION', 'Region contours cannot contain zero-length draws.');
+          else {
+            regionNoOps++;
+            regionNoOpSpan ??= command.span;
+          }
+          point = next;
+          exactPoint = exactNext;
+          continue;
         }
-        contour.push([x, y, 0]);
+        if (arcs?.every((arc) => arc.sweep === 0)) {
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
+        const vertexIndex = contour.length - 1,
+          before = contour[vertexIndex];
+        if (!before) {
+          error('INVALID_REGION', 'Missing region contour vertex.');
+          continue;
+        }
+        const segment: ContourSegment = { vertexIndex, before, circle: arcCircle, interpolation };
+        const previous = contourPoints.at(-2),
+          previousSegment = contourSegments.at(-1);
+        if (
+          options.allowLegacySyntax !== false &&
+          previousSegment &&
+          reverseSegments(previousSegment, segment) &&
+          previous &&
+          sameExactPoint(previous, exactNext)
+        ) {
+          // Only consecutive exact reverse segments cancel; a real cut-in encloses a
+          // boundary between the two traversals and must retain that material/hole.
+          contour.length = previousSegment.vertexIndex + 1;
+          contour[previousSegment.vertexIndex] = previousSegment.before;
+          contourPoints.pop();
+          contourLinear.pop();
+          contourSegments.pop();
+          regionRetraces++;
+          regionRetraceSpan ??= command.span;
+          point = next;
+          exactPoint = exactNext;
+          continue;
+        }
+        contourSegments.push(segment);
+        contourLinear.push(!arcs);
+        contourPoints.push(exactNext);
+        for (const arc of arcs ?? []) {
+          const last = contour.at(-1);
+          if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 4)];
+          if (Math.abs(arc.sweep) > Math.PI * 1.999999) {
+            const mid = {
+              x: arc.centre.x + arc.radius * Math.cos(arc.startAngle + arc.sweep / 2),
+              y: arc.centre.y + arc.radius * Math.sin(arc.startAngle + arc.sweep / 2),
+            };
+            if (last) contour[contour.length - 1] = [last[0], last[1], Math.tan(arc.sweep / 8)];
+            contour.push([mid.x, mid.y, Math.tan(arc.sweep / 8)]);
+          }
+          contour.push([arc.end.x, arc.end.y, 0]);
+        }
+        if (!arcs) contour.push([x, y, 0]);
       }
     } else if (d !== 2) {
       if (!aperture) error('MISSING_APERTURE', 'Select a defined aperture before drawing.');
@@ -617,8 +1009,36 @@ export function interpretGerber(
                 span: command.span,
               });
             }
-            shape =
-              apertureSweep(aperture, transform, point, next, arc, coordinateScale()) ?? undefined;
+            if (arcs && arcs.length > 1) {
+              const pieces: Exposure[] = arcs.flatMap((arc) => {
+                const shape = apertureSweep(
+                  aperture,
+                  transform,
+                  arc.start,
+                  arc.end,
+                  arc,
+                  coordinateScale(),
+                );
+                return shape ? [{ shape, polarity: 'dark' as const }] : [];
+              });
+              if (pieces.length) {
+                const resolved = resolveExposures(pieces);
+                shape = {
+                  kind: 'compound',
+                  contours: resolved.contours,
+                  approximated: resolved.approximated,
+                };
+              }
+            } else
+              shape =
+                apertureSweep(
+                  aperture,
+                  transform,
+                  point,
+                  next,
+                  arcs?.[0] ?? null,
+                  coordinateScale(),
+                ) ?? undefined;
           } catch (cause) {
             error(
               'UNSUPPORTED_STROKE',
@@ -640,6 +1060,7 @@ export function interpretGerber(
       }
     }
     point = next;
+    exactPoint = exactNext;
   }
   if (!format || !units) {
     const location = parseResult.commands.at(-1)?.span;
@@ -657,10 +1078,16 @@ export function interpretGerber(
       code: 'UNCLOSED_BLOCK',
       message: 'An aperture block or repeat remains unclosed.',
     });
+  onProgress?.({
+    stage: 'Interpreting commands',
+    completed: commandsProcessed,
+    total: parseResult.commands.length,
+  });
   let geometry: GeometryDocument | null = null;
   if (!diagnostics.some((d) => d.severity === 'error')) {
     try {
       const postTransform = { ...identity, rotation: imageRotation };
+      // Apply whole-image offset to world-mm exposures before rotating about the board origin.
       const transformed =
         imageRotation !== 0 || imageOffset.x !== 0 || imageOffset.y !== 0
           ? exposures.map((e) => ({
@@ -668,7 +1095,7 @@ export function interpretGerber(
               shape: transformShape(transformShape(e.shape, identity, imageOffset), postTransform),
             }))
           : exposures;
-      geometry = resolveExposures(transformed);
+      geometry = resolveExposures(transformed, maxExpandedExposures, onProgress);
       if (negativeImage) {
         const frame = options.negativeImageBoundsMm;
         if (!frame) {
@@ -697,9 +1124,25 @@ export function interpretGerber(
               },
               polarity: 'clear',
             });
-          geometry = resolveExposures(operations);
+          geometry = resolveExposures(operations, undefined, onProgress);
         }
       }
+      if (geometry)
+        geometry = freezeGeometry({
+          ...geometry,
+          negativeImage,
+          sourceOperations: Object.freeze(
+            transformed.map((exposure, index) => {
+              const metadata = sourceRecords[index];
+              if (!metadata) throw new Error('Missing resolved source provenance.');
+              return Object.freeze({
+                shape: exposure.shape,
+                metadata,
+                polarity: exposure.polarity,
+              });
+            }),
+          ),
+        });
     } catch (error) {
       geometry = null;
       diagnostics.push({

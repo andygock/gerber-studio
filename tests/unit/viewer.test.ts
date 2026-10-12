@@ -44,6 +44,7 @@ describe('physical viewer invariants', () => {
       { seed: 20261011, numRuns: 150 },
     );
   });
+  // The 900 × 600 viewport is a camera-math input for this pure helper test; it is below the 1200 × 640 desktop workspace minimum and makes no product viewport acceptance claim.
   it('A001 fit retains the physical centre, Y-up and physical pan displacement', () => {
     const viewport = { width: 900, height: 600 },
       camera = fitCamera({ min: { x: 22.4, y: 10.16 }, max: { x: 28.4, y: 15.24 } }, viewport);
@@ -61,6 +62,7 @@ describe('physical viewer invariants', () => {
     expect(containsPoint(g, { x: 20, y: 20 })).toBe(false);
   });
 });
+// JSDOM parses the generated SVG to check XML well-formedness and decoded attributes; it is not a visual renderer or an independent geometry oracle.
 describe('SVG settings and independence', () => {
   it('grouped export sanitises XML, preserves separate visible layers and scales physical units', () => {
     const geometry = interpretGerber(
@@ -99,6 +101,7 @@ describe('SVG settings and independence', () => {
     expect(() => exportSvgLayers([layer], { marginMm: Number.MAX_VALUE })).toThrow();
   });
 });
+// This WorkerTransport executes the request callback in-process and supplies protocol messages; it verifies dispatcher cleanup and cancellation contracts, not native Worker startup or browser scheduling.
 describe('Worker processing and cancellation', () => {
   it('returns a result/progress and terminates its transport exactly once', async () => {
     const source = readFileSync('tests/fixtures/m03/f013.gbr', 'utf8'),

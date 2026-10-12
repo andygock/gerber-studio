@@ -766,6 +766,380 @@
       "provenance": "Author independent geometry before production; docs/reference-fixtures/LEGACY-REVIEW.md; original disputes quarantined",
       "review_file": "legacy/review.json",
       "review_sha256": "b253e30d61c4af31d74f832df67b110b14d43da51317f5d014d3c7086cc837d8"
+    },
+    {
+      "id": "F047",
+      "source_file": "arc-compatibility/f047.gbr",
+      "source_sha256": "a1ec455b5fe7954e8254e207653cc7f6f147547431a15cc9938d9533c92c30a0",
+      "expected_file": "arc-compatibility/f047.json",
+      "expected_sha256": "fec952cf8d9d034deca087e4e8a90cc660e341fbd2e334834bb9480923f3df69",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F048",
+      "source_file": "arc-compatibility/f048.gbr",
+      "source_sha256": "81c31c740c9f19934d6ee3408c14801d21f984d2e8117384b3a5f265661aad5e",
+      "expected_file": "arc-compatibility/f048.json",
+      "expected_sha256": "e3f34965820eaea2260b2c014f0a7b0cbe2eca35040fa766bb759a3e6ec750ae",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F049",
+      "source_file": "arc-compatibility/f049.gbr",
+      "source_sha256": "dbec3cf875ce179d637f305fb349b474ab92504c34e0408daeb50654b7380197",
+      "expected_file": "arc-compatibility/f049.json",
+      "expected_sha256": "86216f7a50c4c971b347b1ad2f264983b35c4f8d4873019d2cc8e846b46a18b7",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F050",
+      "source_file": "arc-compatibility/f050.gbr",
+      "source_sha256": "bccbe598563ea821d35e8b2266c8dea2807501241a19240ad11f23a5344f6335",
+      "expected_file": "arc-compatibility/f050.json",
+      "expected_sha256": "055d1744699f36547d382dce28449e735d7ea81400af45e67a7694c91a704118",
+      "status": "approved",
+      "analytical_basis": "Exact endpoint circles from perpendicular bisectors, independently reconstructed with ezdxf through three points; sampled radial band; sector/triangle area or stroked centreline length plus round caps.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf 1.4.3; independent Python mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval.json",
+      "review_sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; independent preparation and approval before implementation"
+    },
+    {
+      "id": "F051",
+      "source_file": "arc-compatibility/f051.gbr",
+      "source_sha256": "f76796884bd66cddca2a6754255553d01ed97e5a7de46de4eca0433d5d44eaf6",
+      "expected_file": "arc-compatibility/f051.json",
+      "expected_sha256": "4f671a19135d70857efc8073a8aac87c8a3b74ceeabff6c94472f1afb349d01e",
+      "status": "approved",
+      "analytical_basis": "Radius-4 quarter-circle with 10 nm tangential endpoint perturbation; sweep=pi/2+atan(0.00001/4); length*beam_width+pi*beam_radius^2. Non-standard G74 >90 recovery is explicitly compatibility-only.",
+      "independent_renderer": "gerbv v2.13.0-88-gb941a4a5 original/control programmes; independent trigonometry",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval-quadrants.json",
+      "review_sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; near-90 G74 compatibility exception independently evidenced before implementation"
+    },
+    {
+      "id": "F052",
+      "source_file": "arc-compatibility/f052.gbr",
+      "source_sha256": "d1db6b01d599e6970ec42e0807cb58fa1a566d00f49ee004e1f8a5a7ccf76a75",
+      "expected_file": "arc-compatibility/f052.json",
+      "expected_sha256": "d50a38cf47d26147462bfb7ec024687d5330df251b99ce99ace6ea0823f12846",
+      "status": "approved",
+      "analytical_basis": "Radius-4 quarter-circle with 10 nm tangential endpoint perturbation; sweep=pi/2+atan(0.00001/4); length*beam_width+pi*beam_radius^2. Non-standard G74 >90 recovery is explicitly compatibility-only.",
+      "independent_renderer": "gerbv v2.13.0-88-gb941a4a5 original/control programmes; independent trigonometry",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "review_file": "arc-compatibility/approval-quadrants.json",
+      "review_sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "licence": "Project-authored CC0",
+      "provenance": "docs/reference-fixtures/ARC-COMPATIBILITY.md; near-90 G74 compatibility exception independently evidenced before implementation"
+    },
+    {
+      "id": "F053",
+      "source_file": "point-contacts/f053.gbr",
+      "source_sha256": "3a0c181436f7f664fa18ac877c73630cc6b4048ad9bca599d10eb9b9ade7e7b0",
+      "expected_file": "point-contacts/f053.json",
+      "expected_sha256": "d15ae0a832e86fc3a5edfa2ec6a351df87e0cd28d7e8121f3322ee42c2286ddc",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F054",
+      "source_file": "point-contacts/f054.gbr",
+      "source_sha256": "26b20785eb190adcec2b26030a534637f159722c45fe27183bfb23950d8bf643",
+      "expected_file": "point-contacts/f054.json",
+      "expected_sha256": "6d91cc1474f37ac1193e0a914c2ce5c5561c932d59f765b03c783ea27da16393",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F055",
+      "source_file": "point-contacts/f055.gbr",
+      "source_sha256": "aa3b3ab84cd9912b3d3c84cbb2dee67c8de9c9936e943a42216fef673ab08573",
+      "expected_file": "point-contacts/f055.json",
+      "expected_sha256": "2d43b389ff7f902194ade89af41f27ec1b5edad1d45773e878da2e33f50b24fb",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F056",
+      "source_file": "point-contacts/f056.gbr",
+      "source_sha256": "e829df2fe79debab682c7df46feac9d16d1a2df0cd834d7f41e8d78a04feb9e1",
+      "expected_file": "point-contacts/f056.json",
+      "expected_sha256": "82249c9622e113f94442587970ffef69f35d20a28ce1b1cd15069db06bd3c4e4",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F057",
+      "source_file": "point-contacts/f057.gbr",
+      "source_sha256": "8cca84f19f9fa55289d01fac0a38cd4828b9eb62328f2fe6c3b7c51ba7e1e57c",
+      "expected_file": "point-contacts/f057.json",
+      "expected_sha256": "a07e7fcff817e1a26a5337ace6fb813d6db12a8aab014b8abf8f17fbea1af51f",
+      "status": "approved",
+      "analytical_basis": "Rational rectangles/diamond; Decimal shoelace cross-check. F057 subtracts two 0.25 mm2 corners from 8 mm2. Components count separate material interiors, even when closures touch.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf independent reference readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "point-contacts/approval.json",
+      "review_sha256": "a27fb707f64d0fe5eebda47de5f3c8a4003855d35801472e46504af6aec21c8c",
+      "provenance": "docs/reference-fixtures/POINT-CONTACTS.md; prepared/reviewed before feature implementation"
+    },
+    {
+      "id": "F058",
+      "source_file": "touching-holes/f058.gbr",
+      "source_sha256": "87000b152924b86f5eaee368ee346953667e5bf44f10c91b4f74c68349a9d37b",
+      "expected_file": "touching-holes/f058.json",
+      "expected_sha256": "988c3a005b32a115f2b327bd4568d9c2d103c1c379958271c9dde1620e8e53ce",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F059",
+      "source_file": "touching-holes/f059.gbr",
+      "source_sha256": "f7d60c5854e27d0763873674a06fbbb259a57f18e3976a606fbb1fd66799f7c3",
+      "expected_file": "touching-holes/f059.json",
+      "expected_sha256": "e68efc85d17d327485d6baef1884c4a77bf3f6b689f5fe7d6ecfb9c64cee0da4",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F060",
+      "source_file": "touching-holes/f060.gbr",
+      "source_sha256": "4c29f38fb620a2ab1d0c2c4fddbc34345196a83b2ea9c5583ecc0e2a11fb9742",
+      "expected_file": "touching-holes/f060.json",
+      "expected_sha256": "1c84d1e0f434178332517078d9933ee2b00120fdc7306d52b74c80643775d4cc",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F061",
+      "source_file": "touching-holes/f061.gbr",
+      "source_sha256": "d6c1e19340c4a9e4386c20af132b41f2d60ef1aeebd5be201c8fd69d8c0d6b97",
+      "expected_file": "touching-holes/f061.json",
+      "expected_sha256": "f03597267c1de453590d6e7e9cc859b0e9734024e3f43cc00bb4c7fbbf5e9588",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F062",
+      "source_file": "touching-holes/f062.gbr",
+      "source_sha256": "f3baacdb31bec42f01dd0d0f983678a51ac95e2ac70bdca6bb921d9baf017538",
+      "expected_file": "touching-holes/f062.json",
+      "expected_sha256": "93a098ca5d4c526b91eda52736be8153d8563837b5db2077d70f5f8084f8d9bd",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace areas; inches scaled by exact 25.4. Point contacts preserve distinct closed loops, holes and material interiors.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "touching-holes/approval.json",
+      "review_sha256": "0f94e140478810ba0987703609244e316335bcec5d8631c89cba6e79f43d1e0d",
+      "provenance": "docs/reference-fixtures/TOUCHING-HOLES.md; approved before feature implementation"
+    },
+    {
+      "id": "F063",
+      "source_file": "hole-contacts/f063.gbr",
+      "source_sha256": "9a0190d3291b5bd2817eda1467a8e23d1f39e0cf7aae0c3b70121e4f539ab06c",
+      "expected_file": "hole-contacts/f063.json",
+      "expected_sha256": "f1a6f354cde0359fed07a3b552129731243f07146912bb2f56c3f6089c85d152",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F064",
+      "source_file": "hole-contacts/f064.gbr",
+      "source_sha256": "311c3e2adc02d6745bae2882ddcd42d697a166a44bb169aa03fef3b1611e881f",
+      "expected_file": "hole-contacts/f064.json",
+      "expected_sha256": "338a94860f7de0f013425f378f54d0221b44039ba7323d1b2e818daa839f9971",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F065",
+      "source_file": "hole-contacts/f065.gbr",
+      "source_sha256": "b454c250aeed76063629752d6a28ffca018c3d7c35a559aacac3d4b536b4376f",
+      "expected_file": "hole-contacts/f065.json",
+      "expected_sha256": "db2ad2ab033c7432ad5c289910a2881390f38172feef0623611764dedf9aad90",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F066",
+      "source_file": "hole-contacts/f066.gbr",
+      "source_sha256": "0770d7228c08775c81b0de11eb599b244b664f2fd4e82952f8f1cc76cd562c5d",
+      "expected_file": "hole-contacts/f066.json",
+      "expected_sha256": "3c72290a18fe48f68acb73f5dfb0f962fe5d9fbb6bb03141d838fca34513486c",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F067",
+      "source_file": "hole-contacts/f067.gbr",
+      "source_sha256": "c27f4ccf9b3d45bdd17bcbb64f3016a3937704b4677c5b729ca12be8f32777a3",
+      "expected_file": "hole-contacts/f067.json",
+      "expected_sha256": "d3f4c716d3a4f691e740f57c6839c6504396d0af926de344b99146d4f4f91f09",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
+    },
+    {
+      "id": "F068",
+      "source_file": "hole-contacts/f068.gbr",
+      "source_sha256": "3bb631df68ec6e79d1f7c793ea20abab5e01098bb31cc2e33ccd6e80385da1cf",
+      "expected_file": "hole-contacts/f068.json",
+      "expected_sha256": "a2da9c5a6caf613a232e22593d711190f3c67141aaf77984bdad3c7dea4d2e32",
+      "status": "approved",
+      "analytical_basis": "Independent rational polygon construction and Decimal shoelace; inch scale exactly 25.4. Individual clear-loop interiors stay disjoint at point contacts, with unchanged area and owner.",
+      "independent_renderer": "gerbv 2.13.0; ezdxf readback/AUDIT; Decimal mathematics",
+      "reviewer": "Codex",
+      "reviewed_at": "2026-10-12",
+      "spec_revision": "2026.05",
+      "licence": "Project-authored CC0",
+      "review_file": "hole-contacts/approval.json",
+      "review_sha256": "c99363971dae3e68d268ff5895286003680a121bdab79b870e4333a275d12089",
+      "provenance": "docs/reference-fixtures/HOLE-CONTACTS.md; approved before production edits"
     }
   ],
   "assemblies": [
@@ -3684,6 +4058,601 @@
       "path": "legacy/viewer-review.json",
       "sha256": "334c8f7e9042d060431f030065b830ddf61cc057a2292e0d79612d4ef985624d",
       "origin": "Codex independent primary-spec/mathematics/ezdxf/gerbv flat review 2026-10-11; authored CC0. Quarantines in review.json."
+    },
+    {
+      "path": "selection/f045-analytical.dxf",
+      "sha256": "972139c18b4d60ea7f1d4245f0e67cb0b1b259a0153423eeef1c7ba21b99d882",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-flat.gbr",
+      "sha256": "e66b1ec35b6cde188f3b57f71646b4c0004b43cdafd91c6d6a9a79a4833ca7db",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-gerbv.png",
+      "sha256": "c9e94405527852b70bdce2cdea723a4ac35977633da030df421359ded860bd8f",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045-original-gerbv.png",
+      "sha256": "753f64ec16aa4b7526cb5eb0253ecc1164d31e90c829c675d584c9bdec982593",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045.gbr",
+      "sha256": "6a976d7272c8d180d831860a035179ccce5e9dda62174575b247b4e14544fd34",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f045.json",
+      "sha256": "d70ffb1ee232495f3a6d4767f0b764825b6086a3e9bfa970b261bd5a74c6739f",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-analytical.dxf",
+      "sha256": "15fce36fb24420989ffc3fbc7524b87eeef942389a56762677bd832265d17a9d",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-flat.gbr",
+      "sha256": "34c73989fc759c37a3f910d7f3332e01ed7732f49c58c8323c13ca5ddf7d7d63",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046-gerbv.png",
+      "sha256": "36ec362dd77f4c4085163a9dd404d55c5253089999a9ee0f2a8c939cb6c721ff",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046.gbr",
+      "sha256": "34c73989fc759c37a3f910d7f3332e01ed7732f49c58c8323c13ca5ddf7d7d63",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/f046.json",
+      "sha256": "7800aff89b5f6fa84a14cc0c8fa0f5d802791199cca263823ed405bcf0ff2722",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "selection/review.json",
+      "sha256": "3710e2d4c362842e7395305e198339ba757833369996a40a974803e661f95f5d",
+      "origin": "Approved F045/F046 independent analytical/ezdxf/gerbv-flat review2026-10-11; original-LR discrepancy quarantined; authored CC0"
+    },
+    {
+      "path": "arc-compatibility/approval.json",
+      "sha256": "961695ea2171fddf19fb85c52a3cea1eb8ec363041568b5f272eb8c944c0f64f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/evidence.json",
+      "sha256": "2d290a3d41c828d5924edfe5d732def046805a4ac1d53d60b6b08f834de2bdae",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-analytical.svg",
+      "sha256": "d905a15125b49bb82fe7af404a509cb4245fb9e36441317f452e7ddd16f14519",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-centreline.dxf",
+      "sha256": "4c7aa336f8ae21d37587c4cb1c7b7ca8759a900161ba7e0966916021a6585ab9",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f047-gerbv.svg",
+      "sha256": "62b8863b8ab92dccf6287d09c94b0b237cec39e0cd5c018c34adcfb9d4ffd19e",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-analytical.svg",
+      "sha256": "577cdf21a2a17dfe90e1b9ce1456524ea48b6bd6f44272d81e2def8759e1ac34",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-centreline.dxf",
+      "sha256": "bf548dea2bcbc0385ed988eafd9a4eaeae7f22a1619c547f8a73ca8f8e0b3c8d",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f048-gerbv.svg",
+      "sha256": "095e0a63e1da188d566d303a4a0254b462521fa2f0c476f03759c09c7ce92241",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-analytical.svg",
+      "sha256": "e547d79396671648c95b6fcde4c1f9aac44941f8c7f593e9c595081a9b2fec6f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-centreline.dxf",
+      "sha256": "eca3b1cc7e41fc0994718e073b228a52dec7e28846e785d3a314090ceb3902b5",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f049-gerbv.svg",
+      "sha256": "b653bce0006f5c13100c7c18bed6d53e8686e73de8be6cc9db05233c63115347",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-analytical.svg",
+      "sha256": "d5c635bd4b23658d8a76dd3d2c547b411802e7e4273ed59a88000a19fa9e0ba0",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-centreline.dxf",
+      "sha256": "2556e0ba825c57e4a7b11a8f00ba25c8cf01f7f4f47ec71b792567bb373d69a5",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-gerbv.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f050-gerbv.svg",
+      "sha256": "f5e7f7ad6455e517a8a339bcf6d1e3317c560c869183acc2ba01a05e8de94e0c",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/review.png",
+      "sha256": "037a42cab1dffe913e9a3eda4be1acd89bd9cbb62f5d5004eccd61a0eb74ce9f",
+      "origin": "Independent arc compatibility references approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/line-ending-review.json",
+      "sha256": "c40335e8ef6f1b776d6b89cd5f36138875f6c3f6fca7a5d5c64eade00b98fae4",
+      "origin": "Independent ezdxf re-audit of DXF-only line-ending conversion; approved Codex 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/approval-quadrants.json",
+      "sha256": "9a5f3a4638421f44ad3e6e12c5cb38ba5d959aeec4bf375343db1ce3cd9345aa",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-analytical.svg",
+      "sha256": "c838b46d4da4dec6919057982b468f7c4100a09d72acae1487048bf6b031783c",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-control-gerbv.svg",
+      "sha256": "97664607acabb6988958df4d5afae278d4bc677a3a5852be798f41ddd7f203ad",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-control.gbr",
+      "sha256": "81bbef28e255486e92b32b5cb5ab2413c178b891b8b22612179c7094b688c273",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f051-original-gerbv.svg",
+      "sha256": "62b8863b8ab92dccf6287d09c94b0b237cec39e0cd5c018c34adcfb9d4ffd19e",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-analytical.svg",
+      "sha256": "089e003f5438d23dcbd0687926864d05e3ebbb3d3a34f4f5d33feb8d68f76927",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-control-gerbv.svg",
+      "sha256": "da3dd8a5f053b6fe0fb6f9c84c17a5c09207c76f12f1e701578091509103c1e3",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-control.gbr",
+      "sha256": "9ff63694c5b98f46afd8a22805d901c71988cb107f1c7d9baa561a8515960dd9",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/f052-original-gerbv.svg",
+      "sha256": "e741b8ef814da202d6f67ec4b8bb41c8cb90f6f2b7d1f03ce9ea05904c99b095",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/quadrant-evidence.json",
+      "sha256": "ee87dd275efc897d4f8f222badbbdcafbd939a21ef6aabc2d82f2ab4ea321c08",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "arc-compatibility/quadrant-review.png",
+      "sha256": "a889865b3b38e7f28bacfac0c69f01272a1b4253e98e4d41bcb2e31e6d8e0fc9",
+      "origin": "Independent near-quarter arc compatibility review approved by Codex on 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-compatibility.json",
+      "sha256": "11a455aa47692df593168b5e3c8a03fcc66d1fb1ecda832d948808a6eb4a2722",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-canonical.gbr",
+      "sha256": "c1fcd1f8c6051a011b37ef5234ddedfbe6c004faa52b565326e097bd0826fb0a",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-canonical.svg",
+      "sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-permuted.gbr",
+      "sha256": "6dee31fa2dbf986f9c7d2d3fa90648609e911a51365d7ff7bf48c4b8f270b35f",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f001-permuted.svg",
+      "sha256": "d85edb2477db71cc19f76d2095e9b902bf25d239a10fc612ceffb9acbd72cd15",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-canonical.gbr",
+      "sha256": "861f2f6a89131202b70cea23df7f2f09810a5f59350c3838a552c3fa5154d3e0",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-canonical.svg",
+      "sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-permuted.gbr",
+      "sha256": "14fa9e9b0fde93406c228c83d33175ecfc7f1c1219e536189d5231e997f26b1b",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/f008-permuted.svg",
+      "sha256": "5349f3113105c2174705b45353c436d9e58f68a0cafa187c2d16456ace285c5d",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "syntax/field-order-reference/review.json",
+      "sha256": "782d79c568e636d4f6b8a42fdfeae3b3b19657ede504cf53885452ef3889284f",
+      "origin": "Independent named-coordinate field-order compatibility truth and gerbv original/control evidence; approved Codex 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-gerbv.png",
+      "sha256": "f6f29d3adf93e83057a2ed9a0a3b224ada907f92d327f30754474973aef6d9d4",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-gerbv.svg",
+      "sha256": "d491199231bd447cd327d448a3bb1fb4c2dfb53e80b0f2beb2b4a92fabb0aa85",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-reference.dxf",
+      "sha256": "36f1334d42a82a1234aafba0e6dbf5c2779f1d0659c8e6b109ff5d735faa23a3",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f053-reference.svg",
+      "sha256": "8bf3705525b6f98ab9a51eb271af47d81cde847a08687edec48ee4bdac0ed1cc",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-gerbv.png",
+      "sha256": "71f2441f214926460bc3148e1f8703241ac7b265e7a5d5933bd00eb6755ab7cb",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-gerbv.svg",
+      "sha256": "b7e3dc69c27b7e7db661ad9d3a70b83dbc1542f265f691475feb4bbfd091ddd8",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-reference.dxf",
+      "sha256": "f320a622938d1c94135bd6542ce34a300860b77a5e7dee1f3d93aa3ece52fa29",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f054-reference.svg",
+      "sha256": "5b80dbbb42cbc8c6dc970268f2ea03d962c1d376b4fc94a2022f8333fb0f12f5",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-gerbv.png",
+      "sha256": "ce76cbd7b72edb2fa6df6712c69c72c783ca1854a9acf1ea24da2caeafb1bdd8",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-gerbv.svg",
+      "sha256": "2d892bdff38db0e7624cd0c47e12a4801fae8c444873c9eb0bb70c7f2e1f984a",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-reference.dxf",
+      "sha256": "dad83be4312738babf94df1369e373da47fe2fc503b9a07d7c62cefea5bbf744",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f055-reference.svg",
+      "sha256": "05f3863449d4e311495da24a5b727b3a64176c33c5c8a5689e159851acef3eaf",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-gerbv.png",
+      "sha256": "26deb47f3c799566b4e261a202dfde1efbca6d2263c4f2c1ed263db6dec02175",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-gerbv.svg",
+      "sha256": "3d3448f0e27b14b0e7f53a160afe6cb6c255daac1cc97bba139f80e8d0e2e63d",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-reference.dxf",
+      "sha256": "06bfd73a777f877da2abf319ced8efc394cab6f6ad0c7bf16997b47087c86094",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f056-reference.svg",
+      "sha256": "f3cb868226f1278a0f9f8d3935ac2008c4fa8f63cb60972846854ee7533557f9",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-gerbv.png",
+      "sha256": "6d95a9efc682d9e3e73409a38a17cd9ffcb95e244137748f6a0ac9e55655a888",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-gerbv.svg",
+      "sha256": "248942d97562701aed519d1b337de471325624082727e0838b90db448f039d64",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-reference.dxf",
+      "sha256": "b5bd57a140524fa6bd7d21bb1a553cfe7e134208b3288cc83f3b19fd85c47e42",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "point-contacts/f057-reference.svg",
+      "sha256": "33bbae4e08dccf7d03ec7e3cf7c4a750797fc0ea8e9df13f1f9a959cb3873fcb",
+      "origin": "Independent point-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-gerbv.png",
+      "sha256": "71c60d92bbd6d02fb632e2394167dfdbe08f24d1ddbf2592d172b1c87f8eb11e",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-gerbv.svg",
+      "sha256": "035544b558a9ed0764518dd88338b56161b8f20938ef13981924324211063257",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-reference.dxf",
+      "sha256": "e4673711ff03535dc1b4979b619c657195163a30ad6aa57e96477c38478ddf7c",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f058-reference.svg",
+      "sha256": "e3beefcf9dfb35845888fab4e78c69628df67b0ac47846dcdafdf0feb815e381",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-gerbv.png",
+      "sha256": "a071054ae68f96ad1015fb7a5cfa6f676c96d679b9a5042273d7bf5d1b5931bb",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-gerbv.svg",
+      "sha256": "a42e1602b864ff053aedc2fd6eeee12ec2ee9280f9a08d60d4d922d7eb5fba58",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-reference.dxf",
+      "sha256": "df63b8761252278bdc2957558943eadfb80ed232684f22ed96de80695e8387ee",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f059-reference.svg",
+      "sha256": "8db188c5579be9c3dbeb7e1e184481207fa98a0c7446a76e6f007dc20321cf0a",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-gerbv.png",
+      "sha256": "29a6a60ebb807482d3d48ddee58a6b2fe70ca228e925128a8b276a05d649c039",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-gerbv.svg",
+      "sha256": "bb1eb80f8618d7ab71eb3d8442f542ade18f94a20aa76bdd3a0f7711045bd60c",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-reference.dxf",
+      "sha256": "51236f39204cdd7d84671393aafb3a92ac3fb58872ff1ae04c7fd1c0d91f6b65",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f060-reference.svg",
+      "sha256": "7c25ed2319703785837ba5858f7950e1daa5700e3fda87c7a09d0c8c149a29f7",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-gerbv.png",
+      "sha256": "26deb47f3c799566b4e261a202dfde1efbca6d2263c4f2c1ed263db6dec02175",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-gerbv.svg",
+      "sha256": "a48b43c71587d0070edd40f4971492a59c0cf3f3c67592cd86c70564eb0f814f",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-reference.dxf",
+      "sha256": "0e9378cdf31b639b863c006964ea72402e19920ef115e4dc7af6127924865d45",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f061-reference.svg",
+      "sha256": "1a16ec20facc4f199659cf9d933f8df43978086dfc663f753a3dd262b07bf2f2",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-gerbv.png",
+      "sha256": "a056128e2742abcb7b4abbc2a9b1c8eaca6b12081196d11c55322d8f72cc701e",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-gerbv.svg",
+      "sha256": "eb7af8e314773f7f13c2ca3034a49104c0e4496866f426f2056f49adf26f10d3",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-reference.dxf",
+      "sha256": "7469a42066f12331615e1bd55a9ec04a1a6049dddd4dba812d967f0cc2963f6a",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "touching-holes/f062-reference.svg",
+      "sha256": "99db99ad00e570017f6d9a7dd88b3fa58d2edcac8df54ca2c15e6e7af8c33676",
+      "origin": "Independent touching-hole references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-gerbv.png",
+      "sha256": "65928d4db8cb0f2e0a5a7d7e0464ee55bee03e925ecded240a3a8ba5be7b0d00",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-gerbv.svg",
+      "sha256": "6f0ff90a46b8612a8340361a4c7b2b2fa30cf0181912a4bb980927005b0cf738",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-reference.dxf",
+      "sha256": "4158467fb1a17f149da9b0eb3c32077d7b8c39e9745b2a184a6f7adee9e78edc",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f063-reference.svg",
+      "sha256": "3291d5aad7301054ebb9aab79cd1eb55478e90512161572a72ee19deb0ede462",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-gerbv.png",
+      "sha256": "efc128e3a1cf90f4086521b516971713804c2e39ab691e109d8fea3aff54c698",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-gerbv.svg",
+      "sha256": "4c67c3e892720bdc8617802e47e491e6720eee29ce89c7e3398b9c13ddedb555",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-reference.dxf",
+      "sha256": "619a5d3d92efd03adaa7a9276dba8a0e0e2937e3cf266cb7599d19bf846dfe9d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f064-reference.svg",
+      "sha256": "bb7f954eb323458cd948322d19fceb70ade8cdbbd12ccfb883065b56374a07b7",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-gerbv.png",
+      "sha256": "b6460d99e3a9f543d7bf83c419685b97c00b1ae9aa4183f409a378e1ac0d91e2",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-gerbv.svg",
+      "sha256": "fd7ad7af28f1980398f0691233e1f293933fce696e4a607cc2c20fec14fbef1d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-reference.dxf",
+      "sha256": "08fe6ea1b80462ec24814029d710341b50e77bf1bb0dd9e236724aec7147e290",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f065-reference.svg",
+      "sha256": "80445923262ae8e28045a1ac93e0764f492ec9e0d390974b4e038263255a232c",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-gerbv.png",
+      "sha256": "65928d4db8cb0f2e0a5a7d7e0464ee55bee03e925ecded240a3a8ba5be7b0d00",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-gerbv.svg",
+      "sha256": "7aca5197cbd94e185ca123a339f3b9dee0df77bf06412fcab9ec5e7da4554128",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-reference.dxf",
+      "sha256": "3339149ca606c9c215430b5f53fc5608d3ee4b52c99384e8739a10dd4b0d293d",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f066-reference.svg",
+      "sha256": "988977311791a61805a026815053b0b9c1af3d961063860e0a57d46e4792da93",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-gerbv.png",
+      "sha256": "a9467f5379619e031b975ac281380463402bd2bb835fc5bd6238bca240c504aa",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-gerbv.svg",
+      "sha256": "89df89855f5f3aeb059ab17b1564fe604aaf92112560d4f1fd97ef29aebc0e2b",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-reference.dxf",
+      "sha256": "c7582a5d09e104f359c2f4a584c47db098d36bd1e5eccbb2b81c717f26569d04",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f067-reference.svg",
+      "sha256": "d1ff037fc9376b5146ca2a22c10eee962cfda2e26c369510582e25471e7ec756",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-gerbv.png",
+      "sha256": "d840df9e095fedc7cda4f637aee51f1c14fd35645ba978d254de905e33838b8e",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-gerbv.svg",
+      "sha256": "bbcd4b39f5b629bee1ef4e2b30fa0fdd1f1c96c7c89d532710e4270e695e4851",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-reference.dxf",
+      "sha256": "b7009f7df0794b9278c47a27b4c2b80aba70eaf95a3f5aa212fa01654601f78f",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
+    },
+    {
+      "path": "hole-contacts/f068-reference.svg",
+      "sha256": "1ca82c5e7b0edfc4fa820751a9d09203e7fa9d0978c9ec9c2624e02698c64829",
+      "origin": "Independent hole-contact references reviewed 2026-10-12"
     }
   ]
 }

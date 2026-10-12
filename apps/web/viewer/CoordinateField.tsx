@@ -29,6 +29,7 @@ export function CoordinateField({
           const text = event.target.value;
           setDraft(text);
           const number = Number(text);
+          // Commit only finite bounded values; the draft stays editable until blur resynchronises it with accepted state.
           if (text !== '' && Number.isFinite(number) && Math.abs(number) <= 100000)
             onChange(number);
         }}
