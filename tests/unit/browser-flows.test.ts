@@ -252,6 +252,50 @@ describe('DOM picker/drop and desktop controls', () => {
       else Reflect.deleteProperty(navigator, 'clipboard');
     }
   });
+  it('selects layer ranges and toggles layers, applies bulk visibility and deletes the selection', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'middle.gbr' }, { ...mm(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy());
+    const rows = screen.getAllByRole('button', { name: /^Select layer/ });
+    fireEvent.click(rows[0] as HTMLElement);
+    fireEvent.click(rows[2] as HTMLElement, { shiftKey: true });
+    expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    fireEvent.click(rows[1] as HTMLElement, { ctrlKey: true });
+    expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
+    openLayerMenu(3);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide selected layers' }));
+    expect((screen.getByLabelText('Visible middle.gbr') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Visible top.gbr') as HTMLInputElement).checked).toBe(false);
+    fireEvent.change(screen.getByLabelText('Selected layer colour'), {
+      target: { value: '#ff0000' },
+    });
+    fireEvent.keyDown(rows[0] as HTMLElement, { key: 'Delete' });
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Select layer 1: middle/ })).toBeTruthy();
+  });
+  it('supports select-all and delete-all while protecting name editing from Delete', async () => {
+    render(createElement(Home));
+    picker([mm(), { ...inch(), name: 'top.gbr' }]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    const row = screen.getByRole('button', { name: /Select layer 2: top/ });
+    fireEvent.keyDown(row, { key: 'a', metaKey: true });
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Select layer/ })
+        .every((button) => button.getAttribute('aria-pressed') === 'true'),
+    ).toBe(true);
+    fireEvent.keyDown(row, { key: 'F2' });
+    fireEvent.keyDown(screen.getByLabelText('Name of layer 2'), { key: 'Delete' });
+    expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText('Name of layer 2'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Delete all' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    picker([mm()]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+  });
   it('uses a compact topmost-first stack, shared controls and keyboard layer actions', async () => {
     render(createElement(Home));
     picker([mm(), { ...inch(), name: 'top.gbr' }]);

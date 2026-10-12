@@ -36,6 +36,11 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 export default function Home() {
   const [board, setBoard] = useState(emptyBoard);
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
+    setSelected(id);
+    setSelectedIds(ids);
+  };
   const [dragActive, setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
@@ -153,7 +158,7 @@ export default function Home() {
           layerCount.current += layers.length;
           names.current = [...names.current, ...layers.map((l) => l.sourceName)];
           setBoard((current) => withLayers([...current.layers, ...layers]));
-          setSelected(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
+          selectLayer(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
           const rejected = layers.filter((l) => l.state === 'error').length + omitted;
           setStatus(
             `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} inputs/entries exceed the layer limit` : ''}.`,
@@ -192,15 +197,18 @@ export default function Home() {
     setBoard((current) =>
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
-  const removeLayer = (id: string) => {
-    if (selected === id) {
-      const index = board.layers.findIndex((layer) => layer.id === id);
-      setSelected(board.layers[index + 1]?.id ?? board.layers[index - 1]?.id ?? null);
+  const removeLayers = (ids: readonly string[]) => {
+    const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
+    if (selected && ids.includes(selected)) {
+      const next = remaining.at(-1)?.id ?? null;
+      selectLayer(next);
+    } else {
+      setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
     }
     setBoard((current) => {
-      const layers = current.layers.filter((l) => l.id !== id);
+      const layers = current.layers.filter((layer) => !ids.includes(layer.id));
       layerCount.current = layers.length;
-      names.current = layers.map((l) => l.sourceName);
+      names.current = layers.map((layer) => layer.sourceName);
       return withLayers(layers);
     });
   };
@@ -334,9 +342,10 @@ export default function Home() {
         <LayersPanel
           layers={board.layers}
           selected={selected}
-          onSelect={setSelected}
+          selectedIds={selectedIds}
+          onSelect={selectLayer}
           onUpdate={updateLayer}
-          onRemove={removeLayer}
+          onRemove={removeLayers}
           onReorder={reorder}
           onExport={save}
           onFiles={(files) => importBatch(selectedFiles(files))}
@@ -442,7 +451,7 @@ export default function Home() {
       >
         <Viewer
           board={board}
-          onInspect={setSelected}
+          onInspect={selectLayer}
           activeLayerId={selected}
           menuHost={menuHost}
           applicationMenus={[

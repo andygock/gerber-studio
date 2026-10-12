@@ -14,6 +14,7 @@ const dragType = 'application/x-gerber-studio-layer';
 export function LayersPanel({
   layers,
   selected,
+  selectedIds,
   onSelect,
   onUpdate,
   onRemove,
@@ -24,15 +25,51 @@ export function LayersPanel({
 }: {
   layers: readonly Layer[];
   selected: string | null;
-  onSelect: (id: string) => void;
+  selectedIds: readonly string[];
+  onSelect: (id: string | null, ids?: readonly string[]) => void;
   onUpdate: (id: string, patch: Partial<Layer>) => void;
-  onRemove: (id: string) => void;
+  onRemove: (ids: readonly string[]) => void;
   onReorder: (id: string, target: LayerDrop) => void;
   onExport: (id: string, format: 'svg' | 'dxf') => void;
   onFiles: (files: FileList) => void;
   details: ReactNode;
 }) {
   const display = [...layers].reverse();
+  const anchor = useRef<string | null>(null);
+  useEffect(() => {
+    if (selectedIds.length <= 1) anchor.current = selected;
+  }, [selected, selectedIds]);
+  const select = (
+    id: string,
+    modifiers: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {},
+  ) => {
+    const toggle = modifiers.ctrlKey || modifiers.metaKey;
+    let ids: readonly string[] = [id];
+    const start = display.findIndex((layer) => layer.id === (anchor.current ?? selected));
+    const end = display.findIndex((layer) => layer.id === id);
+    if (modifiers.shiftKey && start >= 0) {
+      const range = display
+        .slice(Math.min(start, end), Math.max(start, end) + 1)
+        .map((layer) => layer.id);
+      ids = toggle ? [...new Set([...selectedIds, ...range])] : range;
+    } else {
+      anchor.current = id;
+      if (toggle)
+        ids = selectedIds.includes(id)
+          ? selectedIds.filter((item) => item !== id)
+          : [...selectedIds, id];
+    }
+    onSelect(ids.includes(id) ? id : (ids.at(-1) ?? null), ids);
+  };
+  const remove = (ids: readonly string[]) => {
+    const next = display.find((layer) => !ids.includes(layer.id));
+    onRemove(ids);
+    requestAnimationFrame(() => (next ? focusLayer(next.id) : list.current?.focus()));
+  };
+  const updateSelected = (patch: Partial<Layer>) =>
+    selectedIds.forEach((id) => {
+      onUpdate(id, patch);
+    });
   const active = layers.find((layer) => layer.id === selected);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
@@ -69,7 +106,8 @@ export function LayersPanel({
     requestAnimationFrame(() => focusLayer(rename.id));
   };
   const openMenu = (layer: Layer, x: number, y: number) => {
-    onSelect(layer.id);
+    if (!selectedIds.includes(layer.id)) select(layer.id);
+    else onSelect(layer.id, selectedIds);
     setMenu({ id: layer.id, x, y });
   };
   const move = (layer: Layer, direction: -1 | 1) => {
@@ -85,8 +123,15 @@ export function LayersPanel({
   const actions: MenuAction[] = menuLayer
     ? [
         {
-          label: menuLayer.visible ? 'Hide layer' : 'Show layer',
-          run: () => onUpdate(menuLayer.id, { visible: !menuLayer.visible }),
+          label:
+            selectedIds.length > 1
+              ? menuLayer.visible
+                ? 'Hide selected layers'
+                : 'Show selected layers'
+              : menuLayer.visible
+                ? 'Hide layer'
+                : 'Show layer',
+          run: () => updateSelected({ visible: !menuLayer.visible }),
         },
         { label: 'Rename…', run: () => startRename(menuLayer) },
         {
@@ -128,12 +173,9 @@ export function LayersPanel({
           run: () => onExport(menuLayer.id, 'dxf'),
         },
         {
-          label: 'Remove layer',
+          label: selectedIds.length > 1 ? 'Delete selected layers' : 'Remove layer',
           run: () => {
-            const index = display.findIndex((layer) => layer.id === menuLayer.id);
-            const next = display[index - 1] ?? display[index + 1];
-            onRemove(menuLayer.id);
-            if (next) requestAnimationFrame(() => focusLayer(next.id));
+            remove(selectedIds.includes(menuLayer.id) ? selectedIds : [menuLayer.id]);
           },
         },
       ]
@@ -165,6 +207,25 @@ export function LayersPanel({
         <h2>Layers ({layers.length})</h2>
         <button
           type="button"
+          disabled={!layers.length}
+          onClick={() =>
+            onSelect(
+              selected ?? display[0]?.id ?? null,
+              display.map((layer) => layer.id),
+            )
+          }
+        >
+          Select all
+        </button>
+        <button
+          type="button"
+          disabled={!layers.length}
+          onClick={() => remove(layers.map((layer) => layer.id))}
+        >
+          Delete all
+        </button>
+        <button
+          type="button"
           aria-label="Layer actions"
           title="Layer actions"
           disabled={!active}
@@ -187,7 +248,7 @@ export function LayersPanel({
           value={active?.colour ?? '#8ee1bf'}
           disabled={!active}
           onChange={(event) => {
-            if (active) onUpdate(active.id, { colour: event.target.value });
+            updateSelected({ colour: event.target.value });
           }}
         />
         <label htmlFor="layer-opacity">Opacity</label>
@@ -200,12 +261,27 @@ export function LayersPanel({
           value={active?.opacity ?? 1}
           disabled={!active}
           onChange={(event) => {
-            if (active) onUpdate(active.id, { opacity: Number(event.target.value) });
+            updateSelected({ opacity: Number(event.target.value) });
           }}
         />
         <output>{active ? `${Math.round(active.opacity * 100)}%` : '—'}</output>
       </fieldset>
       <section
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (!(event.target instanceof HTMLButtonElement) && event.target !== event.currentTarget)
+            return;
+          if (event.key === 'Delete') {
+            event.preventDefault();
+            remove(selectedIds);
+          } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+            event.preventDefault();
+            onSelect(
+              selected ?? display[0]?.id ?? null,
+              display.map((layer) => layer.id),
+            );
+          }
+        }}
         className={styles.list}
         ref={list}
         aria-label="Layer stack: topmost first"
@@ -243,7 +319,7 @@ export function LayersPanel({
               className={styles.layer}
               aria-label={`Layer ${index + 1}`}
               data-layer-id={layer.id}
-              data-selected={selected === layer.id}
+              data-selected={selectedIds.includes(layer.id)}
               data-hidden={!layer.visible}
               data-dragging={dragging === layer.id}
               data-drop={drop?.id === layer.id ? drop.edge : undefined}
@@ -316,7 +392,7 @@ export function LayersPanel({
                   className={styles.select}
                   aria-label={`Select layer ${index + 1}: ${layer.displayName}`}
                   title={`${layer.sourceName} · ${layer.sourceUnits ?? 'Unknown units'} · ${layer.classification ?? 'Unknown'}`}
-                  aria-pressed={selected === layer.id}
+                  aria-pressed={selectedIds.includes(layer.id)}
                   ref={(button) => {
                     if (button) buttons.current.set(layer.id, button);
                     else buttons.current.delete(layer.id);
@@ -331,7 +407,7 @@ export function LayersPanel({
                     event.dataTransfer.setData(dragType, layer.id);
                   }}
                   onDragEnd={endDrag}
-                  onClick={() => onSelect(layer.id)}
+                  onClick={(event) => select(layer.id, event)}
                   onDoubleClick={() => startRename(layer)}
                   onKeyDown={(event) => {
                     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -348,7 +424,7 @@ export function LayersPanel({
                       else {
                         const next = display[display.indexOf(layer) + direction];
                         if (next) {
-                          onSelect(next.id);
+                          select(next.id, event);
                           focusLayer(next.id);
                         }
                       }
@@ -356,7 +432,7 @@ export function LayersPanel({
                       event.preventDefault();
                       const next = event.key === 'Home' ? display[0] : display.at(-1);
                       if (next) {
-                        onSelect(next.id);
+                        select(next.id, event);
                         focusLayer(next.id);
                       }
                     }
