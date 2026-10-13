@@ -1,0 +1,230 @@
+{
+  "date": "2026-10-14",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "states": [
+    {
+      "state": "off",
+      "fields": [
+        {
+          "label": "Toggle world origin",
+          "left": 290,
+          "text": "Origin",
+          "width": 56
+        },
+        {
+          "label": "Toggle grid",
+          "left": 352,
+          "text": "Grid off",
+          "width": 76
+        },
+        {
+          "label": "Displayed grid spacing",
+          "left": 434,
+          "text": "\u2014",
+          "width": 92
+        },
+        {
+          "label": "Cursor coordinates",
+          "left": 532,
+          "text": "X 0.000Y 0.000 mm",
+          "width": 218
+        },
+        {
+          "label": "Measured distance",
+          "left": 756,
+          "text": "No measurement",
+          "width": 250
+        },
+        {
+          "label": "SPAN",
+          "left": 1012,
+          "text": "1.00 px/mmdraw 0.00 ms",
+          "width": 184
+        }
+      ]
+    },
+    {
+      "state": "mm",
+      "fields": [
+        {
+          "label": "Toggle world origin",
+          "left": 290,
+          "text": "Origin",
+          "width": 56
+        },
+        {
+          "label": "Toggle grid",
+          "left": 352,
+          "text": "Grid mm",
+          "width": 76
+        },
+        {
+          "label": "Displayed grid spacing",
+          "left": 434,
+          "text": "10 mm",
+          "width": 92
+        },
+        {
+          "label": "Cursor coordinates",
+          "left": 532,
+          "text": "X 0.000Y 0.000 mm",
+          "width": 218
+        },
+        {
+          "label": "Measured distance",
+          "left": 756,
+          "text": "No measurement",
+          "width": 250
+        },
+        {
+          "label": "SPAN",
+          "left": 1012,
+          "text": "1.00 px/mmdraw 0.00 ms",
+          "width": 184
+        }
+      ]
+    },
+    {
+      "state": "in",
+      "fields": [
+        {
+          "label": "Toggle world origin",
+          "left": 290,
+          "text": "Origin",
+          "width": 56
+        },
+        {
+          "label": "Toggle grid",
+          "left": 352,
+          "text": "Grid in",
+          "width": 76
+        },
+        {
+          "label": "Displayed grid spacing",
+          "left": 434,
+          "text": "1 in",
+          "width": 92
+        },
+        {
+          "label": "Cursor coordinates",
+          "left": 532,
+          "text": "X 0.000Y 0.000 mm",
+          "width": 218
+        },
+        {
+          "label": "Measured distance",
+          "left": 756,
+          "text": "No measurement",
+          "width": 250
+        },
+        {
+          "label": "SPAN",
+          "left": 1012,
+          "text": "1.00 px/mmdraw 0.00 ms",
+          "width": 184
+        }
+      ]
+    },
+    {
+      "state": "off",
+      "fields": [
+        {
+          "label": "Toggle world origin",
+          "left": 290,
+          "text": "Origin",
+          "width": 56
+        },
+        {
+          "label": "Toggle grid",
+          "left": 352,
+          "text": "Grid off",
+          "width": 76
+        },
+        {
+          "label": "Displayed grid spacing",
+          "left": 434,
+          "text": "\u2014",
+          "width": 92
+        },
+        {
+          "label": "Cursor coordinates",
+          "left": 532,
+          "text": "X 0.000Y 0.000 mm",
+          "width": 218
+        },
+        {
+          "label": "Measured distance",
+          "left": 756,
+          "text": "No measurement",
+          "width": 250
+        },
+        {
+          "label": "SPAN",
+          "left": 1012,
+          "text": "1.00 px/mmdraw 0.00 ms",
+          "width": 184
+        }
+      ]
+    }
+  ],
+  "longFields": [
+    {
+      "label": "Toggle world origin",
+      "left": 290,
+      "text": "Origin",
+      "width": 56
+    },
+    {
+      "label": "Toggle grid",
+      "left": 352,
+      "text": "Grid off",
+      "width": 76
+    },
+    {
+      "label": "Displayed grid spacing",
+      "left": 434,
+      "text": "\u2014",
+      "width": 92
+    },
+    {
+      "label": "Cursor coordinates",
+      "left": 532,
+      "text": "X 99999.999 \u00b7 Y -99999.999 mm",
+      "width": 218
+    },
+    {
+      "label": "Measured distance",
+      "left": 756,
+      "text": "141421.355 mm \u00b7 \u0394X 99999.999 \u00b7 \u0394Y -99999.999",
+      "width": 250
+    },
+    {
+      "label": "SPAN",
+      "left": 1012,
+      "text": "1.00 px/mm \u00b7 draw 0.00 ms",
+      "width": 184
+    }
+  ],
+  "checks": [
+    "Native Off -> mm -> in -> Off cycle",
+    "All six status fields retain identical left/width through the cycle",
+    "Long coordinates and 141421.355 mm measurement retain identical field positions",
+    "Origin toggling retains field positions",
+    "Inch preset shows 0.1 in spacing and major interval 10",
+    "Normal typing of 0.01 in is accepted",
+    "Zoomed inch grid displays 0.1 in"
+  ],
+  "screenshot": "artifacts/ui/imperial-grid-stable-status.png",
+  "consoleWarningsErrors": [],
+  "scope": "UI grid/status only; no new Gerber geometry or Firefox native file I/O claim",
+  "screenshotSha256": "033403c8f153f32bac07563fc9a9043d43d8b605fda6b268d8e0e242bd8dff5e",
+  "leftAlignedButton": {
+    "left": 352,
+    "width": 76,
+    "textAlign": "left"
+  },
+  "cleanup": "Temporary tabs closed; viewport reset; original off/mm grid preset restored; pre-existing local server retained."
+}

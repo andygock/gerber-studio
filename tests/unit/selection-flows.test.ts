@@ -457,7 +457,9 @@ describe('selection and matching viewer flows', () => {
     expect(canvas().dataset.selectedCount).toBe('3');
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);
-    expect(screen.getByText('X 25.000 · Y 5.000 mm')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Cursor coordinates' }).getAttribute('title')).toBe(
+      'X 25.000 · Y 5.000 mm',
+    );
     expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
     expect(screen.getByRole('table', { name: 'Items' })).toBeTruthy();

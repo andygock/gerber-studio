@@ -728,6 +728,24 @@ export function Viewer({
   const a = points[0],
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
+  const measurementText =
+    measurementKind === 'clearance' && targets.length === 2
+      ? clearance.busy
+        ? 'Calculating clearance…'
+        : (clearance.error ??
+          (clearance.result
+            ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
+            : 'No clearance result'))
+      : measure
+        ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
+        : points.length
+          ? 'Choose second point'
+          : 'No measurement';
+  const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
+  const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
+  const gridSpacingText = grid.enabled
+    ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
+    : '—';
   return (
     <div
       className={styles.viewer}
@@ -1197,7 +1215,7 @@ export function Viewer({
           { label: 'Point distance', run: () => changeMeasurement('point') },
         ]}
       />
-      <div className={styles.readout}>
+      <fieldset className={styles.readout} aria-label="Viewer status bar">
         <button
           type="button"
           aria-label="Toggle world origin"
@@ -1209,37 +1227,39 @@ export function Viewer({
         <button
           type="button"
           aria-label="Toggle grid"
+          title="Cycle grid: Off → mm → in → Off"
           aria-pressed={grid.enabled}
           onClick={() => setGrid(cycleGrid(grid))}
         >
           Grid {grid.enabled ? grid.units : 'off'}
         </button>
-        <output aria-label="Displayed grid spacing">
-          {grid.enabled
-            ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
-            : '—'}
+        <output
+          className={styles.readoutField}
+          aria-label="Displayed grid spacing"
+          title={gridSpacingText}
+        >
+          {gridSpacingText}
         </output>
-        <span>
-          X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
-        </span>
-        <output aria-label="Measured distance">
-          {measurementKind === 'clearance' && targets.length === 2
-            ? clearance.busy
-              ? 'Calculating clearance…'
-              : (clearance.error ??
-                (clearance.result
-                  ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
-                  : 'No clearance result'))
-            : measure
-              ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
-              : points.length
-                ? 'Choose second point'
-                : 'No measurement'}
+        <fieldset
+          className={styles.coordinates}
+          aria-label="Cursor coordinates"
+          title={coordinateText}
+        >
+          <span>X {cursor.x.toFixed(3)} · </span>
+          <span>Y {cursor.y.toFixed(3)} mm</span>
+        </fieldset>
+        <output
+          className={styles.readoutField}
+          aria-label="Measured distance"
+          title={measurementText}
+        >
+          {measurementText}
         </output>
-        <span>
-          {camera.pixelsPerMm.toFixed(2)} px/mm · draw {drawMs.toFixed(2)} ms
+        <span className={styles.renderStats} title={renderText}>
+          <span>{camera.pixelsPerMm.toFixed(2)} px/mm · </span>
+          <span>draw {drawMs.toFixed(2)} ms</span>
         </span>
-      </div>
+      </fieldset>
     </div>
   );
 }
