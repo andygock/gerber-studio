@@ -1207,6 +1207,7 @@ export default function Home() {
         <Viewer
           preferences={preferences}
           onPreferences={updatePreferences}
+          onShowPreferences={() => setPreferencesOpen(true)}
           key={projectEpoch}
           board={board}
           initialProjectView={initialProjectView}

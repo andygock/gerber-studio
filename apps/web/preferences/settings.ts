@@ -1,4 +1,5 @@
 import type { ProjectSettings } from '../project/codec';
+import { defaultGrid, type GridOptions } from '../viewer/grid';
 
 // Browser preferences contain scalar UI/default choices only; never artwork, filenames or file handles.
 export const preferenceKey = 'gerber-studio.preferences.v1';
@@ -19,6 +20,7 @@ export const defaultExportSettings: ProjectSettings = {
   },
 };
 export interface Preferences {
+  grid: GridOptions;
   viewMode: 'filled' | 'outlines';
   crosshair: boolean;
   snapping: boolean;
@@ -28,6 +30,7 @@ export interface Preferences {
   exports: ProjectSettings;
 }
 export const defaultPreferences: Preferences = {
+  grid: defaultGrid,
   viewMode: 'filled',
   crosshair: true,
   snapping: true,
@@ -53,7 +56,21 @@ export function normalisePreferences(value: unknown): Preferences {
     exports = object(input.exports),
     pdf = object(exports.pdf),
     defaults = defaultExportSettings;
+  const grid = object(input.grid);
   return {
+    grid: {
+      enabled: typeof grid.enabled === 'boolean' ? grid.enabled : false,
+      spacingMm: number(grid.spacingMm, 0.000001, 1000000, 1),
+      majorEvery:
+        typeof grid.majorEvery === 'number' && Number.isInteger(grid.majorEvery)
+          ? number(grid.majorEvery, 2, 100, 5)
+          : 5,
+      style: choice(grid.style, ['lines', 'dots'], 'lines'),
+      colour:
+        typeof grid.colour === 'string' && /^#[a-f0-9]{6}$/i.test(grid.colour)
+          ? grid.colour
+          : defaultGrid.colour,
+    },
     viewMode: choice(input.viewMode, ['filled', 'outlines'], 'filled'),
     crosshair: typeof input.crosshair === 'boolean' ? input.crosshair : true,
     snapping: typeof input.snapping === 'boolean' ? input.snapping : true,

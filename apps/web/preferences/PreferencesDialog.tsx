@@ -114,6 +114,85 @@ export function PreferencesDialog({
             </label>
           ))}
         </fieldset>
+        <fieldset>
+          <legend>Grid</legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={preferences.grid.enabled}
+              onChange={(event) =>
+                onChange({ grid: { ...preferences.grid, enabled: event.target.checked } })
+              }
+            />
+            Show grid
+          </label>
+          <label>
+            Spacing (mm)
+            <input
+              aria-label="Grid spacing (mm)"
+              type="number"
+              min="0.000001"
+              max="1000000"
+              step="any"
+              value={preferences.grid.spacingMm}
+              onChange={(event) => {
+                if (event.target.value && event.target.validity.valid)
+                  onChange({
+                    grid: { ...preferences.grid, spacingMm: Number(event.target.value) },
+                  });
+              }}
+            />
+          </label>
+          <label>
+            Major line every
+            <input
+              aria-label="Grid major interval"
+              type="number"
+              min="2"
+              max="100"
+              step="1"
+              value={preferences.grid.majorEvery}
+              onChange={(event) => {
+                if (event.target.value && event.target.validity.valid)
+                  onChange({
+                    grid: { ...preferences.grid, majorEvery: Number(event.target.value) },
+                  });
+              }}
+            />
+          </label>
+          <label>
+            Style
+            <select
+              aria-label="Grid style"
+              value={preferences.grid.style}
+              onChange={(event) =>
+                onChange({
+                  grid: {
+                    ...preferences.grid,
+                    style: event.target.value as Preferences['grid']['style'],
+                  },
+                })
+              }
+            >
+              <option value="lines">Lines</option>
+              <option value="dots">Dots</option>
+            </select>
+          </label>
+          <label>
+            Colour
+            <input
+              aria-label="Grid colour"
+              type="color"
+              value={preferences.grid.colour}
+              onChange={(event) =>
+                onChange({ grid: { ...preferences.grid, colour: event.target.value } })
+              }
+            />
+          </label>
+          <p>
+            Display spacing increases when zoomed out. The grid does not snap or modify geometry.
+          </p>
+        </fieldset>
         <button
           type="button"
           onClick={() => {

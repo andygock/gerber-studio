@@ -28,6 +28,7 @@ import {
   zoomCamera,
 } from './camera';
 import { DCodesPanel } from './DCodesPanel';
+import { defaultGrid, drawGrid, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
 import {
   type InspectPick,
@@ -56,6 +57,7 @@ export function Viewer({
   board,
   preferences,
   onPreferences,
+  onShowPreferences,
   onInspect,
   activeLayerId = null,
   menuHost,
@@ -67,6 +69,7 @@ export function Viewer({
   board: BoardDocument<GeometryDocument>;
   preferences?: Preferences;
   onPreferences?: (patch: Partial<Preferences>) => void;
+  onShowPreferences?: () => void;
   editing?: ArtworkEditing;
   onInspect: (id: string) => void;
   activeLayerId?: string | null;
@@ -77,6 +80,20 @@ export function Viewer({
 }) {
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
+  const [localGrid, setLocalGrid] = useState(defaultGrid);
+  const grid = preferences?.grid ?? localGrid;
+  const setGrid = (value: typeof defaultGrid) => {
+    setLocalGrid(value);
+    onPreferences?.({ grid: value });
+  };
+  const gridActions: readonly MenuAction[] = [
+    {
+      label: 'Grid',
+      checked: grid.enabled,
+      run: () => setGrid({ ...grid, enabled: !grid.enabled }),
+    },
+    { label: 'Grid options…', disabled: !onShowPreferences, run: () => onShowPreferences?.() },
+  ];
   const [localViewMode, setLocalViewMode] = useState<'filled' | 'outlines'>('filled');
   const viewMode = preferences?.viewMode ?? localViewMode;
   const setViewMode = (value: 'filled' | 'outlines') => {
@@ -439,6 +456,8 @@ export function Viewer({
     element.width = Math.round(viewport.width * ratio);
     element.height = Math.round(viewport.height * ratio);
     context.clearRect(0, 0, element.width, element.height);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawGrid(context, camera, viewport, grid);
     context.setTransform(
       ratio * camera.pixelsPerMm,
       0,
@@ -636,6 +655,7 @@ export function Viewer({
       }
     }
   }, [
+    grid,
     viewMode,
     comparison,
     dcodeHighlights,
@@ -753,6 +773,7 @@ export function Viewer({
             label: 'View',
             actions: [
               ...drawingActions,
+              ...gridActions,
               {
                 label: 'Fit all',
                 run: () => setCamera(fitCamera(bounds, viewport)),
@@ -1158,6 +1179,7 @@ export function Viewer({
           ...applicationMenus.flatMap((menu) => menu.actions),
           ...editActions,
           ...drawingActions,
+          ...gridActions,
           { label: 'Compare layers', run: () => setDockTab('comparison') },
           { label: 'D-code definitions', run: () => setDockTab('dcodes') },
           {
@@ -1172,6 +1194,15 @@ export function Viewer({
         ]}
       />
       <div className={styles.readout}>
+        <button
+          type="button"
+          aria-label="Toggle grid"
+          aria-pressed={grid.enabled}
+          onClick={() => setGrid({ ...grid, enabled: !grid.enabled })}
+        >
+          Grid
+          {grid.enabled ? ` ${gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm} mm` : ''}
+        </button>
         <button
           type="button"
           aria-label="Toggle artwork outlines"
