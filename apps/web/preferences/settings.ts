@@ -20,6 +20,7 @@ export const defaultExportSettings: ProjectSettings = {
   },
 };
 export interface Preferences {
+  showOrigin: boolean;
   grid: GridOptions;
   viewMode: 'filled' | 'outlines';
   crosshair: boolean;
@@ -30,6 +31,7 @@ export interface Preferences {
   exports: ProjectSettings;
 }
 export const defaultPreferences: Preferences = {
+  showOrigin: true,
   grid: defaultGrid,
   viewMode: 'filled',
   crosshair: true,
@@ -58,6 +60,7 @@ export function normalisePreferences(value: unknown): Preferences {
     defaults = defaultExportSettings;
   const grid = object(input.grid);
   return {
+    showOrigin: typeof input.showOrigin === 'boolean' ? input.showOrigin : true,
     grid: {
       enabled: typeof grid.enabled === 'boolean' ? grid.enabled : false,
       spacingMm: number(grid.spacingMm, 0.000001, 1000000, 1),

@@ -52,6 +52,14 @@ export function PreferencesDialog({
         <fieldset>
           <legend>Interaction</legend>
           <label>
+            <input
+              type="checkbox"
+              checked={preferences.showOrigin}
+              onChange={(event) => onChange({ showOrigin: event.target.checked })}
+            />
+            Show world origin
+          </label>
+          <label>
             Drawing style
             <select
               aria-label="Preview drawing style"

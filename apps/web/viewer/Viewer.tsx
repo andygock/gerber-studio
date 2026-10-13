@@ -42,6 +42,7 @@ import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { type MenuAction, MenuBar } from './MenuBar';
 import { MovePanel } from './MovePanel';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
+import { drawOrigin } from './origin';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
@@ -80,6 +81,19 @@ export function Viewer({
 }) {
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
+  const [localOrigin, setLocalOrigin] = useState(true);
+  const showOrigin = preferences?.showOrigin ?? localOrigin;
+  const setShowOrigin = (value: boolean) => {
+    setLocalOrigin(value);
+    onPreferences?.({ showOrigin: value });
+  };
+  const originActions: readonly MenuAction[] = [
+    { label: 'Show origin', checked: showOrigin, run: () => setShowOrigin(!showOrigin) },
+    {
+      label: 'Go to origin',
+      run: () => setCamera((current) => ({ ...current, centre: { x: 0, y: 0 } })),
+    },
+  ];
   const [localGrid, setLocalGrid] = useState(defaultGrid);
   const grid = preferences?.grid ?? localGrid;
   const setGrid = (value: typeof defaultGrid) => {
@@ -587,6 +601,7 @@ export function Viewer({
     context.lineWidth = 1;
     // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (showOrigin) drawOrigin(context, camera, viewport);
     context.globalAlpha = 1;
     for (const pin of pins) {
       const a = pin.clearance?.a ?? pin.targets[0]?.point,
@@ -655,6 +670,7 @@ export function Viewer({
       }
     }
   }, [
+    showOrigin,
     grid,
     viewMode,
     comparison,
@@ -774,6 +790,7 @@ export function Viewer({
             actions: [
               ...drawingActions,
               ...gridActions,
+              ...originActions,
               {
                 label: 'Fit all',
                 run: () => setCamera(fitCamera(bounds, viewport)),
@@ -1180,6 +1197,7 @@ export function Viewer({
           ...editActions,
           ...drawingActions,
           ...gridActions,
+          ...originActions,
           { label: 'Compare layers', run: () => setDockTab('comparison') },
           { label: 'D-code definitions', run: () => setDockTab('dcodes') },
           {
@@ -1194,6 +1212,14 @@ export function Viewer({
         ]}
       />
       <div className={styles.readout}>
+        <button
+          type="button"
+          aria-label="Toggle world origin"
+          aria-pressed={showOrigin}
+          onClick={() => setShowOrigin(!showOrigin)}
+        >
+          Origin
+        </button>
         <button
           type="button"
           aria-label="Toggle grid"
