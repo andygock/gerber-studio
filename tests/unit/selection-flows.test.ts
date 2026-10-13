@@ -541,3 +541,18 @@ describe('selection and matching viewer flows', () => {
     expect(screen.getByLabelText('Pattern search status').textContent).toBe('');
   });
 });
+
+it('switches canonical artwork to outlines without changing geometry or camera', () => {
+  const document = board();
+  render(createElement(Viewer, { board: document, activeLayerId: 'paste', onInspect: () => {} }));
+  const scale = canvas().dataset.scale;
+  drawing.fills = [];
+  drawing.strokes = [];
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle artwork outlines' }));
+  expect(drawing.fills).not.toContain('#8ab6ed');
+  expect(drawing.strokes).toContain('#8ab6ed');
+  expect(canvas().dataset.scale).toBe(scale);
+  expect(
+    screen.getByRole('button', { name: 'Toggle artwork outlines' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+});

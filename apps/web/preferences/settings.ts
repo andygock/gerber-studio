@@ -19,6 +19,7 @@ export const defaultExportSettings: ProjectSettings = {
   },
 };
 export interface Preferences {
+  viewMode: 'filled' | 'outlines';
   crosshair: boolean;
   snapping: boolean;
   leftWidth: number;
@@ -27,6 +28,7 @@ export interface Preferences {
   exports: ProjectSettings;
 }
 export const defaultPreferences: Preferences = {
+  viewMode: 'filled',
   crosshair: true,
   snapping: true,
   leftWidth: 280,
@@ -52,6 +54,7 @@ export function normalisePreferences(value: unknown): Preferences {
     pdf = object(exports.pdf),
     defaults = defaultExportSettings;
   return {
+    viewMode: choice(input.viewMode, ['filled', 'outlines'], 'filled'),
     crosshair: typeof input.crosshair === 'boolean' ? input.crosshair : true,
     snapping: typeof input.snapping === 'boolean' ? input.snapping : true,
     leftWidth: number(input.leftWidth, 240, 480, 280),

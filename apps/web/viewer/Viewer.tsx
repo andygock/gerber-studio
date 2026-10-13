@@ -77,6 +77,20 @@ export function Viewer({
 }) {
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
+  const [localViewMode, setLocalViewMode] = useState<'filled' | 'outlines'>('filled');
+  const viewMode = preferences?.viewMode ?? localViewMode;
+  const setViewMode = (value: 'filled' | 'outlines') => {
+    setLocalViewMode(value);
+    onPreferences?.({ viewMode: value });
+  };
+  const drawingActions: readonly MenuAction[] = [
+    { label: 'Filled artwork', checked: viewMode === 'filled', run: () => setViewMode('filled') },
+    {
+      label: 'Outline artwork',
+      checked: viewMode === 'outlines',
+      run: () => setViewMode('outlines'),
+    },
+  ];
   const [localWidth, setLocalWidth] = useState(280);
   const rightWidth = preferences?.rightWidth ?? localWidth;
   const setRightWidth = (width: number) => {
@@ -433,10 +447,13 @@ export function Viewer({
       ratio * (viewport.width / 2 - camera.centre.x * camera.pixelsPerMm),
       ratio * (viewport.height / 2 + camera.centre.y * camera.pixelsPerMm),
     );
+    // Both styles trace the same canonical contours, including hole boundaries; no exporter state changes.
+    const paintArtwork = viewMode === 'filled' ? drawGeometry : strokeGeometry;
     const start = performance.now();
     for (const layer of board.layers)
       if (layer.visible && layer.geometry && layer.opacity > 0) {
         context.globalAlpha = layer.opacity;
+        context.lineWidth = 1 / camera.pixelsPerMm;
         // A preview belongs to one active geometry snapshot; never paint it over a newer or different layer.
         const replacement =
           replacementOverlay?.layerId === layer.id &&
@@ -446,17 +463,17 @@ export function Viewer({
             : null;
         if (replacement) {
           if (replacement.view === 'result')
-            drawGeometry(context, replacement.preview.geometry, layer.colour);
+            paintArtwork(context, replacement.preview.geometry, layer.colour);
           else {
-            drawGeometry(context, replacement.preview.unchanged, '#aab1bc');
-            drawGeometry(context, replacement.preview.removed, '#ff9b9b');
+            paintArtwork(context, replacement.preview.unchanged, '#aab1bc');
+            paintArtwork(context, replacement.preview.removed, '#ff9b9b');
             context.globalAlpha = 0.65 * layer.opacity;
-            drawGeometry(context, replacement.preview.inserted, '#8ee1bf');
+            paintArtwork(context, replacement.preview.inserted, '#8ee1bf');
             context.globalAlpha = layer.opacity;
             context.lineWidth = 1.5 / camera.pixelsPerMm;
             strokeGeometry(context, replacement.preview.inserted, '#8ee1bf');
           }
-        } else drawGeometry(context, layer.geometry, layer.colour);
+        } else paintArtwork(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
@@ -484,7 +501,7 @@ export function Viewer({
         context.lineWidth = (flash ? 7 : 5) / camera.pixelsPerMm;
         strokeGeometry(context, item.geometry, highlightColours.contrast);
       }
-      if (chosen || matches.has(item.id))
+      if (viewMode === 'filled' && (chosen || matches.has(item.id)))
         drawGeometry(
           context,
           item.geometry,
@@ -619,6 +636,7 @@ export function Viewer({
       }
     }
   }, [
+    viewMode,
     comparison,
     dcodeHighlights,
     board,
@@ -734,6 +752,7 @@ export function Viewer({
           {
             label: 'View',
             actions: [
+              ...drawingActions,
               {
                 label: 'Fit all',
                 run: () => setCamera(fitCamera(bounds, viewport)),
@@ -1138,6 +1157,7 @@ export function Viewer({
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
           ...editActions,
+          ...drawingActions,
           { label: 'Compare layers', run: () => setDockTab('comparison') },
           { label: 'D-code definitions', run: () => setDockTab('dcodes') },
           {
@@ -1152,6 +1172,14 @@ export function Viewer({
         ]}
       />
       <div className={styles.readout}>
+        <button
+          type="button"
+          aria-label="Toggle artwork outlines"
+          aria-pressed={viewMode === 'outlines'}
+          onClick={() => setViewMode(viewMode === 'filled' ? 'outlines' : 'filled')}
+        >
+          {viewMode === 'filled' ? 'Filled' : 'Outlines'}
+        </button>
         <span>
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
         </span>
