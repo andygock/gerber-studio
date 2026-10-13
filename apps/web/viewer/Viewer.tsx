@@ -45,6 +45,7 @@ import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import {
   defaultNavigation,
   keyChord,
+  navigationMenuShortcut,
   navigationProfiles,
   pointerNavigation,
   resolveNavigationKey,
@@ -879,6 +880,7 @@ export function Viewer({
       }}
     >
       <MenuBar
+        shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
@@ -961,6 +963,7 @@ export function Viewer({
       />
       {contextMenu && (
         <ContextMenu
+          shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
           position={contextMenu}
           onClose={closeContextMenu}
           actions={[
@@ -1246,7 +1249,9 @@ export function Viewer({
                   zoomCamera(
                     current,
                     viewport,
-                    worldToScreen(cursor, current, viewport),
+                    navigation.profile === 'altium'
+                      ? worldToScreen(cursor, current, viewport)
+                      : { x: viewport.width / 2, y: viewport.height / 2 },
                     resolved.action === 'zoomIn' ? 1.5 : 1 / 1.5,
                   ),
                 );
@@ -1266,11 +1271,9 @@ export function Viewer({
                   x: current.x + x / camera.pixelsPerMm,
                   y: current.y - y / camera.pixelsPerMm,
                 }));
-            } else if (['+', '=', '-', 'Escape', 'Enter'].includes(event.key)) {
+            } else if (['Escape', 'Enter'].includes(event.key)) {
               event.preventDefault();
-              if (event.key === '+' || event.key === '=') zoom(1.5);
-              else if (event.key === '-') zoom(1 / 1.5);
-              else if (event.key === 'Escape') {
+              if (event.key === 'Escape') {
                 if (zoomTool || zoomWindow.current) {
                   const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;

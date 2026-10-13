@@ -5,6 +5,7 @@ import {
   defaultNavigation,
   effectiveBindings,
   keyChord,
+  navigationMenuShortcut,
   normaliseNavigation,
   pointerNavigation,
   resolveNavigationKey,
@@ -25,6 +26,25 @@ test('old and corrupt preferences default to AutoCAD without admitting unknown b
   expect(
     bindingConflicts({ ...defaultNavigation, bindings: { fit: 'V', previous: 'V P' } }),
   ).toHaveLength(1);
+});
+
+test('menu hints follow active profiles and overrides; reserved app keys cannot double-dispatch', () => {
+  expect(navigationMenuShortcut(defaultNavigation, 'Fit all')).toBe('F');
+  expect(navigationMenuShortcut({ ...defaultNavigation, profile: 'altium' }, 'Fit all')).toBe(
+    'V F',
+  );
+  expect(navigationMenuShortcut({ ...defaultNavigation, profile: 'solidworks' }, 'Zoom in')).toBe(
+    'Shift+Z',
+  );
+  expect(
+    navigationMenuShortcut({ ...defaultNavigation, bindings: { fit: 'Alt+F' } }, 'Fit all'),
+  ).toBe('Alt+F');
+  expect(navigationMenuShortcut({ ...defaultNavigation, bindings: { fit: '' } }, 'Fit all')).toBe(
+    '',
+  );
+  expect(normaliseNavigation({ bindings: { fit: 'Ctrl+S', window: 'Alt+W' } }).bindings).toEqual({
+    window: 'Alt+W',
+  });
 });
 
 test('sequences expire and unsupported 3D modifiers do not become pan', () => {

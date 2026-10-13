@@ -149,6 +149,8 @@ beforeAll(() => {
         arc() {},
         rect() {},
         stroke() {},
+        // Marquee dash feedback uses the native canvas API; geometry remains covered by real queries.
+        setLineDash() {},
         closePath() {},
         fill() {},
       }) as unknown as CanvasRenderingContext2D,

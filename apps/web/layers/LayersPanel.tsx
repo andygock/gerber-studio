@@ -190,7 +190,7 @@ export function LayersPanel({
             for (const layer of layers) onUpdate(layer.id, { visible: layer.id === menuLayer.id });
           },
         },
-        { label: 'Rename…', run: () => startRename(menuLayer) },
+        { label: 'Rename…', shortcut: 'F2', run: () => startRename(menuLayer) },
         {
           label: 'Move up',
           disabled: display[0]?.id === menuLayer.id,
@@ -244,6 +244,7 @@ export function LayersPanel({
         },
         {
           label: selectedIds.length > 1 ? 'Delete selected layers' : 'Remove layer',
+          shortcut: 'Delete',
           run: () => {
             remove(selectedIds.includes(menuLayer.id) ? selectedIds : [menuLayer.id]);
           },

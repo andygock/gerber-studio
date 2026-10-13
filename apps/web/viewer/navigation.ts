@@ -102,11 +102,7 @@ export function normaliseNavigation(value: unknown): NavigationSettings {
     input.bindings && typeof input.bindings === 'object'
       ? (input.bindings as Record<string, unknown>)
       : {};
-  for (const action of navigationActions) {
-    const binding = supplied[action];
-    if (validNavigationBinding(binding) || binding === '') bindings[action] = binding;
-  }
-  return {
+  const settings: NavigationSettings = {
     profile: navigationProfileIds.includes(input.profile as NavigationProfileId)
       ? (input.profile as NavigationProfileId)
       : 'autocad',
@@ -120,21 +116,79 @@ export function normaliseNavigation(value: unknown): NavigationSettings {
         : 1,
     bindings,
   };
+  // Revalidate stored overrides as well as editor input. Drop only the conflicting override, keeping
+  // unrelated preferences and the documented preset intact; application Save/Undo keys keep priority.
+  for (const action of navigationActions) {
+    const binding = supplied[action];
+    if (!validNavigationBinding(binding) && binding !== '') continue;
+    bindings[action] = binding;
+    if (bindingConflicts(settings).length) delete bindings[action];
+  }
+  return settings;
 }
 export function effectiveBindings(settings: NavigationSettings) {
-  return { ...navigationProfiles[settings.profile].bindings, ...settings.bindings };
+  return {
+    zoomIn: '+',
+    zoomOut: '-',
+    ...navigationProfiles[settings.profile].bindings,
+    ...settings.bindings,
+  };
+}
+
+export const fixedMenuShortcuts: Readonly<Record<string, string>> = {
+  'Open project…': 'Ctrl+O',
+  'Save project': 'Ctrl+S',
+  'Save project as…': 'Ctrl+Shift+S',
+  Undo: 'Ctrl+Z',
+  Redo: 'Ctrl+Shift+Z',
+  'Copy artwork': 'Ctrl+C',
+  'Cut artwork': 'Ctrl+X',
+  'Paste artwork': 'Ctrl+V',
+  'Delete artwork': 'Delete',
+};
+// One action-name adapter joins the existing command/menu model to profile action IDs. An explicit
+// empty override must remain empty, so disabled shortcuts never reappear as misleading hints.
+export function navigationMenuShortcut(
+  settings: NavigationSettings,
+  label: string,
+): string | undefined {
+  const action: Record<string, NavigationAction> = {
+    'Fit all': 'fit',
+    'Zoom previous': 'previous',
+    'Zoom window': 'window',
+    'Zoom selected': 'selected',
+    'Zoom in': 'zoomIn',
+    'Zoom out': 'zoomOut',
+    Grid: 'grid',
+    'Snap to geometry': 'snap',
+  };
+  const id = action[label];
+  if (id) {
+    const binding = effectiveBindings(settings)[id];
+    if (binding !== undefined) return binding;
+    if (id === 'zoomIn') return '+';
+    if (id === 'zoomOut') return '-';
+  }
+  return fixedMenuShortcuts[label];
 }
 export function bindingConflicts(settings: NavigationSettings): string[] {
   const entries = Object.entries(effectiveBindings(settings)).filter(([, value]) => value);
-  return entries.flatMap(([action, value], index) =>
-    entries
-      .slice(index + 1)
-      .filter(
-        ([, other]) =>
-          other === value || other?.startsWith(`${value} `) || value?.startsWith(`${other} `),
-      )
-      .map(([other]) => `${action} / ${other}: ${value}`),
-  );
+  return [
+    ...entries.flatMap(([action, value]) =>
+      Object.entries(fixedMenuShortcuts)
+        .filter(([, other]) => other === value || value?.startsWith(`${other} `))
+        .map(([other]) => `${action} / ${other}: ${value}`),
+    ),
+    ...entries.flatMap(([action, value], index) =>
+      entries
+        .slice(index + 1)
+        .filter(
+          ([, other]) =>
+            other === value || other?.startsWith(`${value} `) || value?.startsWith(`${other} `),
+        )
+        .map(([other]) => `${action} / ${other}: ${value}`),
+    ),
+  ];
 }
 export function keyChord(event: {
   key: string;
@@ -143,8 +197,9 @@ export function keyChord(event: {
   altKey: boolean;
   shiftKey: boolean;
 }): string {
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
-  return `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey ? 'Shift+' : ''}${key}`;
+  const key =
+    event.key === '=' ? '+' : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  return `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && key !== '+' ? 'Shift+' : ''}${key}`;
 }
 export function wheelPixels(
   event: { deltaX: number; deltaY: number; deltaMode: number },
