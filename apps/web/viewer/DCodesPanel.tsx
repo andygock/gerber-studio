@@ -1,19 +1,25 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import styles from './DCodesPanel.module.css';
 import type { InspectPick } from './inspection';
-import styles from './ToolsPanel.module.css';
+import { SplitPanels } from './SplitPanels';
 
 // Read every aperture definition, including unused/redefined tools and blocks; source spans distinguish revisions.
 export function DCodesPanel({
   layer,
   sources,
   onHighlight,
+  ratio,
+  onRatio,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   sources: readonly InspectPick[];
   onHighlight: (picks: readonly InspectPick[]) => void;
+  ratio?: number | undefined;
+  onRatio?: ((ratio: number) => void) | undefined;
 }) {
+  const rowButtons = useRef(new Map<number, HTMLButtonElement>());
   const [selected, setSelected] = useState<number | null>(null);
   const definitions =
     layer?.parseResult?.commands.filter(
@@ -36,90 +42,143 @@ export function DCodesPanel({
   const command = selected === null ? undefined : definitions[selected];
   return (
     <section className={styles.panel} aria-label="D-code definitions">
-      <p>{layer?.displayName ?? 'Choose a layer'}</p>
-      {layer?.artworkEdited && (
-        <p>Original source definitions; edited artwork has no D-code attribution.</p>
-      )}
-      <table>
-        <thead>
-          <tr>
-            <th>D-code</th>
-            <th>Template</th>
-            <th>Uses</th>
-          </tr>
-        </thead>
-        <tbody>
-          {definitions.map((entry, index) => {
-            if (
-              entry.kind !== 'parameter' ||
-              (entry.parameter.code !== 'AD' && entry.parameter.code !== 'AB')
-            )
-              return null;
-            const definition = entry.parameter;
-            const picks = [
-              ...(sourceIndex.get(`${Number(definition.aperture)}:${entry.span.startOffset}`) ??
-                []),
-              ...(sourceIndex.get(`${Number(definition.aperture)}:`) ?? []),
-            ];
-            return (
-              // Native row buttons retain keyboard activation alongside full-row pointer activation.
-              <tr
-                key={entry.span.startOffset}
-                aria-selected={selected === index}
-                onClick={() => {
-                  setSelected(index);
-                  onHighlight(picks);
-                }}
-              >
-                <td>
-                  <button type="button">D{definition.aperture}</button>
-                </td>
-                <td>{definition.code === 'AD' ? definition.template : 'Block'}</td>
-                <td>{picks.length}</td>
+      <header className={styles.header}>
+        <span className={styles.name}>
+          {layer?.displayName ?? 'Choose a layer'} · {definitions.length} tools
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setSelected(null);
+            onHighlight([]);
+          }}
+        >
+          Clear highlight
+        </button>
+      </header>
+      <SplitPanels
+        primaryLabel="D-code table"
+        secondaryLabel="D-code properties"
+        resetKey={selected}
+        ratio={ratio}
+        onRatio={onRatio}
+        primary={
+          <table className={styles.table} aria-label="D-codes">
+            <thead>
+              <tr>
+                <th>D-code</th>
+                <th>Template</th>
+                <th>Uses</th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {command?.kind === 'parameter' &&
-        (command.parameter.code === 'AD' || command.parameter.code === 'AB') && (
-          <dl>
-            <dt>Definition</dt>
-            <dd>{command.raw}</dd>
-            <dt>Parameters (source units)</dt>
-            <dd>
-              {command.parameter.code === 'AD'
-                ? command.parameter.modifiers.join(' × ') || 'None'
-                : 'Aperture block'}
-            </dd>
-            <dt>Units at definition</dt>
-            <dd>
-              {layer?.parseResult?.commands
-                .slice(0, layer.parseResult.commands.indexOf(command))
-                .filter((entry) => entry.kind === 'parameter' && entry.parameter.code === 'MO')
-                .map((entry) =>
-                  entry.kind === 'parameter' && entry.parameter.code === 'MO'
-                    ? entry.parameter.units
-                    : '',
+            </thead>
+            <tbody>
+              {definitions.map((entry, index) => {
+                if (
+                  entry.kind !== 'parameter' ||
+                  (entry.parameter.code !== 'AD' && entry.parameter.code !== 'AB')
                 )
-                .at(-1) ??
-                layer?.sourceUnits ??
-                'Configured / unspecified'}
-            </dd>
-            <dt>Source line</dt>
-            <dd>{command.span.startLine}</dd>
-          </dl>
-        )}
-      <p>Highlights are original dark/clear operations, including covered material.</p>
-      <button
-        type="button"
-        onClick={() => {
-          setSelected(null);
-          onHighlight([]);
-        }}
-      >
-        Clear highlight
-      </button>
+                  return null;
+                const definition = entry.parameter;
+                const picks = [
+                  ...(sourceIndex.get(`${Number(definition.aperture)}:${entry.span.startOffset}`) ??
+                    []),
+                  ...(sourceIndex.get(`${Number(definition.aperture)}:`) ?? []),
+                ];
+                return (
+                  // Native row buttons retain keyboard activation alongside full-row pointer activation.
+                  <tr
+                    key={entry.span.startOffset}
+                    aria-selected={selected === index}
+                    onClick={() => {
+                      setSelected(index);
+                      onHighlight(picks);
+                    }}
+                  >
+                    <td>
+                      <button
+                        type="button"
+                        ref={(element) => {
+                          if (element) rowButtons.current.set(index, element);
+                          else rowButtons.current.delete(index);
+                        }}
+                        onKeyDown={(event) => {
+                          if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+                            event.preventDefault();
+                            const next =
+                              event.key === 'Home'
+                                ? 0
+                                : event.key === 'End'
+                                  ? definitions.length - 1
+                                  : Math.max(
+                                      0,
+                                      Math.min(
+                                        definitions.length - 1,
+                                        index + (event.key === 'ArrowUp' ? -1 : 1),
+                                      ),
+                                    );
+                            rowButtons.current.get(next)?.click();
+                            rowButtons.current.get(next)?.focus();
+                          }
+                        }}
+                      >
+                        D{definition.aperture}
+                      </button>
+                    </td>
+                    <td>{definition.code === 'AD' ? definition.template : 'Block'}</td>
+                    <td>{picks.length}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        }
+        secondary={
+          <div className={styles.properties}>
+            <h2>D-code properties</h2>
+            {command?.kind === 'parameter' &&
+              (command.parameter.code === 'AD' || command.parameter.code === 'AB') && (
+                <dl>
+                  <dt>D-code</dt>
+                  <dd>D{command.parameter.aperture}</dd>
+                  <dt>Template</dt>
+                  <dd>{command.parameter.code === 'AD' ? command.parameter.template : 'Block'}</dd>
+                  <dt>Definition</dt>
+                  <dd>{command.raw}</dd>
+                  <dt>Parameters (source units)</dt>
+                  <dd>
+                    {command.parameter.code === 'AD'
+                      ? command.parameter.modifiers.join(' × ') || 'None'
+                      : 'Aperture block'}
+                  </dd>
+                  <dt>Units at definition</dt>
+                  <dd>
+                    {layer?.parseResult?.commands
+                      .slice(0, layer.parseResult.commands.indexOf(command))
+                      .filter(
+                        (entry) => entry.kind === 'parameter' && entry.parameter.code === 'MO',
+                      )
+                      .map((entry) =>
+                        entry.kind === 'parameter' && entry.parameter.code === 'MO'
+                          ? entry.parameter.units
+                          : '',
+                      )
+                      .at(-1) ??
+                      layer?.sourceUnits ??
+                      'Configured / unspecified'}
+                  </dd>
+                  <dt>Source line</dt>
+                  <dd>{command.span.startLine}</dd>
+                </dl>
+              )}
+            {selected === null && <p>Select a tool to view properties.</p>}
+            <p>
+              {layer?.artworkEdited
+                ? 'Original definitions; edited artwork has no tool attribution.'
+                : 'Highlights original dark/clear operations, including covered material.'}
+            </p>
+          </div>
+        }
+      />
     </section>
   );
 }

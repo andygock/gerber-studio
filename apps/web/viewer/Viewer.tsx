@@ -1089,6 +1089,8 @@ export function Viewer({
                     inspection.find((entry) => entry.layer.id === activeLayerId)?.sources ?? []
                   }
                   onHighlight={setDcodeHighlights}
+                  ratio={preferences?.dcodeSplit}
+                  onRatio={(ratio) => onPreferences?.({ dcodeSplit: ratio })}
                 />
               ),
             },

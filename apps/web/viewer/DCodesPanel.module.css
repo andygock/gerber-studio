@@ -1,0 +1,89 @@
+/* A dense tool table and a permanently visible properties area occupy separate scroll regions. */
+.panel {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 26px minmax(0, 1fr);
+  overflow: hidden;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel .header button {
+  padding: 1px 4px;
+  font-size: 11px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--colour-surface);
+  z-index: 1;
+}
+.table th,
+.table td {
+  padding: 0 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--colour-border);
+}
+.table td:last-child,
+.table th:last-child {
+  text-align: right;
+}
+.table tr[aria-selected="true"] {
+  background: var(--colour-border);
+}
+.table tbody tr:hover {
+  background: var(--colour-background);
+  cursor: pointer;
+}
+.panel .table button {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  line-height: 20px;
+  font: inherit;
+}
+.properties {
+  padding: 4px 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.properties h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.properties dl {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 2px 4px;
+  margin: 0;
+  line-height: 18px;
+}
+.properties dt {
+  color: var(--colour-muted);
+}
+.properties dd {
+  margin: 0;
+}
+.properties p {
+  margin: 4px 0;
+  color: var(--colour-muted);
+}
