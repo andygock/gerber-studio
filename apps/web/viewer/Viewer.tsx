@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
+import { CommandLine } from './CommandLine';
 import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
@@ -1009,6 +1010,21 @@ export function Viewer({
           ]}
         />
       </div>
+      <CommandLine
+        actions={[
+          ...applicationMenus.flatMap((menu) => menu.actions),
+          ...editActions,
+          {
+            label: 'Fit all',
+            disabled: !bounds,
+            run: () => setCamera(fitCamera(bounds, viewport)),
+          },
+          { label: 'Pan', run: () => activateTool('pan') },
+          { label: 'Select pattern', run: () => activateTool('select') },
+          { label: 'Inspect artwork', run: () => activateTool('inspect') },
+          { label: 'Point distance', run: () => changeMeasurement('point') },
+        ]}
+      />
       <div className={styles.readout}>
         <span>
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
