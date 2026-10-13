@@ -1012,9 +1012,9 @@ describe('DOM picker/drop and desktop controls', () => {
       picker([{ name: 'reassigned.gbr', size: source.length, text: async () => source }]);
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
       const layer = screen.getByRole('region', { name: 'Layer 1' });
-      fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+      expect(screen.getByRole('region', { name: 'Layer properties' })).toBeTruthy();
       expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
-      fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+      expect(screen.getByRole('region', { name: 'Layers list' })).toBeTruthy();
       renameLayer(1, 'Paste');
       fireEvent.click(within(layer).getByRole('checkbox'));
       expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
@@ -1046,7 +1046,7 @@ describe('DOM picker/drop and desktop controls', () => {
     render(createElement(Home));
     picker([file('attributes.gbr', 'tests/fixtures/m06/f037.gbr')]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
-    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+    expect(screen.getByRole('region', { name: 'Layer properties' })).toBeTruthy();
     const inspector = screen.getByRole('region', { name: 'Layer inspector' });
     expect(within(inspector).getByText('Copper, L1, Top')).toBeTruthy();
     expect(within(inspector).getByText('.N: N1 · .P: U1, 1')).toBeTruthy();
@@ -1090,7 +1090,7 @@ describe('DOM picker/drop and desktop controls', () => {
     ).toBe(false);
     layerAction(4, 'Layer details');
     expect(screen.getByText(/MISSING_STATE:/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    expect(screen.getByRole('region', { name: 'Layers list' })).toBeTruthy();
     openLayerMenu(4);
     expect(
       (screen.getByRole('menuitem', { name: 'Export layer SVG' }) as HTMLButtonElement).disabled,

@@ -1,10 +1,11 @@
-/* The tab group owns the dock; the layer stack keeps its list independently scrollable. */
+/* The list and its selected properties remain visible in independently scrolling split panes. */
 .panel {
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
 .stack {
   display: grid;
@@ -61,7 +62,7 @@
   display: flex;
   align-items: center;
   position: relative;
-  height: 30px;
+  height: 26px;
   padding: 0 4px;
   border-bottom: 1px solid var(--colour-border);
 }
@@ -179,14 +180,14 @@
 .details {
   border-top: 1px solid var(--colour-border);
 
-  overflow: auto;
-  padding: 4px 8px;
+  padding: 4px 6px;
+  font-size: 12px;
 }
 .kind {
   display: flex;
   gap: var(--spacing-1);
   align-items: center;
-  margin: 8px 0 4px;
+  margin: 4px 0;
 }
 .kind select {
   min-width: 0;
@@ -204,4 +205,15 @@
 .empty {
   margin: 8px;
   color: var(--colour-muted);
+}
+
+/* A sticky identity keeps long metadata/diagnostics associated with the selected layer. */
+.propertyHeader {
+  position: sticky;
+  top: 0;
+  background: var(--colour-surface);
+  margin: 0 0 4px;
+  padding: 2px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }

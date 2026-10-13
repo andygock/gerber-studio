@@ -20,6 +20,7 @@ export const defaultExportSettings: ProjectSettings = {
   },
 };
 export interface Preferences {
+  layerSplit: number;
   dcodeSplit: number;
   showOrigin: boolean;
   grid: GridOptions;
@@ -32,6 +33,7 @@ export interface Preferences {
   exports: ProjectSettings;
 }
 export const defaultPreferences: Preferences = {
+  layerSplit: 0.55,
   dcodeSplit: 0.55,
   showOrigin: true,
   grid: defaultGrid,
@@ -62,6 +64,7 @@ export function normalisePreferences(value: unknown): Preferences {
     defaults = defaultExportSettings;
   const grid = object(input.grid);
   return {
+    layerSplit: number(input.layerSplit, 0.25, 0.75, 0.55),
     dcodeSplit: number(input.dcodeSplit, 0.25, 0.75, 0.55),
     showOrigin: typeof input.showOrigin === 'boolean' ? input.showOrigin : true,
     grid: {

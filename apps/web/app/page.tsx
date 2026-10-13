@@ -1085,6 +1085,8 @@ export default function Home() {
       )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <LayersPanel
+          ratio={preferences.layerSplit}
+          onRatio={(ratio) => updatePreferences({ layerSplit: ratio })}
           layers={board.layers}
           selected={selected}
           selectedIds={selectedIds}
