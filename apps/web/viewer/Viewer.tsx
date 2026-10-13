@@ -12,6 +12,7 @@ import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
+import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { CommandLine } from './CommandLine';
 import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
@@ -53,6 +54,8 @@ import styles from './Viewer.module.css';
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
   board,
+  preferences,
+  onPreferences,
   onInspect,
   activeLayerId = null,
   menuHost,
@@ -62,6 +65,8 @@ export function Viewer({
   onProjectView,
 }: {
   board: BoardDocument<GeometryDocument>;
+  preferences?: Preferences;
+  onPreferences?: (patch: Partial<Preferences>) => void;
   editing?: ArtworkEditing;
   onInspect: (id: string) => void;
   activeLayerId?: string | null;
@@ -72,7 +77,12 @@ export function Viewer({
 }) {
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
-  const [rightWidth, setRightWidth] = useState(280);
+  const [localWidth, setLocalWidth] = useState(280);
+  const rightWidth = preferences?.rightWidth ?? localWidth;
+  const setRightWidth = (width: number) => {
+    setLocalWidth(width);
+    onPreferences?.({ rightWidth: width });
+  };
   const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
@@ -91,7 +101,12 @@ export function Viewer({
     );
   }, [mode]);
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
-  const [crosshair, setCrosshair] = useState(true);
+  const [localCrosshair, setLocalCrosshair] = useState(true);
+  const crosshair = preferences?.crosshair ?? localCrosshair;
+  const setCrosshair = (value: boolean) => {
+    setLocalCrosshair(value);
+    onPreferences?.({ crosshair: value });
+  };
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const closeContextMenu = (restoreFocus: boolean) => {
     setContextMenu(null);
@@ -105,7 +120,12 @@ export function Viewer({
     () => (clearance.result ? [clearance.result.a, clearance.result.b] : points),
     [clearance.result, points],
   );
-  const [snapping, setSnapping] = useState(true);
+  const [localSnapping, setLocalSnapping] = useState(true);
+  const snapping = preferences?.snapping ?? localSnapping;
+  const setSnapping = (value: boolean) => {
+    setLocalSnapping(value);
+    onPreferences?.({ snapping: value });
+  };
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
@@ -270,7 +290,25 @@ export function Viewer({
       };
     }
   }, [selectableGeometry, activeLayerId]);
-  const selection = usePatternSelection(session);
+  const patternSelection = usePatternSelection(session);
+  const setPatternTolerance = patternSelection.setTolerance;
+  const defaultTolerance = preferences?.matchingTolerance;
+  const appliedTolerance = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (defaultTolerance !== undefined && appliedTolerance.current !== defaultTolerance) {
+      appliedTolerance.current = defaultTolerance;
+      setPatternTolerance(String(defaultTolerance));
+    }
+  }, [defaultTolerance, setPatternTolerance]);
+  const selection = {
+    ...patternSelection,
+    setTolerance: (value: string) => {
+      setPatternTolerance(value);
+      const number = Number(value);
+      if (value && Number.isFinite(number) && number >= 0.000003 && number <= 1)
+        onPreferences?.({ matchingTolerance: number });
+    },
+  };
   const artworkActions: readonly MenuAction[] = editing
     ? [
         {

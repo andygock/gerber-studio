@@ -23,7 +23,7 @@ interface Props {
   onClose: () => void;
 }
 
-// Settings update session state immediately; closing the dialog is dismissal, not an apply/cancel transaction.
+// Settings update browser preferences immediately; closing is dismissal, not an apply/cancel transaction.
 export function ExportSettingsDialog({
   svgMode,
   setSvgMode,

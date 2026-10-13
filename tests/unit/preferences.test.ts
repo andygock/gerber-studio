@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  defaultPreferences,
+  normalisePreferences,
+  preferenceKey,
+  readPreferences,
+} from '../../apps/web/preferences/settings';
+import { usePreferences } from '../../apps/web/preferences/usePreferences';
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+test('validates corrupt, oversized and future settings without carrying unknown data', () => {
+  expect(
+    normalisePreferences({
+      leftWidth: -1,
+      crosshair: false,
+      rightWidth: Infinity,
+      exports: { svgUnits: 'bad' },
+      source: 'private',
+    }),
+  ).toEqual({ ...defaultPreferences, crosshair: false });
+  expect(readPreferences({ getItem: () => '{' })).toEqual(defaultPreferences);
+  expect(
+    readPreferences({
+      getItem: () => JSON.stringify({ version: 99, preferences: { crosshair: false } }),
+    }),
+  ).toEqual(defaultPreferences);
+});
+test('reloads browser preferences and remains usable when writes are blocked', () => {
+  const first = renderHook(usePreferences);
+  act(() => first.result.current.update({ leftWidth: 340, crosshair: false }));
+  expect(JSON.parse(localStorage.getItem(preferenceKey) ?? '{}').preferences.leftWidth).toBe(340);
+  first.unmount();
+  const second = renderHook(usePreferences);
+  expect(second.result.current.preferences.crosshair).toBe(false);
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  act(() => second.result.current.update({ leftWidth: 360 }));
+  expect(second.result.current.preferences.leftWidth).toBe(360);
+  expect(second.result.current.persistent).toBe(false);
+});

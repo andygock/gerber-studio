@@ -156,6 +156,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   workerMode.delay = false;
   workerMode.report = null;
   exportMode.delay = false;
@@ -676,6 +677,21 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByText('Items (0)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Select layer 1: hole.gbr/ }));
     expect(screen.getByText('Items (1)')).toBeTruthy();
+  });
+  it('persists preferences across reloads without marking or resetting projects', () => {
+    const view = render(createElement(Home));
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences…' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Crosshair' }));
+    fireEvent.click(screen.getByLabelText('Close preferences'));
+    expect(screen.getByLabelText('Project filename').textContent).toBe('Untitled.gerberstudio');
+    view.unmount();
+    render(createElement(Home));
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences…' }));
+    expect((screen.getByRole('checkbox', { name: 'Crosshair' }) as HTMLInputElement).checked).toBe(
+      false,
+    );
   });
   it('places all menus at the top and retains settings through modal dismissal', () => {
     render(createElement(Home));

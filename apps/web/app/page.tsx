@@ -42,6 +42,9 @@ import { progressPercent } from '../import/progress';
 import { processInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
+import { PreferencesDialog } from '../preferences/PreferencesDialog';
+import { defaultExportSettings } from '../preferences/settings';
+import { usePreferences } from '../preferences/usePreferences';
 import {
   type ProjectSettings,
   type ProjectSnapshot,
@@ -65,26 +68,12 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
   // Give the browser time to start consuming the Blob before releasing its session URL.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// New projects and initial dirty-state comparisons share one default contract.
-const defaultProjectSettings: ProjectSettings = {
-  svgMode: 'artwork',
-  svgUnits: 'mm',
-  dxfMode: 'outlines',
-  dxfUnits: 'mm',
-  batchFormat: 'svg',
-  arrangement: 'individual',
-  pdf: {
-    mode: 'outlines',
-    pageSize: 'artwork',
-    orientation: 'portrait',
-    scale: 'actual',
-    marginMm: 0,
-    strokeWidthMm: 0.05,
-  },
-};
 // Owns session data and publishes board edits; the viewer owns transient camera/tool state.
 export default function Home() {
-  const [leftWidth, setLeftWidth] = useState(280);
+  const { preferences, update: updatePreferences, persistent } = usePreferences();
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const leftWidth = preferences.leftWidth;
+  const setLeftWidth = (width: number) => updatePreferences({ leftWidth: width });
   const [board, setBoard] = useState(emptyBoard);
   const [projectName, setProjectName] = useState('Untitled.gerberstudio');
   const [projectEpoch, setProjectEpoch] = useState(0);
@@ -134,26 +123,45 @@ export default function Home() {
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
   const [status, setStatus] = useState('Choose or drop Gerber files, or open a project.');
-  const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>(defaultProjectSettings.svgMode);
-  const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>(defaultProjectSettings.svgUnits);
-  const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>(defaultProjectSettings.dxfMode);
-  const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>(defaultProjectSettings.dxfUnits);
+  const {
+    svgMode,
+    svgUnits,
+    dxfMode,
+    dxfUnits,
+    batchFormat,
+    arrangement,
+    pdf: pdfSettings,
+  } = preferences.exports;
+  // Export defaults are browser-owned. The v1 project settings field is retained as a compatibility
+  // snapshot, but opening/newing a project must never overwrite the user's preferences.
+  const setExports = (patch: Partial<ProjectSettings>) =>
+    updatePreferences((current) => ({ exports: { ...current.exports, ...patch } }));
+  const setSvgMode = (value: ProjectSettings['svgMode']) => setExports({ svgMode: value });
+  const setSvgUnits = (value: ProjectSettings['svgUnits']) => setExports({ svgUnits: value });
+  const setDxfMode = (value: ProjectSettings['dxfMode']) => setExports({ dxfMode: value });
+  const setDxfUnits = (value: ProjectSettings['dxfUnits']) => setExports({ dxfUnits: value });
+  const setBatchFormat = (value: ProjectSettings['batchFormat']) =>
+    setExports({ batchFormat: value });
+  const setArrangement = (value: ProjectSettings['arrangement']) =>
+    setExports({ arrangement: value });
+  const setPdfSettings = (
+    update: PdfPrintSettings | ((current: PdfPrintSettings) => PdfPrintSettings),
+  ) =>
+    updatePreferences((current) => ({
+      exports: {
+        ...current.exports,
+        pdf: typeof update === 'function' ? update(current.exports.pdf) : update,
+      },
+    }));
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf' | 'pdf'>(
-    defaultProjectSettings.batchFormat,
-  );
-  const [pdfSettings, setPdfSettings] = useState<PdfPrintSettings>(defaultProjectSettings.pdf);
   // A pending modal owns the clicked layer snapshot; confirming later cannot export a different board.
   const [pdfExport, setPdfExport] = useState<
     | { kind: 'file'; layers: readonly BoardLayer<GeometryDocument>[]; name: string | null }
     | { kind: 'zip'; layers: readonly BoardLayer<GeometryDocument>[]; options: BatchOptions }
     | null
   >(null);
-  const [arrangement, setArrangement] = useState<'individual' | 'grouped'>(
-    defaultProjectSettings.arrangement,
-  );
   const projectSettings = {
     ...(projectExtras.settings as ProjectSettings | undefined),
     svgMode,
@@ -164,11 +172,9 @@ export default function Home() {
     batchFormat,
     arrangement,
   };
-  const settingsJson = projectStateKey(projectSettings);
   const viewerJson = projectStateKey(projectView);
   const projectDirty =
     board !== savedProject.board ||
-    settingsJson !== (savedProject.settings ?? projectStateKey(defaultProjectSettings)) ||
     viewerJson !== (savedProject.viewer ?? projectStateKey({ camera: initialCamera, pins: [] })) ||
     selected !== savedProject.selected;
   const dirtyRef = useRef(projectDirty);
@@ -750,15 +756,6 @@ export default function Home() {
       );
     }
   };
-  const restoreProjectSettings = (settings: ProjectSettings) => {
-    setSvgMode(settings.svgMode);
-    setSvgUnits(settings.svgUnits);
-    setDxfMode(settings.dxfMode);
-    setDxfUnits(settings.dxfUnits);
-    setPdfSettings(settings.pdf);
-    setBatchFormat(settings.batchFormat);
-    setArrangement(settings.arrangement);
-  };
   const newProject = async () => {
     if (
       busy ||
@@ -783,7 +780,6 @@ export default function Home() {
     selectLayer(null);
     setArtworkHistory(emptyArtworkHistory);
     setArtworkClipboard(null);
-    restoreProjectSettings(defaultProjectSettings);
     const view = { camera: initialCamera, pins: [] };
     setProjectView(view);
     setInitialProjectView(view);
@@ -793,7 +789,7 @@ export default function Home() {
     setProjectName('Untitled.gerberstudio');
     setSavedProject({
       board: emptyBoard,
-      settings: projectStateKey(defaultProjectSettings),
+      settings: projectStateKey(defaultExportSettings),
       viewer: projectStateKey(view),
       selected: null,
     });
@@ -917,7 +913,6 @@ export default function Home() {
       selectLayer(snapshot.selected);
       setArtworkHistory(emptyArtworkHistory);
       setArtworkClipboard(null);
-      restoreProjectSettings(snapshot.settings);
       setProjectExtras(snapshot.extras ?? {});
       setProjectInterpretationOptions(snapshot.interpretationOptions);
       setProjectView(snapshot.viewer);
@@ -1049,6 +1044,15 @@ export default function Home() {
       </header>
       {projectQuestion && (
         <ProjectDialog question={projectQuestion} onAnswer={answerProjectQuestion} />
+      )}
+      {preferencesOpen && (
+        <PreferencesDialog
+          preferences={preferences}
+          onChange={updatePreferences}
+          persistent={persistent}
+          onClose={() => setPreferencesOpen(false)}
+          onExports={() => setSettingsOpen(true)}
+        />
       )}
       {settingsOpen && (
         <ExportSettingsDialog
@@ -1201,6 +1205,8 @@ export default function Home() {
         }}
       >
         <Viewer
+          preferences={preferences}
+          onPreferences={updatePreferences}
           key={projectEpoch}
           board={board}
           initialProjectView={initialProjectView}
@@ -1312,6 +1318,10 @@ export default function Home() {
                   label: 'Import Gerber files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
+                },
+                {
+                  label: 'Preferences…',
+                  run: () => setPreferencesOpen(true),
                 },
                 {
                   label: 'New layer',
