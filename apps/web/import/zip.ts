@@ -8,6 +8,15 @@ export const zipLimits = {
   entries: 128,
   ratio: 100,
 } as const;
+// Project archives contain larger geometry entries; callers choose a separate bounded policy without
+// relaxing Gerber ZIP import limits. The structural and CRC checks remain identical.
+export interface ZipLimits {
+  readonly compressed: number;
+  readonly total: number;
+  readonly entry: number;
+  readonly entries: number;
+  readonly ratio: number;
+}
 export interface ZipEntry {
   readonly name: string;
   readonly bytes: Uint8Array;
@@ -69,8 +78,8 @@ function pathName(bytes: Uint8Array, utf8: boolean): string {
     throw new ZipError('Archive path traversal or ambiguous name.');
   return name;
 }
-function inspect(bytes: Uint8Array): Member[] {
-  if (bytes.length < 22 || bytes.length > zipLimits.compressed)
+function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
+  if (bytes.length < 22 || bytes.length > limits.compressed)
     throw new ZipError('Archive size exceeds limits or is truncated.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (i: number) => view.getUint16(i, true),
@@ -95,7 +104,7 @@ function inspect(bytes: Uint8Array): Member[] {
     offset === 0xffffffff
   )
     throw new ZipError('Multi-disk and ZIP64 archives are unsupported.');
-  if (count > zipLimits.entries || offset + size !== eocd)
+  if (count > limits.entries || offset + size !== eocd)
     throw new ZipError('Invalid or excessive ZIP directory.');
   const members: Member[] = [];
   let cursor = offset,
@@ -130,9 +139,9 @@ function inspect(bytes: Uint8Array): Member[] {
     if ((mode & 0xf000) === 0xa000) throw new ZipError('Symbolic links are unsupported.');
     total += original;
     if (
-      original > zipLimits.entry ||
-      total > zipLimits.total ||
-      original > Math.max(1, compressed) * zipLimits.ratio
+      original > limits.entry ||
+      total > limits.total ||
+      original > Math.max(1, compressed) * limits.ratio
     )
       throw new ZipError('ZIP expansion exceeds size or ratio limits.');
     if (
@@ -194,8 +203,9 @@ function inspect(bytes: Uint8Array): Member[] {
 export function extractZip(
   bytes: Uint8Array,
   onProgress: (name: string, index: number, total: number) => void = () => {},
+  limits: ZipLimits = zipLimits,
 ): ZipEntry[] {
-  const members = inspect(bytes),
+  const members = inspect(bytes, limits),
     result: ZipEntry[] = [];
   for (const [index, member] of members.entries()) {
     onProgress(member.name, index, members.length);
@@ -209,7 +219,7 @@ export function extractZip(
         finished = false;
       // Do not trust declared sizes: check each emitted chunk before copying into the bounded destination.
       const inflate = new Inflate((chunk, final) => {
-        if (written + chunk.length > member.size || written + chunk.length > zipLimits.entry)
+        if (written + chunk.length > member.size || written + chunk.length > limits.entry)
           throw new ZipError('Actual ZIP expansion exceeds declared limits.');
         data.set(chunk, written);
         written += chunk.length;

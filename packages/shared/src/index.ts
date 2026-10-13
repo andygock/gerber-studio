@@ -62,6 +62,9 @@ export interface BoardLayer<Geometry> {
   readonly displayName: string;
   readonly source: GerberSource;
   readonly sourceUnits: 'mm' | 'in' | null;
+  // Historical import settings travel with each source; mixed sessions may contain older project inputs
+  // and new imports made with a different application configuration. Core consumers never interpret them.
+  readonly interpretationOptions?: Readonly<Record<string, unknown>>;
   readonly attributes: Readonly<Record<string, readonly string[]>>;
   readonly diagnostics: readonly GerberDiagnostic[];
   readonly state: 'pending' | 'ready' | 'error';

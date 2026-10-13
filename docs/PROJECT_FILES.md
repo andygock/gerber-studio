@@ -1,0 +1,36 @@
+# Local project files
+
+Gerber Studio saves a self-contained `.gerberstudio` file: a ZIP32 archive with DEFLATE compression, a versioned JSON manifest and SHA-256-addressed assets. Processing is local in a terminable Worker; projects are never uploaded. Save downloads a file using the project name; Save As chooses another name. Browser download preferences control the destination and whether an existing file is overwritten.
+
+## Commands
+
+File → New project, Open project…, Save project and Save project as…. Ctrl/Command+O opens the project picker; Ctrl/Command+S saves; Shift+Ctrl/Command+S saves under another name. Import Gerber files… continues to append independently aligned Gerber/ZIP inputs. Drop one project file onto the preview or Layers panel to replace the session. Mixed project/Gerber drops are rejected without modifying the session.
+
+An asterisk beside the filename indicates unsaved project data. New/Open asks before discarding unsaved changes; closing/reloading the tab invokes the browser's unsaved-work warning. Invalid projects are validated before a replacement prompt, and failure/cancellation retains the current project. Undo/redo and the artwork clipboard start empty after opening.
+
+## Version 1 contract
+
+```text
+project.json                  Format, required features, layers, settings, camera/pins
+sources/<sha256>.gbr           Original UTF-8 Gerber text
+sources/<sha256>.bin           Original byte source, when supplied as bytes
+sources/<sha256>.dxf           Replacement source text shared between recipes
+geometry/<sha256>.json         Canonical artwork and physical replacement operands
+recipes/<sha256>.json          Editable replacement settings, with a DXF source reference
+```
+
+Manifest identity is `gerber-studio-project`, version `1`, world units `mm`, axis `Y-up`. Required capabilities are `canonical-geometry-v1` and `replacement-recipes-v1`. File version is independent of application version. Unsupported versions/required features fail explicitly; future old-version migrations belong before v1 schema admission, rather than accepting unknown formats speculatively. Optional JSON fields/extensions survive resaving an understood version. Additional asset families need a format/capability change; v1 rejects unknown archive paths.
+
+Layer presentation, classification, source units/attributes/diagnostics, per-source interpretation configuration, object metadata and source-operation provenance are saved alongside authoritative resolved geometry. Preview/export use that saved geometry; reopening only reconstructs the syntax AST, never silently reinterprets source with a newer geometry engine. Analytical circles and signed bulge arcs, contour ownership, approximation flags and uncertainty budgets retain their numeric precision. JSON normalises signed zero, which has no physical distinction for coordinates/straight-edge bulges.
+
+Copied/merged/artwork-only layers do not need fabricated source Gerber files. Editable replacements retain their first base, each operation's input, insertion/removal masks, enabled state and adjustment recipe, independently of undo. Identical source/geometry/recipe assets are stored once; repeated DXF input is deduplicated independently of placement settings. Current geometry is saved for every layer to protect saved artwork from later interpreter changes.
+
+Camera position/zoom, named measurements and active layer are restored. Measurement pick owners are referenced by stable layer/item keys and reconstructed against reopened immutable geometry; edits retain existing measurement invalidation behaviour. SVG/DXF/PDF/ZIP export settings are restored. Dock widths, temporary tool forms/selections/search results, clipboard, undo/redo, parser ASTs, timings and renderer/spatial caches are excluded.
+
+## Admission and resource policy
+
+Projects are bounded to 32 MB compressed, 128 MB expanded, 32 MB per member, 4096 members and a 2000:1 declared expansion ratio. Historical Gerber and replacement DXF sources remain bounded to 1 MB each. Existing Gerber ZIP import keeps its separate smaller limits. ZIP structural/local/central/overlap/path/CRC checks run before schema admission; inflation checks actual output against declared bounds. Duplicate entries, missing references and asset SHA-256 mismatches fail. Hashes detect corruption; they are not signatures or authenticity guarantees.
+
+JSON is bounded to depth 64 and two million visited nodes per document; unsafe prototype keys and non-finite numbers fail. Schemas bound layers, operations (32/layer), measurements (100), geometry/provenance and recipes. Analytic bounds, area summaries and contour parent ownership are checked before publication. This is structural admission, not general geometric self-intersection proof or independent fixture approval. Existing geometry/export resource guards continue to apply when opened artwork is queried or edited. Save applies the same schema/resource policy and archive admission without allocating another fully decoded project.
+
+No geometry/export format support is expanded by project persistence. Approved Gerber fixtures remain unchanged; round-trip tests use their existing independent physical expectations.

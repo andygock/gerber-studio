@@ -1,0 +1,36 @@
+/* A bounded native modal keeps the filename/replace decision compact at the minimum desktop size. */
+.dialog {
+  width: 380px;
+  max-height: calc(100dvh - 48px);
+  padding: var(--spacing-3);
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+.dialog h2 {
+  margin: 0 0 var(--spacing-3);
+  font-size: 1rem;
+}
+.dialog label {
+  display: grid;
+  gap: var(--spacing-1);
+}
+.dialog input {
+  width: 100%;
+  min-width: 0;
+}
+.dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}

@@ -1,5 +1,9 @@
 # Gerber specification coverage
 
+## Local project persistence (M14)
+
+The versioned `.gerberstudio` archive preserves existing canonical world-mm geometry, holes/contour ownership, source provenance and layer alignment, together with editable replacement bases/recipes. Opening reconstructs bounded syntax state using recorded compatibility settings without reinterpreting saved artwork. File menus and both existing drop areas share atomic project replacement; undo/clipboard/caches are excluded. Schema/resource/version/hash checks and unchanged F004/A001 round trips verify persistence, not additional Gerber interpretation or SVG/DXF/PDF coverage. Format and limits: [PROJECT_FILES.md](PROJECT_FILES.md); scoped verification: [M14](milestones/M14.md). No approved fixture or historical milestone tag changes.
+
 ## Vector PDF export (M13)
 
 Printing follow-up, 2026-10-13: application main, per-layer and PDF ZIP commands open a native options modal before generation. PDFs are always opaque black regardless of preview colour/opacity. Drawing style defaults to Outline only (no fill), with Filled artwork available. Page/scale/margin/stroke settings are shared with Export settings. Cancel/Escape starts no work; native form constraints precede exporter resource checks. Fresh scoped evidence and five black-mode native downloads: `tests/e2e/pdf-modal-browser-evidence.json`. Original M13 receipt, tag and standalone colour-capable exporter remain historical/unchanged; the geometry/curve algorithm is unaffected. The original milestone scope below describes its earlier verification.

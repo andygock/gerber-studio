@@ -377,7 +377,9 @@ export function LayersPanel({
                       setDrop(null);
                   }}
                 >
-                  {!layers.length && <p className={styles.empty}>Choose or drop Gerber files.</p>}
+                  {!layers.length && (
+                    <p className={styles.empty}>Choose or drop Gerber files, or open a project.</p>
+                  )}
                   {display.map((layer) => {
                     const index = layers.indexOf(layer);
                     const diagnostics = layer.diagnostics.filter((diagnostic) =>

@@ -81,6 +81,7 @@ export async function importFiles(
       ...classifyLayer(file.name, {}),
       source: '',
       sourceUnits: null,
+      interpretationOptions: { ...gerberOptions },
       parseResult: null,
       geometry: null,
       boundsMm: null,

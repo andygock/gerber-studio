@@ -12,6 +12,7 @@ import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
+import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
@@ -53,6 +54,8 @@ export function Viewer({
   menuHost,
   applicationMenus = [],
   editing,
+  initialProjectView,
+  onProjectView,
 }: {
   board: BoardDocument<GeometryDocument>;
   editing?: ArtworkEditing;
@@ -60,12 +63,14 @@ export function Viewer({
   activeLayerId?: string | null;
   menuHost?: HTMLElement | null;
   applicationMenus?: readonly { label: string; actions: readonly MenuAction[] }[];
+  initialProjectView?: ProjectView | undefined;
+  onProjectView?: (view: ProjectView) => void;
 }) {
   const [rightWidth, setRightWidth] = useState(280);
   const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
-  const [camera, setCamera] = useState(initialCamera);
+  const [camera, setCamera] = useState(initialProjectView?.camera ?? initialCamera);
   const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
   // Tool changes reveal their controls; tab changes keep canvas interaction in the matching tool mode.
   useEffect(() => {
@@ -106,8 +111,15 @@ export function Viewer({
     () => (handler: ((point: PointMm) => void) | null) => setReplacementPick(() => handler),
     [],
   );
-  const [pins, setPins] = useState<readonly PinnedMeasurement[]>([]);
-  const nextPin = useRef(1);
+  const [pins, setPins] = useState<readonly PinnedMeasurement[]>(() =>
+    initialProjectView ? restorePins(initialProjectView, board) : [],
+  );
+  const nextPin = useRef(Math.max(0, ...pins.map((pin) => pin.id)) + 1);
+  // Publish only durable viewer data. Project replacement remounts this viewer to clear transient tools,
+  // selections and pending searches while initialising the restored camera/measurement owners once.
+  useEffect(() => {
+    onProjectView?.({ ...initialProjectView, camera, pins: serialisePins(pins) });
+  }, [camera, pins, initialProjectView, onProjectView]);
   const inspection = useMemo(() => inspectionLayers(board), [board]);
   const measurementLayers = useMemo(
     () => (targetLayer ? inspection.filter(({ layer }) => layer.id === targetLayer) : inspection),

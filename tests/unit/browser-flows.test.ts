@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
@@ -10,6 +12,7 @@ import type { BatchRequest, PdfRequest } from '../../apps/web/export/worker';
 import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
 import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
+import type { ProjectRequest } from '../../apps/web/project/worker';
 
 const workerMode = vi.hoisted(() => ({
   delay: false,
@@ -20,6 +23,25 @@ const exportMode = vi.hoisted(() => ({
   requests: [] as (BatchRequest | PdfRequest)[],
   bytes: null as Uint8Array | null,
 }));
+const projectMode = vi.hoisted(() => ({ delay: false, bytes: null as Uint8Array | null }));
+// Exercise actual project persistence behind the transport seam; separate Worker tests cover termination
+// and late callbacks, while these DOM cases cover menu/download/drop routing and atomic publication.
+vi.mock('../../apps/web/project/worker', async () => {
+  const { encodeProject, decodeProject } = await import('../../apps/web/project/codec');
+  const { abortError } = await import('../../apps/web/import/worker');
+  return {
+    projectInWorker: async (request: ProjectRequest, signal: AbortSignal) => {
+      if (projectMode.delay)
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(abortError()), { once: true }),
+        );
+      if (request.kind === 'open')
+        return { kind: 'opened', snapshot: await decodeProject(request.bytes) };
+      projectMode.bytes = await encodeProject(request.snapshot);
+      return { kind: 'saved', bytes: projectMode.bytes };
+    },
+  };
+});
 // Use the real serializers behind the transport seam; native Worker/download execution is checked separately.
 vi.mock('../../apps/web/export/worker', async () => {
   const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
@@ -72,6 +94,10 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
 });
 // jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
+  Object.defineProperty(globalThis.crypto, 'subtle', {
+    configurable: true,
+    value: webcrypto.subtle,
+  });
   Object.defineProperty(URL, 'createObjectURL', {
     configurable: true,
     value: vi.fn(() => 'blob:pdf-test'),
@@ -126,6 +152,8 @@ afterEach(() => {
   exportMode.delay = false;
   exportMode.requests = [];
   exportMode.bytes = null;
+  projectMode.delay = false;
+  projectMode.bytes = null;
   vi.mocked(URL.createObjectURL).mockClear();
 });
 const file = (name: string, fixture: string) => {
@@ -170,6 +198,191 @@ function dragAt(
   Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
   fireEvent(target, event);
 }
+
+describe('project menus, drops and atomic session replacement', () => {
+  const menu = (label: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: label }));
+  };
+  const projectFile = (bytes: Uint8Array, name = 'saved-board.gerberstudio'): ImportFile => ({
+    name,
+    size: bytes.length,
+    text: async () => '',
+    arrayBuffer: async () => Uint8Array.from(bytes).buffer,
+  });
+  const savedBytes = async () => {
+    menu('Save project');
+    const dialog = await screen.findByRole('dialog', { name: 'Save project as' });
+    fireEvent.change(within(dialog).getByLabelText('Save project filename'), {
+      target: { value: 'saved-board' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Project saved:'),
+    );
+    if (!projectMode.bytes) throw new Error('Missing saved project');
+    return Uint8Array.from(projectMode.bytes);
+  };
+  it('saves a compressed project then reopens it by drop with names, visibility and empty undo', async () => {
+    render(createElement(Home));
+    picker([mm(), inch()]);
+    await screen.findByRole('heading', { name: 'Layers (2)' });
+    renameLayer(1, 'Hidden inch');
+    fireEvent.click(screen.getByLabelText('Visible Hidden inch'));
+    expect(screen.getByLabelText('Project filename').textContent).toContain('*');
+    const bytes = await savedBytes();
+    expect(screen.getByLabelText('Project filename').textContent).toBe('saved-board.gerberstudio');
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    menu('New project');
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: { files: [projectFile(bytes)] },
+    });
+    await screen.findByRole('heading', { name: 'Layers (2)' });
+    expect((screen.getByLabelText('Visible Hidden inch') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByLabelText('Project filename').textContent).toBe('saved-board.gerberstudio');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    expect((screen.getByRole('menuitem', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect((screen.getByRole('menuitem', { name: 'Redo' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'Escape' });
+  });
+  it('uses the dedicated picker and retains the current board after invalid files or declined replacement', async () => {
+    render(createElement(Home));
+    picker([mm()]);
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    const bytes = await savedBytes();
+    renameLayer(1, 'Unsaved rename');
+    fireEvent.change(screen.getByLabelText('Open project file'), {
+      target: { files: [projectFile(bytes)] },
+    });
+    const confirm = await screen.findByRole('dialog', { name: 'Unsaved project changes' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'current project retained',
+      ),
+    );
+    expect(screen.getByLabelText('Select layer 1: Unsaved rename')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Open project file'), {
+      target: { files: [projectFile(new Uint8Array([1, 2, 3]))] },
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Project open failed:'),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Unsaved project changes' })).toBeNull();
+    expect(screen.getByLabelText('Select layer 1: Unsaved rename')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Open project file'), {
+      target: { files: [projectFile(bytes)] },
+    });
+    const replacement = await screen.findByRole('dialog', { name: 'Unsaved project changes' });
+    fireEvent.click(within(replacement).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Project opened:'),
+    );
+    expect(screen.getByLabelText('Select layer 1: board.gbr')).toBeTruthy();
+    expect(screen.getByLabelText('Project filename').textContent).toBe('saved-board.gerberstudio');
+  });
+  it('supports project loading through the layers drop area and rejects mixed drops', async () => {
+    render(createElement(Home));
+    picker([mm()]);
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    const bytes = await savedBytes();
+    menu('New project');
+    fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
+      dataTransfer: { files: [projectFile(bytes), inch()] },
+    });
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Open one project at a time',
+    );
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
+      dataTransfer: { files: [projectFile(bytes)] },
+    });
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    expect(screen.getByLabelText('Import status').textContent).toContain('Project opened:');
+  });
+  it('cancels live project loading without losing layers and prevents concurrent imports', async () => {
+    render(createElement(Home));
+    picker([mm()]);
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    const bytes = await savedBytes();
+    projectMode.delay = true;
+    fireEvent.change(screen.getByLabelText('Open project file'), {
+      target: { files: [projectFile(bytes)] },
+    });
+    await screen.findByRole('button', { name: 'Cancel project operation' });
+    picker([inch()]);
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel project operation' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'Project open cancelled',
+      ),
+    );
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+  });
+  it('supports Save As and keyboard save while respecting filename cancellation', async () => {
+    render(createElement(Home));
+    expect(screen.getByLabelText('Project filename').textContent).toBe('Untitled.gerberstudio');
+    menu('Save project as…');
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Save project as' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), {
+      key: 's',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Save project as' });
+    fireEvent.change(within(dialog).getByLabelText('Save project filename'), {
+      target: { value: 'keyboard-project' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'Project saved: keyboard-project.gerberstudio',
+      ),
+    );
+    expect(screen.getByLabelText('Project filename').textContent).toBe(
+      'keyboard-project.gerberstudio',
+    );
+    const choose = vi.spyOn(screen.getByLabelText('Open project file'), 'click');
+    menu('Open project…');
+    expect(choose).toHaveBeenCalledOnce();
+    choose.mockRestore();
+  });
+  it('cancels filename/discard dialogs with Escape and blocks drops while deciding', async () => {
+    render(createElement(Home));
+    menu('Save project as…');
+    picker([mm()]);
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Save project as' });
+    fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    picker([mm()]);
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    menu('New project');
+    const discard = screen.getByRole('dialog', { name: 'Unsaved project changes' });
+    fireEvent(discard, new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+    menu('New project');
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Unsaved project changes' })).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Layers (0)' });
+    expect(screen.getByLabelText('Project filename').textContent).toBe('Untitled.gerberstudio');
+  });
+});
 
 describe('DOM picker/drop and desktop controls', () => {
   it('shares PDF settings with hidden per-layer exports and main visible PDF exports', async () => {
@@ -431,7 +644,7 @@ describe('DOM picker/drop and desktop controls', () => {
     const input = screen.getByLabelText('Choose Gerber files');
     const open = vi.spyOn(input, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Open…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber files…' }));
     expect(open).toHaveBeenCalledOnce();
     const exportMenu = screen.getByRole('button', { name: 'Export menu' });
     fireEvent.click(exportMenu);
@@ -703,7 +916,9 @@ describe('DOM picker/drop and desktop controls', () => {
     ).toEqual(['top.gbr', 'board.gbr']);
     const preview = screen.getByRole('region', { name: 'Aligned Gerber preview' });
     fireEvent.dragOver(preview, { dataTransfer: transfer });
-    expect(screen.queryByText('Drop files to append layers')).toBeNull();
+    expect(
+      screen.queryByText('Drop Gerber files to append layers, or a project to open'),
+    ).toBeNull();
     fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
       dataTransfer: { types: ['Files'], files: [mm()] },
     });
@@ -795,7 +1010,9 @@ describe('DOM picker/drop and desktop controls', () => {
         dropEffect: '',
       };
     fireEvent.dragOver(drop, { dataTransfer });
-    expect(screen.getByText('Drop files to append layers')).toBeTruthy();
+    expect(
+      screen.getByText('Drop Gerber files to append layers, or a project to open'),
+    ).toBeTruthy();
     expect(dataTransfer.dropEffect).toBe('copy');
     fireEvent.drop(drop, { dataTransfer });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy());

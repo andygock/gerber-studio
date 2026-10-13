@@ -26,7 +26,7 @@ export interface ReplacementOverlay {
   readonly view: 'changes' | 'result';
 }
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
-// Session-owned edit settings, not a general project-file interchange format or an external trusted payload.
+// Local edit settings are preserved by the project codec, which validates recipes before opening them.
 interface Recipe {
   readonly text: string;
   readonly filename: string;

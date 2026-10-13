@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Local project files
+
+[M14](milestones/M14.md) implements compressed local save/open, File menu commands and project drop routing, authorised on 2026-10-14. [Project format](PROJECT_FILES.md) documents durable state, version/capability admission, extension preservation and resource limits. Undo/caches are excluded; canonical geometry and editable replacement bases remain authoritative. Scope verification is recorded separately from formal milestone-helper completion/tagging.
+
 ## Vector PDF export
 
 [M13](milestones/M13.md) adds direct pdf-lib vector export, physical page/scale/appearance settings, main and layer-manager downloads, cancellable Workers and individual/grouped PDF ZIPs. Andy authorised all advised options and separate feature checkpoints on 2026-10-13. M12 is complete; M09 remains deferred. Preserve separate master commits and existing milestone tags.
