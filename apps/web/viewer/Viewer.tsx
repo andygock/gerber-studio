@@ -14,6 +14,7 @@ import { type ReplacementOverlay, ReplacementPanel } from '../artwork/Replacemen
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { CommandLine } from './CommandLine';
+import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
 import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
@@ -68,6 +69,7 @@ export function Viewer({
   initialProjectView?: ProjectView | undefined;
   onProjectView?: (view: ProjectView) => void;
 }) {
+  const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [rightWidth, setRightWidth] = useState(280);
   const [dockTab, setDockTab] = useState('matching');
@@ -412,6 +414,20 @@ export function Viewer({
           }
         } else drawGeometry(context, layer.geometry, layer.colour);
       }
+    // Render comparison independently of visibility; hidden operand layers remain valid comparison inputs.
+    if (
+      comparison &&
+      board.layers.some((layer) => layer.geometry === comparison.a) &&
+      board.layers.some((layer) => layer.geometry === comparison.b)
+    ) {
+      context.globalAlpha = 0.9;
+      drawGeometry(context, comparison.onlyA, '#ff7070');
+      drawGeometry(context, comparison.onlyB, '#67e8f9');
+      context.globalAlpha = 1;
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      strokeGeometry(context, comparison.onlyA, '#ff7070');
+      strokeGeometry(context, comparison.onlyB, '#67e8f9');
+    }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
       source = new Set(selection.result ? selection.sourceIds : []),
@@ -559,6 +575,7 @@ export function Viewer({
       }
     }
   }, [
+    comparison,
     dcodeHighlights,
     board,
     camera,
@@ -937,6 +954,11 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'comparison',
+              label: 'Compare',
+              content: <ComparisonPanel board={board} onOverlay={setComparison} />,
+            },
             {
               id: 'dcodes',
               label: 'D-codes',

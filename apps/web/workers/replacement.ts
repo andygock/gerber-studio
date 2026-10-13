@@ -11,6 +11,7 @@ import {
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | { readonly kind: 'difference'; readonly a: GeometryDocument; readonly b: GeometryDocument }
   | { readonly kind: 'read'; readonly text: string }
   | {
       readonly kind: 'import';
@@ -49,6 +50,12 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
+  // Directional subtraction retains holes and exposes partial overlaps, not only whole-item changes.
+  if (job.kind === 'difference')
+    return combineArtwork([
+      { geometry: job.a, polarity: 'dark' },
+      { geometry: job.b, polarity: 'clear' },
+    ]);
   if (job.kind === 'read') return readDxf(job.text);
   if (job.kind === 'import') return resolveDxf(job.pattern, job.units, job.layers);
   if (job.kind === 'preview') {
