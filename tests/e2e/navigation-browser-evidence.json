@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-14",
+  "reviewer": "Codex",
+  "native_review_head": "bfdbd6e",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "method": "Native Codex in-app browser, production Next build, local port 3002",
+  "screenshot": {
+    "sha256": "5716a9cc93feb0dc886af4b9e565489614facd936e27d2194bc902f213658d70",
+    "file": "artifacts/ui/navigation-altium-menu.png",
+    "reviewed": true
+  },
+  "observations": {
+    "sha256": "3b7950d607f4f88e2d2f667f73548ff013851562dc3c206ce5912fe1092994da",
+    "file": "tests/e2e/navigation-browser-observations.json"
+  },
+  "source_sha256": {
+    "apps/web/viewer/navigation.ts": "405f39c34275a1d0c538df894d6ad4669cb820bc6cdf2dce59dfdbc4088bc4bf",
+    "apps/web/viewer/Viewer.tsx": "2a4cf0221198b81e08a6d98cdb554892dc5401b697067b50512c095613362104",
+    "apps/web/viewer/useViewCamera.ts": "9b6580901ebac1de4c713545ec4d8c1015de33f45b9a9ee5cd065357e9b56fc6",
+    "apps/web/viewer/selection.ts": "840be149cbaefb361b119e620e2ba7c4d74af2cf13f8ca1c86a6ab4d10016f43",
+    "apps/web/viewer/camera.ts": "410f9349e2e8119cab93bbddc60fc31a8d574a7c19f69d6578cfa18c31b83db3",
+    "apps/web/viewer/clearance.ts": "f6f997362c95bc4f2233913d6f773f2d1f9e48eda13cfb5347b05d4d8fabac6b",
+    "apps/web/viewer/measurements.ts": "d2982183979113fbe86c5b9ed72eaf3a6f162e5150412936eb26533b560ec217",
+    "apps/web/viewer/CommandLine.tsx": "ea7968de17e066ab0d0ffef12fd89a407d7be946cd5cfdd058ef20cae0d9fef0",
+    "apps/web/viewer/MenuBar.tsx": "3085ff44f99c6d7e69063a9c3de465dc988864f8da695721f38dc88383d90da3",
+    "apps/web/viewer/ContextMenu.tsx": "88e7a78804c7b77f1b2a4caa1aa3969cd3203b3ae93b8ab699b86665325314b0",
+    "apps/web/preferences/settings.ts": "407f677f056c0cc383971daa917d318282c772b02c0ea5151cdb53e976fa88c4",
+    "apps/web/preferences/PreferencesDialog.tsx": "cee5a3182f22298f312955605e7317b08f2fce1812bbd38e9761ed6999175224",
+    "apps/web/layers/LayersPanel.tsx": "5a4ddd819da6ef6a8a2cdc4ec673cbc9e2e07d3cc7411ad62c13ab07e1d50b8a"
+  },
+  "verified": [
+    "Approved F005 native file input and real Worker import: 24 mm2, exact bounds, no holes",
+    "Profile selector updates SOLIDWORKS, Fusion and Altium menu hints",
+    "Custom Alt+F accepted, shown and used; default shortcuts restored afterwards",
+    "Altium vertical scroll retains scale; PageUp zooms; V F restores artwork fit",
+    "AutoCAD Z Enter prompt, W option and native pointer-drag window zoom",
+    "Z P restores exact camera and retains artwork selection",
+    "Partial Window selects zero; reverse Crossing selects one; Shift-click removes it",
+    "Console warnings/errors empty"
+  ],
+  "limitations": [
+    "Profile-specific middle/right drag and Ctrl/Shift wheel combinations verified by DOM handlers, not native pointer-drag simulation",
+    "Function-key delivery remains browser/OS-dependent; no native Firefox compatibility claim",
+    "3D orbit and unsupported drafting/desktop command behaviours remain outside the 2D profiles"
+  ],
+  "cleanup": [
+    "AutoCAD, speed 1, normal wheel direction and default shortcuts restored",
+    "Temporary tab closed and viewport reset",
+    "Local test server stopped; pre-existing port 3000 server retained"
+  ]
+}

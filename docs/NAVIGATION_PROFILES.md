@@ -22,9 +22,12 @@ Before crossing-selection implementation, independent analytic expectations were
 
 Zoom behaviour is additionally checked against [SOLIDWORKS Zoom In/Out](https://help.solidworks.com/2020/english/solidworks/sldworks/t_zoom_in_out.htm): upward drag zooms in, downward out; Z zooms out and Shift+Z in. Relative nX is supported; numeric absolute drawing/paper-space scales, Zoom Centre/Dynamic and saved named views remain outside this implementation. Realtime/window temporarily override picking and retain the previous tool/selection. History is bounded to 50 snapshots and excludes project persistence/artwork undo.
 
-1. Profile schema, browser preferences, mapping editor and independent evidence.
-2. Profile-specific pointer/wheel/key navigation and cancellation, scoped DOM verification.
-3. Zoom Window/Selected/Previous/Realtime and command options, camera history separate from artwork undo.
-4. Directional selection and profile modifiers, independent material/hole/arc reference maths and DOM checks.
+1. Complete — profile schema, browser preferences, mapping editor and independent evidence (b36cb56).
+2. Complete — profile-specific pointer/wheel/key navigation and cancellation, scoped DOM verification (0268e92).
+3. Complete — Zoom Window/Selected/Previous/Realtime and command options, camera history separate from artwork undo (0dfe29c).
+4. Complete — directional selection and profile modifiers, independent material/hole/arc reference maths and DOM checks (185a28f).
+5. Complete — live menu shortcut hints, custom override/conflict validation and fixed application/layer hints (bfdbd6e).
 
 Each feature receives a separate master commit after applicable tests, root formatting, Python formatting and diff review. No new milestone tag or broad Gerber/export conformance claim.
+
+Final verification: 94 tests in ten focused suites, root/web types, production build and lint/styles/API policy pass. Native in-app evidence and screenshot/source hashes are recorded in `tests/e2e/navigation-browser-evidence.json`; actual measured states in `navigation-browser-observations.json`. Default/override persistence, command prompts, camera history, exact crossing maths, all mapped pointer/wheel handlers and profile cancellation have test evidence. Native checks cover profile/custom hints, Altium scrolling/PageUp/V F, AutoCAD Z Enter/window drag/Previous, directional marquee and Shift removal. Modified-wheel and middle/right drag combinations are DOM evidence, not native simulated gestures. Choosing a different preset resets custom keyboard overrides; wheel reversal/speed are shared user overrides. Reset profile shortcuts retains the selected preset and wheel settings.

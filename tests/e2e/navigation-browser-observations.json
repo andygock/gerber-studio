@@ -1,0 +1,124 @@
+{
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "fixture": "tests/fixtures/gerber/f005-layer-mm-rectangle.gbr",
+  "profiles": [
+    {
+      "profile": "solidworks",
+      "menu": "○\nGrid\nGrid options…\n✓\nShow origin\nGo to origin\nFit all (F)\nPan\nCompare layers\nD-code definitions\nZoom in (Shift+Z)\nZoom out (Z)\nZoom window\nZoom selected\nZoom previous\nZoom realtime\n✓\nCrosshair"
+    },
+    {
+      "profile": "fusion360",
+      "menu": "○\nGrid\nGrid options…\n✓\nShow origin\nGo to origin\nFit all (F6)\nPan\nCompare layers\nD-code definitions\nZoom in (+)\nZoom out (-)\nZoom window\nZoom selected\nZoom previous\nZoom realtime\n✓\nCrosshair"
+    },
+    {
+      "profile": "altium",
+      "menu": "○\nGrid\nGrid options…\n✓\nShow origin\nGo to origin\nFit all (V F)\nPan\nCompare layers\nD-code definitions\nZoom in (PageUp)\nZoom out (PageDown)\nZoom window\nZoom selected\nZoom previous\nZoom realtime\n✓\nCrosshair"
+    }
+  ],
+  "customFitHint": "Fit all (Alt+F)",
+  "altiumStart": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "altium",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "altiumScroll": {
+    "centreX": "25.4",
+    "centreY": "11.044827586206896",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "altium",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "altiumZoom": {
+    "centreX": "25.4",
+    "centreY": "11.62758620689655",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "altium",
+    "scale": "145",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "altiumFit": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "altium",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "zoomPromptPlaceholder": "E / W / P / O / R / 2X",
+  "beforeWindow": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "nativeWindow": {
+    "centreX": "24.624137931034483",
+    "centreY": "12.896551724137929",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "209.7666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "nativePrevious": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "nativeContained": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0.09999999962747097",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "96.66666666666667",
+    "selectedCount": "0",
+    "zoomTool": ""
+  },
+  "nativeCrossing": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "96.66666666666667",
+    "selectedCount": "1",
+    "zoomTool": ""
+  },
+  "nativeRemove": {
+    "centreX": "25.4",
+    "centreY": "12.7",
+    "drawMs": "0.09999999962747097",
+    "matchCount": "0",
+    "navigationProfile": "autocad",
+    "scale": "96.66666666666667",
+    "selectedCount": "0",
+    "zoomTool": ""
+  },
+  "console": []
+}

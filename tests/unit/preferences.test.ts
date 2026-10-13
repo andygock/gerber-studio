@@ -8,6 +8,7 @@ import {
   readPreferences,
 } from '../../apps/web/preferences/settings';
 import { usePreferences } from '../../apps/web/preferences/usePreferences';
+import { defaultNavigation } from '../../apps/web/viewer/navigation';
 
 afterEach(() => {
   cleanup();
@@ -41,11 +42,21 @@ test('validates corrupt, oversized and future settings without carrying unknown 
 });
 test('reloads browser preferences and remains usable when writes are blocked', () => {
   const first = renderHook(usePreferences);
-  act(() => first.result.current.update({ leftWidth: 340, crosshair: false }));
+  act(() =>
+    first.result.current.update({
+      leftWidth: 340,
+      crosshair: false,
+      navigation: { ...defaultNavigation, profile: 'altium', bindings: { fit: 'Alt+F' } },
+    }),
+  );
   expect(JSON.parse(localStorage.getItem(preferenceKey) ?? '{}').preferences.leftWidth).toBe(340);
   first.unmount();
   const second = renderHook(usePreferences);
   expect(second.result.current.preferences.crosshair).toBe(false);
+  expect(second.result.current.preferences.navigation).toMatchObject({
+    profile: 'altium',
+    bindings: { fit: 'Alt+F' },
+  });
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('blocked');
   });
