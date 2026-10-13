@@ -23,6 +23,15 @@ const exportMode = vi.hoisted(() => ({
   requests: [] as (BatchRequest | PdfRequest)[],
   bytes: null as Uint8Array | null,
 }));
+// Run real movement/comparison jobs behind the Worker seam for board/history publication checks.
+vi.mock('../../apps/web/artwork/replacement-worker', async () => {
+  const { executeReplacementJob } = await import('../../apps/web/workers/replacement');
+  return {
+    replacementInWorker: async (job: import('../../apps/web/workers/replacement').ReplacementJob) =>
+      executeReplacementJob(job),
+  };
+});
+
 const projectMode = vi.hoisted(() => ({ delay: false, bytes: null as Uint8Array | null }));
 // Exercise actual project persistence behind the transport seam; separate Worker tests cover termination
 // and late callbacks, while these DOM cases cover menu/download/drop routing and atomic publication.
@@ -563,6 +572,16 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Import status').textContent).toContain(
       'Deleted 1 artwork items.',
     );
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.contextMenu(canvas, { clientX: 100, clientY: 100 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete artwork' }));
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete artwork' }));
+    expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
     expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByText(/Edited artwork/)).toBeTruthy();
@@ -601,6 +620,26 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByLabelText('Import status').textContent).toContain(
       'Bounds: (1.000, 1.000)–(9.000, 9.000) mm',
     );
+  });
+  it('moves selected objects in physical mm and restores them with undo', async () => {
+    render(createElement(Home));
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+    await screen.findByRole('button', { name: /Select layer 1: hole.gbr/ });
+    fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.click(screen.getByRole('tab', { name: /^Move$/ }));
+    fireEvent.change(screen.getByLabelText('Move X offset (mm)'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Move Y offset (mm)'), { target: { value: '-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move by offset' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain(
+        'Moved 1 objects by (3.000, -2.000) mm.',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Undo/ }));
+    expect(screen.getByLabelText('Import status').textContent).toContain('Undid move artwork.');
   });
   it('copies and moves selected hole artwork to new layers in separate atomic actions', async () => {
     render(createElement(Home));

@@ -1,11 +1,18 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
-import type { ArtworkReplacement } from '@gerber-studio/shared';
+import type { ArtworkReplacement, PointMm } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
 export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  // Offsets are world millimetres; the session owner rejects stale geometry and publishes one history edit.
+  readonly onMove?: (
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+    offset: PointMm,
+  ) => void;
   readonly historyActions?: readonly MenuAction[];
   readonly canPaste?: boolean;
   readonly canCreate?: boolean;

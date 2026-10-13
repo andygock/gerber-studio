@@ -24,6 +24,9 @@ export function CommandLine({ actions }: { actions: readonly MenuAction[] }) {
     UNDO: 'Undo',
     REDO: 'Redo',
     ERASE: 'Delete artwork',
+    MOVE: 'Move artwork',
+    COMPARE: 'Compare layers',
+    DCODES: 'D-code definitions',
     INSPECT: 'Inspect artwork',
     DIST: 'Point distance',
   };

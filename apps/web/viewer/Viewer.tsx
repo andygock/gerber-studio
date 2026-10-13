@@ -38,6 +38,7 @@ import {
 } from './inspection';
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { type MenuAction, MenuBar } from './MenuBar';
+import { MovePanel } from './MovePanel';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
@@ -84,7 +85,7 @@ export function Viewer({
         ? 'measure'
         : mode === 'inspect'
           ? 'inspect'
-          : previous === 'replacement'
+          : ['replacement', 'move', 'comparison', 'dcodes'].includes(previous)
             ? previous
             : 'matching',
     );
@@ -316,6 +317,11 @@ export function Viewer({
         ...artworkActions,
         ...transferActions,
         {
+          label: 'Move artwork',
+          disabled: editing.disabled || !selection.ids.length || !editing.onMove,
+          run: () => setDockTab('move'),
+        },
+        {
           label: 'Delete artwork',
           disabled: editing.disabled || !selection.ids.length,
           run: () => {
@@ -414,20 +420,6 @@ export function Viewer({
           }
         } else drawGeometry(context, layer.geometry, layer.colour);
       }
-    // Render comparison independently of visibility; hidden operand layers remain valid comparison inputs.
-    if (
-      comparison &&
-      board.layers.some((layer) => layer.geometry === comparison.a) &&
-      board.layers.some((layer) => layer.geometry === comparison.b)
-    ) {
-      context.globalAlpha = 0.9;
-      drawGeometry(context, comparison.onlyA, '#ff7070');
-      drawGeometry(context, comparison.onlyB, '#67e8f9');
-      context.globalAlpha = 1;
-      context.lineWidth = 2 / camera.pixelsPerMm;
-      strokeGeometry(context, comparison.onlyA, '#ff7070');
-      strokeGeometry(context, comparison.onlyB, '#67e8f9');
-    }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
       source = new Set(selection.result ? selection.sourceIds : []),
@@ -503,6 +495,20 @@ export function Viewer({
       );
       strokeGeometry(context, inspectedPick.geometry, '#67e8f9');
       context.setLineDash?.([]);
+    }
+    // Render comparison independently of visibility; hidden operand layers remain valid comparison inputs.
+    if (
+      comparison &&
+      board.layers.some((layer) => layer.geometry === comparison.a) &&
+      board.layers.some((layer) => layer.geometry === comparison.b)
+    ) {
+      context.globalAlpha = 0.9;
+      drawGeometry(context, comparison.onlyA, '#ff7070');
+      drawGeometry(context, comparison.onlyB, '#67e8f9');
+      context.globalAlpha = 1;
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      strokeGeometry(context, comparison.onlyA, '#ff7070');
+      strokeGeometry(context, comparison.onlyB, '#67e8f9');
     }
     context.lineWidth = 1;
     // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
@@ -696,6 +702,8 @@ export function Viewer({
                 disabled: !bounds,
               },
               { label: 'Pan', run: () => activateTool('pan') },
+              { label: 'Compare layers', run: () => setDockTab('comparison') },
+              { label: 'D-code definitions', run: () => setDockTab('dcodes') },
               { label: 'Zoom in', run: () => zoom(1.5) },
               { label: 'Zoom out', run: () => zoom(1 / 1.5) },
               { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
@@ -955,6 +963,22 @@ export function Viewer({
           }}
           tabs={[
             {
+              id: 'move',
+              label: 'Move',
+              content: (
+                <MovePanel
+                  board={board}
+                  geometry={selectableGeometry}
+                  ids={selection.ids}
+                  disabled={!editing?.onMove || !!editing?.disabled}
+                  onMove={(offset) => {
+                    if (session.layerId && selectableGeometry)
+                      editing?.onMove?.(session.layerId, selectableGeometry, selection.ids, offset);
+                  }}
+                />
+              ),
+            },
+            {
               id: 'comparison',
               label: 'Compare',
               content: <ComparisonPanel board={board} onOverlay={setComparison} />,
@@ -1076,6 +1100,8 @@ export function Viewer({
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
           ...editActions,
+          { label: 'Compare layers', run: () => setDockTab('comparison') },
+          { label: 'D-code definitions', run: () => setDockTab('dcodes') },
           {
             label: 'Fit all',
             disabled: !bounds,

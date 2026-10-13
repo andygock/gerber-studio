@@ -1210,6 +1210,57 @@ export default function Home() {
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
+            // Reuse the terminable edit Worker and mutation lock so cancellation cannot publish partial movement.
+            onMove: async (layerId, expected, ids, offset) => {
+              if (busy || exporting || replacementApplying || replacementController.current) return;
+              const layer = board.layers.find((entry) => entry.id === layerId);
+              if (layer?.geometry !== expected) {
+                setStatus('Selection is stale.');
+                return;
+              }
+              if (offset.x === 0 && offset.y === 0) {
+                setStatus('Objects are already at the requested position.');
+                return;
+              }
+              const owner = new AbortController();
+              replacementController.current = owner;
+              setReplacementApplying(true);
+              try {
+                const geometry = await replacementInWorker(
+                  { kind: 'move', geometry: expected, ids, offset },
+                  owner.signal,
+                );
+                if (owner.signal.aborted) return;
+                publishArtworkEdit(
+                  'Move artwork',
+                  board.layers.map((entry) =>
+                    entry.id === layerId
+                      ? {
+                          ...bakeReplacements(entry),
+                          geometry,
+                          boundsMm: geometry.boundsMm,
+                          artworkEdited: true,
+                          objectMetadata: [],
+                        }
+                      : entry,
+                  ),
+                  layerId,
+                );
+                setStatus(
+                  `Moved ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
+                );
+              } catch (error) {
+                if (!owner.signal.aborted)
+                  setStatus(
+                    `Move failed: ${error instanceof Error ? error.message : String(error)}`,
+                  );
+              } finally {
+                if (replacementController.current === owner) {
+                  replacementController.current = null;
+                  setReplacementApplying(false);
+                }
+              }
+            },
             canPaste,
             historyActions: [
               {

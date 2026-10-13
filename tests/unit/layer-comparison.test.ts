@@ -14,7 +14,7 @@ test('directional comparison detects partial overlaps, holes and equal artwork',
   for (const [first, second] of [
     [a, b],
     [b, a],
-  ]) {
+  ] as const) {
     const result = executeReplacementJob({ kind: 'difference', a: first, b: second });
     expect('areaMm2' in result && result.areaMm2).toBeCloseTo(8, 8);
   }

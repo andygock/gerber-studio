@@ -2,7 +2,7 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardDocument } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { replacementInWorker } from '../artwork/replacement-worker';
-import styles from './CommandLine.module.css';
+import styles from './ToolsPanel.module.css';
 
 export interface ComparisonOverlay {
   readonly a: GeometryDocument;

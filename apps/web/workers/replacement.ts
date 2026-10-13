@@ -1,6 +1,7 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement } from '@gerber-studio/shared';
 import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import { moveArtwork } from '../artwork/move';
 import { replayReplacements } from '../artwork/operations';
 import {
   combineArtwork,
@@ -11,6 +12,12 @@ import {
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'move';
+      readonly geometry: GeometryDocument;
+      readonly ids: readonly string[];
+      readonly offset: { readonly x: number; readonly y: number };
+    }
   | { readonly kind: 'difference'; readonly a: GeometryDocument; readonly b: GeometryDocument }
   | { readonly kind: 'read'; readonly text: string }
   | {
@@ -50,6 +57,7 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
+  if (job.kind === 'move') return moveArtwork(job.geometry, job.ids, job.offset);
   // Directional subtraction retains holes and exposes partial overlaps, not only whole-item changes.
   if (job.kind === 'difference')
     return combineArtwork([

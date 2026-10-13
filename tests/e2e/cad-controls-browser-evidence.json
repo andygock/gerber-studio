@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-14",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "screenshot": "artifacts/ui/cad-command-panels.png",
+  "sha256": "40087d252dfad4cebd7f812a5f1d137eeeb635ccefecd2076991f3aba9d97ef4",
+  "verified": [
+    "HELP dispatch",
+    "COMPARE opens comparison panel",
+    "Up retrieves HELP",
+    "Down restores unfinished draft",
+    "Move tab persists",
+    "compact independently scrolling forms"
+  ],
+  "consoleWarningsErrors": [],
+  "limitations": [
+    "Native filechooser events timed out; populated-layer native interaction not verified.",
+    "Populated operations, comparison and undo exercised in DOM tests with real job dispatcher."
+  ],
+  "server": "Existing local development server reused and left running; temporary tab closed and viewport reset."
+}
