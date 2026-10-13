@@ -131,7 +131,9 @@ export function PreferencesDialog({
               Menus remain available; browsers may reserve function keys.
             </p>
             {navigationActions.map((action) => (
-              <label key={`${preferences.navigation.profile}-${action}`}>
+              <label
+                key={`${preferences.navigation.profile}-${action}-${effectiveBindings(preferences.navigation)[action] ?? ''}`}
+              >
                 {action}
                 <input
                   aria-label={`Navigation ${action} shortcut`}

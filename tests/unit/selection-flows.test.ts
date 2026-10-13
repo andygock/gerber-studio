@@ -7,7 +7,9 @@ import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultPreferences } from '../../apps/web/preferences/settings';
 import { measureClearance } from '../../apps/web/viewer/clearance.js';
+import { defaultNavigation, type NavigationProfileId } from '../../apps/web/viewer/navigation';
 import { Viewer } from '../../apps/web/viewer/Viewer.js';
 
 const delayed = vi.hoisted(() => ({
@@ -578,4 +580,89 @@ it('cycles the Grid button through off, millimetres and decimal inches', () => {
   expect(screen.getByLabelText('Displayed grid spacing').textContent).toContain('in');
   fireEvent.click(button);
   expect(button.textContent).toBe('Grid off');
+});
+
+// Assert observable camera changes through the real event handlers, rather than just profile metadata.
+describe('navigation profile gestures', () => {
+  const mount = (profile: NavigationProfileId) =>
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        preferences: { ...defaultPreferences, navigation: { ...defaultNavigation, profile } },
+      }),
+    );
+  it.each(['autocad', 'fusion360', 'solidworks', 'altium'] as const)(
+    '%s pans with its mapped pointer gesture',
+    (profile) => {
+      mount(profile);
+      const before = Number(canvas().dataset.centreX);
+      const button = profile === 'altium' ? 2 : 1,
+        ctrlKey = profile === 'solidworks';
+      fireEvent.pointerDown(canvas(), { button, ctrlKey, clientX: 200, clientY: 200 });
+      fireEvent.pointerMove(canvas(), { button, ctrlKey, clientX: 250, clientY: 200 });
+      fireEvent.pointerUp(canvas(), { button, ctrlKey, clientX: 250, clientY: 200 });
+      expect(Number(canvas().dataset.centreX)).toBeLessThan(before);
+      expect(canvas().dataset.selectedCount).toBe('0');
+      if (profile === 'altium') {
+        fireEvent.contextMenu(canvas());
+        expect(screen.queryByRole('menu')).toBeNull();
+        fireEvent.contextMenu(canvas());
+        expect(screen.getByRole('menu')).toBeTruthy();
+      }
+    },
+  );
+  it('Altium wheel scrolls, Shift scrolls horizontally, Ctrl zooms, and V F fits', () => {
+    mount('altium');
+    const initial = Number(canvas().dataset.scale);
+    fireEvent.wheel(canvas(), { deltaY: 100 });
+    expect(Number(canvas().dataset.scale)).toBe(initial);
+    expect(Number(canvas().dataset.centreY)).not.toBe(0);
+    const x = Number(canvas().dataset.centreX);
+    fireEvent.wheel(canvas(), { deltaY: 100, shiftKey: true });
+    expect(Number(canvas().dataset.centreX)).not.toBe(x);
+    fireEvent.wheel(canvas(), { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 200 });
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(initial);
+    fireEvent.keyDown(canvas(), { key: 'v' });
+    fireEvent.keyDown(canvas(), { key: 'f' });
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(initial * 2);
+  });
+  it('SOLIDWORKS Shift-middle zooms, bare middle is not mistaken for orbit/pan', () => {
+    mount('solidworks');
+    const scale = Number(canvas().dataset.scale),
+      x = canvas().dataset.centreX;
+    fireEvent.pointerDown(canvas(), { button: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas(), { button: 1, clientX: 250, clientY: 250 });
+    fireEvent.pointerUp(canvas(), { button: 1 });
+    expect(canvas().dataset.centreX).toBe(x);
+    fireEvent.pointerDown(canvas(), { button: 1, shiftKey: true, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas(), { button: 1, shiftKey: true, clientX: 200, clientY: 250 });
+    fireEvent.pointerUp(canvas(), { button: 1 });
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(scale);
+  });
+  it('double middle fits and profile changes cancel gestures without changing artwork', () => {
+    const view = mount('autocad');
+    const initial = Number(canvas().dataset.scale);
+    for (let i = 0; i < 2; i++) {
+      fireEvent.pointerDown(canvas(), { button: 1, clientX: 100, clientY: 100 });
+      fireEvent.pointerUp(canvas(), { button: 1, clientX: 100, clientY: 100 });
+    }
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(initial);
+    fireEvent.pointerDown(canvas(), { button: 1, clientX: 100, clientY: 100 });
+    view.rerender(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        preferences: {
+          ...defaultPreferences,
+          navigation: { ...defaultNavigation, profile: 'altium' },
+        },
+      }),
+    );
+    const centre = canvas().dataset.centreX;
+    fireEvent.pointerMove(canvas(), { button: 1, clientX: 200, clientY: 100 });
+    expect(canvas().dataset.centreX).toBe(centre);
+  });
 });

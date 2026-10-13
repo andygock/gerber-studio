@@ -163,3 +163,52 @@ export function wheelZoomFactor(settings: NavigationSettings, delta: number): nu
     (settings.reverseZoom ? -1 : 1);
   return Math.exp(-delta * 0.002 * settings.zoomSpeed * sign);
 }
+
+export function pointerNavigation(
+  profile: NavigationProfileId,
+  event: {
+    button: number;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    altKey: boolean;
+    metaKey?: boolean;
+  },
+): 'pan' | 'zoom' | null {
+  if (event.altKey || event.metaKey) return null;
+  if (profile === 'solidworks' && event.button === 1) {
+    if (event.shiftKey && !event.ctrlKey) return 'zoom';
+    if (event.ctrlKey && !event.shiftKey) return 'pan';
+    return null;
+  }
+  if (event.shiftKey || event.ctrlKey) return null;
+  return event.button === (navigationProfiles[profile].pan === 'right' ? 2 : 1) ? 'pan' : null;
+}
+
+// Sequences expire and reset on unmatched input. Matching is canvas-scoped; text fields never enter here.
+export function resolveNavigationKey(
+  settings: NavigationSettings,
+  chord: string,
+  pending: { chord: string; time: number } | null,
+  now: number,
+): {
+  action: NavigationAction | null;
+  pending: { chord: string; time: number } | null;
+  handled: boolean;
+} {
+  const entries = Object.entries(effectiveBindings(settings)).filter(([, value]) => value);
+  const sequence = pending && now - pending.time < 1200 ? `${pending.chord} ${chord}` : chord;
+  const match =
+    entries.find(([, binding]) => binding === sequence) ??
+    entries.find(([, binding]) => binding === chord);
+  if (match) return { action: match[0] as NavigationAction, pending: null, handled: true };
+  if (entries.some(([, binding]) => binding?.startsWith(`${chord} `)))
+    return { action: null, pending: { chord, time: now }, handled: true };
+  // Altium V D is an equivalent fit adaptation: this application has no separate board/document frame.
+  if (
+    settings.profile === 'altium' &&
+    sequence === 'V D' &&
+    effectiveBindings(settings).fit === 'V F'
+  )
+    return { action: 'fit', pending: null, handled: true };
+  return { action: null, pending: null, handled: false };
+}

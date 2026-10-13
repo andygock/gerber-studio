@@ -2,6 +2,8 @@
 
 ## Navigation compatibility profiles - 2026-10-14
 
+Gesture checkpoint: all four profiles now dispatch pointer/wheel controls and canvas-scoped keys/sequences. Default idle tool is selection. Altium V F/V D and cursor PageUp/PageDown; AutoCAD F3/F7; wheel unit normalisation, speed/reversal, middle double-click Fit, SOLIDWORKS Shift-middle zoom, right-drag/context-menu separation and profile-change/lost-capture cancellation implemented. PASS: navigation/selection DOM suites, 29 tests; prior browser/preferences suite passed except an existing multi-button release regression, corrected and rerun passing. Root types pass. Accurate pointer release comments now explain the all-buttons-up contract; existing accessibility text was updated to describe the active profile. Next: camera history and zoom modes. No native browser claim yet.
+
 User authorised AutoCAD-default, SOLIDWORKS, Fusion 360 and Altium presets with separate feature commits and online verification. Two read-only Luna agents researched vendor documentation; parent corrected ambiguous wheel/fit claims and recorded sources/adaptations in docs/NAVIGATION_PROFILES.md. Foundation adds bounded preference schema, profile selector, reversal/speed controls and editable action keys/sequences with conflict feedback. PASS: navigation/preferences units (4 tests), root types. Existing runtime gestures are connected in the next feature; no browser or geometry changes claimed yet. Whole-project formatter/check pairs and diff review precede commit. Next: implement profile gesture dispatch and keyboard sequences.
 
 ## Decimal inch grid and stationary status controls - 2026-10-14

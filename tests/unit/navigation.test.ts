@@ -6,6 +6,8 @@ import {
   effectiveBindings,
   keyChord,
   normaliseNavigation,
+  pointerNavigation,
+  resolveNavigationKey,
   wheelPixels,
   wheelZoomFactor,
 } from '../../apps/web/viewer/navigation';
@@ -23,6 +25,17 @@ test('old and corrupt preferences default to AutoCAD without admitting unknown b
   expect(
     bindingConflicts({ ...defaultNavigation, bindings: { fit: 'V', previous: 'V P' } }),
   ).toHaveLength(1);
+});
+
+test('sequences expire and unsupported 3D modifiers do not become pan', () => {
+  const settings = { ...defaultNavigation, profile: 'altium' as const };
+  const first = resolveNavigationKey(settings, 'V', null, 100);
+  expect(resolveNavigationKey(settings, 'F', first.pending, 200).action).toBe('fit');
+  expect(resolveNavigationKey(settings, 'F', first.pending, 2000).action).toBeNull();
+  expect(resolveNavigationKey(settings, 'D', first.pending, 200).action).toBe('fit');
+  expect(
+    pointerNavigation('fusion360', { button: 1, shiftKey: true, ctrlKey: false, altKey: false }),
+  ).toBeNull();
 });
 test('wheel units, direction and zoom overrides preserve finite reciprocal scale factors', () => {
   expect(wheelPixels({ deltaX: 2, deltaY: 3, deltaMode: 1 }, 640)).toEqual({ x: 32, y: 48 });
