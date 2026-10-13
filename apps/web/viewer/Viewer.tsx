@@ -314,6 +314,14 @@ export function Viewer({
         ...artworkActions,
         ...transferActions,
         {
+          label: 'Delete artwork',
+          disabled: editing.disabled || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('delete', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+        {
           label: 'Paste artwork',
           disabled: editing.disabled || !editing.canPaste,
           run: () => editing.onPaste?.(),
@@ -638,6 +646,15 @@ export function Viewer({
         }
       }}
       onKeyDownCapture={(event) => {
+        // Keep Delete native in text fields; artwork deletion uses the same menu/history transaction.
+        if (event.key === 'Delete' && !isEditingText(event.target)) {
+          const action = editActions.find((entry) => entry.label === 'Delete artwork');
+          if (action && !action.disabled) {
+            event.preventDefault();
+            action.run();
+          }
+          return;
+        }
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;
         const key = event.key.toLowerCase();

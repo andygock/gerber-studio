@@ -504,7 +504,7 @@ export default function Home() {
       const chosen = new Set(ids);
       const copied = artworkSubset(geometry, ids);
       const remaining =
-        action === 'cut'
+        action === 'cut' || action === 'delete'
           ? artworkSubset(
               geometry,
               selectionItems(geometry)
@@ -512,10 +512,11 @@ export default function Home() {
                 .map((item) => item.id),
             )
           : null;
-      setArtworkClipboard(copied);
+      // Deletion retains the session clipboard; Cut deliberately replaces it.
+      if (action !== 'delete') setArtworkClipboard(copied);
       if (remaining)
         publishArtworkEdit(
-          'Cut artwork',
+          action === 'delete' ? 'Delete artwork' : 'Cut artwork',
           board.layers.map((candidate) =>
             candidate.id === layerId
               ? {
@@ -529,7 +530,9 @@ export default function Home() {
           ),
           layerId,
         );
-      setStatus(`${action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`);
+      setStatus(
+        `${action === 'delete' ? 'Deleted' : action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`,
+      );
     } catch (error) {
       setStatus(
         `Artwork ${action} failed: ${error instanceof Error ? error.message : String(error)}`,

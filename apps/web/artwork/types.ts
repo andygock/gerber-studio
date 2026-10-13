@@ -2,7 +2,7 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
-export type ArtworkAction = 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
+export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;

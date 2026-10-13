@@ -661,3 +661,5 @@ SKIPPED: native browser, unrelated milestone Git-workflow suite, full milestone 
 Command line committed: guarded menu dispatch, aliases, bounded Up/Down history with draft restoration, Enter repeat and Escape cancellation. PASS: command DOM regression and web types. Initial Python formatter attempts used the wrong runtime and exposed Windows handover encoding; corrected here using original UTF-8 text.
 
 D-code panel: every AD definition including unused and redefined tools, source parameters/line and operation counts; source-operation highlights invalidate on geometry changes. PASS: unused-definition DOM test and web types. Existing approved references unchanged. Next: deletion, comparison and movement.
+
+Deletion: Delete key, Edit menu, canvas context menu and ERASE share guarded, undoable complete-item removal. Clipboard retained, replacement state baked, stale source metadata cleared. Uses existing exact subset operation, preserving holes. Focused edit/DOM suites and web types recorded below. Next: comparison and movement.

@@ -556,6 +556,13 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cut artwork' }));
     expect(screen.getByLabelText('Import status').textContent).toContain('Cut 1 artwork items.');
+    // Delete is separately undoable and must not replace the artwork clipboard.
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    fireEvent.keyDown(canvas, { key: 'Delete' });
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Deleted 1 artwork items.',
+    );
     expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
     expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByText(/Edited artwork/)).toBeTruthy();
