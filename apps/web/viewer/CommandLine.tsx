@@ -1,14 +1,15 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { MenuAction } from './MenuBar';
 import styles from './CommandLine.module.css';
+import type { MenuAction } from './MenuBar';
 
 // Commands resolve against live menu actions so availability and edit guards stay shared.
 export function CommandLine({ actions }: { actions: readonly MenuAction[] }) {
   const [text, setText] = useState('');
   const [history, setHistory] = useState<string[]>([]);
-  const [output, setOutput] = useState<string[]>([]);
+  const [output, setOutput] = useState<{ id: number; text: string }[]>([]);
+  const nextId = useRef(0);
   const [position, setPosition] = useState<number | null>(null);
   const draft = useRef('');
   const aliases: Record<string, string> = {
@@ -48,15 +49,18 @@ export function CommandLine({ actions }: { actions: readonly MenuAction[] }) {
       action.run();
       response = action.label;
     }
-    setOutput((current) => [...current.slice(-49), `Command: ${command} — ${response}`]);
+    setOutput((current) => [
+      ...current.slice(-49),
+      { id: nextId.current++, text: `Command: ${command} — ${response}` },
+    ]);
   };
   return (
     <section className={styles.panel} aria-label="Command line">
       <details>
         <summary>Command history</summary>
         <div className={styles.log} role="log">
-          {output.map((line, index) => (
-            <div key={`${index}-${line}`}>{line}</div>
+          {output.map((line) => (
+            <div key={line.id}>{line.text}</div>
           ))}
         </div>
       </details>
@@ -104,7 +108,7 @@ export function CommandLine({ actions }: { actions: readonly MenuAction[] }) {
         <button type="submit">Enter</button>
       </form>
       <div className={styles.response} role="status">
-        {output.at(-1) ?? 'Ready. Type HELP for commands.'}
+        {output.at(-1)?.text ?? 'Ready. Type HELP for commands.'}
       </div>
     </section>
   );

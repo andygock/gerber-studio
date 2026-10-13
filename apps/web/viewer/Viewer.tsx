@@ -25,6 +25,7 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { DCodesPanel } from './DCodesPanel';
 import { InspectorPanel } from './InspectorPanel';
 import {
   type InspectPick,
@@ -67,6 +68,7 @@ export function Viewer({
   initialProjectView?: ProjectView | undefined;
   onProjectView?: (view: ProjectView) => void;
 }) {
+  const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [rightWidth, setRightWidth] = useState(280);
   const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -458,6 +460,12 @@ export function Viewer({
       if (chosen) drawSelectionCorners(context, item.bounds, camera.pixelsPerMm);
     }
     context.setLineDash?.([]);
+    // Geometry ownership prevents historical highlights surviving an edit or layer switch.
+    for (const pick of dcodeHighlights)
+      if (pick.layer.id === activeLayerId && pick.layer.geometry === selectableGeometry) {
+        context.lineWidth = 2 / camera.pixelsPerMm;
+        strokeGeometry(context, pick.geometry, '#67e8f9');
+      }
     if (mode === 'inspect' && relatedPicks.length) {
       context.lineWidth = 2 / camera.pixelsPerMm;
       context.setLineDash?.([4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm]);
@@ -543,6 +551,7 @@ export function Viewer({
       }
     }
   }, [
+    dcodeHighlights,
     board,
     camera,
     viewport,
@@ -911,6 +920,20 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'dcodes',
+              label: 'D-codes',
+              content: (
+                <DCodesPanel
+                  key={activeLayerId}
+                  layer={activeLayer}
+                  sources={
+                    inspection.find((entry) => entry.layer.id === activeLayerId)?.sources ?? []
+                  }
+                  onHighlight={setDcodeHighlights}
+                />
+              ),
+            },
             {
               id: 'matching',
               label: 'Matching',

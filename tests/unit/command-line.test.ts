@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
+
 // DOM checks exercise command dispatch and history without browser automation.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { CommandLine } from '../../apps/web/viewer/CommandLine';
 
@@ -18,8 +19,8 @@ test('aliases, repeat, draft history and unavailable actions', () => {
   );
   const field = screen.getByLabelText('Command:');
   fireEvent.change(field, { target: { value: 'Z' } });
-  fireEvent.submit(field.closest('form')!);
-  fireEvent.submit(field.closest('form')!);
+  fireEvent.submit(field.closest('form') as HTMLFormElement);
+  fireEvent.submit(field.closest('form') as HTMLFormElement);
   expect(run).toHaveBeenCalledTimes(2);
   fireEvent.change(field, { target: { value: 'draft' } });
   fireEvent.keyDown(field, { key: 'ArrowUp' });
@@ -27,7 +28,7 @@ test('aliases, repeat, draft history and unavailable actions', () => {
   fireEvent.keyDown(field, { key: 'ArrowDown' });
   expect(field).toHaveProperty('value', 'draft');
   fireEvent.change(field, { target: { value: 'CUT' } });
-  fireEvent.submit(field.closest('form')!);
+  fireEvent.submit(field.closest('form') as HTMLFormElement);
   expect(run).toHaveBeenCalledTimes(2);
   expect(screen.getByRole('status').textContent).toContain('unavailable');
 });

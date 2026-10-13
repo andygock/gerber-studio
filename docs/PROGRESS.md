@@ -656,6 +656,8 @@ PASS: pnpm exec vitest run --exclude tests/unit/milestone.test.ts (44files/503te
 
 SKIPPED: native browser, unrelated milestone Git-workflow suite, full milestone receipts/tag updates and fresh parser-installation gates (parser unchanged). General curved-contour self-intersection validation remains incomplete; this work proves only exact reverse identities, without epsilon repairs or fuzzy-curve cancellation. Historical receipts remain unchanged. No remote operation or worktree; one writing agent throughout. Next: reload/restart the rebuilt app to receive the fixes. Requested adjacent-regression review is complete within this recorded scope; no next milestone started.
 
-## CAD interaction follow-up — 2026-10-14
+## CAD interaction follow-up - 2026-10-14
 
-Command panel: shared guarded menu dispatch, aliases, bounded history, Up/Down draft restoration, empty Enter repeat, Escape cancellation, suggestions and expandable transcript. PASS: command DOM regression and web types; whole-project format/check. No browser check yet. Next: D-code table, deletion, comparison and movement as separate commits.
+Command line committed: guarded menu dispatch, aliases, bounded Up/Down history with draft restoration, Enter repeat and Escape cancellation. PASS: command DOM regression and web types. Initial Python formatter attempts used the wrong runtime and exposed Windows handover encoding; corrected here using original UTF-8 text.
+
+D-code panel: every AD definition including unused and redefined tools, source parameters/line and operation counts; source-operation highlights invalidate on geometry changes. PASS: unused-definition DOM test and web types. Existing approved references unchanged. Next: deletion, comparison and movement.
