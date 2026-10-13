@@ -83,6 +83,11 @@ export function LayersPanel({
     selectedIds.forEach((id) => {
       onUpdate(id, patch);
     });
+  // Mixed groups synchronise to the clicked row's NEW state, never invert each member independently.
+  const updateGroup = (layer: Layer, patch: Partial<Layer>) => {
+    const targets = selectedIds.includes(layer.id) ? selectedIds : [layer.id];
+    for (const id of targets) onUpdate(id, patch);
+  };
   const active = layers.find((layer) => layer.id === selected);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
@@ -177,7 +182,7 @@ export function LayersPanel({
               : menuLayer.visible
                 ? 'Hide layer'
                 : 'Show layer',
-          run: () => updateSelected({ visible: !menuLayer.visible }),
+          run: () => updateGroup(menuLayer, { visible: !menuLayer.visible }),
         },
         {
           label: 'Isolate layer',
@@ -211,6 +216,14 @@ export function LayersPanel({
             const last = display.at(-1);
             if (last) onReorder(menuLayer.id, { id: last.id, edge: 'after' });
           },
+        },
+        {
+          label: 'Fill selected layers',
+          run: () => updateGroup(menuLayer, { viewMode: 'filled' }),
+        },
+        {
+          label: 'Outline selected layers',
+          run: () => updateGroup(menuLayer, { viewMode: 'outlines' }),
         },
         { label: 'Layer details', run: showDetails },
         { label: 'Layer diagnostics…', run: () => setDiagnosticId(menuLayer.id) },
@@ -437,13 +450,33 @@ export function LayersPanel({
                         type="checkbox"
                         aria-label={`Visible ${layer.displayName}`}
                         checked={layer.visible}
-                        onChange={(event) => onUpdate(layer.id, { visible: event.target.checked })}
+                        onChange={(event) => updateGroup(layer, { visible: event.target.checked })}
                       />
                       <svg viewBox="0 0 20 16" aria-hidden="true">
                         <path d="M1 8 Q10 -3 19 8 Q10 19 1 8Z" />
                         <circle cx="10" cy="8" r="2.5" />
                       </svg>
                     </label>
+                    <button
+                      type="button"
+                      className={styles.drawing}
+                      style={{ color: layer.colour }}
+                      aria-label={`Toggle drawing style ${layer.displayName}`}
+                      aria-pressed={layer.viewMode === 'outlines'}
+                      data-mode={layer.viewMode ?? 'filled'}
+                      title={
+                        layer.viewMode === 'outlines' ? 'Show filled artwork' : 'Show outlines'
+                      }
+                      onClick={() =>
+                        updateGroup(layer, {
+                          viewMode: layer.viewMode === 'outlines' ? 'filled' : 'outlines',
+                        })
+                      }
+                    >
+                      <svg viewBox="0 0 18 18" aria-hidden="true">
+                        <rect x="3" y="3" width="12" height="12" />
+                      </svg>
+                    </button>
                     {rename?.id === layer.id ? (
                       <input
                         ref={nameInput}
@@ -514,7 +547,6 @@ export function LayersPanel({
                           }
                         }}
                       >
-                        <span className={styles.swatch} style={{ backgroundColor: layer.colour }} />
                         <span className={styles.name}>{layer.displayName}</span>
                       </button>
                     )}

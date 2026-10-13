@@ -24,7 +24,6 @@ export interface Preferences {
   dcodeSplit: number;
   showOrigin: boolean;
   grid: GridOptions;
-  viewMode: 'filled' | 'outlines';
   crosshair: boolean;
   snapping: boolean;
   leftWidth: number;
@@ -37,7 +36,6 @@ export const defaultPreferences: Preferences = {
   dcodeSplit: 0.55,
   showOrigin: true,
   grid: defaultGrid,
-  viewMode: 'filled',
   crosshair: true,
   snapping: true,
   leftWidth: 280,
@@ -80,7 +78,6 @@ export function normalisePreferences(value: unknown): Preferences {
           ? grid.colour
           : defaultGrid.colour,
     },
-    viewMode: choice(input.viewMode, ['filled', 'outlines'], 'filled'),
     crosshair: typeof input.crosshair === 'boolean' ? input.crosshair : true,
     snapping: typeof input.snapping === 'boolean' ? input.snapping : true,
     leftWidth: number(input.leftWidth, 240, 480, 280),

@@ -140,6 +140,7 @@ const layer = object(
     state: choices('ready', 'error'),
     geometry: nullable(reference),
     visible: boolean,
+    viewMode: choices('filled', 'outlines'),
     colour: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$' },
     opacity: { type: 'number', minimum: 0, maximum: 1 },
     artworkEdited: boolean,

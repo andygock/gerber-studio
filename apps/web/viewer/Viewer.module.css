@@ -34,6 +34,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* When menus are portalled into the application header, remove their local grid row without shrinking the
@@ -46,4 +47,12 @@
 .emptyPanel {
   margin: var(--spacing-2);
   color: var(--colour-muted);
+}
+
+/* Compact status switches fit the fixed readout row without creating a vertical scrollbar. */
+.viewer .readout button {
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 20px;
+  flex-shrink: 0;
 }

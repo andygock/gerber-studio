@@ -72,6 +72,31 @@ async function modifyManifest(
   return zipSync(files, { level: 6 });
 }
 describe('versioned compressed project persistence', () => {
+  it('persists per-layer preview styles and rejects invalid style values', async () => {
+    const original = await snapshot();
+    original.board = withLayers(
+      original.board.layers.map((layer, index) => ({
+        ...layer,
+        viewMode: index === 0 ? 'outlines' : 'filled',
+      })),
+    );
+    const bytes = await encodeProject(original);
+    const restored = await decodeProject(bytes);
+    expect(restored.board.layers.map((layer) => layer.viewMode)).toEqual([
+      'outlines',
+      'filled',
+      'filled',
+    ]);
+    expect(restored.board.layers[0]?.geometry?.boundsMm).toEqual(
+      original.board.layers[0]?.geometry?.boundsMm,
+    );
+    const bad = await modifyManifest(bytes, (manifest) => {
+      const layer = (manifest.layers as { viewMode: string }[])[0];
+      if (!layer) throw new Error('Missing test layer');
+      layer.viewMode = 'wireframe';
+    });
+    await expect(decodeProject(bad)).rejects.toThrow();
+  });
   it('preserves supported large aperture identifiers instead of applying an array-count limit', async () => {
     const original = await snapshot();
     // Changing the D-code leaves approved F005's independently specified 24 mm² rectangle unchanged.

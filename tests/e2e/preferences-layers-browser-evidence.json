@@ -1,0 +1,35 @@
+{
+  "date": "2026-10-14",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "screenshots": [
+    {
+      "path": "artifacts/ui/browser-preferences-layer-controls.png",
+      "sha256": "835667fc71ca349b398ac75406acf4444402fbf668c2753813bd64561f2a23ba"
+    },
+    {
+      "path": "artifacts/ui/browser-preferences.png",
+      "sha256": "735bb821917ebe0aebb442977ec46e30d3c13a01ed804b9940cd61b700125009"
+    }
+  ],
+  "checks": [
+    "Two native empty layers created through command/menu operation",
+    "Mixed filled/outline layers synchronised to outlines then filled by selected swatch clicks",
+    "Mixed visibility synchronised by selected eye clicks",
+    "Filled swatch fill/stroke and hollow swatch stroke equal layer rgb(142,225,191); hollow fill is none",
+    "Selected layer properties remain visible without tab switching",
+    "D-code table and lower properties regions simultaneously visible",
+    "Layer and D-code split keyboard resize then reset",
+    "Grid line and dot rendering; real world origin arrows/axes visible",
+    "Fresh app tab restores grid enabled, spacing 2 mm, and split ratio",
+    "Preference modal scrolling and fixed Close/Reset footer"
+  ],
+  "consoleWarningsErrors": [],
+  "limitations": [
+    "Native Firefox application file opening/downloading not run; source audit and lint guard cover unsupported external filesystem API entry points.",
+    "Populated Gerber/D-code properties and exact filled/outline artwork are tested in DOM/unit fixtures, not claimed as native browser evidence."
+  ],
+  "cleanup": "Temporary tabs closed, viewport reset, original grid spacing/visibility/style and split ratios restored; pre-existing local server retained."
+}

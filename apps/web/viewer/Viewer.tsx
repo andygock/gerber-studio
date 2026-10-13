@@ -108,20 +108,6 @@ export function Viewer({
     },
     { label: 'Grid options…', disabled: !onShowPreferences, run: () => onShowPreferences?.() },
   ];
-  const [localViewMode, setLocalViewMode] = useState<'filled' | 'outlines'>('filled');
-  const viewMode = preferences?.viewMode ?? localViewMode;
-  const setViewMode = (value: 'filled' | 'outlines') => {
-    setLocalViewMode(value);
-    onPreferences?.({ viewMode: value });
-  };
-  const drawingActions: readonly MenuAction[] = [
-    { label: 'Filled artwork', checked: viewMode === 'filled', run: () => setViewMode('filled') },
-    {
-      label: 'Outline artwork',
-      checked: viewMode === 'outlines',
-      run: () => setViewMode('outlines'),
-    },
-  ];
   const [localWidth, setLocalWidth] = useState(280);
   const rightWidth = preferences?.rightWidth ?? localWidth;
   const setRightWidth = (width: number) => {
@@ -481,10 +467,10 @@ export function Viewer({
       ratio * (viewport.height / 2 + camera.centre.y * camera.pixelsPerMm),
     );
     // Both styles trace the same canonical contours, including hole boundaries; no exporter state changes.
-    const paintArtwork = viewMode === 'filled' ? drawGeometry : strokeGeometry;
     const start = performance.now();
     for (const layer of board.layers)
       if (layer.visible && layer.geometry && layer.opacity > 0) {
+        const paintArtwork = layer.viewMode === 'outlines' ? strokeGeometry : drawGeometry;
         context.globalAlpha = layer.opacity;
         context.lineWidth = 1 / camera.pixelsPerMm;
         // A preview belongs to one active geometry snapshot; never paint it over a newer or different layer.
@@ -534,7 +520,7 @@ export function Viewer({
         context.lineWidth = (flash ? 7 : 5) / camera.pixelsPerMm;
         strokeGeometry(context, item.geometry, highlightColours.contrast);
       }
-      if (viewMode === 'filled' && (chosen || matches.has(item.id)))
+      if (activeLayer?.viewMode !== 'outlines' && (chosen || matches.has(item.id)))
         drawGeometry(
           context,
           item.geometry,
@@ -670,9 +656,9 @@ export function Viewer({
       }
     }
   }, [
+    activeLayer?.viewMode,
     showOrigin,
     grid,
-    viewMode,
     comparison,
     dcodeHighlights,
     board,
@@ -788,7 +774,6 @@ export function Viewer({
           {
             label: 'View',
             actions: [
-              ...drawingActions,
               ...gridActions,
               ...originActions,
               {
@@ -1197,7 +1182,6 @@ export function Viewer({
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
           ...editActions,
-          ...drawingActions,
           ...gridActions,
           ...originActions,
           { label: 'Compare layers', run: () => setDockTab('comparison') },
@@ -1230,14 +1214,6 @@ export function Viewer({
         >
           Grid
           {grid.enabled ? ` ${gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm} mm` : ''}
-        </button>
-        <button
-          type="button"
-          aria-label="Toggle artwork outlines"
-          aria-pressed={viewMode === 'outlines'}
-          onClick={() => setViewMode(viewMode === 'filled' ? 'outlines' : 'filled')}
-        >
-          {viewMode === 'filled' ? 'Filled' : 'Outlines'}
         </button>
         <span>
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm

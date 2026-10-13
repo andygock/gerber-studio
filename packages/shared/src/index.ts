@@ -72,6 +72,8 @@ export interface BoardLayer<Geometry> {
   readonly geometry: Geometry | null;
   readonly boundsMm: BoundsMm | null;
   readonly visible: boolean;
+  // Preview-only presentation; absent in older projects means filled artwork. Export modes remain explicit.
+  readonly viewMode?: 'filled' | 'outlines';
   readonly colour: string;
   readonly opacity: number;
   readonly processingMs?: number;

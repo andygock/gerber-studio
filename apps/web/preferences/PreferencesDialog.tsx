@@ -60,19 +60,6 @@ export function PreferencesDialog({
             Show world origin
           </label>
           <label>
-            Drawing style
-            <select
-              aria-label="Preview drawing style"
-              value={preferences.viewMode}
-              onChange={(event) =>
-                onChange({ viewMode: event.target.value as Preferences['viewMode'] })
-              }
-            >
-              <option value="filled">Filled artwork</option>
-              <option value="outlines">Outlines</option>
-            </select>
-          </label>
-          <label>
             <input
               type="checkbox"
               checked={preferences.crosshair}

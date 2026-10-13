@@ -29,6 +29,7 @@ export function newArtworkLayer(
     geometry,
     boundsMm: geometry.boundsMm,
     visible: true,
+    viewMode: 'filled',
     colour: '#8ee1bf',
     opacity: 1,
     artworkEdited: true,
@@ -66,6 +67,7 @@ export function transferToNewLayer(
   const destination = {
     ...newArtworkLayer(newId, nextArtworkLayerName(layers), copied),
     colour: source.colour,
+    viewMode: source.viewMode ?? 'filled',
   };
   return [
     ...layers.map((layer) =>
@@ -117,6 +119,7 @@ export function copySelectedLayers(
       result.push({
         ...newArtworkLayer(id, name, geometry),
         colour: layer.colour,
+        viewMode: layer.viewMode ?? 'filled',
         opacity: layer.opacity,
       });
     }
