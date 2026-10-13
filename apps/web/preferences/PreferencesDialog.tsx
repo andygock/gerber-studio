@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef } from 'react';
+import { gridDisplaySpacing, gridUnitPreset } from '../viewer/grid';
 import styles from './PreferencesDialog.module.css';
 import type { Preferences } from './settings';
 import { defaultPreferences } from './settings';
@@ -122,18 +123,40 @@ export function PreferencesDialog({
             Show grid
           </label>
           <label>
-            Spacing (mm)
+            Units / preset
+            <select
+              aria-label="Grid units"
+              value={preferences.grid.units}
+              onChange={(event) =>
+                onChange({
+                  grid: gridUnitPreset(
+                    preferences.grid,
+                    event.target.value as Preferences['grid']['units'],
+                  ),
+                })
+              }
+            >
+              <option value="mm">Millimetres</option>
+              <option value="in">Inches (decimal)</option>
+            </select>
+          </label>
+          <label>
+            Spacing ({preferences.grid.units})
             <input
-              aria-label="Grid spacing (mm)"
+              aria-label={`Grid spacing (${preferences.grid.units})`}
               type="number"
-              min="0.000001"
-              max="1000000"
+              min={0.000001 / (preferences.grid.units === 'in' ? 25.4 : 1)}
+              max={1000000 / (preferences.grid.units === 'in' ? 25.4 : 1)}
               step="any"
-              value={preferences.grid.spacingMm}
+              value={gridDisplaySpacing(preferences.grid.spacingMm, preferences.grid.units)}
               onChange={(event) => {
                 if (event.target.value && event.target.validity.valid)
                   onChange({
-                    grid: { ...preferences.grid, spacingMm: Number(event.target.value) },
+                    grid: {
+                      ...preferences.grid,
+                      spacingMm:
+                        Number(event.target.value) * (preferences.grid.units === 'in' ? 25.4 : 1),
+                    },
                   });
               }}
             />
@@ -185,7 +208,8 @@ export function PreferencesDialog({
             />
           </label>
           <p>
-            Display spacing increases when zoomed out. The grid does not snap or modify geometry.
+            Unit presets use 1 mm or 0.1 in spacing; inch major lines mark every 1 in. Display
+            spacing increases when zoomed out. The grid does not snap or modify geometry.
           </p>
         </fieldset>
         <button

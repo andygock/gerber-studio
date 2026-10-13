@@ -28,7 +28,7 @@ import {
   zoomCamera,
 } from './camera';
 import { DCodesPanel } from './DCodesPanel';
-import { defaultGrid, drawGrid, gridPlan } from './grid';
+import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
 import {
   type InspectPick,
@@ -104,7 +104,7 @@ export function Viewer({
     {
       label: 'Grid',
       checked: grid.enabled,
-      run: () => setGrid({ ...grid, enabled: !grid.enabled }),
+      run: () => setGrid(cycleGrid(grid)),
     },
     { label: 'Grid options…', disabled: !onShowPreferences, run: () => onShowPreferences?.() },
   ];
@@ -1210,11 +1210,15 @@ export function Viewer({
           type="button"
           aria-label="Toggle grid"
           aria-pressed={grid.enabled}
-          onClick={() => setGrid({ ...grid, enabled: !grid.enabled })}
+          onClick={() => setGrid(cycleGrid(grid))}
         >
-          Grid
-          {grid.enabled ? ` ${gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm} mm` : ''}
+          Grid {grid.enabled ? grid.units : 'off'}
         </button>
+        <output aria-label="Displayed grid spacing">
+          {grid.enabled
+            ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
+            : '—'}
+        </output>
         <span>
           X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
         </span>

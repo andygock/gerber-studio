@@ -26,6 +26,13 @@ test('validates corrupt, oversized and future settings without carrying unknown 
     }),
   ).toEqual({ ...defaultPreferences, crosshair: false });
   expect(readPreferences({ getItem: () => '{' })).toEqual(defaultPreferences);
+  expect(normalisePreferences({ grid: { enabled: true, spacingMm: 2 } }).grid).toMatchObject({
+    units: 'mm',
+    spacingMm: 2,
+  });
+  expect(
+    normalisePreferences({ grid: { units: 'in', spacingMm: 2.54, majorEvery: 10 } }).grid,
+  ).toMatchObject({ units: 'in', spacingMm: 2.54, majorEvery: 10 });
   expect(
     readPreferences({
       getItem: () => JSON.stringify({ version: 99, preferences: { crosshair: false } }),

@@ -2,6 +2,8 @@ import type { Camera, Viewport } from './camera';
 
 export interface GridOptions {
   enabled: boolean;
+  units: 'mm' | 'in';
+  // Geometry and the grid planner remain in world mm; units affect entry/display and decimal presets.
   spacingMm: number;
   majorEvery: number;
   style: 'lines' | 'dots';
@@ -9,11 +11,32 @@ export interface GridOptions {
 }
 export const defaultGrid: GridOptions = {
   enabled: false,
+  units: 'mm',
   spacingMm: 1,
   majorEvery: 5,
   style: 'lines',
   colour: '#31464b',
 };
+
+// Decimal inch presets deliberately use ten 0.1-inch divisions per inch, never fractional rulers.
+// Switching unit presets changes only this visual grid, not artwork or measurement coordinates.
+export function gridUnitPreset(grid: GridOptions, units: GridOptions['units']): GridOptions {
+  return {
+    ...grid,
+    units,
+    spacingMm: units === 'in' ? 2.54 : 1,
+    majorEvery: units === 'in' ? 10 : 5,
+  };
+}
+export function cycleGrid(grid: GridOptions): GridOptions {
+  if (!grid.enabled)
+    return { ...(grid.units === 'mm' ? grid : gridUnitPreset(grid, 'mm')), enabled: true };
+  return grid.units === 'mm' ? gridUnitPreset(grid, 'in') : { ...grid, enabled: false };
+}
+// Formatting removes binary conversion noise only; the physical spacing stays unrounded in the planner.
+export function gridDisplaySpacing(spacingMm: number, units: GridOptions['units']): number {
+  return Number((spacingMm / (units === 'in' ? 25.4 : 1)).toPrecision(12));
+}
 export interface GridLine {
   readonly pixel: number;
   readonly major: boolean;

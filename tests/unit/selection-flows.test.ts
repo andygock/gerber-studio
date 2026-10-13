@@ -564,3 +564,16 @@ it('switches canonical artwork to outlines without changing geometry or camera',
   expect(drawing.strokes).toContain('#8ab6ed');
   expect(canvas().dataset.scale).toBe(scale);
 });
+
+it('cycles the Grid button through off, millimetres and decimal inches', () => {
+  render(createElement(Viewer, { board: board(), onInspect: () => {} }));
+  const button = screen.getByRole('button', { name: 'Toggle grid' });
+  expect(button.textContent).toBe('Grid off');
+  fireEvent.click(button);
+  expect(button.textContent).toBe('Grid mm');
+  fireEvent.click(button);
+  expect(button.textContent).toBe('Grid in');
+  expect(screen.getByLabelText('Displayed grid spacing').textContent).toContain('in');
+  fireEvent.click(button);
+  expect(button.textContent).toBe('Grid off');
+});

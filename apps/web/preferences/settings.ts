@@ -67,6 +67,7 @@ export function normalisePreferences(value: unknown): Preferences {
     showOrigin: typeof input.showOrigin === 'boolean' ? input.showOrigin : true,
     grid: {
       enabled: typeof grid.enabled === 'boolean' ? grid.enabled : false,
+      units: choice(grid.units, ['mm', 'in'], 'mm'),
       spacingMm: number(grid.spacingMm, 0.000001, 1000000, 1),
       majorEvery:
         typeof grid.majorEvery === 'number' && Number.isInteger(grid.majorEvery)
