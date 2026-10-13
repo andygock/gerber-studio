@@ -1,5 +1,10 @@
 import type { ProjectSettings } from '../project/codec';
 import { defaultGrid, type GridOptions } from '../viewer/grid';
+import {
+  defaultNavigation,
+  type NavigationSettings,
+  normaliseNavigation,
+} from '../viewer/navigation';
 
 // Browser preferences contain scalar UI/default choices only; never artwork, filenames or file handles.
 export const preferenceKey = 'gerber-studio.preferences.v1';
@@ -20,6 +25,7 @@ export const defaultExportSettings: ProjectSettings = {
   },
 };
 export interface Preferences {
+  navigation: NavigationSettings;
   layerSplit: number;
   dcodeSplit: number;
   showOrigin: boolean;
@@ -32,6 +38,7 @@ export interface Preferences {
   exports: ProjectSettings;
 }
 export const defaultPreferences: Preferences = {
+  navigation: defaultNavigation,
   layerSplit: 0.55,
   dcodeSplit: 0.55,
   showOrigin: true,
@@ -62,6 +69,7 @@ export function normalisePreferences(value: unknown): Preferences {
     defaults = defaultExportSettings;
   const grid = object(input.grid);
   return {
+    navigation: normaliseNavigation(input.navigation),
     layerSplit: number(input.layerSplit, 0.25, 0.75, 0.55),
     dcodeSplit: number(input.dcodeSplit, 0.25, 0.75, 0.55),
     showOrigin: typeof input.showOrigin === 'boolean' ? input.showOrigin : true,

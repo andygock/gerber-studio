@@ -1,0 +1,165 @@
+// Profiles describe 2D navigation only. Model orbit never silently becomes a pan or artwork rotation.
+export const navigationProfileIds = ['autocad', 'solidworks', 'fusion360', 'altium'] as const;
+export type NavigationProfileId = (typeof navigationProfileIds)[number];
+export type NavigationAction =
+  | 'fit'
+  | 'previous'
+  | 'window'
+  | 'selected'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'grid'
+  | 'snap';
+export interface NavigationSettings {
+  profile: NavigationProfileId;
+  reverseZoom: boolean;
+  zoomSpeed: number;
+  // Overrides use a small action vocabulary and canonical chords, never executable user code.
+  bindings: Partial<Record<NavigationAction, string>>;
+}
+export interface NavigationProfile {
+  label: string;
+  pan: 'middle' | 'ctrl-middle' | 'right';
+  wheel: 'zoom' | 'scroll';
+  forwardZoom: 'in' | 'out';
+  doubleMiddleFit: boolean;
+  selection: 'autocad' | 'ctrl' | 'shift';
+  bindings: Partial<Record<NavigationAction, string>>;
+  note: string;
+}
+export const navigationProfiles: Record<NavigationProfileId, NavigationProfile> = {
+  autocad: {
+    label: 'AutoCAD',
+    pan: 'middle',
+    wheel: 'zoom',
+    forwardZoom: 'in',
+    doubleMiddleFit: true,
+    selection: 'autocad',
+    bindings: { fit: 'F', grid: 'F7', snap: 'F3' },
+    note: 'Middle drag pans; wheel zooms; double middle fits. Shift removes from selection. F is a browser-friendly Fit extension.',
+  },
+  solidworks: {
+    label: 'SOLIDWORKS',
+    pan: 'ctrl-middle',
+    wheel: 'zoom',
+    forwardZoom: 'out',
+    doubleMiddleFit: false,
+    selection: 'ctrl',
+    bindings: { fit: 'F' },
+    note: 'Ctrl+middle drag pans; wheel zooms; F fits. Uses model-view pan modifiers; 3D rotation is unavailable.',
+  },
+  fusion360: {
+    label: 'Fusion 360',
+    pan: 'middle',
+    wheel: 'zoom',
+    forwardZoom: 'in',
+    doubleMiddleFit: true,
+    selection: 'ctrl',
+    bindings: { fit: 'F6' },
+    note: 'Middle drag pans; wheel zooms; double middle fits. F6 uses the documented Electronics workspace shortcut; 3D orbit is unavailable.',
+  },
+  altium: {
+    label: 'Altium Designer',
+    pan: 'right',
+    wheel: 'scroll',
+    forwardZoom: 'in',
+    doubleMiddleFit: false,
+    selection: 'shift',
+    bindings: { fit: 'V F', zoomIn: 'PageUp', zoomOut: 'PageDown' },
+    note: 'Right drag pans; wheel scrolls; Shift+wheel scrolls horizontally; Ctrl+wheel zooms; V then F fits visible artwork.',
+  },
+};
+export const defaultNavigation: NavigationSettings = {
+  profile: 'autocad',
+  reverseZoom: false,
+  zoomSpeed: 1,
+  bindings: {},
+};
+export const navigationActions: readonly NavigationAction[] = [
+  'fit',
+  'previous',
+  'window',
+  'selected',
+  'zoomIn',
+  'zoomOut',
+  'grid',
+  'snap',
+];
+// Restrict overrides to one/two key chords. This also bounds storage and avoids ambiguous text parsing.
+export function validNavigationBinding(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 48 &&
+    /^(?:(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|PageUp|PageDown|Home|End|\+|-))(?: (?:(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|PageUp|PageDown|Home|End|\+|-)))?$/.test(
+      value,
+    )
+  );
+}
+export function normaliseNavigation(value: unknown): NavigationSettings {
+  const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const bindings: NavigationSettings['bindings'] = {};
+  const supplied =
+    input.bindings && typeof input.bindings === 'object'
+      ? (input.bindings as Record<string, unknown>)
+      : {};
+  for (const action of navigationActions) {
+    const binding = supplied[action];
+    if (validNavigationBinding(binding) || binding === '') bindings[action] = binding;
+  }
+  return {
+    profile: navigationProfileIds.includes(input.profile as NavigationProfileId)
+      ? (input.profile as NavigationProfileId)
+      : 'autocad',
+    reverseZoom: input.reverseZoom === true,
+    zoomSpeed:
+      typeof input.zoomSpeed === 'number' &&
+      Number.isFinite(input.zoomSpeed) &&
+      input.zoomSpeed >= 0.1 &&
+      input.zoomSpeed <= 5
+        ? input.zoomSpeed
+        : 1,
+    bindings,
+  };
+}
+export function effectiveBindings(settings: NavigationSettings) {
+  return { ...navigationProfiles[settings.profile].bindings, ...settings.bindings };
+}
+export function bindingConflicts(settings: NavigationSettings): string[] {
+  const entries = Object.entries(effectiveBindings(settings)).filter(([, value]) => value);
+  return entries.flatMap(([action, value], index) =>
+    entries
+      .slice(index + 1)
+      .filter(
+        ([, other]) =>
+          other === value || other?.startsWith(`${value} `) || value?.startsWith(`${other} `),
+      )
+      .map(([other]) => `${action} / ${other}: ${value}`),
+  );
+}
+export function keyChord(event: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey?: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): string {
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  return `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey ? 'Shift+' : ''}${key}`;
+}
+export function wheelPixels(
+  event: { deltaX: number; deltaY: number; deltaMode: number },
+  height: number,
+) {
+  // DOM wheel deltas can be pixels, lines or pages. Bound unusually large/device-generated bursts.
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+  return {
+    x: Math.max(-1000, Math.min(1000, event.deltaX * unit)),
+    y: Math.max(-1000, Math.min(1000, event.deltaY * unit)),
+  };
+}
+export function wheelZoomFactor(settings: NavigationSettings, delta: number): number {
+  const sign =
+    (navigationProfiles[settings.profile].forwardZoom === 'in' ? 1 : -1) *
+    (settings.reverseZoom ? -1 : 1);
+  return Math.exp(-delta * 0.002 * settings.zoomSpeed * sign);
+}

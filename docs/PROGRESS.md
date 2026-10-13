@@ -1,5 +1,9 @@
 # Project progress
 
+## Navigation compatibility profiles - 2026-10-14
+
+User authorised AutoCAD-default, SOLIDWORKS, Fusion 360 and Altium presets with separate feature commits and online verification. Two read-only Luna agents researched vendor documentation; parent corrected ambiguous wheel/fit claims and recorded sources/adaptations in docs/NAVIGATION_PROFILES.md. Foundation adds bounded preference schema, profile selector, reversal/speed controls and editable action keys/sequences with conflict feedback. PASS: navigation/preferences units (4 tests), root types. Existing runtime gestures are connected in the next feature; no browser or geometry changes claimed yet. Whole-project formatter/check pairs and diff review precede commit. Next: implement profile gesture dispatch and keyboard sequences.
+
 ## Decimal inch grid and stationary status controls - 2026-10-14
 
 Implemented as separate grid, decimal-entry and status-layout commits. Grid now cycles Off -> mm -> in -> Off from the button/menu, with visible state and separate effective-spacing readout. Preferences offer mm or decimal-inch presets (0.1 in = 2.54 mm; ten subdivisions per inch), editable decimal spacing and saved units. Old unit-less browser preferences remain mm. Decimal input retains incomplete drafts instead of rejecting the leading zero; only valid positive physical spacing is published. Switching unit presets resets grid spacing/major interval as explicitly labelled; world geometry/measurements remain millimetres and are never quantised by the grid.

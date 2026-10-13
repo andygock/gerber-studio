@@ -1,6 +1,15 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
 import { gridDisplaySpacing, gridUnitPreset } from '../viewer/grid';
+import {
+  bindingConflicts,
+  effectiveBindings,
+  type NavigationProfileId,
+  navigationActions,
+  navigationProfileIds,
+  navigationProfiles,
+  validNavigationBinding,
+} from '../viewer/navigation';
 import styles from './PreferencesDialog.module.css';
 import type { Preferences } from './settings';
 import { defaultPreferences } from './settings';
@@ -58,6 +67,104 @@ export function PreferencesDialog({
         </button>
       </header>
       <div className={styles.body}>
+        <fieldset>
+          <legend>Navigation</legend>
+          <label>
+            Control profile
+            <select
+              aria-label="Control profile"
+              value={preferences.navigation.profile}
+              onChange={(event) =>
+                onChange({
+                  navigation: {
+                    ...preferences.navigation,
+                    profile: event.target.value as NavigationProfileId,
+                    bindings: {},
+                  },
+                })
+              }
+            >
+              {navigationProfileIds.map((id) => (
+                <option key={id} value={id}>
+                  {navigationProfiles[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>{navigationProfiles[preferences.navigation.profile].note}</p>
+          <label>
+            <input
+              type="checkbox"
+              checked={preferences.navigation.reverseZoom}
+              onChange={(event) =>
+                onChange({
+                  navigation: { ...preferences.navigation, reverseZoom: event.target.checked },
+                })
+              }
+            />
+            Reverse wheel zoom
+          </label>
+          <label>
+            Zoom speed
+            <input
+              aria-label="Zoom speed"
+              type="number"
+              min="0.1"
+              max="5"
+              step="0.1"
+              value={preferences.navigation.zoomSpeed}
+              onChange={(event) => {
+                if (event.target.value && event.target.validity.valid)
+                  onChange({
+                    navigation: {
+                      ...preferences.navigation,
+                      zoomSpeed: Number(event.target.value),
+                    },
+                  });
+              }}
+            />
+          </label>
+          <details>
+            <summary>Keyboard mappings</summary>
+            <p>
+              Use F, Ctrl+Shift+Z or V F (sequence). Empty disables a key. Changes apply on blur.
+              Menus remain available; browsers may reserve function keys.
+            </p>
+            {navigationActions.map((action) => (
+              <label key={`${preferences.navigation.profile}-${action}`}>
+                {action}
+                <input
+                  aria-label={`Navigation ${action} shortcut`}
+                  defaultValue={effectiveBindings(preferences.navigation)[action] ?? ''}
+                  maxLength={48}
+                  onBlur={(event) => {
+                    const value = event.target.value.trim();
+                    const next = {
+                      ...preferences.navigation,
+                      bindings: { ...preferences.navigation.bindings, [action]: value },
+                    };
+                    if (
+                      (value === '' || validNavigationBinding(value)) &&
+                      !bindingConflicts(next).length
+                    ) {
+                      event.target.setCustomValidity('');
+                      onChange({ navigation: next });
+                    } else {
+                      event.target.setCustomValidity('Use a valid, unique key or sequence.');
+                      event.target.reportValidity();
+                    }
+                  }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() => onChange({ navigation: { ...preferences.navigation, bindings: {} } })}
+            >
+              Reset profile shortcuts
+            </button>
+          </details>
+        </fieldset>
         <fieldset>
           <legend>Interaction</legend>
           <label>
