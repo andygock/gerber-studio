@@ -678,6 +678,23 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('button', { name: /Select layer 1: hole.gbr/ }));
     expect(screen.getByText('Items (1)')).toBeTruthy();
   });
+  it('edits partial decimal inch spacing and saves valid subdivisions', () => {
+    render(createElement(Home));
+    fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences…' }));
+    fireEvent.change(screen.getByLabelText('Grid units'), { target: { value: 'in' } });
+    const input = screen.getByLabelText('Grid spacing (in)') as HTMLInputElement;
+    expect(input.value).toBe('0.1');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(input.value).toBe('0');
+    fireEvent.change(input, { target: { value: '0.01' } });
+    expect(input.value).toBe('0.01');
+    fireEvent.blur(input);
+    const saved = JSON.parse(localStorage.getItem('gerber-studio.preferences.v1') ?? '{}');
+    expect(saved.preferences.grid).toMatchObject({ units: 'in', majorEvery: 10 });
+    expect(saved.preferences.grid.spacingMm).toBeCloseTo(0.254, 12);
+  });
   it('persists preferences across reloads without marking or resetting projects', () => {
     const view = render(createElement(Home));
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));

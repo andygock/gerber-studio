@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { gridDisplaySpacing, gridUnitPreset } from '../viewer/grid';
 import styles from './PreferencesDialog.module.css';
 import type { Preferences } from './settings';
@@ -28,6 +28,14 @@ export function PreferencesDialog({
     element?.showModal();
     return () => element?.close();
   }, []);
+  const displaySpacing = gridDisplaySpacing(preferences.grid.spacingMm, preferences.grid.units);
+  const [spacingDraft, setSpacingDraft] = useState(String(displaySpacing));
+  const [editingSpacing, setEditingSpacing] = useState(false);
+  // Keep partial decimal input (0, an empty field, trailing zeros) editable; publish only valid physical
+  // spacing. Blur/unit changes return to the last accepted value without quantising the actual grid.
+  useEffect(() => {
+    if (!editingSpacing) setSpacingDraft(String(displaySpacing));
+  }, [displaySpacing, editingSpacing]);
   const close = () => {
     dialog.current?.close();
     if (opener.current?.isConnected) opener.current.focus();
@@ -148,8 +156,11 @@ export function PreferencesDialog({
               min={0.000001 / (preferences.grid.units === 'in' ? 25.4 : 1)}
               max={1000000 / (preferences.grid.units === 'in' ? 25.4 : 1)}
               step="any"
-              value={gridDisplaySpacing(preferences.grid.spacingMm, preferences.grid.units)}
+              value={spacingDraft}
+              onFocus={() => setEditingSpacing(true)}
+              onBlur={() => setEditingSpacing(false)}
               onChange={(event) => {
+                setSpacingDraft(event.target.value);
                 if (event.target.value && event.target.validity.valid)
                   onChange({
                     grid: {
