@@ -64,3 +64,7 @@ Gerber Studio is desktop-only, with a minimum workspace of 1200 × 640 CSS pixel
 ## Testing
 
 Do not do endless testing unless there is a genuine need for it, or you believe your edits require testing. Do not test for simple changes. Aim for fast turnaround.
+
+## Browser filesystem compatibility
+
+Never use external File System Access picker/handle APIs. Opening uses standard file inputs and dropped File objects; saving uses Blob/download links for Firefox compatibility. OPFS may be introduced only when necessary and with a documented storage need; it is not used by the current application. Keep `pnpm check:browser-apis` passing.

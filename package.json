@@ -11,7 +11,7 @@
     "test:pdf": "pnpm build:packages && vitest run tests/unit/pdf.test.ts tests/unit/batch.test.ts tests/unit/archive-worker.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-pdf.ts && tsx scripts/check-pdf-browser.ts",
     "dev": "pnpm --filter @gerber-studio/web dev",
     "build": "pnpm -r build",
-    "lint": "biome check . --error-on-warnings && pnpm check:styles",
+    "lint": "biome check . --error-on-warnings && pnpm check:styles && pnpm check:browser-apis",
     "format": "biome format . --write",
     "format:check": "biome format .",
     "typecheck": "pnpm -r --filter \"./packages/**\" build && pnpm -r typecheck && tsc -p tsconfig.json --noEmit",
@@ -39,7 +39,8 @@
     "test:selection": "pnpm build:packages && tsx scripts/check-selection-references.ts && vitest run tests/unit/selection.test.ts tests/unit/matching.test.ts tests/unit/matching-worker.test.ts tests/unit/selection-flows.test.ts tests/unit/viewer.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-selection-browser.ts",
     "test:inspection": "pnpm build:packages && tsx scripts/check-selection-references.ts && vitest run tests/unit/inspection-provenance.test.ts tests/unit/inspection.test.ts tests/unit/measurements.test.ts tests/unit/clearance.test.ts tests/unit/clearance-worker.test.ts tests/unit/pinned-measurements.test.ts tests/unit/menu-bar.test.ts tests/unit/selection-flows.test.ts tests/unit/viewer.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-inspection-browser.ts",
     "test:replacement": "pnpm build:packages && vitest run tests/unit/stencil-dxf.test.ts tests/unit/stencil-replacement.test.ts tests/unit/stencil-worker.test.ts tests/unit/stencil-flows.test.ts tests/unit/artwork-editing.test.ts tests/unit/selection-flows.test.ts tests/unit/browser-flows.test.ts && tsx scripts/check-replacement.ts && tsx scripts/check-replacement-browser.ts",
-    "test:hardening": "pnpm build:packages && vitest run tests/unit/hardening.test.ts tests/unit/zip.test.ts && tsx scripts/check-hardening.ts && tsx scripts/prepare-compatibility.ts && tsx scripts/check-compatibility-evidence.ts && tsx scripts/check-hardening-browser-pixels.ts"
+    "test:hardening": "pnpm build:packages && vitest run tests/unit/hardening.test.ts tests/unit/zip.test.ts && tsx scripts/check-hardening.ts && tsx scripts/prepare-compatibility.ts && tsx scripts/check-compatibility-evidence.ts && tsx scripts/check-hardening-browser-pixels.ts",
+    "check:browser-apis": "tsx scripts/check-browser-apis.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
