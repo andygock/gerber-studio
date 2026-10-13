@@ -639,7 +639,7 @@ describe('navigation profile gestures', () => {
     fireEvent.pointerDown(canvas(), { button: 1, shiftKey: true, clientX: 200, clientY: 200 });
     fireEvent.pointerMove(canvas(), { button: 1, shiftKey: true, clientX: 200, clientY: 250 });
     fireEvent.pointerUp(canvas(), { button: 1 });
-    expect(Number(canvas().dataset.scale)).toBeGreaterThan(scale);
+    expect(Number(canvas().dataset.scale)).toBeLessThan(scale);
   });
   it('double middle fits and profile changes cancel gestures without changing artwork', () => {
     const view = mount('autocad');
@@ -664,5 +664,66 @@ describe('navigation profile gestures', () => {
     const centre = canvas().dataset.centreX;
     fireEvent.pointerMove(canvas(), { button: 1, clientX: 200, clientY: 100 });
     expect(canvas().dataset.centreX).toBe(centre);
+  });
+});
+
+describe('additional view commands', () => {
+  const mount = () =>
+    render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+  const viewAction = (name: string) => {
+    fireEvent.contextMenu(canvas());
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+  };
+  it('Zoom Window changes only camera and Previous restores the exact preceding view', () => {
+    mount();
+    const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+    viewAction('Zoom window');
+    fireEvent.pointerDown(canvas(), { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas(), { clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(canvas(), { button: 0, clientX: 300, clientY: 300 });
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(Number(before[0]));
+    expect(canvas().dataset.selectedCount).toBe('0');
+    expect(canvas().dataset.zoomTool).toBe('');
+    viewAction('Zoom previous');
+    expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+      before,
+    );
+  });
+  it('Zoom Realtime preserves the current selection and resumes it after Escape', () => {
+    mount();
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const scale = Number(canvas().dataset.scale);
+    viewAction('Zoom realtime');
+    fireEvent.pointerDown(canvas(), { button: 0, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas(), { clientX: 200, clientY: 150 });
+    fireEvent.pointerUp(canvas(), { button: 0 });
+    expect(Number(canvas().dataset.scale)).toBeGreaterThan(scale);
+    expect(canvas().dataset.selectedCount).toBe('1');
+    fireEvent.keyDown(canvas(), { key: 'Escape' });
+    expect(canvas().dataset.selectedCount).toBe('1');
+    expect(canvas().dataset.zoomTool).toBe('');
+    viewAction('Zoom selected');
+    expect(canvas().dataset.selectedCount).toBe('1');
+  });
+  it('ZOOM prompts accept options, relative scale and cancellation without accepting paper-space scale', () => {
+    mount();
+    const command = screen.getByLabelText('Command:');
+    const submit = (value: string) => {
+      fireEvent.change(command, { target: { value } });
+      fireEvent.submit(command.closest('form') as HTMLFormElement);
+    };
+    submit('Z');
+    expect((command as HTMLInputElement).placeholder).toContain('E / W');
+    submit('E');
+    const fitted = Number(canvas().dataset.scale);
+    submit('ZOOM 2X');
+    expect(Number(canvas().dataset.scale)).toBeCloseTo(fitted * 2);
+    submit('ZOOM P');
+    expect(Number(canvas().dataset.scale)).toBe(fitted);
+    submit('ZOOM 2XP');
+    expect(Number(canvas().dataset.scale)).toBe(fitted);
+    submit('Z');
+    fireEvent.keyDown(command, { key: 'Escape' });
+    expect((command as HTMLInputElement).placeholder).toBe('Type a command or HELP');
   });
 });

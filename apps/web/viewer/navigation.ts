@@ -35,7 +35,7 @@ export const navigationProfiles: Record<NavigationProfileId, NavigationProfile> 
     forwardZoom: 'in',
     doubleMiddleFit: true,
     selection: 'autocad',
-    bindings: { fit: 'F', grid: 'F7', snap: 'F3' },
+    bindings: { fit: 'F', previous: 'Z P', window: 'Z W', selected: 'Z O', grid: 'F7', snap: 'F3' },
     note: 'Middle drag pans; wheel zooms; double middle fits. Shift removes from selection. F is a browser-friendly Fit extension.',
   },
   solidworks: {
@@ -45,8 +45,8 @@ export const navigationProfiles: Record<NavigationProfileId, NavigationProfile> 
     forwardZoom: 'out',
     doubleMiddleFit: false,
     selection: 'ctrl',
-    bindings: { fit: 'F' },
-    note: 'Ctrl+middle drag pans; wheel zooms; F fits. Uses model-view pan modifiers; 3D rotation is unavailable.',
+    bindings: { fit: 'F', zoomIn: 'Shift+Z', zoomOut: 'Z' },
+    note: 'Ctrl+middle drag pans; Shift+middle drag zooms; wheel zooms; F fits. Uses model-view pan modifiers; 3D rotation is unavailable.',
   },
   fusion360: {
     label: 'Fusion 360',

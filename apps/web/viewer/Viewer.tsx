@@ -14,7 +14,7 @@ import { type ReplacementOverlay, ReplacementPanel } from '../artwork/Replacemen
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
-import { CommandLine } from './CommandLine';
+import { CommandLine, type CommandLineHandle } from './CommandLine';
 import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
 import { ContextMenu } from './ContextMenu';
 import {
@@ -60,6 +60,7 @@ import { type SelectionOperation, selectionOperation, selectionRectangle } from 
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
+import { useViewCamera } from './useViewCamera';
 import styles from './Viewer.module.css';
 
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
@@ -126,10 +127,18 @@ export function Viewer({
   const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
-  const [camera, setCamera] = useState(initialProjectView?.camera ?? initialCamera);
+  const {
+    camera,
+    setCamera,
+    previous: previousView,
+    canPrevious,
+    endGesture,
+  } = useViewCamera(initialProjectView?.camera ?? initialCamera);
+  const [zoomTool, setZoomTool] = useState<'window' | 'realtime' | null>(null);
   const navigation = preferences?.navigation ?? defaultNavigation;
   const profile = navigationProfiles[navigation.profile];
   const pendingKey = useRef<{ chord: string; time: number } | null>(null);
+  const commandLine = useRef<CommandLineHandle>(null);
   const lastMiddle = useRef<{ point: PointMm; time: number } | null>(null);
   const suppressContext = useRef(false);
   const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('select');
@@ -316,9 +325,12 @@ export function Viewer({
     operation: SelectionOperation;
   } | null>(null);
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
+  const zoomWindow = useRef<{ start: PointMm; world: PointMm; pointerId: number } | null>(null);
   const activateTool = (tool: typeof mode) => {
     selectionDrag.current = null;
     setMarquee(null);
+    setZoomTool(null);
+    zoomWindow.current = null;
     setMode(tool);
     canvas.current?.focus();
   };
@@ -451,7 +463,10 @@ export function Viewer({
     lastMiddle.current = null;
     pendingKey.current = null;
     setMarquee(null);
-  }, [navigation.profile]);
+    setZoomTool(null);
+    zoomWindow.current = null;
+    endGesture();
+  }, [navigation.profile, endGesture]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -466,28 +481,31 @@ export function Viewer({
     if (!element) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (drag.current) return;
+      if (drag.current || zoomWindow.current) return;
       const rect = element.getBoundingClientRect();
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       const delta = wheelPixels(event, viewport.height);
       if (profile.wheel === 'scroll' && !event.ctrlKey && !event.metaKey) {
-        setCamera((current) =>
-          panCamera(
-            current,
-            event.shiftKey ? -(delta.y || delta.x) : -delta.x,
-            event.shiftKey ? 0 : -delta.y,
-          ),
+        setCamera(
+          (current) =>
+            panCamera(
+              current,
+              event.shiftKey ? -(delta.y || delta.x) : -delta.x,
+              event.shiftKey ? 0 : -delta.y,
+            ),
+          'wheel',
         );
         return;
       }
-      setCamera((current) =>
-        zoomCamera(current, viewport, anchor, wheelZoomFactor(navigation, delta.y)),
+      setCamera(
+        (current) => zoomCamera(current, viewport, anchor, wheelZoomFactor(navigation, delta.y)),
+        'wheel',
       );
     };
     // Wheel zoom needs a non-passive listener so the canvas can suppress document scrolling.
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [viewport, navigation, profile.wheel]);
+  }, [viewport, navigation, profile.wheel, setCamera]);
   useEffect(() => {
     const element = canvas.current,
       context = element?.getContext('2d');
@@ -766,11 +784,34 @@ export function Viewer({
     setCamera((current) =>
       zoomCamera(current, viewport, { x: viewport.width / 2, y: viewport.height / 2 }, factor),
     );
+  const beginZoomTool = (tool: 'window' | 'realtime') => {
+    selectionDrag.current = null;
+    zoomWindow.current = null;
+    setMarquee(null);
+    setZoomTool(tool);
+    canvas.current?.focus();
+  };
+  const selectedBounds = unionBounds(
+    session.items.filter((item) => selection.ids.includes(item.id)).map((item) => item.bounds),
+  );
+  const zoomActions: readonly MenuAction[] = [
+    { label: 'Zoom window', run: () => beginZoomTool('window') },
+    {
+      label: 'Zoom selected',
+      disabled: !selectedBounds,
+      run: () => {
+        if (selectedBounds) setCamera(fitCamera(selectedBounds, viewport));
+      },
+    },
+    { label: 'Zoom previous', disabled: !canPrevious, run: previousView },
+    { label: 'Zoom realtime', run: () => beginZoomTool('realtime') },
+  ];
   const a = points[0],
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
-  const measurementText =
-    measurementKind === 'clearance' && targets.length === 2
+  const measurementText = zoomTool
+    ? `Zoom ${zoomTool}: drag ${zoomTool === 'window' ? 'an area' : 'up/down'}; Escape cancels`
+    : measurementKind === 'clearance' && targets.length === 2
       ? clearance.busy
         ? 'Calculating clearance…'
         : (clearance.error ??
@@ -845,6 +886,7 @@ export function Viewer({
               { label: 'D-code definitions', run: () => setDockTab('dcodes') },
               { label: 'Zoom in', run: () => zoom(1.5) },
               { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+              ...zoomActions,
               { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
             ],
           },
@@ -918,6 +960,7 @@ export function Viewer({
             },
             { label: 'Zoom in', run: () => zoom(1.5) },
             { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+            ...zoomActions,
             ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
               label:
                 tool === 'pan'
@@ -945,6 +988,7 @@ export function Viewer({
           aria-label={`Gerber canvas: ${profile.label} controls; ${profile.note} Right click or Shift+F10 opens actions; arrows navigate; plus/minus zoom; Escape cancels`}
           title={profile.note}
           data-navigation-profile={navigation.profile}
+          data-zoom-tool={zoomTool ?? ''}
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
@@ -965,12 +1009,23 @@ export function Viewer({
             setContextMenu({ x: event.clientX, y: event.clientY });
           }}
           onPointerDown={(event) => {
-            if (drag.current) return;
+            if (drag.current || zoomWindow.current) return;
             const gesture = pointerNavigation(navigation.profile, event);
             if (event.button !== 0 && !gesture) return;
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (gesture || (mode === 'pan' && !activeReplacementPick)) {
+            endGesture();
+            if (event.button === 0 && zoomTool === 'window') {
+              zoomWindow.current = {
+                start: screen(event),
+                world: screenToWorld(screen(event), camera, viewport),
+                pointerId: event.pointerId,
+              };
+            } else if (
+              gesture ||
+              (event.button === 0 && zoomTool === 'realtime') ||
+              (mode === 'pan' && !activeReplacementPick)
+            ) {
               event.preventDefault();
               selectionDrag.current = null;
               setMarquee(null);
@@ -978,7 +1033,7 @@ export function Viewer({
               drag.current = {
                 start: screen(event),
                 camera,
-                kind: gesture ?? 'pan',
+                kind: gesture ?? (zoomTool === 'realtime' ? 'zoom' : 'pan'),
                 pointerId: event.pointerId,
                 button: event.button,
                 moved: false,
@@ -1002,16 +1057,22 @@ export function Viewer({
                       drag.current.camera,
                       viewport,
                       drag.current.start,
-                      Math.exp((p.y - drag.current.start.y) * 0.01 * navigation.zoomSpeed),
+                      Math.exp((drag.current.start.y - p.y) * 0.01 * navigation.zoomSpeed),
                     )
                   : panCamera(
                       drag.current.camera,
                       p.x - drag.current.start.x,
                       p.y - drag.current.start.y,
                     ),
+                'gesture',
               );
             }
             setCursor(screenToWorld(p, camera, viewport));
+            if (zoomWindow.current)
+              setMarquee({
+                start: zoomWindow.current.world,
+                end: screenToWorld(p, camera, viewport),
+              });
             if (
               selectionDrag.current &&
               Math.hypot(
@@ -1025,6 +1086,27 @@ export function Viewer({
               });
           }}
           onPointerUp={(event) => {
+            if (
+              zoomWindow.current &&
+              event.pointerId === zoomWindow.current.pointerId &&
+              event.button === 0
+            ) {
+              const gesture = zoomWindow.current,
+                p = screen(event);
+              if (Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) >= 4)
+                setCamera(
+                  fitCamera(
+                    selectionRectangle(gesture.world, screenToWorld(p, camera, viewport)),
+                    viewport,
+                  ),
+                );
+              zoomWindow.current = null;
+              setMarquee(null);
+              setZoomTool(null);
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              return;
+            }
             if (drag.current) {
               // Pointer capture may outlive the initiating button when another button is held. Finish
               // only when all buttons are up, regardless of which button produced the final release.
@@ -1043,6 +1125,7 @@ export function Viewer({
                 } else lastMiddle.current = { point: p, time: now };
               } else lastMiddle.current = null;
               drag.current = null;
+              endGesture();
               if (event.currentTarget.hasPointerCapture(event.pointerId))
                 event.currentTarget.releasePointerCapture(event.pointerId);
               return;
@@ -1079,17 +1162,23 @@ export function Viewer({
             drag.current = null;
             selectionDrag.current = null;
             setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
           }}
           onLostPointerCapture={() => {
             drag.current = null;
             selectionDrag.current = null;
             setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
           }}
           onBlur={() => {
             drag.current = null;
             selectionDrag.current = null;
             pendingKey.current = null;
             setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
           }}
           onAuxClick={(event) => {
             if (event.button === 1) event.preventDefault();
@@ -1099,6 +1188,19 @@ export function Viewer({
               event.preventDefault();
               const rect = event.currentTarget.getBoundingClientRect();
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+              return;
+            }
+            // AutoCAD's Z Enter hands the option prompt to the command input; direct Z W/Z P
+            // sequences remain available as faster canvas shortcuts using the same menu actions.
+            if (
+              navigation.profile === 'autocad' &&
+              (event.key === 'Enter' || event.key === ' ') &&
+              pendingKey.current?.chord === 'Z' &&
+              performance.now() - pendingKey.current.time < 1200
+            ) {
+              event.preventDefault();
+              pendingKey.current = null;
+              commandLine.current?.zoomOptions();
               return;
             }
             const resolved = resolveNavigationKey(
@@ -1113,6 +1215,10 @@ export function Viewer({
               if (resolved.action === 'fit' && bounds) setCamera(fitCamera(bounds, viewport));
               else if (resolved.action === 'grid') setGrid({ ...grid, enabled: !grid.enabled });
               else if (resolved.action === 'snap') setSnapping(!snapping);
+              else if (resolved.action === 'previous') previousView();
+              else if (resolved.action === 'window') beginZoomTool('window');
+              else if (resolved.action === 'selected' && selectedBounds)
+                setCamera(fitCamera(selectedBounds, viewport));
               else if (resolved.action === 'zoomIn' || resolved.action === 'zoomOut')
                 setCamera((current) =>
                   zoomCamera(
@@ -1143,8 +1249,23 @@ export function Viewer({
               if (event.key === '+' || event.key === '=') zoom(1.5);
               else if (event.key === '-') zoom(1 / 1.5);
               else if (event.key === 'Escape') {
-                if (drag.current) {
+                if (zoomTool || zoomWindow.current) {
+                  const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;
+                  setZoomTool(null);
+                  zoomWindow.current = null;
+                  setMarquee(null);
+                  endGesture();
+                  if (id !== undefined && event.currentTarget.hasPointerCapture(id))
+                    event.currentTarget.releasePointerCapture(id);
+                  return;
+                }
+                if (drag.current) {
+                  const id = drag.current.pointerId;
+                  drag.current = null;
+                  endGesture();
+                  if (event.currentTarget.hasPointerCapture(id))
+                    event.currentTarget.releasePointerCapture(id);
                   return;
                 }
                 if (activeReplacementPick) {
@@ -1318,11 +1439,14 @@ export function Viewer({
         />
       </div>
       <CommandLine
+        handleRef={commandLine}
+        onZoomScale={zoom}
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
           ...editActions,
           ...gridActions,
           ...originActions,
+          ...zoomActions,
           { label: 'Compare layers', run: () => setDockTab('comparison') },
           { label: 'D-code definitions', run: () => setDockTab('dcodes') },
           {

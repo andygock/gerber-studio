@@ -18,6 +18,8 @@ Function keys are best-effort while the canvas is focused; browser/OS-reserved s
 
 ## Feature checkpoints
 
+Zoom behaviour is additionally checked against [SOLIDWORKS Zoom In/Out](https://help.solidworks.com/2020/english/solidworks/sldworks/t_zoom_in_out.htm): upward drag zooms in, downward out; Z zooms out and Shift+Z in. Relative nX is supported; numeric absolute drawing/paper-space scales, Zoom Centre/Dynamic and saved named views remain outside this implementation. Realtime/window temporarily override picking and retain the previous tool/selection. History is bounded to 50 snapshots and excludes project persistence/artwork undo.
+
 1. Profile schema, browser preferences, mapping editor and independent evidence.
 2. Profile-specific pointer/wheel/key navigation and cancellation, scoped DOM verification.
 3. Zoom Window/Selected/Previous/Realtime and command options, camera history separate from artwork undo.
