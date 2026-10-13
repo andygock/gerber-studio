@@ -56,7 +56,12 @@ import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
-import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
+import {
+  crossingItems,
+  type SelectionOperation,
+  selectionOperation,
+  selectionRectangle,
+} from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
@@ -162,6 +167,7 @@ export function Viewer({
     onPreferences?.({ crosshair: value });
   };
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [navigationNotice, setNavigationNotice] = useState('');
   const closeContextMenu = (restoreFocus: boolean) => {
     setContextMenu(null);
     if (restoreFocus) canvas.current?.focus();
@@ -654,7 +660,9 @@ export function Viewer({
       if (!a || !b) continue;
       const first = worldToScreen(a, camera, viewport),
         second = worldToScreen(b, camera, viewport);
-      context.strokeStyle = '#ffd166';
+      const crossing = !zoomTool && b.x < a.x;
+      context.strokeStyle = crossing ? '#6cdb99' : '#8ab6ed';
+      context.setLineDash(crossing ? [5, 3] : []);
       context.beginPath();
       context.moveTo(first.x, first.y);
       context.lineTo(second.x, second.y);
@@ -682,6 +690,7 @@ export function Viewer({
       context.stroke();
     }
     const position = worldToScreen(measurementTarget?.point ?? cursor, camera, viewport);
+    context.setLineDash([]);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
     if (crosshair) {
@@ -735,6 +744,7 @@ export function Viewer({
     selection.hovered,
     selection.flashing,
     marquee,
+    zoomTool,
     inspectedPick,
     relatedPicks,
     mode,
@@ -809,20 +819,22 @@ export function Viewer({
   const a = points[0],
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
-  const measurementText = zoomTool
-    ? `Zoom ${zoomTool}: drag ${zoomTool === 'window' ? 'an area' : 'up/down'}; Escape cancels`
-    : measurementKind === 'clearance' && targets.length === 2
-      ? clearance.busy
-        ? 'Calculating clearance…'
-        : (clearance.error ??
-          (clearance.result
-            ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
-            : 'No clearance result'))
-      : measure
-        ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
-        : points.length
-          ? 'Choose second point'
-          : 'No measurement';
+  const measurementText = navigationNotice
+    ? navigationNotice
+    : zoomTool
+      ? `Zoom ${zoomTool}: drag ${zoomTool === 'window' ? 'an area' : 'up/down'}; Escape cancels`
+      : measurementKind === 'clearance' && targets.length === 2
+        ? clearance.busy
+          ? 'Calculating clearance…'
+          : (clearance.error ??
+            (clearance.result
+              ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
+              : 'No clearance result'))
+        : measure
+          ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
+          : points.length
+            ? 'Choose second point'
+            : 'No measurement';
   const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
   const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
   const gridSpacingText = grid.enabled
@@ -1015,6 +1027,7 @@ export function Viewer({
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
             endGesture();
+            setNavigationNotice('');
             if (event.button === 0 && zoomTool === 'window') {
               zoomWindow.current = {
                 start: screen(event),
@@ -1042,7 +1055,7 @@ export function Viewer({
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
-                operation: selectionOperation(event),
+                operation: selectionOperation(event, navigation.profile),
               };
           }}
           onPointerMove={(event) => {
@@ -1137,19 +1150,28 @@ export function Viewer({
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
-              // The 4 CSS-pixel drag threshold separates picking from full-containment marquee selection.
+              // Direction is screen-relative: left-to-right contains; right-to-left intersects actual
+              // material. The 4 CSS-pixel threshold remains independent of zoom and physical units.
               const gesture = selectionDrag.current;
               if (gesture) {
                 const position = screen(event),
                   world = screenToWorld(position, camera, viewport);
-                const hits =
-                  Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
-                    ? marqueeItems(session.items, selectionRectangle(gesture.world, world))
-                    : (() => {
-                        const hit = selectionIndex.hit(world);
-                        return hit ? [hit.id] : [];
-                      })();
-                selection.select(hits, gesture.operation);
+                try {
+                  const hits =
+                    Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
+                      ? (position.x < gesture.start.x ? crossingItems : marqueeItems)(
+                          session.items,
+                          selectionRectangle(gesture.world, world),
+                        )
+                      : (() => {
+                          const hit = selectionIndex.hit(world);
+                          return hit ? [hit.id] : [];
+                        })();
+                  selection.select(hits, gesture.operation);
+                } catch (error) {
+                  // Resource failure leaves the previous selection intact; never publish a partial hit set.
+                  setNavigationNotice(error instanceof Error ? error.message : 'Selection failed.');
+                }
               }
               selectionDrag.current = null;
               setMarquee(null);
@@ -1283,7 +1305,10 @@ export function Viewer({
               } else if (activeReplacementPick) activeReplacementPick(cursor);
               else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
-                selection.select(hit ? [hit.id] : [], selectionOperation(event));
+                selection.select(
+                  hit ? [hit.id] : [],
+                  selectionOperation(event, navigation.profile),
+                );
               } else commitPoint(cursor);
             }
           }}

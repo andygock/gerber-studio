@@ -386,7 +386,7 @@ describe('selection and matching viewer flows', () => {
       expect(onInspect).not.toHaveBeenCalled();
     },
   );
-  it('supports marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
+  it('supports Fusion marquee directions, Shift/Ctrl and holes, then finds and focuses arbitrary-angle matches', async () => {
     const onAction = vi.fn();
     render(
       createElement(Viewer, {
@@ -394,12 +394,16 @@ describe('selection and matching viewer flows', () => {
         activeLayerId: 'paste',
         onInspect: () => {},
         editing: { disabled: false, onAction },
+        preferences: {
+          ...defaultPreferences,
+          navigation: { ...defaultNavigation, profile: 'fusion360' },
+        },
       }),
     );
     contextAction('Select');
     marquee();
     expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
-      '0.10',
+      '0.1',
     );
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
       target: { value: '0.010' },
@@ -726,4 +730,18 @@ describe('additional view commands', () => {
     fireEvent.keyDown(command, { key: 'Escape' });
     expect((command as HTMLInputElement).placeholder).toBe('Type a command or HELP');
   });
+});
+
+it('AutoCAD defaults to additive picking and Shift removes without changing the camera', () => {
+  render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+  contextAction('Fit all');
+  const before = [canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY];
+  click(-3.5, 5);
+  click(1, 5);
+  expect(canvas().dataset.selectedCount).toBe('2');
+  click(-3.5, 5, { shiftKey: true });
+  expect(canvas().dataset.selectedCount).toBe('1');
+  expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
+    before,
+  );
 });

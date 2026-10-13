@@ -18,6 +18,8 @@ Function keys are best-effort while the canvas is focused; browser/OS-reserved s
 
 ## Feature checkpoints
 
+Before crossing-selection implementation, independent analytic expectations were specified: a unit circle and rectangle [0.8,1] x [0.8,1] have overlapping bounds but disjoint material (nearest corner radius sqrt(1.28) > 1); [0.9,1.1] x [-0.1,0.1] crosses its arc; x=1 tangent counts as touching. For a ring of radii 4 and 2, [-1,1] squared is wholly inside the hole and selects nothing; [1.9,2.1] x [-0.1,0.1] crosses the inner boundary and selects the ring. Window selection only admits complete item bounds. These are mathematical queries, not new Gerber golden fixtures; tests construct circles/rings independently from the production converter. Crossing reuses previously verified analytic line/arc closest-edge calculations, never display tessellation or bounding-box overlap as selection truth. Boundary coincidence uses the existing 1e-9 mm query epsilon; a 200000 edge-pair work limit fails without publishing partial selection.
+
 Zoom behaviour is additionally checked against [SOLIDWORKS Zoom In/Out](https://help.solidworks.com/2020/english/solidworks/sldworks/t_zoom_in_out.htm): upward drag zooms in, downward out; Z zooms out and Shift+Z in. Relative nX is supported; numeric absolute drawing/paper-space scales, Zoom Centre/Dynamic and saved named views remain outside this implementation. Realtime/window temporarily override picking and retain the previous tool/selection. History is bounded to 50 snapshots and excludes project persistence/artwork undo.
 
 1. Profile schema, browser preferences, mapping editor and independent evidence.
