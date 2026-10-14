@@ -901,3 +901,35 @@ it('lets an origin pick own left clicks while the previous tool is Pan', () => {
     'UCS X 0.000 · Y 0.000 mm',
   );
 });
+
+it('suppresses running snaps for one NONE point and resets keyboard context-menu mode', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('NONE');
+  click(-2.98, 5.01);
+  submit('#10,10');
+  expect(move.mock.calls[0]?.[3].x).toBeCloseTo(12.98, 10);
+  expect(move.mock.calls[0]?.[3].y).toBeCloseTo(4.99, 10);
+  submit('MOVE');
+  click(-3.01, 5.01);
+  submit('#10,10');
+  expect(move.mock.calls[1]?.[3]).toEqual({ x: 13, y: 5 });
+  fireEvent.contextMenu(canvas(), { shiftKey: true, clientX: 400, clientY: 200 });
+  fireEvent.keyDown(screen.getByRole('menu', { name: 'Object Snap Override' }), { key: 'Escape' });
+  fireEvent.keyDown(canvas(), { key: 'F10', shiftKey: true });
+  expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBeTruthy();
+});

@@ -1,5 +1,9 @@
 # Project progress
 
+## One-point NONE and keyboard context — 15 October 2026
+
+NONE now bypasses snapping for the next accepted point without changing saved modes. Keyboard ContextMenu/Shift+F10 explicitly opens ordinary canvas actions instead of retaining the previous Shift-right-click menu state. Restored the original command dispatch/history regression and its accurate DOM comment; its old Z/Fit expectation now uses explicit ZOOM E to match current zoom semantics. PASS nine focused command/drafting DOM tests and root types. Next: consistent clipboard access and INSERT semantics, then snap feedback/cycling, UCS grid and repeated COPY. Formatter pairs and HEAD review precede checkpoint.
+
 ## Command repetition and Space — 15 October 2026
 
 Separated repeatable commands from input-history coordinates/modifiers. Idle Enter/Space repeats the root command; pending Enter is delegated to completion/default handling. Space accepts snap/clipboard/UCS tokens and point answers. UCS Z supports sequential token/angle entry, preserving inline form. PASS five focused command/navigation tests and root TypeScript; whole-project formatter pairs/HEAD review precede checkpoint. The previous history/Space comments were rewritten because prompt answers no longer define command repetition. Next: snap/context and clipboard fixes; broader integrated verification follows.

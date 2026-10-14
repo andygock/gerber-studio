@@ -65,7 +65,7 @@ import {
   selectionRectangle,
 } from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
-import { type SnapMode, snapLabels, snapModes } from './snap-geometry';
+import { type SnapMode, type SnapOverride, snapLabels, snapModes } from './snap-geometry';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
@@ -210,7 +210,7 @@ export function Viewer({
     setLocalSnapModes(modes);
     onPreferences?.({ snapModes: modes });
   };
-  const [snapOverride, setSnapOverride] = useState<SnapMode | null>(null);
+  const [snapOverride, setSnapOverride] = useState<SnapOverride | null>(null);
   // Procedural point acquisition temporarily holds input; no intermediate point edits artwork.
   const [procedure, setProcedure] = useState<{
     kind: 'm2p' | 'from';
@@ -608,7 +608,7 @@ export function Viewer({
     {
       label: 'None',
       run: () => {
-        setSnapOverride(null);
+        setSnapOverride('none');
         setProcedure(null);
       },
     },
@@ -1556,6 +1556,8 @@ export function Viewer({
           onKeyDown={(event) => {
             if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
               event.preventDefault();
+              // Keyboard context access is ordinary canvas actions, independent of the last pointer menu.
+              setOverrideMenu(false);
               const rect = event.currentTarget.getBoundingClientRect();
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
               return;
@@ -1910,9 +1912,9 @@ export function Viewer({
               return 'Specify reference point.';
             }
             if (name === 'NONE') {
-              setSnapOverride(null);
+              setSnapOverride('none');
               setProcedure(null);
-              return 'Overrides cleared.';
+              return 'Snapping disabled for the next point only.';
             }
             const placementCommands: Record<string, 'move' | 'copy' | 'copybase' | 'paste'> = {
               MOVE: 'move',

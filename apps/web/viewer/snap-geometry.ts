@@ -20,7 +20,9 @@ export type SnapMode =
   | 'extension'
   | 'parallel'
   | 'apparent-intersection';
-export const snapLabels: Record<SnapMode, string> = {
+export type SnapOverride = SnapMode | 'none';
+export const snapLabels: Record<SnapOverride, string> = {
+  none: 'None',
   endpoint: 'Endpoint',
   midpoint: 'Midpoint',
   center: 'Center',

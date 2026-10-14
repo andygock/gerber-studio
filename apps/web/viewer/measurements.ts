@@ -7,7 +7,13 @@ import {
 } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
 import type { InspectionLayer, InspectPick } from './inspection';
-import { edgeIntersections, edgeSnapPoints, type SnapMode, snapLabels } from './snap-geometry';
+import {
+  edgeIntersections,
+  edgeSnapPoints,
+  type SnapMode,
+  type SnapOverride,
+  snapLabels,
+} from './snap-geometry';
 
 const TAU = 2 * Math.PI;
 export const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -59,7 +65,7 @@ export interface SnapTarget {
 // running modes; exhausting the query budget discards every partial candidate.
 export interface SnapOptions {
   readonly modes?: readonly SnapMode[];
-  readonly override?: SnapMode | null;
+  readonly override?: SnapOverride | null;
   readonly base?: PointMm | undefined;
   readonly nodes?: readonly PointMm[];
   readonly insertions?: readonly PointMm[];
@@ -70,6 +76,9 @@ export function snapPoint(
   radius: number,
   options: SnapOptions = {},
 ): SnapTarget {
+  // NONE is a one-point suppression override, independent of the saved running modes.
+  if (options.override === 'none')
+    return { point, label: 'Snapping off for this point', pick: null };
   const modes = options.override
     ? [options.override]
     : (options.modes ?? ['geometric-center', 'center', 'endpoint', 'nearest']);
