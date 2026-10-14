@@ -9,3 +9,5 @@ Editable drawing operations rebuild in order from their saved baseline. Material
 Implementation and independent expectations: [M15](milestones/M15.md). Subsequent feature checkpoints extend this guide with command syntax and persistence guarantees.
 
 `RECTANGLE` / `RECTANG` / `REC`: pick two opposite corners. Sides follow the UCS captured at command start. Reversed corners are admitted without negative dimensions; zero width/height is refused. Drawing toolbar buttons start the same prompts.
+
+`CIRCLE` / `C`: specify centre, then a radius in mm or a circumference point. Analytic circle operands retain their exact radius; Boolean intersections inherit the existing documented clipping tolerance. `C` at a polyline prompt means Close.

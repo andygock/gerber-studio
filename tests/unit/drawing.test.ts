@@ -3,7 +3,11 @@ import type { DrawingDefinition } from '@gerber-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { drawingGeometry, replayDrawings } from '../../apps/web/artwork/drawing';
 import { worldFrame } from '../../apps/web/viewer/coordinates';
-import { drawingPoint, finishPolyline } from '../../apps/web/viewer/drawing-input';
+import {
+  drawingDimension,
+  drawingPoint,
+  finishPolyline,
+} from '../../apps/web/viewer/drawing-input';
 
 // Mathematical truth predates production implementation in docs/milestones/M15.md.
 const line: DrawingDefinition = {
@@ -21,6 +25,33 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('retains analytic circles and subtracts them as holes in operation order', () => {
+    const circle = {
+      ...line,
+      id: 'circle',
+      primitive: { kind: 'circle' as const, centre: { x: 0, y: 0 }, radius: 2 },
+    };
+    expect(drawingGeometry(circle).areaMm2).toBeCloseTo(4 * Math.PI, 10);
+    expect(drawingGeometry(circle).contours[0]?.kind).toBe('circle');
+    const base = drawingGeometry({
+      ...line,
+      primitive: { kind: 'rectangle', origin: { x: -4, y: -3 }, width: 8, height: 6, angle: 0 },
+    });
+    const result = replayDrawings(base, [
+      { ...circle, polarity: 'clear', primitive: { ...circle.primitive, radius: 1 } },
+    ]);
+    expect(result.areaMm2).toBeCloseTo(48 - Math.PI, 8);
+    expect(result.holes).toBe(1);
+    const input = {
+      kind: 'circle' as const,
+      points: [{ x: 0, y: 0 }],
+      width: 1,
+      sides: 6,
+      frame: worldFrame,
+    };
+    expect(drawingDimension(input, '2')).toEqual(circle.primitive);
+    expect(() => drawingDimension(input, '0')).toThrow('positive');
+  });
   it('keeps rectangle dimensions in UCS while resolving rotated world bounds', () => {
     const primitive = {
       kind: 'rectangle' as const,

@@ -40,6 +40,7 @@ import { DrawingToolbar } from './DrawingToolbar';
 import {
   type DrawingInput,
   type DrawingKind,
+  drawingDimension,
   drawingPoint,
   drawingPrompt,
   drawingTools,
@@ -1169,7 +1170,19 @@ export function Viewer({
         if (index === 0) context.moveTo(p.x, p.y);
         else context.lineTo(p.x, p.y);
       });
-      if (closed) context.closePath();
+      if (drawingInput.kind === 'circle') {
+        const centre = drawingInput.points[0];
+        if (centre) {
+          const p = worldToScreen(centre, camera, viewport);
+          const radius =
+            Math.hypot(
+              (draftSnap?.point ?? cursor).x - centre.x,
+              (draftSnap?.point ?? cursor).y - centre.y,
+            ) * camera.pixelsPerMm;
+          context.beginPath();
+          context.arc(p.x, p.y, radius, 0, 2 * Math.PI);
+        }
+      } else if (closed) context.closePath();
       else context.lineTo(position.x, position.y);
       context.stroke();
     }
@@ -2126,6 +2139,10 @@ export function Viewer({
           const words = command.trim().split(/\s+/),
             name = words[0]?.toUpperCase();
           try {
+            if (drawingInput?.kind === 'polyline' && /^(C|CLOSE)$/i.test(command)) {
+              commitDrawing(finishPolyline(drawingInput, true));
+              return 'Polyline closed.';
+            }
             const drawingCommand: Record<string, DrawingKind> = {
               LINE: 'line',
               L: 'line',
@@ -2135,6 +2152,8 @@ export function Viewer({
               RECTANGLE: 'rectangle',
               RECTANG: 'rectangle',
               REC: 'rectangle',
+              CIRCLE: 'circle',
+              C: 'circle',
             };
             const kind = drawingCommand[name ?? ''];
             if (kind && drawingTools.includes(kind)) {
@@ -2144,10 +2163,6 @@ export function Viewer({
             if (drawingInput && !command.trim()) {
               commitDrawing(finishPolyline(drawingInput, false));
               return 'Polyline finished.';
-            }
-            if (drawingInput && /^(C|CLOSE)$/i.test(command)) {
-              commitDrawing(finishPolyline(drawingInput, true));
-              return 'Polyline closed.';
             }
             if (!command.trim()) {
               if (placement?.kind === 'copy' && placement.base) {
@@ -2228,6 +2243,15 @@ export function Viewer({
             if (operation && words.length === 1) {
               startPlacement(operation);
               return 'Specify reference point on canvas or enter coordinates.';
+            }
+            if (
+              drawingInput?.kind === 'circle' &&
+              drawingInput.points.length &&
+              !procedure &&
+              !/[,<]/.test(command)
+            ) {
+              commitDrawing(drawingDimension(drawingInput, command));
+              return 'Circle accepted.';
             }
             if (
               drawingInput ||

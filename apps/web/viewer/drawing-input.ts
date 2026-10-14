@@ -4,7 +4,7 @@ import { type CoordinateFrame, toLocal, toWorld } from './coordinates';
 
 export type DrawingKind = DrawingPrimitive['kind'];
 // Tools are enabled at separate verified checkpoints; the shared prompt contract also supports dimensions.
-export const drawingTools: readonly DrawingKind[] = ['line', 'polyline', 'rectangle'];
+export const drawingTools: readonly DrawingKind[] = ['line', 'polyline', 'rectangle', 'circle'];
 export interface DrawingInput {
   readonly kind: DrawingKind;
   readonly points: readonly PointMm[];
@@ -13,6 +13,8 @@ export interface DrawingInput {
   readonly frame: CoordinateFrame;
 }
 export function drawingPrompt(input: DrawingInput): string {
+  if (input.kind === 'circle')
+    return `CIRCLE: ${input.points.length ? 'radius (mm) or point on circumference' : 'centre point'}`;
   if (input.kind === 'rectangle')
     return `RECTANGLE: ${input.points.length ? 'opposite corner' : 'first corner'}`;
   if (!input.points.length) return `${input.kind.toUpperCase()}: first point`;
@@ -30,6 +32,14 @@ export function drawingPoint(
     throw new Error('Choose a distinct next point.');
   if (input.kind === 'line' && points.length === 2)
     return { primitive: { kind: 'line', points, width: input.width, closed: false } };
+  if (input.kind === 'circle' && previous)
+    return {
+      primitive: {
+        kind: 'circle',
+        centre: previous,
+        radius: Math.hypot(point.x - previous.x, point.y - previous.y),
+      },
+    };
   if (input.kind === 'rectangle' && previous) {
     const frame = { ...input.frame, origin: previous },
       local = toLocal(point, frame);
@@ -51,4 +61,20 @@ export function finishPolyline(input: DrawingInput, closed: boolean): DrawingPri
   if (input.kind !== 'polyline' || input.points.length < (closed ? 3 : 2))
     throw new Error('Pick at least two points (three to close).');
   return { kind: 'polyline', points: input.points, width: input.width, closed };
+}
+
+// Numeric radius is physical, irrespective of zoom/UCS. Reject bad input before discarding a live prompt.
+export function drawingDimension(input: DrawingInput, text: string): DrawingPrimitive {
+  const centre = input.points[0],
+    radius = Number(text);
+  if (
+    input.kind !== 'circle' ||
+    !centre ||
+    !text.trim() ||
+    !Number.isFinite(radius) ||
+    radius <= 0 ||
+    radius > 1_000_000
+  )
+    throw new Error('Specify a positive radius in mm after the centre.');
+  return { kind: 'circle', centre, radius };
 }

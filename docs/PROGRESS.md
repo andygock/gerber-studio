@@ -1,5 +1,9 @@
 # Project progress
 
+## Circle drawing — 15 October 2026
+
+CIRCLE/C accepts centre and numeric radius/circumference through the existing prompt. Preview circle and exact analytic operand share the material pipeline; clear-circle regression independently checks area48−π/one hole. Rectangle's initial exact floating-point comparison was corrected to a numerical tolerance. Focused drawing tests/root types and formatter pairs precede separate circle checkpoint. Next: polygon, precision, saved definitions and arrays.
+
 ## Rectangle drawing — 15 October 2026
 
 RECTANGLE/RECTANG/REC and toolbar tool resolve two opposite corners in the captured UCS into world-mm material. Transient outline, zero-dimension refusal and reversed-corner handling included. Independent 8×6/90° area48/bounds(-6,0)–(0,8) regression; focused drawing tests/root types and formatter pairs precede separate checkpoint. Next: circle, polygon, precision controls, persistence and arrays. No remote/fixture/tag changes.

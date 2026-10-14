@@ -141,6 +141,7 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
           radius: p.width / 2,
         }));
   else if (p.kind === 'rectangle') shapes = [region(primitiveVertices(p))];
+  else if (p.kind === 'circle') shapes = [{ kind: 'circle', centre: p.centre, radius: p.radius }];
   else throw new Error('This drawing tool is not available yet.');
   return freezeGeometry(
     resolveExposures(
