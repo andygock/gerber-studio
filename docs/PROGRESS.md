@@ -1,5 +1,9 @@
 # Project progress
 
+## Toolbar pictograms — 15 October 2026
+
+Replaced drawing/array/Ortho button text with small native SVG pictograms, retaining explicit accessible names, command/F8 tooltips and keyboard button behaviour. Qualified CSS Modules preserve compact sizes against workspace defaults. Focused toolbar DOM check/root types and required formatter pairs precede separate checkpoint; no broad/browser rerun for this isolated presentation change. The obsolete text-button comment now explains accessible pictograms. Next: contextual tool tabs, then one visual check of the combined UI changes.
+
 ## Precision drawing verification and UI follow-up — 15 October 2026
 
 Requested geometry/precision/persistence/arrays implemented in eight separate master feature commits. PASS 141 integrated tests, then58 final targeted tests (144 unique), root types/package builds/production build, lint/styles/browser policy and formatter pairs. Independent sharp/librsvg/ezdxf validates array exports; Python separately reads actual native project definitions/baseline/material and hashes. Native rectangle/cut/rectangular-polar arrays, save/reopen/radius adjustment and LINE/closed POLYLINE/POLYGON material checks pass. Reviewed minimum-workspace screenshot shows compact toolbar without overflow; receipt distinguishes those native observations from the later translated-area/bounds/caption-only refinements verified by focused tests/build. Existing approved fixtures untouched. Replacement-only bake comment/no-drawing limitation updated for accurate contracts. No failed check or remote/branch/worktree/tag action; no formal milestone-helper/Firefox/packed-parser claim. Next authorised follow-up: pictogram toolbar with tooltips and operation/selection-dependent tabs. User requested fast turnaround, so use targeted checks only.

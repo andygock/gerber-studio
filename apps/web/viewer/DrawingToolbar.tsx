@@ -1,9 +1,10 @@
 'use client';
+import { DrawingPictogram } from './DrawingPictogram';
 import styles from './DrawingToolbar.module.css';
 import type { DrawingKind } from './drawing-input';
 import { drawingTools } from './drawing-input';
 
-// Small text buttons retain discoverable names and keyboard access without introducing a second editor.
+// Pictograms keep the bar compact; explicit names and native tooltips preserve discoverability and keyboard access.
 export function DrawingToolbar({
   disabled,
   active,
@@ -40,17 +41,31 @@ export function DrawingToolbar({
           key={kind}
           type="button"
           disabled={disabled}
+          aria-label={kind.charAt(0).toUpperCase() + kind.slice(1)}
+          title={`${kind.charAt(0).toUpperCase() + kind.slice(1)} (${kind === 'polyline' ? 'PLINE' : kind.toUpperCase()})`}
           aria-pressed={active === kind}
           onClick={() => start(kind)}
         >
-          {kind === 'polyline' ? 'Polyline' : kind.charAt(0).toUpperCase() + kind.slice(1)}
+          <DrawingPictogram kind={kind} />
         </button>
       ))}
-      <button type="button" disabled={disabled} onClick={onRectArray}>
-        Rect array
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="Rect array"
+        title="Rectangular array (ARRAYRECT)"
+        onClick={onRectArray}
+      >
+        <DrawingPictogram kind="rect-array" />
       </button>
-      <button type="button" disabled={disabled} onClick={onPolarArray}>
-        Polar array
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="Polar array"
+        title="Polar array (ARRAYPOLAR)"
+        onClick={onPolarArray}
+      >
+        <DrawingPictogram kind="polar-array" />
       </button>
       <label>
         Width{' '}
@@ -76,8 +91,14 @@ export function DrawingToolbar({
           <option value="clear">Cut hole</option>
         </select>
       </label>
-      <button type="button" aria-pressed={ortho} title="Ortho (F8)" onClick={() => onOrtho(!ortho)}>
-        Ortho
+      <button
+        type="button"
+        aria-label="Ortho"
+        aria-pressed={ortho}
+        title="Ortho (F8)"
+        onClick={() => onOrtho(!ortho)}
+      >
+        <DrawingPictogram kind="ortho" />
       </button>
       <label>
         Angle{' '}
