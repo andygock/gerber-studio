@@ -13,6 +13,20 @@ export interface ArtworkEditing {
     ids: readonly string[],
     offset: PointMm,
   ) => void;
+  // Reference points are world mm; copy/paste placement uses the same stale-owner and Worker guards as move.
+  readonly onCopyAt?: (
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+    offset: PointMm,
+  ) => void;
+  readonly onCopyBase?: (
+    layerId: string,
+    geometry: GeometryDocument,
+    ids: readonly string[],
+    base: PointMm,
+  ) => void;
+  readonly onPasteAt?: (point: PointMm) => void;
   readonly historyActions?: readonly MenuAction[];
   readonly canPaste?: boolean;
   readonly canCreate?: boolean;

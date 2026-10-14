@@ -27,6 +27,7 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './coordinates';
 import { DCodesPanel } from './DCodesPanel';
 import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
@@ -53,7 +54,6 @@ import {
   wheelZoomFactor,
 } from './navigation';
 import { drawOrigin } from './origin';
-import { type CoordinateFrame, worldFrame, parseCoordinate, toLocal } from './coordinates';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
@@ -394,8 +394,101 @@ export function Viewer({
         onPreferences?.({ matchingTolerance: number });
     },
   };
+  // Capture immutable owners at command start; later selection changes cannot retarget an edit.
+  const [placement, setPlacement] = useState<{
+    kind: 'move' | 'copy' | 'copybase' | 'paste';
+    layerId: string | null;
+    geometry: GeometryDocument | null | undefined;
+    ids: readonly string[];
+    base: PointMm | null;
+  } | null>(null);
+  const startPlacement = (kind: 'move' | 'copy' | 'copybase' | 'paste') => {
+    if (!editing || editing.disabled) throw new Error('Artwork editing is unavailable.');
+    if (
+      kind === 'paste'
+        ? !editing.canPaste
+        : !selection.ids.length || !session.layerId || !selectableGeometry
+    )
+      throw new Error(
+        kind === 'paste' ? 'Copy artwork and choose a ready layer first.' : 'Select objects first.',
+      );
+    setCoordinatePrompt(null);
+    setZoomTool(null);
+    setMode('select');
+    setPlacement({
+      kind,
+      layerId: session.layerId,
+      geometry: selectableGeometry,
+      ids: [...selection.ids],
+      base: null,
+    });
+    canvas.current?.focus();
+  };
+  const acceptDraftPoint = (point: PointMm) => {
+    lastPoint.current = point;
+    if (coordinatePrompt) {
+      setFrame({ ...frame, origin: point });
+      setCoordinatePrompt(null);
+      return;
+    }
+    if (!placement || !editing) return;
+    if (
+      editing.disabled ||
+      placement.layerId !== activeLayerId ||
+      placement.geometry !== selectableGeometry
+    ) {
+      setPlacement(null);
+      throw new Error('Placement cancelled: layer or geometry changed.');
+    }
+    if (placement.kind === 'paste') {
+      editing.onPasteAt?.(point);
+      setPlacement(null);
+      return;
+    }
+    if (!placement.layerId || !placement.geometry) return;
+    if (placement.kind === 'copybase') {
+      editing.onCopyBase?.(placement.layerId, placement.geometry, placement.ids, point);
+      setPlacement(null);
+      return;
+    }
+    if (!placement.base) {
+      setPlacement({ ...placement, base: point });
+      return;
+    }
+    const offset = { x: point.x - placement.base.x, y: point.y - placement.base.y };
+    (placement.kind === 'move' ? editing.onMove : editing.onCopyAt)?.(
+      placement.layerId,
+      placement.geometry,
+      placement.ids,
+      offset,
+    );
+    setPlacement(null);
+  };
+  const placementActions: readonly MenuAction[] = [
+    {
+      label: 'Move with reference',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('move'),
+    },
+    {
+      label: 'Copy with reference',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('copy'),
+    },
+    {
+      label: 'Copy with base point',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('copybase'),
+    },
+    {
+      label: 'Paste at point',
+      disabled: !editing?.canPaste || editing.disabled,
+      run: () => startPlacement('paste'),
+    },
+  ];
   const artworkActions: readonly MenuAction[] = editing
     ? [
+        ...placementActions,
         {
           label: 'Copy artwork',
           disabled: editing.disabled || !selection.ids.length,
@@ -887,7 +980,10 @@ export function Viewer({
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;
         const key = event.key.toLowerCase();
-        const action = key === 'c' ? artworkActions[0] : key === 'x' ? artworkActions[1] : null;
+        const action = artworkActions.find(
+          (entry) =>
+            entry.label === (key === 'c' ? 'Copy artwork' : key === 'x' ? 'Cut artwork' : ''),
+        );
         if (action && !action.disabled) {
           event.preventDefault();
           action.run();
@@ -1069,7 +1165,13 @@ export function Viewer({
                 button: event.button,
                 moved: false,
               };
-            } else if (!activeReplacementPick && mode === 'select' && selectableGeometry)
+            } else if (
+              !activeReplacementPick &&
+              !coordinatePrompt &&
+              !placement &&
+              mode === 'select' &&
+              selectableGeometry
+            )
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
@@ -1162,15 +1264,17 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (coordinatePrompt) {
+            if (coordinatePrompt || placement) {
               const point = snapPoint(
                 inspection,
                 screenToWorld(screen(event), camera, viewport),
                 8 / camera.pixelsPerMm,
               ).point;
-              setFrame({ ...frame, origin: point });
-              lastPoint.current = point;
-              setCoordinatePrompt(null);
+              try {
+                acceptDraftPoint(point);
+              } catch (error) {
+                setNavigationNotice(error instanceof Error ? error.message : String(error));
+              }
               selectionDrag.current = null;
               setMarquee(null);
             } else if (activeReplacementPick) {
@@ -1301,6 +1405,7 @@ export function Viewer({
               event.preventDefault();
               if (event.key === 'Escape') {
                 setCoordinatePrompt(null);
+                setPlacement(null);
                 if (zoomTool || zoomWindow.current) {
                   const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;
@@ -1495,12 +1600,40 @@ export function Viewer({
       </div>
       <CommandLine
         handleRef={commandLine}
-        prompt={coordinatePrompt ? 'UCS: specify origin (pick or #x,y)' : ''}
-        onCancel={() => setCoordinatePrompt(null)}
+        prompt={
+          coordinatePrompt
+            ? 'UCS: specify origin (pick or #x,y)'
+            : placement
+              ? `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? 'destination' : 'base point'} (pick, #x,y or @dx,dy)`
+              : ''
+        }
+        onCancel={() => {
+          setCoordinatePrompt(null);
+          setPlacement(null);
+        }}
         onCommand={(command) => {
           const words = command.trim().split(/\s+/),
             name = words[0]?.toUpperCase();
           try {
+            const placementCommands: Record<string, 'move' | 'copy' | 'copybase' | 'paste'> = {
+              MOVE: 'move',
+              M: 'move',
+              COPY: 'copy',
+              CO: 'copy',
+              COPYBASE: 'copybase',
+              PASTE: 'paste',
+              PASTECLIP: 'paste',
+              INSERT: 'paste',
+            };
+            const operation = placementCommands[name ?? ''];
+            if (operation && words.length === 1) {
+              startPlacement(operation);
+              return 'Specify reference point on canvas or enter coordinates.';
+            }
+            if (placement) {
+              acceptDraftPoint(parseCoordinate(command, frame, lastPoint.current));
+              return 'Point accepted.';
+            }
             if (name === 'UCS' || name === 'WCS') {
               if (name === 'WCS' || /^W(ORLD)?$/i.test(words[1] ?? '')) {
                 setFrame(worldFrame);
@@ -1526,14 +1659,11 @@ export function Viewer({
               return 'UCS origin set.';
             }
             if (coordinatePrompt) {
-              const origin = parseCoordinate(command, frame, lastPoint.current);
-              setFrame({ ...frame, origin });
-              lastPoint.current = origin;
-              setCoordinatePrompt(null);
+              acceptDraftPoint(parseCoordinate(command, frame, lastPoint.current));
               return 'UCS origin set.';
             }
             if (name === 'HELP')
-              return 'UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
+              return 'MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/INSERT: destination; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
             return null;
           } catch (error) {
             return error instanceof Error ? error.message : String(error);
@@ -1589,7 +1719,7 @@ export function Viewer({
           aria-label="Cursor coordinates"
           title={coordinateText}
         >
-          <span>X {cursor.x.toFixed(3)} · </span>
+          <span>X {localCursor.x.toFixed(3)} · </span>
           <span>
             Y {localCursor.y.toFixed(3)} mm {frame === worldFrame ? 'WCS' : 'UCS'}
           </span>

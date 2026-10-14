@@ -446,6 +446,8 @@ export default function Home() {
       setStatus(`Layer copy failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
+  // Session clipboard base is independent of UCS and survives later frame changes.
+  const clipboardBase = useRef({ x: 0, y: 0 });
   const pasteToLayer = (id: string | null = selected) => {
     if (busy || exporting || replacementApplying || !artworkClipboard || !id) return;
     const target = board.layers.find((layer) => layer.id === id);
@@ -473,6 +475,56 @@ export default function Home() {
       setStatus(`Pasted artwork into ${target.displayName}.`);
     } catch (error) {
       setStatus(`Artwork paste failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const pasteAtPoint = async (point: { x: number; y: number }) => {
+    const target = board.layers.find((entry) => entry.id === selected);
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      replacementController.current ||
+      !artworkClipboard ||
+      !target?.geometry
+    )
+      return;
+    const owner = new AbortController();
+    replacementController.current = owner;
+    setReplacementApplying(true);
+    try {
+      const geometry = await replacementInWorker(
+        {
+          kind: 'paste',
+          target: target.geometry,
+          copied: artworkClipboard,
+          offset: { x: point.x - clipboardBase.current.x, y: point.y - clipboardBase.current.y },
+        },
+        owner.signal,
+      );
+      if (owner.signal.aborted) return;
+      publishArtworkEdit(
+        'Paste with reference',
+        board.layers.map((entry) =>
+          entry.id === target.id
+            ? {
+                ...bakeReplacements(entry),
+                geometry,
+                boundsMm: geometry.boundsMm,
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : entry,
+        ),
+        target.id,
+      );
+      setStatus('Pasted artwork at reference destination.');
+    } catch (error) {
+      if (!owner.signal.aborted) setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (replacementController.current === owner) {
+        replacementController.current = null;
+        setReplacementApplying(false);
+      }
     }
   };
   const canPaste =
@@ -530,7 +582,10 @@ export default function Home() {
             )
           : null;
       // Deletion retains the session clipboard; Cut deliberately replaces it.
-      if (action !== 'delete') setArtworkClipboard(copied);
+      if (action !== 'delete') {
+        setArtworkClipboard(copied);
+        clipboardBase.current = { x: 0, y: 0 };
+      }
       if (remaining)
         publishArtworkEdit(
           action === 'delete' ? 'Delete artwork' : 'Cut artwork',
@@ -554,6 +609,61 @@ export default function Home() {
       setStatus(
         `Artwork ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
       );
+    }
+  };
+  // Terminate expensive unions on cancellation and publish one atomic history transaction.
+  const placeSelection = async (
+    kind: 'move' | 'copy',
+    layerId: string,
+    expected: GeometryDocument,
+    ids: readonly string[],
+    offset: { x: number; y: number },
+  ) => {
+    if (busy || exporting || replacementApplying || replacementController.current) return;
+    const layer = board.layers.find((entry) => entry.id === layerId);
+    if (layer?.geometry !== expected) {
+      setStatus('Selection is stale.');
+      return;
+    }
+    if (kind === 'move' && offset.x === 0 && offset.y === 0) {
+      setStatus('Objects are already at the requested position.');
+      return;
+    }
+    const owner = new AbortController();
+    replacementController.current = owner;
+    setReplacementApplying(true);
+    try {
+      const geometry = await replacementInWorker(
+        { kind, geometry: expected, ids, offset },
+        owner.signal,
+      );
+      if (owner.signal.aborted) return;
+      publishArtworkEdit(
+        kind === 'move' ? 'Move artwork' : 'Copy artwork',
+        board.layers.map((entry) =>
+          entry.id === layerId
+            ? {
+                ...bakeReplacements(entry),
+                geometry,
+                boundsMm: geometry.boundsMm,
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : entry,
+        ),
+        layerId,
+      );
+      setStatus(
+        `${kind === 'move' ? 'Moved' : 'Copied'} ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
+      );
+    } catch (error) {
+      if (!owner.signal.aborted)
+        setStatus(`Move failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      if (replacementController.current === owner) {
+        replacementController.current = null;
+        setReplacementApplying(false);
+      }
     }
   };
   const reorder = (id: string, target: LayerDrop) => {
@@ -1242,56 +1352,30 @@ export default function Home() {
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
-            // Reuse the terminable edit Worker and mutation lock so cancellation cannot publish partial movement.
-            onMove: async (layerId, expected, ids, offset) => {
-              if (busy || exporting || replacementApplying || replacementController.current) return;
-              const layer = board.layers.find((entry) => entry.id === layerId);
-              if (layer?.geometry !== expected) {
-                setStatus('Selection is stale.');
+            onMove: (layerId, expected, ids, offset) => {
+              void placeSelection('move', layerId, expected, ids, offset);
+            },
+            onCopyAt: (layerId, expected, ids, offset) => {
+              void placeSelection('copy', layerId, expected, ids, offset);
+            },
+            onCopyBase: (layerId, expected, ids, base) => {
+              if (
+                busy ||
+                exporting ||
+                replacementApplying ||
+                board.layers.find((entry) => entry.id === layerId)?.geometry !== expected
+              )
                 return;
-              }
-              if (offset.x === 0 && offset.y === 0) {
-                setStatus('Objects are already at the requested position.');
-                return;
-              }
-              const owner = new AbortController();
-              replacementController.current = owner;
-              setReplacementApplying(true);
               try {
-                const geometry = await replacementInWorker(
-                  { kind: 'move', geometry: expected, ids, offset },
-                  owner.signal,
-                );
-                if (owner.signal.aborted) return;
-                publishArtworkEdit(
-                  'Move artwork',
-                  board.layers.map((entry) =>
-                    entry.id === layerId
-                      ? {
-                          ...bakeReplacements(entry),
-                          geometry,
-                          boundsMm: geometry.boundsMm,
-                          artworkEdited: true,
-                          objectMetadata: [],
-                        }
-                      : entry,
-                  ),
-                  layerId,
-                );
-                setStatus(
-                  `Moved ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
-                );
+                setArtworkClipboard(artworkSubset(expected, ids));
+                clipboardBase.current = base;
+                setStatus('Copied artwork with reference point.');
               } catch (error) {
-                if (!owner.signal.aborted)
-                  setStatus(
-                    `Move failed: ${error instanceof Error ? error.message : String(error)}`,
-                  );
-              } finally {
-                if (replacementController.current === owner) {
-                  replacementController.current = null;
-                  setReplacementApplying(false);
-                }
+                setStatus(error instanceof Error ? error.message : String(error));
               }
+            },
+            onPasteAt: (point) => {
+              void pasteAtPoint(point);
             },
             canPaste,
             historyActions: [

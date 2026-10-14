@@ -745,3 +745,77 @@ it('AutoCAD defaults to additive picking and Shift removes without changing the 
     before,
   );
 });
+
+describe('drafting reference commands', () => {
+  it('moves/copies from typed UCS vectors, captures clipboard references and cancels pending points', () => {
+    const move = vi.fn(),
+      copy = vi.fn(),
+      base = vi.fn(),
+      paste = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: {
+          disabled: false,
+          canPaste: true,
+          onAction: vi.fn(),
+          onMove: move,
+          onCopyAt: copy,
+          onCopyBase: base,
+          onPasteAt: paste,
+        },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const field = screen.getByLabelText('Command:');
+    const submit = (value: string) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.submit(field.closest('form') as HTMLFormElement);
+    };
+    submit('UCS 10,20');
+    submit('UCS Z 90');
+    submit('MOVE');
+    submit('#0,0');
+    submit('@2,3');
+    expect(move.mock.calls[0]?.[3]).toEqual({ x: -3, y: 2 });
+    submit('COPY');
+    submit('#0,0');
+    submit('@20,0');
+    expect(copy.mock.calls[0]?.[3].y).toBeCloseTo(20, 12);
+    submit('COPYBASE');
+    submit('#2,3');
+    expect(base.mock.calls[0]?.[3]).toEqual({ x: 7, y: 22 });
+    submit('INSERT');
+    submit('#4,5');
+    expect(paste.mock.calls[0]?.[0]).toEqual({ x: 5, y: 24 });
+    submit('MOVE');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    submit('#0,0');
+    expect(move).toHaveBeenCalledTimes(1);
+    submit('WCS');
+    fireEvent.pointerMove(canvas(), point(2, 3));
+    expect(screen.getByLabelText('Cursor coordinates').textContent).toContain('WCS');
+  });
+  it('accepts canvas base/destination picks without changing the selected object', () => {
+    const move = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: { disabled: false, onAction: vi.fn(), onMove: move },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const field = screen.getByLabelText('Command:');
+    fireEvent.change(field, { target: { value: 'MOVE' } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    click(100, 100);
+    click(110, 120);
+    expect(move.mock.calls[0]?.[3].x).toBeCloseTo(10, 10);
+    expect(move.mock.calls[0]?.[3].y).toBeCloseTo(20, 10);
+    expect(canvas().dataset.selectedCount).toBe('1');
+  });
+});

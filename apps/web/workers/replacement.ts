@@ -2,13 +2,15 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement } from '@gerber-studio/shared';
 import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
-import { moveArtwork } from '../artwork/move';
+import { pasteArtwork } from '../artwork/geometry';
+import { copyArtwork, moveArtwork } from '../artwork/move';
 import { replayReplacements } from '../artwork/operations';
 import {
   combineArtwork,
   prepareReplacement,
   type ReplacementPreview,
   type ReplacementRequest,
+  transformGeometry,
 } from '../artwork/replacement';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
@@ -16,9 +18,15 @@ import { gerberOptions } from '../import/config';
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
   | {
-      readonly kind: 'move';
+      readonly kind: 'move' | 'copy';
       readonly geometry: GeometryDocument;
       readonly ids: readonly string[];
+      readonly offset: { readonly x: number; readonly y: number };
+    }
+  | {
+      readonly kind: 'paste';
+      readonly target: GeometryDocument;
+      readonly copied: GeometryDocument;
       readonly offset: { readonly x: number; readonly y: number };
     }
   | { readonly kind: 'difference'; readonly a: GeometryDocument; readonly b: GeometryDocument }
@@ -66,7 +74,13 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
-  if (job.kind === 'move') return moveArtwork(job.geometry, job.ids, job.offset);
+  if (job.kind === 'move' || job.kind === 'copy')
+    return (job.kind === 'move' ? moveArtwork : copyArtwork)(job.geometry, job.ids, job.offset);
+  if (job.kind === 'paste')
+    return pasteArtwork(
+      job.target,
+      transformGeometry(job.copied, { angle: 0, translation: job.offset }),
+    );
   // Directional subtraction retains holes and exposes partial overlaps, not only whole-item changes.
   if (job.kind === 'difference')
     return combineArtwork([
@@ -134,7 +148,8 @@ export function executeReplacementJob(
     ]);
     return { ...prepared, geometry, removed, unchanged };
   }
-  return replayReplacements(job.base, job.operations);
+  if (job.kind === 'replay') return replayReplacements(job.base, job.operations);
+  throw new Error('Unknown artwork job.');
 }
 if (typeof self !== 'undefined')
   self.onmessage = (event: MessageEvent<{ requestId: number; job: ReplacementJob }>) => {

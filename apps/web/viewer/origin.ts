@@ -25,20 +25,17 @@ export function drawOrigin(
   const { point, visible, glyph } = placement;
   // Rotate screen-sized axes with the UCS; WCS stays immutable underneath the drafting frame.
   if (frame.angle !== 0) {
-    context.save();
-    context.translate(glyph.x, glyph.y);
-    context.rotate((-frame.angle * Math.PI) / 180);
+    const angle = (frame.angle * Math.PI) / 180;
     context.strokeStyle = '#81c995';
     context.beginPath();
-    context.moveTo(0, 0);
-    context.lineTo(28, 0);
-    context.moveTo(0, 0);
-    context.lineTo(0, -28);
+    context.moveTo(glyph.x, glyph.y);
+    context.lineTo(glyph.x + 28 * Math.cos(angle), glyph.y - 28 * Math.sin(angle));
+    context.moveTo(glyph.x, glyph.y);
+    context.lineTo(glyph.x - 28 * Math.sin(angle), glyph.y - 28 * Math.cos(angle));
     context.stroke();
     context.fillStyle = '#c4cdd5';
-    context.fillText?.('UCS X', 30, 0);
-    context.fillText?.('Y', 0, -30);
-    context.restore();
+    context.fillText?.('UCS X', glyph.x + 30 * Math.cos(angle), glyph.y - 30 * Math.sin(angle));
+    context.fillText?.('Y', glyph.x - 30 * Math.sin(angle), glyph.y - 30 * Math.cos(angle));
     return;
   }
   context.lineWidth = 1;
