@@ -16,8 +16,8 @@ interface Props {
   setDxfUnits: (value: 'mm' | 'in') => void;
   pdf: PdfPrintSettings;
   setPdf: (patch: Partial<PdfPrintSettings>) => void;
-  batchFormat: 'svg' | 'dxf' | 'pdf';
-  setBatchFormat: (value: 'svg' | 'dxf' | 'pdf') => void;
+  batchFormat: 'svg' | 'dxf' | 'pdf' | 'gbr';
+  setBatchFormat: (value: 'svg' | 'dxf' | 'pdf' | 'gbr') => void;
   arrangement: 'individual' | 'grouped';
   setArrangement: (value: 'individual' | 'grouped') => void;
   onClose: () => void;
@@ -168,11 +168,12 @@ export function ExportSettingsDialog({
             <select
               aria-label="Batch format"
               value={batchFormat}
-              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf' | 'pdf')}
+              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf' | 'pdf' | 'gbr')}
             >
               <option value="svg">SVG</option>
               <option value="dxf">DXF</option>
               <option value="pdf">PDF</option>
+              <option value="gbr">Gerber · mm · resolved artwork</option>
             </select>
             <select
               aria-label="Batch arrangement"

@@ -112,3 +112,7 @@ Single-item searches now accompany existing multi-item arrangements: 1–64 sele
 ## CAD controls follow-up - 2026-10-14
 
 D-code definitions/source-operation highlights are provenance queries, not claims of unique resolved-material attribution; original AD/AB definitions remain inspectable after edits. Delete and offset/centre-align move complete resolved items with holes, publishing shared canonical geometry and undo. A/B comparison subtracts current world-mm material in both directions, so holes and partial overlaps remain visible; existing Boolean grid/approximation budgets apply and the report labels boundary uncertainty. No automatic registration, source-command rewrite, new Gerber syntax support or sub-tolerance identity claim. Independent pre-implementation maths: docs/CAD_OPERATIONS_REFERENCE.md.
+
+## Resolved Gerber output — 2026-10-14
+
+Current edited canonical contours export as FS66 mm G75 regions with explicit dark/clear topology. Combined visible layers become one unioned image; individual ZIP files retain layer separation. This is artwork equivalence, not source apertures/commands/X2 metadata preservation. Unrelated reader/raster checks cover approved circle, square hole and inch circle; no broad output conformance claim. Limits: docs/VECTOR_INTERCHANGE.md.

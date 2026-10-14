@@ -97,7 +97,7 @@ export function normalisePreferences(value: unknown): Preferences {
       svgUnits: choice(exports.svgUnits, ['mm', 'in'], defaults.svgUnits),
       dxfMode: choice(exports.dxfMode, ['filled', 'outlines'], defaults.dxfMode),
       dxfUnits: choice(exports.dxfUnits, ['mm', 'in'], defaults.dxfUnits),
-      batchFormat: choice(exports.batchFormat, ['svg', 'dxf', 'pdf'], defaults.batchFormat),
+      batchFormat: choice(exports.batchFormat, ['svg', 'dxf', 'pdf', 'gbr'], defaults.batchFormat),
       arrangement: choice(exports.arrangement, ['individual', 'grouped'], defaults.arrangement),
       pdf: {
         mode: choice(pdf.mode, ['artwork', 'outlines'], defaults.pdf.mode),

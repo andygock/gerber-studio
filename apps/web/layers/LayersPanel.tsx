@@ -42,7 +42,7 @@ export function LayersPanel({
   onUpdate: (id: string, patch: Partial<Layer>) => void;
   onRemove: (ids: readonly string[]) => void;
   onReorder: (id: string, target: LayerDrop) => void;
-  onExport: (id: string, format: 'svg' | 'dxf' | 'pdf') => void;
+  onExport: (id: string, format: 'svg' | 'dxf' | 'pdf' | 'gbr') => void;
   canExport?: boolean;
   onFiles: (files: FileList) => void;
   details: ReactNode;
@@ -237,6 +237,11 @@ export function LayersPanel({
           label: 'Export layer DXF',
           disabled: !canExport || !menuLayer.geometry?.boundsMm,
           run: () => onExport(menuLayer.id, 'dxf'),
+        },
+        {
+          label: 'Export layer Gerber',
+          disabled: !canExport || !menuLayer.geometry?.boundsMm,
+          run: () => onExport(menuLayer.id, 'gbr'),
         },
         {
           label: 'Export layer PDF',

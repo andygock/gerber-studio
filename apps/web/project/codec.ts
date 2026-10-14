@@ -38,7 +38,7 @@ export interface ProjectSettings {
   dxfMode: 'outlines' | 'filled';
   dxfUnits: 'mm' | 'in';
   pdf: PdfPrintSettings;
-  batchFormat: 'svg' | 'dxf' | 'pdf';
+  batchFormat: 'svg' | 'dxf' | 'pdf' | 'gbr';
   arrangement: 'individual' | 'grouped';
 }
 // Pick keys reference the saved layer/item identity, never an entire cyclic runtime pick/board graph.

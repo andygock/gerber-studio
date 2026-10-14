@@ -1,5 +1,10 @@
 # Project progress
 
+## Gerber export — 2026-10-14
+
+Implemented current-artwork Gerber export in the main Export menu, layer context menu and individual/combined ZIP settings. FS66 mm regions retain analytic circular edges and alternate polarity by contour depth; combined layers union before holes are emitted. No original-command/aperture/X2 round-trip promise. Limits/grid and independent pre-implementation truth: docs/VECTOR_INTERCHANGE.md. Approved fixtures unchanged. PASS: 38 focused Gerber-export/batch/preferences/project tests and root TypeScript. Unrelated gerber-to-svg 4.2.8 reads exported circle/ring/inch outputs without warnings; sharp/librsvg confirms the F004 hole/rim. Floating inch bounds are compared numerically, not by identical JS evaluation bits. No remote action or browser check yet. Next: SVG and Gerber replacement imports in separate commits.
+
+
 ## Configurable limits final review - 2026-10-14
 
 COMPLETE for the requested resource-configuration scope. Resumed from clean master at committed checkpoint 65e38ed. Review confirmed the commented root TypeScript policy is shared by imports/Workers and propagated through interpretation/geometry and project schemas. Two remaining gaps are fixed in the current uncommitted diff: project save/open now applies the independent parser source-length budget alongside encoded-byte admission; project open rejects resource-limited command/diagnostic parsing before publication rather than exposing incomplete provenance with ready artwork. Negative-image bounds errors now report the configured coordinate envelope. Regression coverage models rebuilds with lower source/command budgets and checks the configured physical-bound message. Canonical geometry, approved references and existing accurate comments remain unchanged.

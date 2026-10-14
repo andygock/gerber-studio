@@ -4,8 +4,9 @@ import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
+import { exportGerberLayers } from './gerber';
 export interface BatchOptions {
-  format: 'svg' | 'dxf' | 'pdf';
+  format: 'svg' | 'dxf' | 'pdf' | 'gbr';
   arrangement: 'individual' | 'grouped';
   svg: SvgOptions;
   dxf: DxfOptions;
@@ -35,6 +36,7 @@ export async function exportBatch(
     files[name] = data;
   };
   const render = async (selected: readonly BoardLayer<GeometryDocument>[]) => {
+    if (options.format === 'gbr') return exportGerberLayers(selected);
     if (options.format === 'svg') return exportSvgLayers(selected, options.svg);
     if (options.format === 'dxf') return exportDxfLayers(selected, options.dxf);
     if (options.format !== 'pdf') throw new Error('Unsupported batch export format.');

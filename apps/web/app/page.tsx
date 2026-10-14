@@ -24,6 +24,7 @@ import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
 import type { BatchOptions } from '../export/batch';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
+import { exportGerberLayers } from '../export/gerber';
 import { PdfExportDialog } from '../export/PdfExportDialog';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { exportInWorker, exportPdfInWorker } from '../export/worker';
@@ -630,7 +631,7 @@ export default function Home() {
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
-  const save = (id: string, type: 'svg' | 'dxf' | 'pdf') => {
+  const save = (id: string, type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
@@ -643,22 +644,34 @@ export default function Home() {
     }
     try {
       const data =
+        type === 'gbr'
+          ? exportGerberLayers([{ ...layer, visible: true }])
+          : type === 'svg'
+            ? exportSvgLayers([{ ...layer, visible: true }], settings)
+            : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
+      download(
+        data,
+        name,
         type === 'svg'
-          ? exportSvgLayers([{ ...layer, visible: true }], settings)
-          : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
-      download(data, name, type === 'svg' ? 'image/svg+xml' : 'application/dxf');
+          ? 'image/svg+xml'
+          : type === 'gbr'
+            ? 'application/octet-stream'
+            : 'application/dxf',
+      );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveBoard = (type: 'svg' | 'dxf' | 'pdf') => {
+  const saveBoard = (type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     if (type === 'pdf') {
       savePdf(board.layers, null);
       return;
     }
     try {
-      if (type === 'svg')
+      if (type === 'gbr')
+        download(exportGerberLayers(board.layers), 'board.gbr', 'application/octet-stream');
+      else if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
       else
         download(
@@ -1356,6 +1369,15 @@ export default function Home() {
                 {
                   label: 'Export visible DXF',
                   run: () => saveBoard('dxf'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible Gerber',
+                  run: () => saveBoard('gbr'),
                   disabled:
                     busy ||
                     exporting ||

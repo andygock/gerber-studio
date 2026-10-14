@@ -1,0 +1,9 @@
+# Vector interchange — 14 October 2026
+
+Reference design before implementation, reviewer Codex: unchanged approved F001/F004/F006/F014 establish circle, clear-hole, inch and nested-island truth. F004 is an 8 × 8 mm square minus a 4 × 4 mm square: 48 mm², one hole. F014 is 100 − 36 + 4 = 68 mm², one hole and two components. Gerber regions must be emitted in depth order with alternating dark/clear polarity; independent contours are unions, not implicit even-odd holes. Separate layers must be unioned before a combined output so one layer's clear regions cannot erase another layer.
+
+Gerber output represents current canonical artwork, not original apertures, source commands or X2 metadata. Millimetres, absolute FS66 coordinates (1 nm), G75 circular interpolation and explicit closed G36/G37 regions preserve line/circular boundaries. Quantisation adds up to 0.71 nm at endpoints; unrepresentable or collapsed boundaries fail explicitly. Output is bounded to 8 MB and 200,000 edges. Existing geometry approximation remains present. Individual ZIP output retains separate physical layers; combined output is one unioned physical layer.
+
+SVG replacement import must honour physical width/height and viewBox, SVG Y-down to board Y-up conversion, transforms and fill rules. Unsupported visual/geometry features must fail, not disappear. Imported artwork enters the existing canonical replacement/alignment/undo pipeline; source and format must survive project save/open and adjustment. Gerber replacement input uses the same interpreter configuration and failure policy as normal Gerber import.
+
+Clipboard support is advice only: prefer files first, then explicit recognised SVG/DXF/Gerber text paste with physical units and placement review. Native proprietary CAD clipboard formats need platform-specific integration; CAMtastic's internal clipboard is unavailable to ordinary browser paste.

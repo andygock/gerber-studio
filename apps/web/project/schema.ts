@@ -208,7 +208,7 @@ const settings = object({
   svgUnits: choices('mm', 'in'),
   dxfMode: choices('outlines', 'filled'),
   dxfUnits: choices('mm', 'in'),
-  batchFormat: choices('svg', 'dxf', 'pdf'),
+  batchFormat: choices('svg', 'dxf', 'pdf', 'gbr'),
   arrangement: choices('individual', 'grouped'),
   pdf: object({
     mode: choices('artwork', 'outlines'),
