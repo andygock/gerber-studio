@@ -1,5 +1,9 @@
 # Project progress
 
+## Repeated COPY — 15 October 2026
+
+COPY captures the original material/hole subset and fixed base; every destination unions only that subset into the acknowledged latest target geometry. Each accepted destination publishes a separate undo transaction through the cancellable Worker. Prompt identity prevents late completion resurrecting Escape/new commands; busy input refuses extra destinations, original offset admission remains enforced. Enter finishes COPY. Also made a point at the UCS angle prompt rotate about the existing origin rather than replacing it. PASS repeated-copy actual board/Worker/undo regression (F004 area48→96→144) and stale pending-prompt/typed UCS checks; root types pass. Initial import test used jsdom File without its missing text API; corrected to existing file/picker helper. No production workaround added. Next: integrated focused tests/build/lint and native focus/clipboard/copy/snaps/UCS review. Formatter pairs/HEAD review precede checkpoint.
+
 ## UCS-aligned visual grid — 15 October 2026
 
 Grid lines/dots now follow UCS origin/rotation using inverse-transformed viewport bounds and existing adaptive spacing/integer/density guards. World-frame rendering stays on its original path; geometry, imported layers and exports never move. Recorded independent 90° axis and 45° dot expectations before implementation. PASS three grid tests/root types. Updated obsolete world-only grid comments to distinguish local planning from immutable world artwork. Next: repeated COPY, integrated scoped/native checks. Approved fixtures unchanged; formatter pairs and HEAD review precede checkpoint.

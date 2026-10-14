@@ -625,6 +625,7 @@ export default function Home() {
     expected: GeometryDocument,
     ids: readonly string[],
     offset: { x: number; y: number },
+    copied?: GeometryDocument,
   ) => {
     if (busy || exporting || replacementApplying || replacementController.current) return;
     const layer = board.layers.find((entry) => entry.id === layerId);
@@ -636,12 +637,22 @@ export default function Home() {
       setStatus('Objects are already at the requested position.');
       return;
     }
+    // The original COPY offset admission also applies when subsequent copies reuse an immutable subset.
+    if (
+      ![offset.x, offset.y].every(Number.isFinite) ||
+      Math.max(Math.abs(offset.x), Math.abs(offset.y)) > 1000000
+    ) {
+      setStatus('Placement offsets must be finite and within 1000000 mm.');
+      return;
+    }
     const owner = new AbortController();
     replacementController.current = owner;
     setReplacementApplying(true);
     try {
       const geometry = await replacementInWorker(
-        { kind, geometry: expected, ids, offset },
+        kind === 'copy' && copied
+          ? { kind: 'paste', target: expected, copied, offset }
+          : { kind, geometry: expected, ids, offset },
         owner.signal,
       );
       if (owner.signal.aborted) return;
@@ -663,6 +674,7 @@ export default function Home() {
       setStatus(
         `${kind === 'move' ? 'Moved' : 'Copied'} ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
       );
+      return geometry;
     } catch (error) {
       if (!owner.signal.aborted)
         setStatus(`Move failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -1363,9 +1375,8 @@ export default function Home() {
             onMove: (layerId, expected, ids, offset) => {
               void placeSelection('move', layerId, expected, ids, offset);
             },
-            onCopyAt: (layerId, expected, ids, offset) => {
-              void placeSelection('copy', layerId, expected, ids, offset);
-            },
+            onCopyAt: (layerId, expected, ids, offset, copied) =>
+              placeSelection('copy', layerId, expected, ids, offset, copied),
             onCopyBase: (layerId, expected, ids, base) => {
               if (
                 busy ||

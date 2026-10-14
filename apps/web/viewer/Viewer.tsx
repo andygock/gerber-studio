@@ -10,6 +10,7 @@ import {
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
@@ -460,6 +461,8 @@ export function Viewer({
     geometry: GeometryDocument | null | undefined;
     ids: readonly string[];
     base: PointMm | null;
+    source?: GeometryDocument | undefined;
+    pending?: boolean;
   } | null>(null);
   const startPlacement = (
     kind: 'move' | 'copy' | 'copybase' | 'paste',
@@ -486,6 +489,10 @@ export function Viewer({
       geometry: kind === 'paste' ? target?.geometry : selectableGeometry,
       ids: [...selection.ids],
       base: null,
+      source:
+        kind === 'copy' && selectableGeometry
+          ? artworkSubset(selectableGeometry, selection.ids)
+          : undefined,
     });
     canvas.current?.focus();
   };
@@ -501,11 +508,21 @@ export function Viewer({
   const acceptDraftPoint = (point: PointMm) => {
     if (coordinatePrompt) {
       lastPoint.current = point;
-      setFrame({ ...frame, origin: point });
+      setFrame(
+        coordinatePrompt === 'angle'
+          ? {
+              ...frame,
+              angle:
+                (Math.atan2(point.y - frame.origin.y, point.x - frame.origin.x) * 180) / Math.PI,
+            }
+          : { ...frame, origin: point },
+      );
       setCoordinatePrompt(null);
       return;
     }
     if (!placement || !editing) return;
+    if (placement.pending)
+      throw new Error('COPY is processing; wait before choosing another destination.');
     if (
       editing.disabled ||
       placement.layerId !== activeLayerId ||
@@ -531,13 +548,38 @@ export function Viewer({
       return;
     }
     const offset = { x: point.x - placement.base.x, y: point.y - placement.base.y };
-    (placement.kind === 'move' ? editing.onMove : editing.onCopyAt)?.(
-      placement.layerId,
-      placement.geometry,
-      placement.ids,
-      offset,
-    );
-    setPlacement(null);
+    if (placement.kind === 'copy' && editing.onCopyAt) {
+      const pending = { ...placement, pending: true };
+      setPlacement(pending);
+      // Capture a prompt identity: Escape, another command or project replacement must never resurrect it.
+      const finish = (geometry: GeometryDocument | undefined) =>
+        setPlacement((current) =>
+          current === pending
+            ? geometry
+              ? { ...pending, geometry, pending: false }
+              : null
+            : current,
+        );
+      try {
+        const result = editing.onCopyAt(
+          placement.layerId,
+          placement.geometry,
+          placement.ids,
+          offset,
+          placement.source,
+        );
+        void Promise.resolve(result).then(finish, (error: unknown) => {
+          setPlacement((current) => (current === pending ? null : current));
+          setNavigationNotice(error instanceof Error ? error.message : String(error));
+        });
+      } catch (error) {
+        setPlacement(null);
+        throw error;
+      }
+    } else {
+      editing.onMove?.(placement.layerId, placement.geometry, placement.ids, offset);
+      setPlacement(null);
+    }
   };
   const acceptInputPoint = (point: PointMm) => {
     setSnapOverride(null);
@@ -1917,7 +1959,9 @@ export function Viewer({
                   ? 'UCS: specify rotation angle in degrees'
                   : 'UCS: specify origin (pick or #x,y), or Z / World'
                 : placement
-                  ? `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? 'destination' : 'base point'} (pick, #x,y or @dx,dy)`
+                  ? placement.pending
+                    ? 'COPY: processing accepted destination…'
+                    : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
                   : ''
         }
         onCancel={() => {

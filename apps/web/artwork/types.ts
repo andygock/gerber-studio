@@ -19,7 +19,9 @@ export interface ArtworkEditing {
     geometry: GeometryDocument,
     ids: readonly string[],
     offset: PointMm,
-  ) => void;
+    // Repeated COPY always uses the original subset; acknowledge the new target owner after publication.
+    copied?: GeometryDocument,
+  ) => GeometryDocument | undefined | Promise<GeometryDocument | undefined>;
   readonly onCopyBase?: (
     layerId: string,
     geometry: GeometryDocument,

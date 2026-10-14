@@ -1251,3 +1251,32 @@ it('duplicates and merges selected layers while retaining originals', async () =
   fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
   expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
 });
+
+it('repeated COPY retains original ring material and makes separate undo steps', async () => {
+  render(createElement(Home));
+  picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('Items (1)')).toBeTruthy());
+  fireEvent.click(screen.getByText('Items (1)'));
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = async (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    await act(async () => {
+      fireEvent.submit(field.closest('form') as HTMLFormElement);
+    });
+  };
+  await submit('COPY');
+  await submit('#0,0');
+  await submit('#20,0');
+  expect(screen.getByText('96.000000')).toBeTruthy();
+  expect((field as HTMLInputElement).placeholder).toContain('Enter finishes');
+  await submit('#40,0');
+  expect(screen.getByText('144.000000')).toBeTruthy();
+  expect(screen.getByText('Items (3)')).toBeTruthy();
+  await submit('');
+  expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
+  await submit('UNDO');
+  expect(screen.getByText('96.000000')).toBeTruthy();
+  expect(screen.getByText('Items (2)')).toBeTruthy();
+});

@@ -1001,3 +1001,38 @@ it('cycles live snap candidates with Tab and accepts the displayed candidate', (
   submit('#10,10');
   expect(move.mock.calls[0]?.[3]).toEqual({ x: 10 - chosen.x, y: 10 - chosen.y });
 });
+
+it('does not resurrect a repeated COPY prompt after Escape while publication is pending', async () => {
+  let resolve: ((value: GeometryDocument) => void) | undefined;
+  const copy = vi.fn(
+    () =>
+      new Promise<GeometryDocument>((done) => {
+        resolve = done;
+      }),
+  );
+  const document = board();
+  render(
+    createElement(Viewer, {
+      board: document,
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onCopyAt: copy },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('COPY');
+  submit('#0,0');
+  submit('#20,0');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  const geometry = document.layers[0]?.geometry;
+  if (!geometry) throw new Error('Missing geometry');
+  await act(async () => {
+    resolve?.(geometry);
+  });
+  expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
+});
