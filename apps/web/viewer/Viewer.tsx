@@ -8,12 +8,21 @@ import {
   unionBounds,
 } from '@gerber-studio/geometry';
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
-import type { BoardDocument, PointMm } from '@gerber-studio/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  BoardDocument,
+  DrawingArray,
+  DrawingDefinition,
+  DrawingPrimitive,
+  PointMm,
+} from '@gerber-studio/shared';
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { primitiveVertices } from '../artwork/drawing';
+import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
+import { ArrayPanel } from './ArrayPanel';
 import { CommandLine, type CommandLineHandle } from './CommandLine';
 import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
 import { ContextMenu } from './ContextMenu';
@@ -27,7 +36,21 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './coordinates';
 import { DCodesPanel } from './DCodesPanel';
+import { DrawingPanel } from './DrawingPanel';
+import { DrawingToolbar } from './DrawingToolbar';
+import {
+  constrainDrawingPoint,
+  type DrawingInput,
+  type DrawingKind,
+  drawingDimension,
+  drawingLengthPoint,
+  drawingPoint,
+  drawingPrompt,
+  drawingTools,
+  finishPolyline,
+} from './drawing-input';
 import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
 import {
@@ -64,10 +87,40 @@ import {
   selectionRectangle,
 } from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
+import { type SnapMode, type SnapOverride, snapLabels, snapModes } from './snap-geometry';
+import { drawSnapMarker } from './snap-marker';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
 import styles from './Viewer.module.css';
+
+// Clipboard UI outside the canvas delegates to the same point-prompt owner as drafting commands.
+export interface ViewerCommands {
+  paste: (layerId?: string | null) => void;
+}
+
+// Real geometric snaps retain their exact world location. Constraints only modify unsnapped line/vertex picks.
+function constrainDraftTarget(
+  target: SnapTarget | null,
+  input: DrawingInput | null,
+  ortho: boolean,
+  increment: number,
+): SnapTarget | null {
+  const base = input?.points.at(-1);
+  if (
+    !target ||
+    !input ||
+    !base ||
+    input.kind === 'rectangle' ||
+    input.kind === 'circle' ||
+    target.mode
+  )
+    return target;
+  return {
+    ...target,
+    point: constrainDrawingPoint(target.point, base, input.frame, ortho, increment),
+  };
+}
 
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
@@ -82,7 +135,9 @@ export function Viewer({
   editing,
   initialProjectView,
   onProjectView,
+  handleRef,
 }: {
+  handleRef?: Ref<ViewerCommands>;
   board: BoardDocument<GeometryDocument>;
   preferences?: Preferences;
   onPreferences?: (patch: Partial<Preferences>) => void;
@@ -95,6 +150,25 @@ export function Viewer({
   initialProjectView?: ProjectView | undefined;
   onProjectView?: (view: ProjectView) => void;
 }) {
+  // UCS is a session drafting frame; canonical geometry and exports always stay in WCS.
+  const [frame, setFrame] = useState<CoordinateFrame>(worldFrame);
+  const lastPoint = useRef<PointMm>({ x: 0, y: 0 });
+  const [coordinatePrompt, setCoordinatePrompt] = useState<'origin' | 'angle' | null>(null);
+  // A prompt owns the selected immutable layer; changing layers/geometry invalidates unfinished drawing.
+  const [drawingInput, setDrawingInput] = useState<
+    | (DrawingInput & { layerId: string; geometry: GeometryDocument; polarity: 'dark' | 'clear' })
+    | null
+  >(null);
+  const [drawingWidth, setDrawingWidth] = useState(1);
+  const [ortho, setOrtho] = useState(false);
+  const [arrayKind, setArrayKind] = useState<DrawingArray['kind']>('rectangular');
+  const [polarIncrement, setPolarIncrement] = useState(0);
+  const lastPolarIncrement = useRef(45);
+  const setIncrement = (angle: number) => {
+    setPolarIncrement(angle);
+    if (angle > 0) lastPolarIncrement.current = angle;
+  };
+  const [drawingPolarity, setDrawingPolarity] = useState<'dark' | 'clear'>('dark');
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [localOrigin, setLocalOrigin] = useState(true);
@@ -104,10 +178,23 @@ export function Viewer({
     onPreferences?.({ showOrigin: value });
   };
   const originActions: readonly MenuAction[] = [
+    {
+      label: 'Set UCS origin',
+      run: () => {
+        setDrawingInput(null);
+        setPlacement(null);
+        setProcedure(null);
+        setSnapOverride(null);
+        setZoomTool(null);
+        setCoordinatePrompt('origin');
+        canvas.current?.focus();
+      },
+    },
+    { label: 'World coordinate system', run: () => setFrame(worldFrame) },
     { label: 'Show origin', checked: showOrigin, run: () => setShowOrigin(!showOrigin) },
     {
       label: 'Go to origin',
-      run: () => setCamera((current) => ({ ...current, centre: { x: 0, y: 0 } })),
+      run: () => setCamera((current) => ({ ...current, centre: frame.origin })),
     },
   ];
   const [localGrid, setLocalGrid] = useState(defaultGrid);
@@ -155,7 +242,7 @@ export function Viewer({
         ? 'measure'
         : mode === 'inspect'
           ? 'inspect'
-          : ['replacement', 'move', 'comparison', 'dcodes'].includes(previous)
+          : ['array', 'drawing', 'replacement', 'move', 'comparison', 'dcodes'].includes(previous)
             ? previous
             : 'matching',
     );
@@ -181,6 +268,25 @@ export function Viewer({
     () => (clearance.result ? [clearance.result.a, clearance.result.b] : points),
     [clearance.result, points],
   );
+  const [localSnapModes, setLocalSnapModes] = useState<readonly SnapMode[]>([
+    'geometric-center',
+    'center',
+    'endpoint',
+    'nearest',
+  ]);
+  const runningSnaps = preferences?.snapModes ?? localSnapModes;
+  const setRunningSnaps = (modes: readonly SnapMode[]) => {
+    setLocalSnapModes(modes);
+    onPreferences?.({ snapModes: modes });
+  };
+  const [snapCycle, setSnapCycle] = useState(0);
+  const [snapOverride, setSnapOverride] = useState<SnapOverride | null>(null);
+  // Procedural point acquisition temporarily holds input; no intermediate point edits artwork.
+  const [procedure, setProcedure] = useState<{
+    kind: 'm2p' | 'from';
+    first: PointMm | null;
+  } | null>(null);
+  const [overrideMenu, setOverrideMenu] = useState(false);
   const [localSnapping, setLocalSnapping] = useState(true);
   const snapping = preferences?.snapping ?? localSnapping;
   const setSnapping = (value: boolean) => {
@@ -216,12 +322,35 @@ export function Viewer({
     () =>
       mode === 'measure'
         ? measurementKind === 'point'
-          ? snapping
-            ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm)
+          ? snapping || snapOverride
+            ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm, {
+                index: snapCycle,
+                modes: runningSnaps,
+                override: snapOverride,
+                base: lastPoint.current,
+                nodes: [
+                  frame.origin,
+                  ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+                ],
+                insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+              })
             : { point: cursor, label: 'Free point', pick: null }
           : centreHit(measurementLayers, cursor, 8 / camera.pixelsPerMm)
         : null,
-    [mode, measurementKind, snapping, measurementLayers, cursor, camera.pixelsPerMm],
+    [
+      mode,
+      measurementKind,
+      snapping,
+      snapOverride,
+      snapCycle,
+      runningSnaps,
+      pins,
+      frame,
+      editing?.clipboardBase,
+      measurementLayers,
+      cursor,
+      camera.pixelsPerMm,
+    ],
   );
   useEffect(() => {
     // Geometry identity invalidates measurements after edits; free points have no layer owner to invalidate.
@@ -334,8 +463,13 @@ export function Viewer({
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
   const zoomWindow = useRef<{ start: PointMm; world: PointMm; pointerId: number } | null>(null);
   const activateTool = (tool: typeof mode) => {
+    setDrawingInput(null);
     selectionDrag.current = null;
     setMarquee(null);
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
     setZoomTool(null);
     zoomWindow.current = null;
     setMode(tool);
@@ -381,8 +515,359 @@ export function Viewer({
         onPreferences?.({ matchingTolerance: number });
     },
   };
+  // Capture immutable owners at command start; later selection changes cannot retarget an edit.
+  const [placement, setPlacement] = useState<{
+    kind: 'move' | 'copy' | 'copybase' | 'paste';
+    layerId: string | null;
+    geometry: GeometryDocument | null | undefined;
+    ids: readonly string[];
+    base: PointMm | null;
+    source?: GeometryDocument | undefined;
+    pending?: boolean;
+  } | null>(null);
+  const startPlacement = (
+    kind: 'move' | 'copy' | 'copybase' | 'paste',
+    targetId = activeLayerId,
+  ) => {
+    setDrawingInput(null);
+    const target = board.layers.find((layer) => layer.id === targetId);
+    if (!editing || editing.disabled) throw new Error('Artwork editing is unavailable.');
+    if (
+      kind === 'paste'
+        ? !(editing.hasClipboard ?? editing.canPaste) ||
+          target?.state !== 'ready' ||
+          !target.geometry
+        : !selection.ids.length || !session.layerId || !selectableGeometry
+    )
+      throw new Error(
+        kind === 'paste' ? 'Copy artwork and choose a ready layer first.' : 'Select objects first.',
+      );
+    setCoordinatePrompt(null);
+    setZoomTool(null);
+    setMode('select');
+    setPlacement({
+      kind,
+      layerId: kind === 'paste' ? targetId : session.layerId,
+      geometry: kind === 'paste' ? target?.geometry : selectableGeometry,
+      ids: [...selection.ids],
+      base: null,
+      source:
+        kind === 'copy' && selectableGeometry
+          ? artworkSubset(selectableGeometry, selection.ids)
+          : undefined,
+    });
+    canvas.current?.focus();
+  };
+  useImperativeHandle(handleRef, () => ({
+    paste: (layerId = activeLayerId) => {
+      try {
+        startPlacement('paste', layerId);
+      } catch (error) {
+        setNavigationNotice(error instanceof Error ? error.message : String(error));
+      }
+    },
+  }));
+  const startDrawing = (kind: DrawingKind) => {
+    if (!editing?.onDrawings || editing.disabled || !activeLayerId || !selectableGeometry)
+      throw new Error('Choose a visible ready layer before drawing.');
+    if (!(drawingWidth > 0) || !Number.isFinite(drawingWidth))
+      throw new Error('Specify a positive drawing width in mm.');
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
+    setZoomTool(null);
+    setMode('select');
+    setDrawingInput({
+      kind,
+      points: [],
+      width: drawingWidth,
+      sides: kind === 'polygon' ? 0 : 6,
+      frame,
+      layerId: activeLayerId,
+      geometry: selectableGeometry,
+      polarity: drawingPolarity,
+    });
+    setDockTab('drawing');
+    canvas.current?.focus();
+  };
+  const commitDrawing = (primitive: DrawingPrimitive) => {
+    if (
+      !drawingInput ||
+      !editing?.onDrawings ||
+      editing.disabled ||
+      drawingInput.layerId !== activeLayerId ||
+      drawingInput.geometry !== selectableGeometry
+    )
+      throw new Error('Drawing cancelled: layer or geometry changed.');
+    const definition: DrawingDefinition = {
+      id: crypto.randomUUID(),
+      enabled: true,
+      polarity: drawingInput.polarity,
+      primitive,
+    };
+    void editing.onDrawings(drawingInput.layerId, drawingInput.geometry, [
+      ...(activeLayer?.drawings ?? []),
+      definition,
+    ]);
+    setDrawingInput(null);
+  };
+  const startArray = (kind: DrawingArray['kind']) => {
+    setDrawingInput(null);
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
+    setZoomTool(null);
+    setArrayKind(kind);
+    setDockTab('array');
+  };
+  const acceptDraftPoint = (point: PointMm) => {
+    if (drawingInput) {
+      if (
+        editing?.disabled ||
+        drawingInput.layerId !== activeLayerId ||
+        drawingInput.geometry !== selectableGeometry
+      ) {
+        setDrawingInput(null);
+        throw new Error('Drawing cancelled: layer or geometry changed.');
+      }
+      const next = drawingPoint(drawingInput, point);
+      if (next.primitive) commitDrawing(next.primitive);
+      else if (next.input) setDrawingInput({ ...drawingInput, ...next.input });
+      lastPoint.current = point;
+      return;
+    }
+    if (coordinatePrompt) {
+      lastPoint.current = point;
+      setFrame(
+        coordinatePrompt === 'angle'
+          ? {
+              ...frame,
+              angle:
+                (Math.atan2(point.y - frame.origin.y, point.x - frame.origin.x) * 180) / Math.PI,
+            }
+          : { ...frame, origin: point },
+      );
+      setCoordinatePrompt(null);
+      return;
+    }
+    if (!placement || !editing) return;
+    if (placement.pending)
+      throw new Error('COPY is processing; wait before choosing another destination.');
+    if (
+      editing.disabled ||
+      placement.layerId !== activeLayerId ||
+      placement.geometry !== selectableGeometry
+    ) {
+      setPlacement(null);
+      throw new Error('Placement cancelled: layer or geometry changed.');
+    }
+    lastPoint.current = point;
+    if (placement.kind === 'paste') {
+      editing.onPasteAt?.(point);
+      setPlacement(null);
+      return;
+    }
+    if (!placement.layerId || !placement.geometry) return;
+    if (placement.kind === 'copybase') {
+      editing.onCopyBase?.(placement.layerId, placement.geometry, placement.ids, point);
+      setPlacement(null);
+      return;
+    }
+    if (!placement.base) {
+      setPlacement({ ...placement, base: point });
+      return;
+    }
+    const offset = { x: point.x - placement.base.x, y: point.y - placement.base.y };
+    if (placement.kind === 'copy' && editing.onCopyAt) {
+      const pending = { ...placement, pending: true };
+      setPlacement(pending);
+      // Capture a prompt identity: Escape, another command or project replacement must never resurrect it.
+      const finish = (geometry: GeometryDocument | undefined) =>
+        setPlacement((current) =>
+          current === pending
+            ? geometry
+              ? { ...pending, geometry, pending: false }
+              : null
+            : current,
+        );
+      try {
+        const result = editing.onCopyAt(
+          placement.layerId,
+          placement.geometry,
+          placement.ids,
+          offset,
+          placement.source,
+        );
+        void Promise.resolve(result).then(finish, (error: unknown) => {
+          setPlacement((current) => (current === pending ? null : current));
+          setNavigationNotice(error instanceof Error ? error.message : String(error));
+        });
+      } catch (error) {
+        setPlacement(null);
+        throw error;
+      }
+    } else {
+      editing.onMove?.(placement.layerId, placement.geometry, placement.ids, offset);
+      setPlacement(null);
+    }
+  };
+  const acceptInputPoint = (point: PointMm) => {
+    setSnapOverride(null);
+    if (procedure) {
+      if (!procedure.first) {
+        setProcedure({ ...procedure, first: point });
+        lastPoint.current = point;
+        return;
+      }
+      if (procedure.kind === 'm2p')
+        point = { x: (procedure.first.x + point.x) / 2, y: (procedure.first.y + point.y) / 2 };
+      setProcedure(null);
+    }
+    if (drawingInput || placement || coordinatePrompt) acceptDraftPoint(point);
+    else if (activeReplacementPick) {
+      lastPoint.current = point;
+      activeReplacementPick(point);
+    } else if (mode === 'measure') {
+      lastPoint.current = point;
+      commitPoint(point, false);
+    } else
+      throw new Error('Start MOVE, COPY, COPYBASE, PASTE, UCS or DIST before specifying a point.');
+  };
+  const pickSnap = (point: PointMm, layers = inspection): SnapTarget => {
+    const target: SnapTarget =
+      snapping || snapOverride
+        ? snapPoint(layers, point, 8 / camera.pixelsPerMm, {
+            index: snapCycle,
+            modes: runningSnaps,
+            override: snapOverride,
+            base: placement?.base ?? lastPoint.current,
+            nodes: [
+              frame.origin,
+              ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+            ],
+            insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+          })
+        : { point, label: 'Free point', pick: null };
+    return (
+      constrainDraftTarget(target, procedure ? null : drawingInput, ortho, polarIncrement) ?? target
+    );
+  };
+  const draftSnap = useMemo(
+    () =>
+      constrainDraftTarget(
+        drawingInput || placement || coordinatePrompt || procedure || activeReplacementPick
+          ? snapping || snapOverride
+            ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
+                index: snapCycle,
+                modes: runningSnaps,
+                override: snapOverride,
+                base: placement?.base ?? lastPoint.current,
+                nodes: [
+                  frame.origin,
+                  ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+                ],
+                insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+              })
+            : { point: cursor, label: 'Free point', pick: null }
+          : null,
+        procedure ? null : drawingInput,
+        ortho,
+        polarIncrement,
+      ),
+    [
+      drawingInput,
+      ortho,
+      polarIncrement,
+      placement,
+      coordinatePrompt,
+      procedure,
+      activeReplacementPick,
+      snapping,
+      snapOverride,
+      snapCycle,
+      inspection,
+      cursor,
+      camera.pixelsPerMm,
+      runningSnaps,
+      pins,
+      frame.origin,
+      editing?.clipboardBase,
+    ],
+  );
+  // Cycle ownership follows the point prompt and immutable geometry, never a stale candidate list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset intentionally observes prompt/geometry identity; the callback only writes cycle state.
+  useEffect(
+    () => setSnapCycle(0),
+    [
+      snapOverride,
+      runningSnaps,
+      board,
+      placement?.base,
+      procedure?.first,
+      coordinatePrompt,
+      targets.length,
+    ],
+  );
+  const overrideActions: readonly MenuAction[] = [
+    ...[...snapModes, 'extension', 'parallel', 'apparent-intersection'].map((value) => {
+      const mode = value as SnapMode;
+      return {
+        label: snapLabels[mode],
+        run: () => {
+          setSnapOverride(mode);
+          canvas.current?.focus();
+        },
+      };
+    }),
+    {
+      label: 'Mid Between 2 Points (M2P)',
+      run: () => {
+        setProcedure({ kind: 'm2p', first: null });
+        canvas.current?.focus();
+      },
+    },
+    {
+      label: 'From',
+      run: () => {
+        setProcedure({ kind: 'from', first: null });
+        canvas.current?.focus();
+      },
+    },
+    {
+      label: 'None',
+      run: () => {
+        setSnapOverride('none');
+        setProcedure(null);
+      },
+    },
+  ];
+  const placementActions: readonly MenuAction[] = [
+    {
+      label: 'Move with reference',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('move'),
+    },
+    {
+      label: 'Copy with reference',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('copy'),
+    },
+    {
+      label: 'Copy with base point',
+      disabled: !editing || editing.disabled || !selection.ids.length,
+      run: () => startPlacement('copybase'),
+    },
+    {
+      label: 'Paste at point',
+      disabled: !editing?.canPaste || editing.disabled,
+      run: () => startPlacement('paste'),
+    },
+  ];
   const artworkActions: readonly MenuAction[] = editing
     ? [
+        ...placementActions,
         {
           label: 'Copy artwork',
           disabled: editing.disabled || !selection.ids.length,
@@ -441,6 +926,11 @@ export function Viewer({
         },
         {
           label: 'Paste artwork',
+          disabled: editing.disabled || !editing.canPaste,
+          run: () => startPlacement('paste'),
+        },
+        {
+          label: 'Paste at original coordinates',
           disabled: editing.disabled || !editing.canPaste,
           run: () => editing.onPaste?.(),
         },
@@ -523,7 +1013,7 @@ export function Viewer({
     element.height = Math.round(viewport.height * ratio);
     context.clearRect(0, 0, element.width, element.height);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawGrid(context, camera, viewport, grid);
+    drawGrid(context, camera, viewport, grid, frame);
     context.setTransform(
       ratio * camera.pixelsPerMm,
       0,
@@ -653,7 +1143,7 @@ export function Viewer({
     context.lineWidth = 1;
     // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (showOrigin) drawOrigin(context, camera, viewport);
+    if (showOrigin) drawOrigin(context, camera, viewport, frame);
     context.globalAlpha = 1;
     for (const pin of pins) {
       const a = pin.clearance?.a ?? pin.targets[0]?.point,
@@ -690,7 +1180,11 @@ export function Viewer({
       );
       context.stroke();
     }
-    const position = worldToScreen(measurementTarget?.point ?? cursor, camera, viewport);
+    const position = worldToScreen(
+      draftSnap?.point ?? measurementTarget?.point ?? cursor,
+      camera,
+      viewport,
+    );
     context.setLineDash([]);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
@@ -700,6 +1194,64 @@ export function Viewer({
       context.lineTo(position.x + 10, position.y);
       context.moveTo(position.x, position.y - 10);
       context.lineTo(position.x, position.y + 10);
+      context.stroke();
+    }
+    const liveSnap: SnapTarget | null = draftSnap ?? measurementTarget;
+    if (liveSnap?.mode) {
+      context.strokeStyle = '#ffd166';
+      drawSnapMarker(context, position, liveSnap.mode);
+      context.fillStyle = '#ffd166';
+      context.font = '11px monospace';
+      context.fillText?.(
+        `${liveSnap.label}${(liveSnap.candidateCount ?? 0) > 1 ? ` · ${(liveSnap.candidateIndex ?? 0) + 1}/${liveSnap.candidateCount} (Tab)` : ''}`,
+        position.x + 12,
+        position.y - 12,
+      );
+    }
+    if (drawingInput?.points.length) {
+      // This transient centreline is not exportable material; physical width resolves in the Worker.
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      let points = drawingInput.points;
+      let closed = false;
+      if (drawingInput.kind === 'rectangle' || drawingInput.kind === 'polygon') {
+        try {
+          const primitive = drawingPoint(drawingInput, draftSnap?.point ?? cursor).primitive;
+          if (primitive) {
+            points = primitiveVertices(primitive);
+            closed = true;
+          }
+        } catch {
+          /* A zero-sized transient corner has no drawable outline. */
+        }
+      }
+      points.forEach((point, index) => {
+        const p = worldToScreen(point, camera, viewport);
+        if (index === 0) context.moveTo(p.x, p.y);
+        else context.lineTo(p.x, p.y);
+      });
+      if (drawingInput.kind === 'circle') {
+        const centre = drawingInput.points[0];
+        if (centre) {
+          const p = worldToScreen(centre, camera, viewport);
+          const radius =
+            Math.hypot(
+              (draftSnap?.point ?? cursor).x - centre.x,
+              (draftSnap?.point ?? cursor).y - centre.y,
+            ) * camera.pixelsPerMm;
+          context.beginPath();
+          context.arc(p.x, p.y, radius, 0, 2 * Math.PI);
+        }
+      } else if (closed) context.closePath();
+      else context.lineTo(position.x, position.y);
+      context.stroke();
+    }
+    if (placement?.base) {
+      const base = worldToScreen(placement.base, camera, viewport);
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      context.moveTo(base.x, base.y);
+      context.lineTo(position.x, position.y);
       context.stroke();
     }
     if (renderedPoints.length) {
@@ -727,6 +1279,7 @@ export function Viewer({
   }, [
     activeLayer?.viewMode,
     showOrigin,
+    frame,
     grid,
     comparison,
     dcodeHighlights,
@@ -749,8 +1302,11 @@ export function Viewer({
     inspectedPick,
     relatedPicks,
     mode,
-    measurementTarget?.point,
+    measurementTarget,
+    draftSnap,
+    placement?.base,
     replacementOverlay,
+    drawingInput,
     selectableGeometry,
     activeLayerId,
   ]);
@@ -762,10 +1318,20 @@ export function Viewer({
     if (mode === 'measure') {
       const target =
         measurementKind === 'point'
-          ? snapping && applySnapping
-            ? snapPoint(measurementLayers, point, 8 / camera.pixelsPerMm)
+          ? (snapping || snapOverride) && applySnapping
+            ? pickSnap(point, measurementLayers)
             : { point, label: 'Free point', pick: null }
           : centreHit(measurementLayers, point, 8 / camera.pixelsPerMm);
+      if (
+        snapOverride &&
+        applySnapping &&
+        target &&
+        (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+      ) {
+        setNavigationNotice(`No ${snapLabels[snapOverride]} within snap radius.`);
+        return;
+      }
+      if (target) lastPoint.current = target.point;
       if (
         target &&
         !(
@@ -778,6 +1344,7 @@ export function Viewer({
           current.length === 1 && current[0] ? [current[0], target] : [target],
         );
     }
+    if (mode === 'measure') setSnapOverride(null);
     if (mode === 'inspect') {
       const hits = inspectionHits(inspection, point);
       // A repeat click is measured in screen pixels, keeping overlap cycling consistent at every zoom.
@@ -796,6 +1363,11 @@ export function Viewer({
       zoomCamera(current, viewport, { x: viewport.width / 2, y: viewport.height / 2 }, factor),
     );
   const beginZoomTool = (tool: 'window' | 'realtime') => {
+    setDrawingInput(null);
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
     selectionDrag.current = null;
     zoomWindow.current = null;
     setMarquee(null);
@@ -836,7 +1408,8 @@ export function Viewer({
           : points.length
             ? 'Choose second point'
             : 'No measurement';
-  const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
+  const localCursor = toLocal(cursor, frame);
+  const coordinateText = `${frame === worldFrame ? 'WCS' : 'UCS'} X ${localCursor.x.toFixed(3)} · Y ${localCursor.y.toFixed(3)} mm`;
   const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
   const gridSpacingText = grid.enabled
     ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
@@ -846,20 +1419,33 @@ export function Viewer({
       className={styles.viewer}
       data-external-menus={!!menuHost}
       onCopyCapture={(event) => {
-        const action = artworkActions[0];
+        const action = artworkActions.find((entry) => entry.label === 'Copy artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
           action.run();
         }
       }}
       onCutCapture={(event) => {
-        const action = artworkActions[1];
+        const action = artworkActions.find((entry) => entry.label === 'Cut artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
           action.run();
         }
       }}
       onKeyDownCapture={(event) => {
+        if (
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !event.shiftKey &&
+          (event.key === 'F8' || event.key === 'F10')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === 'F8') setOrtho((value) => !value);
+          else setIncrement(polarIncrement ? 0 : lastPolarIncrement.current);
+          return;
+        }
         // Keep Delete native in text fields; artwork deletion uses the same menu/history transaction.
         if (event.key === 'Delete' && !isEditingText(event.target)) {
           const action = editActions.find((entry) => entry.label === 'Delete artwork');
@@ -872,7 +1458,15 @@ export function Viewer({
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;
         const key = event.key.toLowerCase();
-        const action = key === 'c' ? artworkActions[0] : key === 'x' ? artworkActions[1] : null;
+        if (key === 'c' && event.shiftKey && editing && !editing.disabled && selection.ids.length) {
+          event.preventDefault();
+          startPlacement('copybase');
+          return;
+        }
+        const action = artworkActions.find(
+          (entry) =>
+            entry.label === (key === 'c' ? 'Copy artwork' : key === 'x' ? 'Cut artwork' : ''),
+        );
         if (action && !action.disabled) {
           event.preventDefault();
           action.run();
@@ -884,6 +1478,22 @@ export function Viewer({
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
+          {
+            label: 'Snaps',
+            actions: [
+              { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
+              ...snapModes.map((mode) => ({
+                label: snapLabels[mode],
+                checked: runningSnaps.includes(mode),
+                run: () =>
+                  setRunningSnaps(
+                    runningSnaps.includes(mode)
+                      ? runningSnaps.filter((entry) => entry !== mode)
+                      : [...runningSnaps, mode],
+                  ),
+              })),
+            ],
+          },
           ...(artworkActions.length ? [{ label: 'Edit', actions: editActions }] : []),
           {
             label: 'View',
@@ -961,35 +1571,67 @@ export function Viewer({
           },
         ]}
       />
+      <DrawingToolbar
+        disabled={!editing?.onDrawings || editing.disabled || !selectableGeometry}
+        active={drawingInput?.kind}
+        start={(kind) => {
+          try {
+            startDrawing(kind);
+          } catch (error) {
+            setNavigationNotice(error instanceof Error ? error.message : String(error));
+          }
+        }}
+        width={drawingWidth}
+        onWidth={(value) => {
+          setDrawingWidth(value);
+          setDrawingInput((current) => (current ? { ...current, width: value } : null));
+        }}
+        polarity={drawingPolarity}
+        onPolarity={(value) => {
+          setDrawingPolarity(value);
+          setDrawingInput((current) => (current ? { ...current, polarity: value } : null));
+        }}
+        ortho={ortho}
+        onOrtho={setOrtho}
+        increment={polarIncrement}
+        onIncrement={setIncrement}
+        onRectArray={() => startArray('rectangular')}
+        onPolarArray={() => startArray('polar')}
+      />
       {contextMenu && (
         <ContextMenu
           shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
           position={contextMenu}
           onClose={closeContextMenu}
-          actions={[
-            ...editActions,
-            {
-              label: 'Fit all',
-              run: () => setCamera(fitCamera(bounds, viewport)),
-              disabled: !bounds,
-            },
-            { label: 'Zoom in', run: () => zoom(1.5) },
-            { label: 'Zoom out', run: () => zoom(1 / 1.5) },
-            ...zoomActions,
-            ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
-              label:
-                tool === 'pan'
-                  ? 'Pan'
-                  : tool === 'measure'
-                    ? 'Measure'
-                    : tool === 'inspect'
-                      ? 'Inspect'
-                      : 'Select',
-              checked: mode === tool,
-              run: () => activateTool(tool),
-            })),
-            { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
-          ]}
+          label={overrideMenu ? 'Object Snap Override' : 'Canvas actions'}
+          actions={
+            overrideMenu
+              ? overrideActions
+              : [
+                  ...editActions,
+                  {
+                    label: 'Fit all',
+                    run: () => setCamera(fitCamera(bounds, viewport)),
+                    disabled: !bounds,
+                  },
+                  { label: 'Zoom in', run: () => zoom(1.5) },
+                  { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+                  ...zoomActions,
+                  ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
+                    label:
+                      tool === 'pan'
+                        ? 'Pan'
+                        : tool === 'measure'
+                          ? 'Measure'
+                          : tool === 'inspect'
+                            ? 'Inspect'
+                            : 'Select',
+                    checked: mode === tool,
+                    run: () => activateTool(tool),
+                  })),
+                  { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
+                ]
+          }
         />
       )}
       <div
@@ -1004,6 +1646,11 @@ export function Viewer({
           title={profile.note}
           data-navigation-profile={navigation.profile}
           data-zoom-tool={zoomTool ?? ''}
+          data-snap-mode={(draftSnap ?? measurementTarget)?.mode ?? ''}
+          data-snap-index={(draftSnap ?? measurementTarget)?.candidateIndex ?? 0}
+          data-snap-count={(draftSnap ?? measurementTarget)?.candidateCount ?? 0}
+          data-snap-x={(draftSnap ?? measurementTarget)?.point.x}
+          data-snap-y={(draftSnap ?? measurementTarget)?.point.y}
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
@@ -1017,7 +1664,14 @@ export function Viewer({
               return;
             }
             if (drag.current || selectionDrag.current) return;
-            if (mode === 'select') {
+            setOverrideMenu(event.shiftKey);
+            if (
+              !event.shiftKey &&
+              !drawingInput &&
+              !placement &&
+              !coordinatePrompt &&
+              mode === 'select'
+            ) {
               const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
               if (hit && !selection.ids.includes(hit.id)) selection.select([hit.id], 'replace');
             }
@@ -1040,7 +1694,13 @@ export function Viewer({
             } else if (
               gesture ||
               (event.button === 0 && zoomTool === 'realtime') ||
-              (mode === 'pan' && !activeReplacementPick)
+              // Pending point acquisition owns left clicks even when the previous idle tool was Pan.
+              (mode === 'pan' &&
+                !activeReplacementPick &&
+                !coordinatePrompt &&
+                !drawingInput &&
+                !placement &&
+                !procedure)
             ) {
               event.preventDefault();
               selectionDrag.current = null;
@@ -1054,7 +1714,15 @@ export function Viewer({
                 button: event.button,
                 moved: false,
               };
-            } else if (!activeReplacementPick && mode === 'select' && selectableGeometry)
+            } else if (
+              !activeReplacementPick &&
+              !coordinatePrompt &&
+              !drawingInput &&
+              !placement &&
+              !procedure &&
+              mode === 'select' &&
+              selectableGeometry
+            )
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
@@ -1083,7 +1751,13 @@ export function Viewer({
                 'gesture',
               );
             }
-            setCursor(screenToWorld(p, camera, viewport));
+            const nextCursor = screenToWorld(p, camera, viewport);
+            if (
+              Math.hypot(nextCursor.x - cursor.x, nextCursor.y - cursor.y) * camera.pixelsPerMm >
+              2
+            )
+              setSnapCycle(0);
+            setCursor(nextCursor);
             if (zoomWindow.current)
               setMarquee({
                 start: zoomWindow.current.world,
@@ -1147,9 +1821,27 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (activeReplacementPick) {
-              const world = screenToWorld(screen(event), camera, viewport);
-              activeReplacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
+            if (
+              drawingInput ||
+              coordinatePrompt ||
+              placement ||
+              procedure ||
+              activeReplacementPick
+            ) {
+              const target = pickSnap(screenToWorld(screen(event), camera, viewport));
+              const point = target.point;
+              try {
+                if (
+                  snapOverride &&
+                  (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+                )
+                  throw new Error(
+                    `No ${snapLabels[snapOverride]} within snap radius; pick again or cancel override.`,
+                  );
+                acceptInputPoint(point);
+              } catch (error) {
+                setNavigationNotice(error instanceof Error ? error.message : String(error));
+              }
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
@@ -1209,8 +1901,16 @@ export function Viewer({
             if (event.button === 1) event.preventDefault();
           }}
           onKeyDown={(event) => {
+            const activeSnap = draftSnap ?? measurementTarget;
+            if (event.key === 'Tab' && (activeSnap?.candidateCount ?? 0) > 1) {
+              event.preventDefault();
+              setSnapCycle((current) => current + (event.shiftKey ? -1 : 1));
+              return;
+            }
             if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
               event.preventDefault();
+              // Keyboard context access is ordinary canvas actions, independent of the last pointer menu.
+              setOverrideMenu(false);
               const rect = event.currentTarget.getBoundingClientRect();
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
               return;
@@ -1274,6 +1974,11 @@ export function Viewer({
             } else if (['Escape', 'Enter'].includes(event.key)) {
               event.preventDefault();
               if (event.key === 'Escape') {
+                setCoordinatePrompt(null);
+                setDrawingInput(null);
+                setPlacement(null);
+                setSnapOverride(null);
+                setProcedure(null);
                 if (zoomTool || zoomWindow.current) {
                   const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;
@@ -1305,8 +2010,36 @@ export function Viewer({
                   selection.clear();
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
-              } else if (activeReplacementPick) activeReplacementPick(cursor);
-              else if (mode === 'select') {
+              } else if (
+                drawingInput?.kind === 'polyline' &&
+                drawingInput.points.length >= 2 &&
+                !procedure
+              ) {
+                try {
+                  commitDrawing(finishPolyline(drawingInput, false));
+                } catch (error) {
+                  setNavigationNotice(error instanceof Error ? error.message : String(error));
+                }
+              } else if (
+                drawingInput ||
+                placement ||
+                coordinatePrompt ||
+                procedure ||
+                activeReplacementPick
+              ) {
+                const target = pickSnap(cursor);
+                if (
+                  snapOverride &&
+                  (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+                )
+                  setNavigationNotice('No matching snap; choose another point or cancel override.');
+                else
+                  try {
+                    acceptInputPoint(target.point);
+                  } catch (error) {
+                    setNavigationNotice(error instanceof Error ? error.message : String(error));
+                  }
+              } else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
                 selection.select(
                   hit ? [hit.id] : [],
@@ -1326,10 +2059,34 @@ export function Viewer({
           label="Tool panels"
           active={dockTab}
           onActive={(tab) => {
+            setDrawingInput(null);
+            setPlacement(null);
+            setCoordinatePrompt(null);
+            setProcedure(null);
+            setSnapOverride(null);
             setDockTab(tab);
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'array',
+              label: 'Array',
+              content: (
+                <ArrayPanel
+                  layer={activeLayer}
+                  ids={selection.ids}
+                  editing={editing}
+                  kind={arrayKind}
+                  onKind={setArrayKind}
+                  frame={frame}
+                />
+              ),
+            },
+            {
+              id: 'drawing',
+              label: 'Draw',
+              content: <DrawingPanel layer={activeLayer} editing={editing} />,
+            },
             {
               id: 'move',
               label: 'Move',
@@ -1468,6 +2225,282 @@ export function Viewer({
       </div>
       <CommandLine
         handleRef={commandLine}
+        prompt={
+          drawingInput && !procedure && !snapOverride
+            ? drawingPrompt(drawingInput)
+            : procedure
+              ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
+              : snapOverride
+                ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
+                : coordinatePrompt
+                  ? coordinatePrompt === 'angle'
+                    ? 'UCS: specify rotation angle in degrees'
+                    : 'UCS: specify origin (pick or #x,y), or Z / World'
+                  : placement
+                    ? placement.pending
+                      ? 'COPY: processing accepted destination…'
+                      : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
+                    : ''
+        }
+        onCancel={() => {
+          setDrawingInput(null);
+          setCoordinatePrompt(null);
+          setPlacement(null);
+          setSnapOverride(null);
+          setProcedure(null);
+        }}
+        onCommand={(command) => {
+          const words = command.trim().split(/\s+/),
+            name = words[0]?.toUpperCase();
+          try {
+            if (drawingInput?.kind === 'polyline' && /^(C|CLOSE)$/i.test(command)) {
+              commitDrawing(finishPolyline(drawingInput, true));
+              return 'Polyline closed.';
+            }
+            if (name === 'ARRAYRECT' || name === 'ARRAY') {
+              startArray('rectangular');
+              return 'Set array source, counts and pitches in the Array dock.';
+            }
+            if (name === 'ARRAYPOLAR') {
+              startArray('polar');
+              return 'Set array source, centre, count and sweep in the Array dock.';
+            }
+            const drawingCommand: Record<string, DrawingKind> = {
+              // Aliases start complete tools; prompt options are handled before this command table.
+              LINE: 'line',
+              L: 'line',
+              POLYLINE: 'polyline',
+              PLINE: 'polyline',
+              PL: 'polyline',
+              RECTANGLE: 'rectangle',
+              RECTANG: 'rectangle',
+              REC: 'rectangle',
+              CIRCLE: 'circle',
+              C: 'circle',
+              POLYGON: 'polygon',
+              POL: 'polygon',
+            };
+            const kind = drawingCommand[name ?? ''];
+            if (kind && drawingTools.includes(kind)) {
+              startDrawing(kind);
+              return drawingPrompt({
+                kind,
+                points: [],
+                width: drawingWidth,
+                sides: kind === 'polygon' ? 0 : 6,
+                frame,
+              });
+            }
+            if (name === 'ORTHO') {
+              if (words.length > 2 || (words[1] && !/^(ON|OFF)$/i.test(words[1])))
+                throw new Error('Use ORTHO [ON/OFF].');
+              const value = words[1] ? words[1].toUpperCase() === 'ON' : !ortho;
+              setOrtho(value);
+              return `Ortho ${value ? 'on' : 'off'}.`;
+            }
+            if (name === 'POLAR') {
+              const value = /^OFF$/i.test(words[1] ?? '')
+                ? 0
+                : Number(words[1] ?? (polarIncrement ? 0 : lastPolarIncrement.current));
+              if (words.length > 2 || ![0, 15, 30, 45, 90].includes(value))
+                throw new Error('Use POLAR 15/30/45/90 or OFF.');
+              setIncrement(value);
+              return `Polar increment ${value} degrees.`;
+            }
+            if (drawingInput && /^(W|WIDTH)$/i.test(name ?? '')) {
+              const width = Number(words[1]);
+              if (words.length !== 2 || !Number.isFinite(width) || width <= 0 || width > 1_000_000)
+                throw new Error('Use WIDTH positive-mm.');
+              setDrawingInput({ ...drawingInput, width });
+              setDrawingWidth(width);
+              return `Drawing width ${width} mm.`;
+            }
+            if (
+              drawingInput?.points.length &&
+              (drawingInput.kind === 'rectangle' || drawingInput.kind === 'circle') &&
+              /^(D|DIMENSIONS|DIAMETER)$/i.test(name ?? '')
+            ) {
+              const input = {
+                ...drawingInput,
+                dimensionMode:
+                  drawingInput.kind === 'circle' ? ('diameter' as const) : ('rectangle' as const),
+              };
+              if (words.length === 1) {
+                setDrawingInput(input);
+                return drawingPrompt(input);
+              }
+              commitDrawing(drawingDimension(input, words.slice(1).join(' ')));
+              return 'Dimensions accepted.';
+            }
+            if (name === 'HELP')
+              return 'Drawing: LINE/L, PLINE/PL (Enter finishes, C closes), RECTANGLE/REC (D width,height), CIRCLE/C (radius or D diameter), POLYGON/POL (sides, centre, circumradius); WIDTH mm; ORTHO ON/OFF (F8), POLAR 15/30/45/90/OFF (F10). Typed points: #x,y, @dx,dy, @distance<angle; UCS/WCS, MOVE/COPY/COPYBASE/PASTECLIP/PASTEORIG and snap modifiers remain available.';
+            if (drawingInput && !command.trim()) {
+              if (drawingInput.kind !== 'polyline') return drawingPrompt(drawingInput);
+              commitDrawing(finishPolyline(drawingInput, false));
+              return 'Polyline finished.';
+            }
+            if (!command.trim()) {
+              if (placement?.kind === 'copy' && placement.base) {
+                setPlacement(null);
+                return 'COPY finished.';
+              }
+              return 'Specify a point or press Escape to cancel.';
+            }
+            if (coordinatePrompt === 'angle') {
+              const angle = Number(command);
+              if (!Number.isFinite(angle))
+                throw new Error('Enter a finite rotation angle in degrees.');
+              setFrame({ ...frame, angle: angle % 360 });
+              setCoordinatePrompt(null);
+              return `UCS angle ${angle} degrees.`;
+            }
+            if (coordinatePrompt === 'origin' && /^(Z|WORLD|W)$/i.test(name ?? '')) {
+              if (name === 'Z') {
+                setCoordinatePrompt('angle');
+                return 'Specify rotation angle in degrees.';
+              }
+              setFrame(worldFrame);
+              setCoordinatePrompt(null);
+              return 'WCS restored.';
+            }
+            const aliases: Record<string, SnapMode> = {
+              END: 'endpoint',
+              MID: 'midpoint',
+              CEN: 'center',
+              GCEN: 'geometric-center',
+              QUA: 'quadrant',
+              INT: 'intersection',
+              PER: 'perpendicular',
+              TAN: 'tangent',
+              NEA: 'nearest',
+              NOD: 'node',
+              INS: 'insertion',
+              EXT: 'extension',
+              PAR: 'parallel',
+              APP: 'apparent-intersection',
+            };
+            const snapMode =
+              aliases[name ?? ''] ??
+              ([...snapModes, 'extension', 'parallel', 'apparent-intersection'].find(
+                (value) => value.toUpperCase() === name,
+              ) as SnapMode | undefined);
+            if (snapMode && words.length === 1) {
+              setSnapOverride(snapMode);
+              return `Override: ${snapLabels[snapMode]}; pick next point.`;
+            }
+            if (name === 'M2P' || name === 'MTP' || name === 'FROM') {
+              setProcedure({ kind: name === 'FROM' ? 'from' : 'm2p', first: null });
+              return 'Specify reference point.';
+            }
+            if (name === 'NONE') {
+              setSnapOverride('none');
+              setProcedure(null);
+              return 'Snapping disabled for the next point only.';
+            }
+            const placementCommands: Record<string, 'move' | 'copy' | 'copybase' | 'paste'> = {
+              MOVE: 'move',
+              M: 'move',
+              COPY: 'copy',
+              CO: 'copy',
+              COPYBASE: 'copybase',
+              PASTE: 'paste',
+              PASTECLIP: 'paste',
+            };
+            if (name === 'INSERT')
+              return 'INSERT requires a block/drawing source and is not supported. Use PASTECLIP for clipboard artwork, or import artwork files.';
+            if (name === 'PASTEORIG') {
+              if (!editing || editing.disabled || !editing.canPaste)
+                throw new Error('Clipboard paste is unavailable.');
+              editing.onPaste?.();
+              return 'Pasted at original world coordinates.';
+            }
+            const operation = placementCommands[name ?? ''];
+            if (operation && words.length === 1) {
+              startPlacement(operation);
+              return 'Specify reference point on canvas or enter coordinates.';
+            }
+            if (drawingInput?.kind === 'polygon' && !drawingInput.sides) {
+              const sides = Number(command);
+              if (!Number.isInteger(sides) || sides < 3 || sides > 256)
+                throw new Error('Polygon needs 3–256 sides.');
+              setDrawingInput({ ...drawingInput, sides });
+              return 'Specify polygon centre.';
+            }
+            if (drawingInput?.kind === 'rectangle' && drawingInput.dimensionMode === 'rectangle') {
+              commitDrawing(drawingDimension(drawingInput, command));
+              return 'Rectangle dimensions accepted.';
+            }
+            if (
+              drawingInput &&
+              (drawingInput.kind === 'line' || drawingInput.kind === 'polyline') &&
+              drawingInput.points.length &&
+              !procedure &&
+              !/[,<]/.test(command) &&
+              Number.isFinite(Number(command))
+            ) {
+              acceptInputPoint(
+                drawingLengthPoint(drawingInput, command, draftSnap?.point ?? cursor),
+              );
+              return 'Length accepted.';
+            }
+            if (
+              (drawingInput?.kind === 'circle' || drawingInput?.kind === 'polygon') &&
+              drawingInput.points.length &&
+              !procedure &&
+              !/[,<]/.test(command)
+            ) {
+              commitDrawing(drawingDimension(drawingInput, command));
+              return `${drawingInput.kind.toUpperCase()} accepted.`;
+            }
+            if (
+              (drawingInput && !/^(UCS|WCS)$/i.test(name ?? '')) ||
+              placement ||
+              procedure ||
+              (activeReplacementPick && /[,<]/.test(command))
+            ) {
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
+              return 'Point accepted.';
+            }
+            if (name === 'UCS' || name === 'WCS') {
+              setDrawingInput(null);
+              if (name === 'WCS' || /^W(ORLD)?$/i.test(words[1] ?? '')) {
+                setFrame(worldFrame);
+                setCoordinatePrompt(null);
+                return 'WCS restored.';
+              }
+              if (words.length === 1 || /^O(RIGIN)?$/i.test(words[1] ?? '')) {
+                setCoordinatePrompt('origin');
+                return 'Specify UCS origin by point entry or canvas pick.';
+              }
+              if (/^Z$/i.test(words[1] ?? '') && words.length === 3) {
+                const angle = Number(words[2]);
+                if (!Number.isFinite(angle))
+                  throw new Error('UCS Z requires a finite angle in degrees.');
+                setFrame({ ...frame, angle: angle % 360 });
+                return `UCS angle ${angle} degrees.`;
+              }
+              if (words.length !== 2)
+                throw new Error('Use UCS, UCS x,y, UCS Z angle, or UCS WORLD.');
+              const origin = parseCoordinate(words[1] ?? '', frame, lastPoint.current);
+              setFrame({ ...frame, origin });
+              lastPoint.current = origin;
+              return 'UCS origin set.';
+            }
+            if (coordinatePrompt) {
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
+              return 'UCS origin set.';
+            }
+            if (mode === 'measure' && /[,<]/.test(command)) {
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
+              return 'Measurement point accepted.';
+            }
+            if (name === 'HELP')
+              return 'Snaps: END/MID/CEN/GCEN/QUA/INT/PER/TAN/NEA/NOD/EXT/PAR/APP; M2P/FROM/NONE; MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/PASTECLIP: destination; PASTEORIG: original world placement; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
+            return null;
+          } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+          }
+        }}
         onZoomScale={zoom}
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
@@ -1518,8 +2551,10 @@ export function Viewer({
           aria-label="Cursor coordinates"
           title={coordinateText}
         >
-          <span>X {cursor.x.toFixed(3)} · </span>
-          <span>Y {cursor.y.toFixed(3)} mm</span>
+          <span>X {localCursor.x.toFixed(3)} · </span>
+          <span>
+            Y {localCursor.y.toFixed(3)} mm {frame === worldFrame ? 'WCS' : 'UCS'}
+          </span>
         </fieldset>
         <output
           className={styles.readoutField}

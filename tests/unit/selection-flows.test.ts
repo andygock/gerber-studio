@@ -106,6 +106,206 @@ afterEach(() => {
   viewport.height = 550;
   viewport.notify = null;
 });
+
+it('draws LINE and finishes POLYLINE through existing coordinate entry, with Escape and stale-owner guards', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  const props = {
+    board: board(),
+    activeLayerId: 'paste',
+    onInspect: () => {},
+    editing: { disabled: false, onAction: vi.fn(), onDrawings },
+  };
+  const view = render(createElement(Viewer, props));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+  submit('#0,0');
+  submit('@4,0');
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive).toEqual({
+    kind: 'line',
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+    ],
+    width: 1,
+    closed: false,
+  });
+  submit('PLINE');
+  submit('#0,0');
+  submit('#4,0');
+  submit('');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+  submit('LINE');
+  submit('#0,0');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  submit('#2,0');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+  submit('LINE');
+  submit('#0,0');
+  view.rerender(createElement(Viewer, { ...props, activeLayerId: 'changed' }));
+  submit('#4,0');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+});
+it('accepts numeric rectangle/circle dimensions and keeps typed points exact with Ortho enabled', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('ORTHO ON');
+  submit('LINE');
+  submit('#0,0');
+  submit('#4,3');
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive.points[1]).toEqual({ x: 4, y: 3 });
+  submit('REC');
+  submit('#0,0');
+  submit('D');
+  submit('8,6');
+  expect(onDrawings.mock.calls[1]?.[2][0].primitive).toMatchObject({
+    kind: 'rectangle',
+    width: 8,
+    height: 6,
+  });
+  submit('CIRCLE');
+  submit('#0,0');
+  submit('D');
+  submit('4');
+  expect(onDrawings.mock.calls[2]?.[2][0].primitive).toMatchObject({ kind: 'circle', radius: 2 });
+  submit('POLYGON');
+  submit('4');
+  submit('#0,0');
+  submit('2');
+  expect(onDrawings.mock.calls[3]?.[2][0].primitive).toMatchObject({
+    kind: 'polygon',
+    radius: 2,
+    sides: 4,
+  });
+  expect(field.closest('section')?.textContent).toContain('POLYGON accepted.');
+  fireEvent.keyDown(field, { key: 'F8' });
+  expect(screen.getByRole('button', { name: 'Ortho' }).getAttribute('aria-pressed')).toBe('false');
+});
+
+it('edits saved shape dimensions through the Draw dock with immutable owner callbacks', async () => {
+  const input = board(),
+    layer = input.layers[0];
+  if (!layer) throw new Error('Missing layer.');
+  const definition = {
+    id: 'editable',
+    enabled: true,
+    polarity: 'dark' as const,
+    primitive: { kind: 'circle' as const, centre: { x: 20, y: 0 }, radius: 1 },
+  };
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: {
+        ...input,
+        layers: [{ ...layer, drawingBase: layer.geometry, drawings: [definition] }],
+      },
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Draw' }));
+  fireEvent.change(screen.getByLabelText('Shape Radius (mm)'), { target: { value: '2' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply dimensions' })));
+  expect(onDrawings.mock.calls[0]?.[0]).toBe('paste');
+  expect(onDrawings.mock.calls[0]?.[1]).toBe(layer.geometry);
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
+});
+
+it('opens rectangular array settings from the toolbar and routes selected material through its owner', async () => {
+  const onArray = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings: vi.fn(), onArray },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Rect array' }));
+  fireEvent.change(screen.getByLabelText('Array Rows'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Array Columns'), { target: { value: '3' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply array' })));
+  expect(onArray.mock.calls[0]?.[0]).toBe('paste');
+  expect(onArray.mock.calls[0]?.[2]).toEqual(['item-0']);
+  expect(onArray.mock.calls[0]?.[3]).toMatchObject({ kind: 'rectangular', rows: 2, columns: 3 });
+});
+
+it('opens polar arrays from the toolbar and accepts centre/count/sweep/rotation settings', async () => {
+  const onArray = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings: vi.fn(), onArray },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Polar array' }));
+  fireEvent.change(screen.getByLabelText('Array Centre X (world mm)'), { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Array Sweep (degrees)'), { target: { value: '-180' } });
+  fireEvent.click(screen.getByLabelText('Array Rotate items'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply array' })));
+  expect(onArray.mock.calls[0]?.[3]).toMatchObject({
+    kind: 'polar',
+    count: 4,
+    centre: { x: 5, y: 0 },
+    sweep: -180,
+    rotateItems: false,
+  });
+});
+
+it('finishes a canvas-owned polyline with Enter and cancels drawing before picking a UCS origin', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('PLINE');
+  submit('#0,0');
+  submit('#4,0');
+  fireEvent.keyDown(canvas(), { key: 'Enter' });
+  expect(onDrawings).toHaveBeenCalledTimes(1);
+  submit('LINE');
+  submit('#0,0');
+  fireEvent.click(screen.getByRole('button', { name: 'View menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Set UCS origin' }));
+  submit('#10,20');
+  expect(onDrawings).toHaveBeenCalledTimes(1);
+  expect((field as HTMLInputElement).placeholder).not.toContain('LINE');
+  submit('LINE');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.change(field, { target: { value: 'CIRCLE' } });
+  fireEvent.keyDown(field, { key: ' ' });
+  expect((field as HTMLInputElement).placeholder).toContain('CIRCLE');
+});
+
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),
@@ -300,7 +500,7 @@ describe('selection and matching viewer flows', () => {
     click(-3.01, 5.01);
     click(1.01, 5.01);
     expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
-    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Centroid');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Geometric Center');
   });
   it('pins item inspection, cycles source operands and clears removed-layer details without moving camera', () => {
     const initial = board(),
@@ -464,7 +664,7 @@ describe('selection and matching viewer flows', () => {
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);
     expect(screen.getByRole('group', { name: 'Cursor coordinates' }).getAttribute('title')).toBe(
-      'X 25.000 · Y 5.000 mm',
+      'WCS X 25.000 · Y 5.000 mm',
     );
     expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
@@ -744,4 +944,295 @@ it('AutoCAD defaults to additive picking and Shift removes without changing the 
   expect([canvas().dataset.scale, canvas().dataset.centreX, canvas().dataset.centreY]).toEqual(
     before,
   );
+});
+
+describe('drafting reference commands', () => {
+  it('moves/copies from typed UCS vectors, captures clipboard references and cancels pending points', () => {
+    const move = vi.fn(),
+      copy = vi.fn(),
+      base = vi.fn(),
+      paste = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: {
+          disabled: false,
+          canPaste: true,
+          onAction: vi.fn(),
+          onMove: move,
+          onCopyAt: copy,
+          onCopyBase: base,
+          onPasteAt: paste,
+        },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const field = screen.getByLabelText('Command:');
+    const submit = (value: string) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.submit(field.closest('form') as HTMLFormElement);
+    };
+    submit('UCS 10,20');
+    submit('UCS Z 90');
+    submit('MOVE');
+    submit('#0,0');
+    submit('@2,3');
+    expect(move.mock.calls[0]?.[3]).toEqual({ x: -3, y: 2 });
+    submit('COPY');
+    submit('#0,0');
+    submit('@20,0');
+    expect(copy.mock.calls[0]?.[3].y).toBeCloseTo(20, 12);
+    submit('COPYBASE');
+    submit('#2,3');
+    expect(base.mock.calls[0]?.[3]).toEqual({ x: 7, y: 22 });
+    submit('PASTECLIP');
+    submit('#4,5');
+    expect(paste.mock.calls[0]?.[0]).toEqual({ x: 5, y: 24 });
+    submit('MOVE');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    submit('#0,0');
+    expect(move).toHaveBeenCalledTimes(1);
+    submit('WCS');
+    fireEvent.pointerMove(canvas(), point(2, 3));
+    expect(screen.getByLabelText('Cursor coordinates').textContent).toContain('WCS');
+  });
+  it('accepts canvas base/destination picks without changing the selected object', () => {
+    const move = vi.fn();
+    render(
+      createElement(Viewer, {
+        board: board(),
+        activeLayerId: 'paste',
+        onInspect: () => {},
+        editing: { disabled: false, onAction: vi.fn(), onMove: move },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText('Select item-0'));
+    const field = screen.getByLabelText('Command:');
+    fireEvent.change(field, { target: { value: 'MOVE' } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    click(100, 100);
+    click(110, 120);
+    expect(move.mock.calls[0]?.[3].x).toBeCloseTo(10, 10);
+    expect(move.mock.calls[0]?.[3].y).toBeCloseTo(20, 10);
+    expect(canvas().dataset.selectedCount).toBe('1');
+  });
+});
+
+it('collects M2P and FROM reference points and releases a one-shot override after placement', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('M2P');
+  submit('#0,0');
+  expect(move).not.toHaveBeenCalled();
+  submit('#4,4');
+  submit('FROM');
+  submit('#10,10');
+  submit('@2,3');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 10, y: 11 });
+  submit('MOVE');
+  submit('END');
+  expect((field as HTMLInputElement).placeholder).toContain('Endpoint');
+  submit('#0,0');
+  expect((field as HTMLInputElement).placeholder).toContain('destination');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.contextMenu(canvas(), { shiftKey: true, clientX: 400, clientY: 200 });
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Midpoint' }));
+  expect((field as HTMLInputElement).placeholder).toContain('Midpoint');
+  expect(canvas().dataset.selectedCount).toBe('1');
+});
+it('keeps an unmatched override pending instead of accepting a free canvas point', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('END');
+  click(100, 100);
+  expect(move).not.toHaveBeenCalled();
+  expect((field as HTMLInputElement).placeholder).toContain('Endpoint');
+  expect(screen.getByLabelText('Measured distance').textContent).toContain('No Endpoint');
+  submit('NONE');
+  submit('#0,0');
+  submit('@2,3');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 2, y: 3 });
+});
+
+it('lets an origin pick own left clicks while the previous tool is Pan', () => {
+  render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('PAN');
+  submit('UCS');
+  click(100, 100);
+  fireEvent.pointerMove(canvas(), point(100, 100));
+  expect(screen.getByLabelText('Cursor coordinates').textContent).toContain('UCS');
+  expect(screen.getByLabelText('Cursor coordinates').getAttribute('title')).toBe(
+    'UCS X 0.000 · Y 0.000 mm',
+  );
+});
+
+it('suppresses running snaps for one NONE point and resets keyboard context-menu mode', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('NONE');
+  click(-2.98, 5.01);
+  submit('#10,10');
+  expect(move.mock.calls[0]?.[3].x).toBeCloseTo(12.98, 10);
+  expect(move.mock.calls[0]?.[3].y).toBeCloseTo(4.99, 10);
+  submit('MOVE');
+  click(-3.01, 5.01);
+  submit('#10,10');
+  expect(move.mock.calls[1]?.[3]).toEqual({ x: 13, y: 5 });
+  fireEvent.contextMenu(canvas(), { shiftKey: true, clientX: 400, clientY: 200 });
+  fireEvent.keyDown(screen.getByRole('menu', { name: 'Object Snap Override' }), { key: 'Escape' });
+  fireEvent.keyDown(canvas(), { key: 'F10', shiftKey: true });
+  expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBeTruthy();
+});
+
+it('routes Ctrl+Shift+C and menu Paste through reference prompts and refuses misleading INSERT', () => {
+  const base = vi.fn(),
+    paste = vi.fn(),
+    original = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: {
+        disabled: false,
+        canPaste: true,
+        onAction: vi.fn(),
+        onCopyBase: base,
+        onPasteAt: paste,
+        onPaste: original,
+      },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.keyDown(canvas(), { key: 'c', ctrlKey: true, shiftKey: true });
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('#2,3');
+  expect(base.mock.calls[0]?.[3]).toEqual({ x: 2, y: 3 });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Paste artwork' }));
+  expect(paste).not.toHaveBeenCalled();
+  submit('#10,20');
+  expect(paste).toHaveBeenCalledWith({ x: 10, y: 20 });
+  submit('INSERT');
+  expect(field.closest('section')?.querySelector('[role="status"]')?.textContent).toContain(
+    'INSERT requires',
+  );
+  submit('PASTEORIG');
+  expect(original).toHaveBeenCalledTimes(1);
+});
+
+it('cycles live snap candidates with Tab and accepts the displayed candidate', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  fireEvent.pointerMove(canvas(), point(-3.01, 5.01));
+  expect(Number(canvas().dataset.snapCount)).toBeGreaterThan(1);
+  fireEvent.keyDown(canvas(), { key: 'Tab' });
+  expect(canvas().dataset.snapIndex).toBe('1');
+  const chosen = { x: Number(canvas().dataset.snapX), y: Number(canvas().dataset.snapY) };
+  fireEvent.keyDown(canvas(), { key: 'Enter' });
+  submit('#10,10');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 10 - chosen.x, y: 10 - chosen.y });
+});
+
+it('does not resurrect a repeated COPY prompt after Escape while publication is pending', async () => {
+  let resolve: ((value: GeometryDocument) => void) | undefined;
+  const copy = vi.fn(
+    () =>
+      new Promise<GeometryDocument>((done) => {
+        resolve = done;
+      }),
+  );
+  const document = board();
+  render(
+    createElement(Viewer, {
+      board: document,
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onCopyAt: copy },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('COPY');
+  submit('#0,0');
+  submit('#20,0');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  const geometry = document.layers[0]?.geometry;
+  if (!geometry) throw new Error('Missing geometry');
+  await act(async () => {
+    resolve?.(geometry);
+  });
+  expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
 });

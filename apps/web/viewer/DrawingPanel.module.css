@@ -1,0 +1,36 @@
+/* Compact dimension fields live in the independently scrolling tools dock, not over the artwork. */
+.panel,
+.form {
+  display: grid;
+  gap: 8px;
+  padding: 4px;
+}
+.panel label,
+.form label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.panel input,
+.panel select,
+.panel textarea {
+  width: 100%;
+  min-width: 0;
+}
+.panel input[type="checkbox"] {
+  width: auto;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.empty {
+  margin: 8px;
+  color: var(--colour-muted);
+}

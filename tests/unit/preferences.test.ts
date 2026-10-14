@@ -64,3 +64,18 @@ test('reloads browser preferences and remains usable when writes are blocked', (
   expect(second.result.current.preferences.leftWidth).toBe(360);
   expect(second.result.current.persistent).toBe(false);
 });
+
+test('persists geometric running snaps while rejecting procedural modes and unknown values', () => {
+  expect(
+    normalisePreferences({
+      snapModes: ['midpoint', 'node', 'midpoint', 'parallel', 'from', 'bogus'],
+    }).snapModes,
+  ).toEqual(['midpoint', 'node']);
+  expect(normalisePreferences({ snapModes: [] }).snapModes).toEqual([]);
+  expect(normalisePreferences({}).snapModes).toEqual(defaultPreferences.snapModes);
+  const first = renderHook(usePreferences);
+  act(() => first.result.current.update({ snapModes: ['midpoint', 'intersection'] }));
+  first.unmount();
+  const second = renderHook(usePreferences);
+  expect(second.result.current.preferences.snapModes).toEqual(['midpoint', 'intersection']);
+});

@@ -1,5 +1,7 @@
 # Gerber specification coverage
 
+Precision drawing (M15) creates line/polyline strokes, filled rectangles/circles/regular polygons and ordered clear cuts in the existing world-mm material engine. Saved editable operands and rectangular/polar arrays are application editing features, without additional Gerber interpretation, source-command round trips or exporter conformance claims. Independent analytical, SVG raster and DXF reader evidence supplements scoped tests; approved Gerber fixtures are unchanged. Guide: [DRAWING.md](DRAWING.md).
+
 ## Local project persistence (M14)
 
 The versioned `.gerberstudio` archive preserves existing canonical world-mm geometry, holes/contour ownership, source provenance and layer alignment, together with editable replacement bases/recipes. Opening reconstructs bounded syntax state using recorded compatibility settings without reinterpreting saved artwork. File menus and both existing drop areas share atomic project replacement; undo/clipboard/caches are excluded. Schema/resource/version/hash checks and unchanged F004/A001 round trips verify persistence, not additional Gerber interpretation or SVG/DXF/PDF coverage. Format and limits: [PROJECT_FILES.md](PROJECT_FILES.md); scoped verification: M14. No approved fixture or historical milestone tag changes.
@@ -124,3 +126,9 @@ Filled SVG imports into aligned layer and replacement flows with explicit source
 ## Gerber replacement source — 14 October 2026
 
 The normal interpreter now admits Gerber into pattern replacement without expanding Gerber geometry support. Resolved source units/holes and recorded compatibility settings remain authoritative; unknown geometry/errors/empty input fail before replacement. Approved F004/F006 plus actual saved-project/Worker/native-download checks verify the bounded adapter. SVG curve approximation and Gerber output scope remain separately documented in docs/VECTOR_INTERCHANGE.md.
+
+## Drafting queries and reference placement — 15 October 2026
+
+UCS entry/display, world-mm reference move/copy/paste, running snap filters and one-point/procedural overrides are viewer/editing features, with no additional Gerber syntax/interpretation or exporter conformance claim. Shared canonical material/hole geometry remains authoritative. Snaps query exact line/circular boundaries or existing admitted approximations, with explicit query limits; native ellipse/spline/block/text/3D entities remain outside the material model. Contracts and tests: docs/DRAFTING.md.
+
+CAD interaction corrections (15 October): Tab/deduplicated snap candidates, feature markers, one-point NONE, UCS visual grid, consistent clipboard reference prompts, repeated COPY and command/keyboard corrections remain viewer/edit operations. They do not expand Gerber syntax, source fidelity or exporter conformance; current canonical world-mm material/holes and existing approximation budgets remain authoritative. 

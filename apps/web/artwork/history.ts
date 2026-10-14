@@ -37,7 +37,13 @@ export function recordArtworkEdit(
     const a = old.get(id) ?? null,
       b = next.get(id) ?? null;
     // Operation settings can change without changing material; those edits still belong in undo/redo history.
-    if (a && b && a.geometry === b.geometry && a.artworkReplacements === b.artworkReplacements)
+    if (
+      a &&
+      b &&
+      a.geometry === b.geometry &&
+      a.artworkReplacements === b.artworkReplacements &&
+      a.drawings === b.drawings
+    )
       return [];
     return [{ id, before: a, after: b, index: after.findIndex((layer) => layer.id === id) }];
   });
@@ -90,6 +96,8 @@ export function replayArtworkEdit(
               artworkEdited: target.artworkEdited ?? false,
               artworkReplacementBase: target.artworkReplacementBase ?? null,
               artworkReplacements: target.artworkReplacements ?? [],
+              drawingBase: target.drawingBase ?? null,
+              drawings: target.drawings ?? [],
               objectMetadata: target.objectMetadata ?? [],
             }
           : layer,

@@ -15,6 +15,7 @@ import {
   newArtworkLayer,
   transferToNewLayer,
 } from '../../apps/web/artwork/layers.js';
+import { copyArtwork, moveArtwork } from '../../apps/web/artwork/move';
 
 function fixture(path: string) {
   const geometry = interpretGerber(readFileSync(path, 'utf8')).geometry;
@@ -287,4 +288,18 @@ it('copies per-layer preview style while merged layers use the filled default', 
   expect(copied.at(-1)?.viewMode).toBe('outlines');
   const merged = copySelectedLayers([source], ['source'], true, () => 'merged');
   expect(merged.at(-1)?.viewMode).toBe('filled');
+});
+
+it('reference translations preserve approved F004 area, holes and immutable originals', () => {
+  const source = fixture('tests/fixtures/gerber/f004-clear-hole.gbr');
+  const ids = selectionItems(source).map((item) => item.id);
+  const moved = moveArtwork(source, ids, { x: 10, y: -2 });
+  expect(moved.boundsMm).toEqual({ min: { x: 11, y: -1 }, max: { x: 19, y: 7 } });
+  expect(moved.areaMm2).toBe(48);
+  expect(moved.holes).toBe(1);
+  const copied = copyArtwork(source, ids, { x: 20, y: 0 });
+  expect(copied.areaMm2).toBe(96);
+  expect(copied.holes).toBe(2);
+  expect(source.boundsMm).toEqual({ min: { x: 1, y: 1 }, max: { x: 9, y: 9 } });
+  expect(() => copyArtwork(source, ['missing'], { x: 20, y: 0 })).toThrow();
 });
