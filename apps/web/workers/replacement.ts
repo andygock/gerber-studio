@@ -9,6 +9,7 @@ import {
   type ReplacementPreview,
   type ReplacementRequest,
 } from '../artwork/replacement';
+import { readSvg, type SvgNode } from '../artwork/svg';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
@@ -19,7 +20,7 @@ export type ReplacementJob =
       readonly offset: { readonly x: number; readonly y: number };
     }
   | { readonly kind: 'difference'; readonly a: GeometryDocument; readonly b: GeometryDocument }
-  | { readonly kind: 'read'; readonly text: string }
+  | { readonly kind: 'read'; readonly text: string; readonly svg?: SvgNode }
   | {
       readonly kind: 'import';
       readonly pattern: DxfPattern;
@@ -64,8 +65,16 @@ export function executeReplacementJob(
       { geometry: job.a, polarity: 'dark' },
       { geometry: job.b, polarity: 'clear' },
     ]);
-  if (job.kind === 'read') return readDxf(job.text);
-  if (job.kind === 'import') return resolveDxf(job.pattern, job.units, job.layers);
+  if (job.kind === 'read') return job.svg ? readSvg(job.svg) : readDxf(job.text);
+  if (job.kind === 'import') {
+    // Physical SVG artwork cannot be rescaled by changing a DXF header-unit override.
+    if (job.pattern.geometry) {
+      if (job.units !== 'mm' || job.layers.length !== 1 || job.layers[0] !== 'Artwork')
+        throw new Error('Vector artwork uses declared physical units and its complete image.');
+      return job.pattern.geometry;
+    }
+    return resolveDxf(job.pattern, job.units, job.layers);
+  }
   if (job.kind === 'preview') {
     const prepared = prepareReplacement(job.request),
       context = job.operationContext;

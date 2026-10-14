@@ -116,3 +116,7 @@ D-code definitions/source-operation highlights are provenance queries, not claim
 ## Resolved Gerber output — 2026-10-14
 
 Current edited canonical contours export as FS66 mm G75 regions with explicit dark/clear topology. Combined visible layers become one unioned image; individual ZIP files retain layer separation. This is artwork equivalence, not source apertures/commands/X2 metadata preservation. Unrelated reader/raster checks cover approved circle, square hole and inch circle; no broad output conformance claim. Limits: docs/VECTOR_INTERCHANGE.md.
+
+## SVG input — 14 October 2026
+
+Filled SVG imports into aligned layer and replacement flows with explicit source-format persistence. SVG units/viewBox/transforms/fill rules and bounded curve sampling are separate from Gerber conformance. Unsupported content fails explicitly; analytical and unrelated raster evidence covers the documented bounded subset in docs/VECTOR_INTERCHANGE.md. No Gerber interpretation support is expanded.

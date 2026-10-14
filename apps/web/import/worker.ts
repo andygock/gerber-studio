@@ -1,5 +1,22 @@
 import type { Interpretation } from '@gerber-studio/gerber-interpreter';
+import { replacementInWorker } from '../artwork/replacement-worker';
+import { type ImportInterpretation, svgInterpretation, svgTree } from '../artwork/svg';
 import type { WorkerRequest, WorkerResponse } from '../workers/protocol';
+
+// Reuse the cancellable vector Worker; only bounded XML reading happens on the browser thread.
+export async function processSvgInWorker(
+  source: string,
+  signal: AbortSignal,
+): Promise<ImportInterpretation & { processingMs: number }> {
+  const start = performance.now();
+  if (signal.aborted) throw abortError();
+  const pattern = await replacementInWorker(
+    { kind: 'read', text: source, svg: svgTree(source) },
+    signal,
+  );
+  if (!pattern.geometry) throw new Error('SVG has no artwork.');
+  return { ...svgInterpretation(pattern.geometry), processingMs: performance.now() - start };
+}
 
 // Minimal transport boundary permits local test doubles without coupling imports to browser globals.
 export interface WorkerTransport {

@@ -41,7 +41,7 @@ import {
 } from '../import/board';
 import { gerberOptions } from '../import/config';
 import { progressPercent } from '../import/progress';
-import { processInWorker } from '../import/worker';
+import { processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
 import { PreferencesDialog } from '../preferences/PreferencesDialog';
@@ -125,7 +125,7 @@ export default function Home() {
   const [replacementApplying, setReplacementApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
-  const [status, setStatus] = useState('Choose or drop Gerber files, or open a project.');
+  const [status, setStatus] = useState('Choose or drop Gerber/SVG files, or open a project.');
   const {
     svgMode,
     svgUnits,
@@ -294,11 +294,17 @@ export default function Home() {
               report();
             },
             process: (source, file, index) =>
-              processInWorker(source, abort.signal, (message, progress) => {
-                if (!active.has(index)) return;
-                active.set(index, { name: file.name, message, ...(progress ? { progress } : {}) });
-                report();
-              }),
+              file.name.toLowerCase().endsWith('.svg')
+                ? processSvgInWorker(source, abort.signal)
+                : processInWorker(source, abort.signal, (message, progress) => {
+                    if (!active.has(index)) return;
+                    active.set(index, {
+                      name: file.name,
+                      message,
+                      ...(progress ? { progress } : {}),
+                    });
+                    report();
+                  }),
           });
           if (token !== generation.current) return;
           // Append only a fully settled batch; partial cancelled work must never enter the board/history.
@@ -810,7 +816,7 @@ export default function Home() {
       viewer: projectStateKey(view),
       selected: null,
     });
-    setStatus('New project. Choose or drop Gerber files, or open a project.');
+    setStatus('New project. Choose or drop Gerber/SVG files, or open a project.');
   };
   const saveProject = async (saveAs = false) => {
     if (
@@ -958,12 +964,12 @@ export default function Home() {
     }
   };
   // Picker, layer drop and canvas drop share this routing. Projects replace a whole session, whereas
-  // Gerber/ZIP imports append layers; mixing these in one drop would have ambiguous replacement order.
+  // Gerber/SVG/ZIP imports append layers; mixing these in one drop would have ambiguous replacement order.
   const receiveFiles = (files: readonly ImportFile[]) => {
     const projects = files.filter((file) => /\.gerberstudio$/i.test(file.name));
     if (projects.length) {
       if (files.length !== 1) {
-        setStatus('Open one project at a time, separately from Gerber files.');
+        setStatus('Open one project at a time, separately from artwork files.');
         return;
       }
       void openProject(projects[0] as ImportFile);
@@ -1335,7 +1341,7 @@ export default function Home() {
                   disabled: busy || exporting || replacementApplying,
                 },
                 {
-                  label: 'Import Gerber files…',
+                  label: 'Import Gerber/SVG files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
                 },
@@ -1414,8 +1420,8 @@ export default function Home() {
             onClick={() => input.current?.click()}
           >
             {dragActive
-              ? 'Drop Gerber files to append layers, or a project to open'
-              : 'Drop Gerber or project files here, or choose files'}
+              ? 'Drop Gerber/SVG files to append layers, or a project to open'
+              : 'Drop Gerber, SVG or project files here, or choose files'}
           </button>
         )}
       </section>

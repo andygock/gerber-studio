@@ -1,6 +1,7 @@
 import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
-import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import { type ImportInterpretation, interpretSvgTree, svgTree } from '../artwork/svg';
 import { classifyLayer } from './classification';
 import { gerberOptions, importLimits } from './config';
 import { abortError } from './worker';
@@ -32,7 +33,7 @@ export function importConcurrency(logicalProcessors: number): number {
     : 2;
 }
 
-// Each file gets independent Gerber state and retains its absolute physical coordinates.
+// Each file gets independent source state and retains its physical coordinates. SVG uses its viewport datum.
 // Results retain source order, including rejected rows; cancellation rejects the whole batch.
 export async function importFiles(
   files: readonly ImportFile[],
@@ -44,7 +45,7 @@ export async function importFiles(
       source: string,
       file: ImportFile,
       index: number,
-    ) => Promise<Interpretation & { processingMs?: number }>;
+    ) => Promise<ImportInterpretation & { processingMs?: number }>;
     readonly concurrency?: number;
     readonly onProgress?: (completed: number, total: number, name: string, index: number) => void;
     readonly onSettled?: (completed: number, total: number, index: number) => void;
@@ -82,6 +83,7 @@ export async function importFiles(
       attributes: {},
       ...classifyLayer(file.name, {}),
       source: '',
+      ...(file.name.toLowerCase().endsWith('.svg') ? { sourceFormat: 'svg' as const } : {}),
       sourceUnits: null,
       interpretationOptions: { ...gerberOptions },
       parseResult: null,
@@ -120,7 +122,9 @@ export async function importFiles(
         }
         const interpreted = options.process
           ? await options.process(source, file, index)
-          : interpretGerber(source, gerberOptions);
+          : file.name.toLowerCase().endsWith('.svg')
+            ? interpretSvgTree(svgTree(source))
+            : interpretGerber(source, gerberOptions);
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
         return {
           ...base,
@@ -147,7 +151,10 @@ export async function importFiles(
         };
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') throw error;
-        return reject('READ_FAILED', 'Unable to read this file.');
+        return reject(
+          'READ_FAILED',
+          error instanceof Error ? error.message : 'Unable to read this file.',
+        );
       }
     }
   };

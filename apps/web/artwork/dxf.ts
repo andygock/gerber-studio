@@ -26,6 +26,8 @@ export interface DxfEntity {
   readonly tags: readonly Tag[];
 }
 export interface DxfPattern {
+  // Other vector sources already declare their physical units and carry resolved, immutable artwork.
+  readonly geometry?: GeometryDocument;
   readonly entities: readonly DxfEntity[];
   readonly layers: readonly string[];
   // Header units are a hint; the editor still requires an explicit unit confirmation.

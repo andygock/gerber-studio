@@ -16,6 +16,7 @@ import {
   referenceInstance,
 } from './replacement';
 import { replacementInWorker } from './replacement-worker';
+import { svgTree } from './svg';
 import type { ArtworkEditing } from './types';
 
 // Overlay ownership is the exact layer geometry snapshot, not just a reusable layer ID.
@@ -28,6 +29,8 @@ export interface ReplacementOverlay {
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
 // Local edit settings are preserved by the project codec, which validates recipes before opening them.
 interface Recipe {
+  // Absent in historical projects means DXF; source text remains editable after save/open.
+  readonly format?: 'dxf' | 'svg';
   readonly text: string;
   readonly filename: string;
   readonly units: 'mm' | 'in';
@@ -70,6 +73,7 @@ export function ReplacementPanel({
   const [text, setText] = useState(''),
     [filename, setFilename] = useState(''),
     [cad, setCad] = useState<DxfPattern | null>(null);
+  const [format, setFormat] = useState<'dxf' | 'svg'>('dxf');
   const [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]),
     [confirmed, setConfirmed] = useState(false);
@@ -197,17 +201,32 @@ export function ReplacementPanel({
     setText('');
     await run(
       async (signal) => {
-        if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+        if (file.size > 1_000_000) throw new Error('Replacement source exceeds 1 MB.');
         const source = await file.text();
         if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-        const input = await replacementInWorker({ kind: 'read', text: source }, signal);
-        return { source, input };
+        const sourceFormat: 'dxf' | 'svg' = file.name.toLowerCase().endsWith('.svg')
+          ? 'svg'
+          : 'dxf';
+        const input = await replacementInWorker(
+          {
+            kind: 'read',
+            text: source,
+            ...(sourceFormat === 'svg' ? { svg: svgTree(source) } : {}),
+          },
+          signal,
+        );
+        return { source, input, sourceFormat };
       },
-      ({ source, input }) => {
+      ({ source, input, sourceFormat }) => {
+        setFormat(sourceFormat);
         setText(source);
         setCad(input);
         setUnits(input.units ?? 'mm');
         setLayers(input.layers);
+        if (input.geometry) {
+          setPattern(input.geometry);
+          setConfirmed(true);
+        }
       },
     );
   };
@@ -223,7 +242,8 @@ export function ReplacementPanel({
     );
   };
   const request = (): ReplacementRequest => {
-    if (!draft || !pattern) throw new Error('Confirm DXF units and layers first.');
+    if (!draft || !pattern)
+      throw new Error('Import artwork and confirm any DXF units/layers first.');
     const instances = draft.included.map((index) => {
       const raw = draft.matches[index];
       if (!raw) throw new Error('Match is unavailable.');
@@ -277,6 +297,7 @@ export function ReplacementPanel({
       return;
     const parameters = request();
     const recipe: Recipe = {
+      format,
       text,
       filename,
       units,
@@ -321,6 +342,7 @@ export function ReplacementPanel({
         adjustId: operation.id,
       });
       setText(recipe.text);
+      setFormat(recipe.format ?? 'dxf');
       setFilename(recipe.filename);
       setUnits(recipe.units);
       setLayers(recipe.layers);
@@ -331,8 +353,22 @@ export function ReplacementPanel({
       setConfirmed(false);
       setPattern(null);
       void run(
-        (signal) => replacementInWorker({ kind: 'read', text: recipe.text }, signal),
-        (input) => setCad(input),
+        (signal) =>
+          replacementInWorker(
+            {
+              kind: 'read',
+              text: recipe.text,
+              ...(recipe.format === 'svg' ? { svg: svgTree(recipe.text) } : {}),
+            },
+            signal,
+          ),
+        (input) => {
+          setCad(input);
+          if (input.geometry) {
+            setPattern(input.geometry);
+            setConfirmed(true);
+          }
+        },
       );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Cannot restore operation settings.');
@@ -377,7 +413,7 @@ export function ReplacementPanel({
       <h3>Pattern replacement</h3>
       {!valid ? (
         <button type="button" disabled={editing.disabled || !referenceIds.length} onClick={start}>
-          Replace selected matches with DXF…
+          Replace selected matches…
         </button>
       ) : (
         <>
@@ -392,11 +428,11 @@ export function ReplacementPanel({
               />
             </label>
             <label>
-              DXF pattern
+              Replacement artwork
               <input
-                aria-label="Upload replacement DXF"
+                aria-label="Upload replacement artwork"
                 type="file"
-                accept=".dxf"
+                accept=".dxf,.svg"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
@@ -405,7 +441,7 @@ export function ReplacementPanel({
               />
             </label>
             {filename && <p>{filename}</p>}
-            {cad && (
+            {cad && !cad.geometry && (
               <>
                 <label>
                   Drawing units

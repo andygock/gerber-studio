@@ -64,7 +64,8 @@ export function replacementInWorker<T extends ReplacementJob>(
       const result = response.result;
       // Structured clone removes freezing; restore canonical immutability at the adapter boundary.
       if ('contours' in result) freezeGeometry(result as GeometryDocument);
-      else if ('geometry' in result)
+      else if ('entities' in result && result.geometry) freezeGeometry(result.geometry);
+      else if ('removed' in result)
         for (const key of ['geometry', 'removed', 'inserted', 'unchanged', 'removalMask'] as const)
           freezeGeometry(result[key]);
       resolve(result as ReplacementResult<T>);

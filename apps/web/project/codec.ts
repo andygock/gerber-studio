@@ -30,7 +30,12 @@ import { validGeometry, validManifest, validRecipe } from './schema';
 // Archive policy is configured in gerber.config.ts; original sources share import admission limits.
 export { projectLimits } from '../import/config';
 
-const features = ['canonical-geometry-v1', 'replacement-recipes-v1'];
+const features = [
+  'canonical-geometry-v1',
+  'replacement-recipes-v1',
+  'vector-replacement-sources-v1',
+  'vector-layer-sources-v1',
+];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
   svgMode: 'artwork' | 'outlines';
@@ -215,6 +220,8 @@ export function restorePins(
 // Compression and hashing run in the project Worker. Only durable data enters the manifest; runtime
 // parser ASTs, timings, history, selection/search indexes and preview caches are intentionally excluded.
 export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Array> {
+  let vectorRecipes = false;
+  const vectorLayers = snapshot.board.layers.some((layer) => layer.sourceFormat === 'svg');
   const files: Record<string, Uint8Array> = {};
   let total = 0;
   const add = (path: string, bytes: Uint8Array) => {
@@ -282,12 +289,14 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
-      // Different placements commonly reuse the same DXF text. Hash it independently of alignment so
+      // Different placements commonly reuse the same vector text. Hash it independently of alignment so
       // repeated adjustment recipes do not duplicate a large source inside each compressed member.
       const textBytes = strToU8(recipe.text as string);
       if (textBytes.length > importLimits.bytes)
-        fail(`Replacement DXF source exceeds ${importLimits.bytes} bytes.`);
-      const textReference = await asset('sources', textBytes, 'dxf');
+        fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
+      const format = (recipe.format as string | undefined) ?? 'dxf';
+      if (format !== 'dxf') vectorRecipes = true;
+      const textReference = await asset('sources', textBytes, format);
       const recipeReference = await asset(
         'recipes',
         strToU8(JSON.stringify({ ...recipe, text: textReference })),
@@ -304,7 +313,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     layers.push({
       ...data,
       interpretationOptions: layer.interpretationOptions ?? { ...snapshot.interpretationOptions },
-      source: await asset('sources', sourceBytes, typeof source === 'string' ? 'gbr' : 'bin'),
+      source: await asset(
+        'sources',
+        sourceBytes,
+        typeof source === 'string' ? (layer.sourceFormat === 'svg' ? 'svg' : 'gbr') : 'bin',
+      ),
       geometry: await geometry(current),
       artworkReplacementBase: await geometry(artworkReplacementBase),
       artworkReplacements: replacements,
@@ -316,7 +329,12 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     version: 1,
     worldUnits: 'mm',
     axis: 'Y-up',
-    requiredFeatures: features,
+    // Older applications must refuse unsupported adjustment sources before publishing a project.
+    requiredFeatures: features.filter(
+      (feature) =>
+        (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
+        (vectorLayers || feature !== 'vector-layer-sources-v1'),
+    ),
     layers,
     selected: snapshot.selected,
     settings: {
@@ -362,7 +380,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     files.set(entry.name, entry.bytes);
     if (entry.name !== 'project.json') {
       if (
-        !/^(sources\/[a-f0-9]{64}\.(gbr|bin|dxf)|(geometry|recipes)\/[a-f0-9]{64}\.json)$/.test(
+        !/^(sources\/[a-f0-9]{64}\.(gbr|bin|dxf|svg)|(geometry|recipes)\/[a-f0-9]{64}\.json)$/.test(
           entry.name,
         )
       )
@@ -409,11 +427,15 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       if (!persisted || typeof persisted !== 'object' || Array.isArray(persisted))
         fail('Invalid saved replacement recipe.');
       const reference = (persisted as Record<string, unknown>).text;
-      if (typeof reference !== 'string' || !/^sources\/[a-f0-9]{64}\.dxf$/.test(reference))
+      if (
+        typeof reference !== 'string' ||
+        !/^sources\/[a-f0-9]{64}\.(dxf|svg)$/.test(reference) ||
+        !reference.endsWith(`.${(persisted as Record<string, unknown>).format ?? 'dxf'}`)
+      )
         fail('Invalid replacement source reference.');
-      const textBytes = files.get(reference) ?? fail('Missing replacement DXF source.');
+      const textBytes = files.get(reference) ?? fail('Missing replacement source.');
       if (textBytes.length > importLimits.bytes)
-        fail(`Replacement DXF source exceeds ${importLimits.bytes} bytes.`);
+        fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
       return {
@@ -430,16 +452,17 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if (operations.length && !base) fail('Replacement operations require a saved base.');
     // Retain canonical artwork, but never publish truncated syntax/provenance when the current
     // installation has lower command/diagnostic budgets than the project was saved with.
-    const parseResult = sourceBytes.length
-      ? parseGerber(source, {
-          maxSourceLength: gerberOptions.maxSourceLength,
-          maxCommands: gerberOptions.maxCommands,
-          maxDiagnostics: gerberOptions.maxDiagnostics,
-          allowLegacySyntax:
-            (stored.interpretationOptions ?? manifest.interpretationOptions).allowLegacySyntax !==
-            false,
-        })
-      : null;
+    const parseResult =
+      sourceBytes.length && stored.sourceFormat !== 'svg'
+        ? parseGerber(source, {
+            maxSourceLength: gerberOptions.maxSourceLength,
+            maxCommands: gerberOptions.maxCommands,
+            maxDiagnostics: gerberOptions.maxDiagnostics,
+            allowLegacySyntax:
+              (stored.interpretationOptions ?? manifest.interpretationOptions).allowLegacySyntax !==
+              false,
+          })
+        : null;
     if (parseResult?.diagnostics.some((diagnostic) => diagnostic.code === 'RESOURCE_LIMIT'))
       fail('Original source exceeds the configured parser command/diagnostic budget.');
     return {

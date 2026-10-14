@@ -173,63 +173,71 @@ describe('versioned compressed project persistence', () => {
     const reopened = await decodeProject(bytes);
     expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
   });
-  it('keeps replacement bases, physical masks and adjustment recipes, independently of undo', async () => {
-    const original = await snapshot();
-    const layer = original.board.layers[1];
-    const pattern = original.board.layers[0]?.geometry;
-    if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
-    const items = selectionItems(layer.geometry);
-    const referenceIds = items.map((item) => item.id);
-    const instances = [referenceInstance(referenceIds)];
-    const request = {
-      base: layer.geometry,
-      pattern,
-      referenceIds,
-      instances,
-      alignment: defaultAlignment,
-      boundary: null,
-      minimumWebMm: 0,
-    };
-    const preview = prepareReplacement(request);
-    const recipe = JSON.stringify({
-      text: readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
-      filename: 'windows.dxf',
-      units: 'mm',
-      layers: ['0'],
-      referenceIds,
-      instances,
-      alignment: defaultAlignment,
-      boundary: null,
-      minimumWebMm: 0,
-    });
-    const operation = {
-      id: 'replacement-1',
-      name: 'Replace',
-      enabled: true,
-      inputGeometry: layer.geometry,
-      removalMask: preview.removalMask,
-      inserted: preview.inserted,
-      recipe,
-    };
-    original.board = withLayers([replacementLayer(layer, [operation], preview.geometry)]);
-    original.selected = layer.id;
-    const result = await decodeProject(await encodeProject(original));
-    const saved = result.board.layers[0];
-    expect(saved?.artworkReplacements?.[0]?.recipe).toBe(recipe);
-    expect(saved?.artworkReplacements?.[0]?.inputGeometry).toBe(saved?.artworkReplacementBase);
-    if (!saved?.artworkReplacementBase) throw new Error('Missing saved replacement base');
-    expect(
-      replayReplacements(
-        saved.artworkReplacementBase,
-        (saved.artworkReplacements ?? []).map((entry) => ({ ...entry, enabled: false })),
-      ),
-    ).toEqual(layer.geometry);
-    expect(
-      JSON.stringify(
-        replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).contours,
-      ),
-    ).toBe(JSON.stringify(saved.geometry?.contours));
-  });
+  it.each(['dxf', 'svg'] as const)(
+    'keeps %s replacement bases, masks and adjustment recipes independently of undo',
+    async (format) => {
+      const original = await snapshot();
+      const layer = original.board.layers[1];
+      const pattern = original.board.layers[0]?.geometry;
+      if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
+      const items = selectionItems(layer.geometry);
+      const referenceIds = items.map((item) => item.id);
+      const instances = [referenceInstance(referenceIds)];
+      const request = {
+        base: layer.geometry,
+        pattern,
+        referenceIds,
+        instances,
+        alignment: defaultAlignment,
+        boundary: null,
+        minimumWebMm: 0,
+      };
+      const preview = prepareReplacement(request);
+      const recipe = JSON.stringify({
+        format,
+        text:
+          format === 'svg'
+            ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
+            : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+        filename: `pattern.${format}`,
+        units: 'mm',
+        layers: ['0'],
+        referenceIds,
+        instances,
+        alignment: defaultAlignment,
+        boundary: null,
+        minimumWebMm: 0,
+      });
+      const operation = {
+        id: 'replacement-1',
+        name: 'Replace',
+        enabled: true,
+        inputGeometry: layer.geometry,
+        removalMask: preview.removalMask,
+        inserted: preview.inserted,
+        recipe,
+      };
+      original.board = withLayers([replacementLayer(layer, [operation], preview.geometry)]);
+      original.selected = layer.id;
+      const result = await decodeProject(await encodeProject(original));
+      const saved = result.board.layers[0];
+      expect(saved?.artworkReplacements?.[0]?.recipe).toBe(recipe);
+      expect(saved?.artworkReplacements?.[0]?.inputGeometry).toBe(saved?.artworkReplacementBase);
+      if (!saved?.artworkReplacementBase) throw new Error('Missing saved replacement base');
+      expect(
+        replayReplacements(
+          saved.artworkReplacementBase,
+          (saved.artworkReplacements ?? []).map((entry) => ({ ...entry, enabled: false })),
+        ),
+      ).toEqual(layer.geometry);
+      expect(
+        JSON.stringify(
+          replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? [])
+            .contours,
+        ),
+      ).toBe(JSON.stringify(saved.geometry?.contours));
+    },
+  );
   it('restores named measurement owners and free points without serialising runtime picks', async () => {
     const original = await snapshot();
     const pick = inspectionLayers(original.board)[0]?.artwork[0];

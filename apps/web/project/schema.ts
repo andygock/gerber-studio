@@ -120,7 +120,7 @@ const geometry = object(
 );
 const reference = {
   type: 'string',
-  pattern: '^(sources/[a-f0-9]{64}\\.(gbr|bin)|geometry/[a-f0-9]{64}\\.json)$',
+  pattern: '^(sources/[a-f0-9]{64}\\.(gbr|bin|svg)|geometry/[a-f0-9]{64}\\.json)$',
 };
 const replacement = object({
   id: text,
@@ -140,6 +140,7 @@ const layer = object(
     classification: text,
     classificationSource: choices('attribute', 'filename', 'manual', 'unknown'),
     source: reference,
+    sourceFormat: choices('gerber', 'svg'),
     sourceUnits: choices('mm', 'in', null),
     attributes,
     interpretationOptions: { type: 'object' },
@@ -255,6 +256,8 @@ const recipe = object({
   boundary: nullable(bounds),
   minimumWebMm: nonnegative,
 });
+// Format is optional for existing DXF recipes, but unknown formats must fail before project publication.
+(recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg');
 const ajv = new Ajv({ strict: false, allErrors: false });
 const compile = (schema: Schema) => ajv.compile({ ...schema, $defs: { metadata } });
 export const validGeometry = compile(geometry);
