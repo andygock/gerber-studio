@@ -66,6 +66,7 @@ import {
 } from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { type SnapMode, type SnapOverride, snapLabels, snapModes } from './snap-geometry';
+import { drawSnapMarker } from './snap-marker';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
@@ -217,6 +218,7 @@ export function Viewer({
     setLocalSnapModes(modes);
     onPreferences?.({ snapModes: modes });
   };
+  const [snapCycle, setSnapCycle] = useState(0);
   const [snapOverride, setSnapOverride] = useState<SnapOverride | null>(null);
   // Procedural point acquisition temporarily holds input; no intermediate point edits artwork.
   const [procedure, setProcedure] = useState<{
@@ -261,6 +263,7 @@ export function Viewer({
         ? measurementKind === 'point'
           ? snapping || snapOverride
             ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm, {
+                index: snapCycle,
                 modes: runningSnaps,
                 override: snapOverride,
                 base: lastPoint.current,
@@ -278,6 +281,7 @@ export function Viewer({
       measurementKind,
       snapping,
       snapOverride,
+      snapCycle,
       runningSnaps,
       pins,
       frame,
@@ -557,9 +561,10 @@ export function Viewer({
     } else
       throw new Error('Start MOVE, COPY, COPYBASE, PASTE, UCS or DIST before specifying a point.');
   };
-  const pickSnap = (point: PointMm, layers = inspection) =>
+  const pickSnap = (point: PointMm, layers = inspection): SnapTarget =>
     snapping || snapOverride
       ? snapPoint(layers, point, 8 / camera.pixelsPerMm, {
+          index: snapCycle,
           modes: runningSnaps,
           override: snapOverride,
           base: placement?.base ?? lastPoint.current,
@@ -575,6 +580,7 @@ export function Viewer({
       placement || coordinatePrompt || procedure || activeReplacementPick
         ? snapping || snapOverride
           ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
+              index: snapCycle,
               modes: runningSnaps,
               override: snapOverride,
               base: placement?.base ?? lastPoint.current,
@@ -593,6 +599,7 @@ export function Viewer({
       activeReplacementPick,
       snapping,
       snapOverride,
+      snapCycle,
       inspection,
       cursor,
       camera.pixelsPerMm,
@@ -600,6 +607,20 @@ export function Viewer({
       pins,
       frame.origin,
       editing?.clipboardBase,
+    ],
+  );
+  // Cycle ownership follows the point prompt and immutable geometry, never a stale candidate list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset intentionally observes prompt/geometry identity; the callback only writes cycle state.
+  useEffect(
+    () => setSnapCycle(0),
+    [
+      snapOverride,
+      runningSnaps,
+      board,
+      placement?.base,
+      procedure?.first,
+      coordinatePrompt,
+      targets.length,
     ],
   );
   const overrideActions: readonly MenuAction[] = [
@@ -988,15 +1009,17 @@ export function Viewer({
       context.lineTo(position.x, position.y + 10);
       context.stroke();
     }
-    const liveSnap = draftSnap ?? measurementTarget;
-    if (liveSnap && liveSnap.label !== 'Free point') {
+    const liveSnap: SnapTarget | null = draftSnap ?? measurementTarget;
+    if (liveSnap?.mode) {
       context.strokeStyle = '#ffd166';
-      context.beginPath();
-      context.rect(position.x - 5, position.y - 5, 10, 10);
-      context.stroke();
+      drawSnapMarker(context, position, liveSnap.mode);
       context.fillStyle = '#ffd166';
       context.font = '11px monospace';
-      context.fillText?.(liveSnap.label, position.x + 12, position.y - 12);
+      context.fillText?.(
+        `${liveSnap.label}${(liveSnap.candidateCount ?? 0) > 1 ? ` · ${(liveSnap.candidateIndex ?? 0) + 1}/${liveSnap.candidateCount} (Tab)` : ''}`,
+        position.x + 12,
+        position.y - 12,
+      );
     }
     if (placement?.base) {
       const base = worldToScreen(placement.base, camera, viewport);
@@ -1356,6 +1379,11 @@ export function Viewer({
           title={profile.note}
           data-navigation-profile={navigation.profile}
           data-zoom-tool={zoomTool ?? ''}
+          data-snap-mode={(draftSnap ?? measurementTarget)?.mode ?? ''}
+          data-snap-index={(draftSnap ?? measurementTarget)?.candidateIndex ?? 0}
+          data-snap-count={(draftSnap ?? measurementTarget)?.candidateCount ?? 0}
+          data-snap-x={(draftSnap ?? measurementTarget)?.point.x}
+          data-snap-y={(draftSnap ?? measurementTarget)?.point.y}
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
@@ -1448,7 +1476,13 @@ export function Viewer({
                 'gesture',
               );
             }
-            setCursor(screenToWorld(p, camera, viewport));
+            const nextCursor = screenToWorld(p, camera, viewport);
+            if (
+              Math.hypot(nextCursor.x - cursor.x, nextCursor.y - cursor.y) * camera.pixelsPerMm >
+              2
+            )
+              setSnapCycle(0);
+            setCursor(nextCursor);
             if (zoomWindow.current)
               setMarquee({
                 start: zoomWindow.current.world,
@@ -1586,6 +1620,12 @@ export function Viewer({
             if (event.button === 1) event.preventDefault();
           }}
           onKeyDown={(event) => {
+            const activeSnap = draftSnap ?? measurementTarget;
+            if (event.key === 'Tab' && (activeSnap?.candidateCount ?? 0) > 1) {
+              event.preventDefault();
+              setSnapCycle((current) => current + (event.shiftKey ? -1 : 1));
+              return;
+            }
             if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
               event.preventDefault();
               // Keyboard context access is ordinary canvas actions, independent of the last pointer menu.

@@ -1,5 +1,9 @@
 # Project progress
 
+## Snap cycling and markers — 15 October 2026
+
+Added bounded, deduplicated candidate cycling with Tab/Shift+Tab, wrapped indices and reset ownership on cursor movement/prompt/geometry changes. Canvas/measurement acceptance uses the same displayed candidate. Feature-specific fixed-pixel markers replace the universal square; NONE/free points show no false geometric marker. PASS four analytic query tests plus focused cycling/marker DOM checks and root TypeScript. Corrected the independent endpoint test radius from 10 to 12 mm because the opposite (9,9) corner is sqrt(128) mm from (1,1), outside the original radius. Existing accurate comments preserved; candidate deduplication/budget contracts documented. Next: UCS grid and repeated COPY. Formatter pairs/HEAD review precede checkpoint.
+
 ## Clipboard placement access — 15 October 2026
 
 Ctrl+V/native paste, Edit/context Paste and layer Paste now share the viewer's destination prompt via a typed imperative boundary; no immediate hidden placement. Ctrl+Shift+C prompts for COPYBASE. PASTEORIG / Paste at original coordinates explicitly retains the legacy world placement; INSERT now diagnoses unsupported block/drawing insertion and directs users to clipboard/file import. Snapshot/busy/Worker/history guards remain authoritative. PASS four focused clipboard/reference tests after correcting old instant-paste assertions and ambiguous status queries; root types pass. Existing clipboard DOM coverage now completes actual point/Worker publication rather than assuming synchronous edits. Next: cycling/markers, UCS grid and repeated COPY. Formatter pairs and HEAD diff review precede checkpoint.

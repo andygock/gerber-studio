@@ -60,10 +60,14 @@ export interface SnapTarget {
   readonly point: PointMm;
   readonly label: string;
   readonly pick: InspectPick | null;
+  readonly mode?: SnapMode;
+  readonly candidateCount?: number;
+  readonly candidateIndex?: number;
 }
 // The caller converts a screen-sized radius to mm. An override replaces, rather than augments,
 // running modes; exhausting the query budget discards every partial candidate.
 export interface SnapOptions {
+  readonly index?: number;
   readonly modes?: readonly SnapMode[];
   readonly override?: SnapOverride | null;
   readonly base?: PointMm | undefined;
@@ -85,36 +89,55 @@ export function snapPoint(
   const candidates: { target: SnapTarget; distance: number; priority: number }[] = [];
   const edges: { edge: BoundaryEdge; pick: InspectPick }[] = [];
   let work = 0;
+  const seen = new Set<string>();
   const free = (limited = false): SnapTarget => ({
     point,
     label: limited ? 'Snap limit — free point' : 'Free point',
     pick: null,
   });
-  const add = (position: PointMm, label: string, pick: InspectPick | null, priority: number) => {
+  const add = (
+    position: PointMm,
+    label: string,
+    pick: InspectPick | null,
+    priority: number,
+    mode: SnapMode,
+  ) => {
     const d = distance(position, point);
-    if (d <= radius && Number.isFinite(d))
+    const key = `${mode}:${Math.round(position.x * 1e9)},${Math.round(position.y * 1e9)}:${pick?.key ?? ''}`;
+    // Shared segment endpoints/cardinals must not occupy multiple positions in a Tab cycle.
+    if (d <= radius && Number.isFinite(d) && !seen.has(key)) {
+      seen.add(key);
       candidates.push({
         target: {
           point: position,
           label: pick ? `${label} · ${pick.layer.displayName}` : label,
           pick,
+          mode,
         },
         distance: d,
         priority,
       });
+    }
   };
   if (modes.includes('insertion'))
-    for (const p of options.insertions ?? []) add(p, 'Clipboard insertion', null, 0);
-  if (modes.includes('node')) for (const p of options.nodes ?? []) add(p, 'Node', null, 0);
+    for (const p of options.insertions ?? []) add(p, 'Clipboard insertion', null, 0, 'insertion');
+  if (modes.includes('node')) for (const p of options.nodes ?? []) add(p, 'Node', null, 0, 'node');
   for (const { artwork } of [...layers].reverse())
     for (const pick of artwork) {
       if (!pick.item) continue;
-      if (modes.includes('geometric-center')) add(pick.item.centre, 'Geometric Center', pick, 0);
+      if (modes.includes('geometric-center'))
+        add(pick.item.centre, 'Geometric Center', pick, 0, 'geometric-center');
       for (const edge of geometryEdges(pick.geometry)) {
         if (++work > 20000) return free(true);
         for (const mode of modes)
           for (const p of edgeSnapPoints(edge, mode, point, options.base))
-            add(p, snapLabels[mode], pick, mode === 'nearest' ? 2 : mode === 'center' ? 0 : 1);
+            add(
+              p,
+              snapLabels[mode],
+              pick,
+              mode === 'nearest' ? 2 : mode === 'center' ? 0 : 1,
+              mode,
+            );
         // Finite intersection candidates must be close to both boundaries. Apparent intersections
         // deliberately retain remote lines, so their separate pair budget remains essential.
         if (
@@ -133,11 +156,23 @@ export function snapPoint(
         if (!a || !b) continue;
         const apparent = modes.includes('apparent-intersection');
         for (const p of edgeIntersections(a.edge, b.edge, apparent))
-          add(p, apparent ? 'Apparent Intersection' : 'Intersection', a.pick, 1);
+          add(
+            p,
+            apparent ? 'Apparent Intersection' : 'Intersection',
+            a.pick,
+            1,
+            apparent ? 'apparent-intersection' : 'intersection',
+          );
       }
   }
   candidates.sort((a, b) => a.priority - b.priority || a.distance - b.distance);
-  return candidates[0]?.target ?? free();
+  if (!candidates.length) return free();
+  const requested = Number.isFinite(options.index) ? Math.trunc(options.index ?? 0) : 0;
+  const index = ((requested % candidates.length) + candidates.length) % candidates.length;
+  const chosen = candidates[index];
+  return chosen
+    ? { ...chosen.target, candidateCount: candidates.length, candidateIndex: index }
+    : free();
 }
 export function centreHit(
   layers: readonly InspectionLayer[],

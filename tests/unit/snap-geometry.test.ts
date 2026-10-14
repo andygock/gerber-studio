@@ -87,6 +87,17 @@ it('filters every competing snap under an override and respects node/insertion p
   });
   expect(result.point).toEqual({ x: 5, y: 1 });
   expect(result.label).toContain('Midpoint');
+  const firstEndpoint = snapPoint(layers, { x: 1, y: 1 }, 12, { override: 'endpoint' });
+  const nextEndpoint = snapPoint(layers, { x: 1, y: 1 }, 12, { override: 'endpoint', index: 1 });
+  expect(firstEndpoint.candidateCount).toBe(8);
+  expect(nextEndpoint.point).not.toEqual(firstEndpoint.point);
+  expect(snapPoint(layers, { x: 1, y: 1 }, 12, { override: 'endpoint', index: 8 }).point).toEqual(
+    firstEndpoint.point,
+  );
+  expect(
+    snapPoint(layers, { x: 1, y: 1 }, 12, { override: 'endpoint', index: -1 }).candidateIndex,
+  ).toBe(7);
+
   const first = layers[0];
   if (!first) throw new Error('Missing layer');
   const dense = { ...first, artwork: Array.from({ length: 100 }, () => first.artwork).flat() };

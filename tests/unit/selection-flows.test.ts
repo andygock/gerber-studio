@@ -974,3 +974,30 @@ it('routes Ctrl+Shift+C and menu Paste through reference prompts and refuses mis
   submit('PASTEORIG');
   expect(original).toHaveBeenCalledTimes(1);
 });
+
+it('cycles live snap candidates with Tab and accepts the displayed candidate', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  fireEvent.pointerMove(canvas(), point(-3.01, 5.01));
+  expect(Number(canvas().dataset.snapCount)).toBeGreaterThan(1);
+  fireEvent.keyDown(canvas(), { key: 'Tab' });
+  expect(canvas().dataset.snapIndex).toBe('1');
+  const chosen = { x: Number(canvas().dataset.snapX), y: Number(canvas().dataset.snapY) };
+  fireEvent.keyDown(canvas(), { key: 'Enter' });
+  submit('#10,10');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 10 - chosen.x, y: 10 - chosen.y });
+});
