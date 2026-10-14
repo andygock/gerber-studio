@@ -94,3 +94,8 @@
 .viewer .readout button[aria-pressed="false"] {
   color: var(--colour-muted);
 }
+
+/* Keep canvas keyboard focus inside its own pixels, clear of the adjoining command history. */
+.viewer canvas:focus-visible {
+  outline-offset: -2px;
+}

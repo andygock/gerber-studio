@@ -24,3 +24,8 @@
   text-overflow: ellipsis;
   color: var(--colour-muted);
 }
+
+/* The command caret identifies input focus; an external ring overlaps the history/status text. */
+.panel input:focus-visible {
+  outline: none;
+}

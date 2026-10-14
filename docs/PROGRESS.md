@@ -1,5 +1,9 @@
 # Project progress
 
+## CAD interaction corrections — 15 October 2026
+
+In progress: user authorised fixing the compatibility audit and command-line focus overlap, with separate checkpoints. Removed external command-input focus outline (native caret retained) and inset the canvas focus ring so it cannot cover command history. CSS Modules only, accurate existing comments preserved. Verification: whole-project pnpm/Python formatter pairs and HEAD whitespace/diff review; no functional test needed for this bounded CSS correction. Next: command repetition/Space, one-shot NONE/context state, clipboard aliases, candidate cycling/markers, repeated COPY and UCS grid alignment. No remote/branch/worktree/tag action.
+
 ## Object Snap Override access — 15 October 2026
 
 Removed the top-level Object Snap Override menu to follow AutoCAD's Shift-right-click shortcut-menu convention. Retained the existing canvas context menu and command-line aliases; Snaps still configures running modes. Updated the header-menu expectation and drafting guide. Autodesk primary reference: https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-76B81C1A-373E-4BCD-975A-789FB36C89FE.htm. Existing comments and geometry unchanged. Verification: focused header-menu and Shift-right-click DOM checks plus required formatter/check pairs and HEAD diff review. No browser/full milestone gates needed for removing one redundant trigger; historical screenshot receipts remain historical. No remote action or tag change.
