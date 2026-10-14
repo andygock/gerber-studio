@@ -12,7 +12,13 @@ export function CommandLine({
   actions,
   onZoomScale,
   handleRef,
+  onCommand,
+  onCancel,
+  prompt,
 }: {
+  onCommand?: (command: string) => string | null;
+  onCancel?: () => void;
+  prompt?: string;
   actions: readonly MenuAction[];
   onZoomScale?: (factor: number) => void;
   handleRef?: Ref<CommandLineHandle>;
@@ -90,7 +96,9 @@ export function CommandLine({
     );
     let response: string;
     setZoomPrompt(false);
-    if (isZoom && words.length === 1) {
+    const custom = onCommand?.(command);
+    if (custom != null) response = custom;
+    else if (isZoom && words.length === 1) {
       setZoomPrompt(true);
       response =
         'ZOOM: E Extents, W Window, P Previous, O Object, R Realtime, or relative scale (2X). Enter chooses Realtime; Escape cancels.';
@@ -133,7 +141,7 @@ export function CommandLine({
           ref={input}
           autoComplete="off"
           value={text}
-          placeholder={zoomPrompt ? 'E / W / P / O / R / 2X' : 'Type a command or HELP'}
+          placeholder={prompt || (zoomPrompt ? 'E / W / P / O / R / 2X' : 'Type a command or HELP')}
           list="viewer-commands"
           onChange={(event) => {
             setText(event.target.value);
@@ -145,6 +153,7 @@ export function CommandLine({
               setText('');
               setPosition(null);
               setZoomPrompt(false);
+              onCancel?.();
             }
             // Space accepts a complete alias/zoom option, but remains a normal character in menu names.
             if (
@@ -178,7 +187,7 @@ export function CommandLine({
         <button type="submit">Enter</button>
       </form>
       <div className={styles.response} role="status">
-        {output.at(-1)?.text ?? 'Ready. Type HELP for commands.'}
+        {prompt || output.at(-1)?.text || 'Ready. Type HELP for commands.'}
       </div>
     </section>
   );

@@ -53,6 +53,7 @@ import {
   wheelZoomFactor,
 } from './navigation';
 import { drawOrigin } from './origin';
+import { type CoordinateFrame, worldFrame, parseCoordinate, toLocal } from './coordinates';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
@@ -95,6 +96,10 @@ export function Viewer({
   initialProjectView?: ProjectView | undefined;
   onProjectView?: (view: ProjectView) => void;
 }) {
+  // UCS is a session drafting frame; canonical geometry and exports always stay in WCS.
+  const [frame, setFrame] = useState<CoordinateFrame>(worldFrame);
+  const lastPoint = useRef<PointMm>({ x: 0, y: 0 });
+  const [coordinatePrompt, setCoordinatePrompt] = useState<'origin' | null>(null);
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [localOrigin, setLocalOrigin] = useState(true);
@@ -104,10 +109,18 @@ export function Viewer({
     onPreferences?.({ showOrigin: value });
   };
   const originActions: readonly MenuAction[] = [
+    {
+      label: 'Set UCS origin',
+      run: () => {
+        setCoordinatePrompt('origin');
+        canvas.current?.focus();
+      },
+    },
+    { label: 'World coordinate system', run: () => setFrame(worldFrame) },
     { label: 'Show origin', checked: showOrigin, run: () => setShowOrigin(!showOrigin) },
     {
       label: 'Go to origin',
-      run: () => setCamera((current) => ({ ...current, centre: { x: 0, y: 0 } })),
+      run: () => setCamera((current) => ({ ...current, centre: frame.origin })),
     },
   ];
   const [localGrid, setLocalGrid] = useState(defaultGrid);
@@ -653,7 +666,7 @@ export function Viewer({
     context.lineWidth = 1;
     // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (showOrigin) drawOrigin(context, camera, viewport);
+    if (showOrigin) drawOrigin(context, camera, viewport, frame);
     context.globalAlpha = 1;
     for (const pin of pins) {
       const a = pin.clearance?.a ?? pin.targets[0]?.point,
@@ -727,6 +740,7 @@ export function Viewer({
   }, [
     activeLayer?.viewMode,
     showOrigin,
+    frame,
     grid,
     comparison,
     dcodeHighlights,
@@ -836,6 +850,7 @@ export function Viewer({
           : points.length
             ? 'Choose second point'
             : 'No measurement';
+  const localCursor = toLocal(cursor, frame);
   const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
   const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
   const gridSpacingText = grid.enabled
@@ -1147,7 +1162,18 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (activeReplacementPick) {
+            if (coordinatePrompt) {
+              const point = snapPoint(
+                inspection,
+                screenToWorld(screen(event), camera, viewport),
+                8 / camera.pixelsPerMm,
+              ).point;
+              setFrame({ ...frame, origin: point });
+              lastPoint.current = point;
+              setCoordinatePrompt(null);
+              selectionDrag.current = null;
+              setMarquee(null);
+            } else if (activeReplacementPick) {
               const world = screenToWorld(screen(event), camera, viewport);
               activeReplacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
               selectionDrag.current = null;
@@ -1274,6 +1300,7 @@ export function Viewer({
             } else if (['Escape', 'Enter'].includes(event.key)) {
               event.preventDefault();
               if (event.key === 'Escape') {
+                setCoordinatePrompt(null);
                 if (zoomTool || zoomWindow.current) {
                   const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;
@@ -1468,6 +1495,50 @@ export function Viewer({
       </div>
       <CommandLine
         handleRef={commandLine}
+        prompt={coordinatePrompt ? 'UCS: specify origin (pick or #x,y)' : ''}
+        onCancel={() => setCoordinatePrompt(null)}
+        onCommand={(command) => {
+          const words = command.trim().split(/\s+/),
+            name = words[0]?.toUpperCase();
+          try {
+            if (name === 'UCS' || name === 'WCS') {
+              if (name === 'WCS' || /^W(ORLD)?$/i.test(words[1] ?? '')) {
+                setFrame(worldFrame);
+                setCoordinatePrompt(null);
+                return 'WCS restored.';
+              }
+              if (words.length === 1 || /^O(RIGIN)?$/i.test(words[1] ?? '')) {
+                setCoordinatePrompt('origin');
+                return 'Specify UCS origin by point entry or canvas pick.';
+              }
+              if (/^Z$/i.test(words[1] ?? '') && words.length === 3) {
+                const angle = Number(words[2]);
+                if (!Number.isFinite(angle))
+                  throw new Error('UCS Z requires a finite angle in degrees.');
+                setFrame({ ...frame, angle });
+                return `UCS angle ${angle}�.`;
+              }
+              if (words.length !== 2)
+                throw new Error('Use UCS, UCS x,y, UCS Z angle, or UCS WORLD.');
+              const origin = parseCoordinate(words[1] ?? '', frame, lastPoint.current);
+              setFrame({ ...frame, origin });
+              lastPoint.current = origin;
+              return 'UCS origin set.';
+            }
+            if (coordinatePrompt) {
+              const origin = parseCoordinate(command, frame, lastPoint.current);
+              setFrame({ ...frame, origin });
+              lastPoint.current = origin;
+              setCoordinatePrompt(null);
+              return 'UCS origin set.';
+            }
+            if (name === 'HELP')
+              return 'UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
+            return null;
+          } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+          }
+        }}
         onZoomScale={zoom}
         actions={[
           ...applicationMenus.flatMap((menu) => menu.actions),
@@ -1519,7 +1590,9 @@ export function Viewer({
           title={coordinateText}
         >
           <span>X {cursor.x.toFixed(3)} · </span>
-          <span>Y {cursor.y.toFixed(3)} mm</span>
+          <span>
+            Y {localCursor.y.toFixed(3)} mm {frame === worldFrame ? 'WCS' : 'UCS'}
+          </span>
         </fieldset>
         <output
           className={styles.readoutField}

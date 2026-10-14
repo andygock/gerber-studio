@@ -1,5 +1,6 @@
 import type { Camera, Viewport } from './camera';
 import { worldToScreen } from './camera';
+import { type CoordinateFrame, worldFrame } from './coordinates';
 
 // The actual world datum never moves with artwork bounds. Only the off-screen orientation glyph docks.
 export function originPlacement(camera: Camera, viewport: Viewport) {
@@ -12,8 +13,34 @@ export function drawOrigin(
   context: CanvasRenderingContext2D,
   camera: Camera,
   viewport: Viewport,
+  frame: CoordinateFrame = worldFrame,
 ): void {
-  const { point, visible, glyph } = originPlacement(camera, viewport);
+  const placement = originPlacement(
+    {
+      ...camera,
+      centre: { x: camera.centre.x - frame.origin.x, y: camera.centre.y - frame.origin.y },
+    },
+    viewport,
+  );
+  const { point, visible, glyph } = placement;
+  // Rotate screen-sized axes with the UCS; WCS stays immutable underneath the drafting frame.
+  if (frame.angle !== 0) {
+    context.save();
+    context.translate(glyph.x, glyph.y);
+    context.rotate((-frame.angle * Math.PI) / 180);
+    context.strokeStyle = '#81c995';
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(28, 0);
+    context.moveTo(0, 0);
+    context.lineTo(0, -28);
+    context.stroke();
+    context.fillStyle = '#c4cdd5';
+    context.fillText?.('UCS X', 30, 0);
+    context.fillText?.('Y', 0, -30);
+    context.restore();
+    return;
+  }
   context.lineWidth = 1;
   context.setLineDash?.([]);
   // Faint full axes retain the physical X=0/Y=0 positions; coloured positive-axis arrows are screen-sized.
