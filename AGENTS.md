@@ -36,7 +36,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 - Shared immutable resolved geometry powers preview, SVG and DXF. From M01, multiple dropped Gerber files must become separately parsed, physically aligned preview layers. Read `docs/IMPORT_AND_LAYERS.md` for any import/viewer changes.
 - Unsupported geometry-changing Gerber commands must produce explicit failure, not incorrect success.
 - Keep source units, physical bounds, tolerances and hole topology correct. Avoid silent approximation.
-- Add tests for new behaviour and regressions; run focused suites during development. Verify parser package standalone installation/import plus multi-file drag/drop and alignment milestones. Fixture approval must rely on independent evidence, never production-generated expectations.
+- Add meaningful tests for new behaviour and regressions when they need verification; follow the focused testing policy below. Verify parser package standalone installation/import plus multi-file drag/drop and alignment at their relevant milestones or when changes affect those contracts. Fixture approval must rely on independent evidence, never production-generated expectations.
 - Do not alter approved golden fixtures without a documented independent review and manifest/checksum update.
 - Andy's standing authorisation of 2026-10-11 permits the agent to run and review necessary local milestone interaction/screenshot checks using the in-app browser without asking again. Independently evidenced fixture approval is also delegated to the agent; record decisions and evidence.
 
@@ -54,6 +54,7 @@ Implement the project in `docs/IMPLEMENTATION_PLAN.md` one verified milestone at
 - Preserve every separate buildable checkpoint directly on `master`; never squash or rewrite prior commits. After successful milestone verification, create an annotated `milestone/Mxx` tag without branch switching or an integration merge.
 - Stop safely on conflicts, dirty unrelated changes or failed checks. Never force reset/checkout, amend published commits, bypass hooks, force push or push remotely without explicit approval.
 - Keep milestone changes in scope. Never use parallel coding agents on the same checkout.
+- Commit each feature separately as soon as it is complete and its relevant checks pass. Keep each feature commit coherent and buildable; do not bundle unrelated features into one commit or defer them all to a final batch. Include the feature's necessary tests and documentation in its commit.
 
 ## UI/UX Design Requirements
 
@@ -63,7 +64,13 @@ Gerber Studio is desktop-only, with a minimum workspace of 1200 × 640 CSS pixel
 
 ## Testing
 
-Do not do endless testing unless there is a genuine need for it, or you believe your edits require testing. Do not test for simple changes. Aim for fast turnaround.
+- Prioritise fast iteration and building useful changes. Use judgement to test only behaviour that genuinely needs verification; do not run checks merely out of habit or to fill a checklist.
+- Skip tests for documentation-only edits and simple, low-risk changes that can be confidently reviewed directly.
+- For local behaviour changes, run the smallest relevant test cases or focused suite. Add regression coverage when it protects a meaningful behaviour or correctness constraint.
+- Run the entire suite again only for major changes with broad impact, a concrete concern about wider regressions, an explicit user request, or a required milestone completion gate. Routine follow-ups do not reopen every milestone gate.
+- Once relevant checks pass, stop testing and finish the change. Repeat or broaden checks only when subsequent changes, failures or unresolved concerns justify it; do not perform endless test/build/browser cycles.
+- Apply the same judgement to type checks, lint, production builds and browser checks. Choose checks relevant to the affected contracts. Required pre-commit formatting and independently validated geometry references still apply.
+- Report what was checked and any material verification limits concisely. Do not claim checks that were skipped or treat unnecessary checks as blockers.
 
 ## Browser filesystem compatibility
 
