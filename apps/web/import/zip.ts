@@ -1,13 +1,10 @@
 import { Inflate } from 'fflate';
 
 // Bound compressed input, declared expansion and actual output separately; no limit relies on filenames.
-export const zipLimits = {
-  compressed: 8_000_000,
-  total: 8_000_000,
-  entry: 1_000_000,
-  entries: 128,
-  ratio: 100,
-} as const;
+// Root gerber.config.ts supplies Gerber ZIP policy; project callers pass their separate policy.
+import { zipLimits } from './config';
+
+export { zipLimits } from './config';
 // Project archives contain larger geometry entries; callers choose a separate bounded policy without
 // relaxing Gerber ZIP import limits. The structural and CRC checks remain identical.
 export interface ZipLimits {

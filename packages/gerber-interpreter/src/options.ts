@@ -1,3 +1,4 @@
+import { INTEGER_SCALE, MAX_SCALED_COORDINATE } from '@gerber-studio/geometry';
 import type { BoundsMm } from '@gerber-studio/shared';
 
 export interface CoordinateFormat {
@@ -6,7 +7,30 @@ export interface CoordinateFormat {
   readonly x: readonly [number, number];
   readonly y: readonly [number, number];
 }
+// Portable defaults mirror gerber.config.ts; app callers explicitly pass its validated values.
+// Packages never import the application configuration or mutate process-wide limits.
+export const defaultInterpretationLimits = {
+  maxSourceLength: 1_000_000,
+  maxCommands: 20_000,
+  maxDiagnostics: 1_000,
+  maxRegionVertices: 20_000,
+  maxGeometryVertices: 200_000,
+  maxMacroPrimitives: 1_000,
+  maxMoireOperations: 998,
+  maxCoordinateMm: 100_000,
+} as const;
+
 export interface InterpretationOptions {
+  // Resource budgets supplied by the app config or by standalone callers; omitted values use defaults.
+  readonly maxSourceLength?: number;
+  readonly maxCommands?: number;
+  readonly maxDiagnostics?: number;
+  readonly maxRegionVertices?: number;
+  readonly maxGeometryVertices?: number;
+  readonly maxMacroPrimitives?: number;
+  readonly maxMoireOperations?: number;
+  readonly maxCoordinateMm?: number;
+
   readonly maxExpandedExposures?: number;
   /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
   readonly maxArcDeviationMm?: number;
@@ -36,6 +60,7 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
   for (const key of Object.keys(options))
     if (
       ![
+        ...Object.keys(defaultInterpretationLimits),
         'maxExpandedExposures',
         'maxArcDeviationMm',
         'allowLegacySyntax',
@@ -45,6 +70,19 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
       ].includes(key)
     )
       throw new Error(`Unknown Gerber configuration option: ${key}.`);
+  for (const key of Object.keys(
+    defaultInterpretationLimits,
+  ) as (keyof typeof defaultInterpretationLimits)[]) {
+    const value = options[key];
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1))
+      throw new Error(`${key} must be a positive safe integer.`);
+  }
+  // This is the immutable clipping arithmetic envelope, not a configurable resource budget.
+  if (
+    (options.maxCoordinateMm ?? defaultInterpretationLimits.maxCoordinateMm) >
+    MAX_SCALED_COORDINATE / INTEGER_SCALE
+  )
+    throw new Error('maxCoordinateMm exceeds the safe integer clipping range.');
   if (
     options.maxExpandedExposures !== undefined &&
     (!Number.isSafeInteger(options.maxExpandedExposures) || options.maxExpandedExposures < 1)
@@ -72,7 +110,9 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
     (!bounds.min ||
       !bounds.max ||
       ![bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y].every(
-        (v) => Number.isFinite(v) && Math.abs(v) <= 100000,
+        (v) =>
+          Number.isFinite(v) &&
+          Math.abs(v) <= (options.maxCoordinateMm ?? defaultInterpretationLimits.maxCoordinateMm),
       ) ||
       bounds.min.x >= bounds.max.x ||
       bounds.min.y >= bounds.max.y)

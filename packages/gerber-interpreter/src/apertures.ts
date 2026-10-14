@@ -10,6 +10,7 @@ import {
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
 import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
 import { exactFromNumber, exactNumber } from './coordinates.js';
+import { defaultInterpretationLimits, type InterpretationOptions } from './options.js';
 import { normaliseLinearContour, validateRegionLines } from './regions.js';
 
 // Aperture-local mirror/rotation/scale: rotation is degrees, scale is a positive multiplier, and the result
@@ -83,6 +84,7 @@ export function transformShape(
   shape: Shape,
   transform: Transform,
   at: PointMm = { x: 0, y: 0 },
+  maxContours = defaultInterpretationLimits.maxGeometryVertices as number,
 ): Shape {
   if (shape.kind === 'compound' && shape.approximated && transform.scale > 1)
     throw new Error(
@@ -102,7 +104,7 @@ export function transformShape(
     };
   return {
     kind: 'compound',
-    contours: transformContours(shapeContours(shape), transform, at),
+    contours: transformContours(shapeContours(shape, maxContours), transform, at),
     approximated: shape.kind === 'compound' && !!shape.approximated,
   };
 }
@@ -111,6 +113,7 @@ export function flashAperture(
   transform: Transform,
   at: PointMm,
   polarity: 'dark' | 'clear',
+  limits: InterpretationOptions = {},
 ): Exposure[] {
   if (aperture.empty) return [];
   if (aperture.simple?.kind === 'circle')
@@ -134,7 +137,7 @@ export function flashAperture(
     ];
   if (aperture.block)
     return aperture.block.map((object) => ({
-      shape: transformShape(object.shape, transform, at),
+      shape: transformShape(object.shape, transform, at, limits.maxGeometryVertices),
       polarity:
         polarity === 'dark' ? object.polarity : object.polarity === 'dark' ? 'clear' : 'dark',
     }));
@@ -146,17 +149,21 @@ export function flashAperture(
     const operations = (aperture.objects ?? []).map((object): Exposure => {
       const transformed = object.operations.map((e) => ({
         ...e,
-        shape: transformShape(e.shape, transform),
+        shape: transformShape(e.shape, transform, undefined, limits.maxGeometryVertices),
       }));
       if (transformed.length === 1 && transformed[0])
         return { shape: transformed[0].shape, polarity: object.polarity };
-      const local = resolveExposures(transformed);
+      const local = resolveExposures(transformed, limits.maxExpandedExposures, undefined, {
+        maxVertices: limits.maxGeometryVertices,
+      });
       return {
         shape: { kind: 'compound', contours: local.contours, approximated: local.approximated },
         polarity: object.polarity,
       };
     });
-    geometry = resolveExposures(operations);
+    geometry = resolveExposures(operations, limits.maxExpandedExposures, undefined, {
+      maxVertices: limits.maxGeometryVertices,
+    });
     if (aperture.cache.size >= 128) aperture.cache.clear();
     aperture.cache.set(key, geometry);
   }
@@ -173,14 +180,20 @@ export function flashAperture(
   ];
 }
 const dark = (shape: Shape): Exposure => ({ shape, polarity: 'dark' });
-function positive(...values: number[]) {
-  if (values.some((v) => !(v > 0) || v > 100000 || !Number.isFinite(v)))
+function positive(maxCoordinateMm: number, ...values: number[]) {
+  if (values.some((v) => !(v > 0) || v > maxCoordinateMm || !Number.isFinite(v)))
     throw new Error('Invalid or excessive aperture dimensions.');
 }
-function polygon(count: number, diameter: number, centre: PointMm, rotation: number): Shape {
+function polygon(
+  count: number,
+  diameter: number,
+  centre: PointMm,
+  rotation: number,
+  maxCoordinateMm = defaultInterpretationLimits.maxCoordinateMm as number,
+): Shape {
   if (!Number.isInteger(count) || count < 3 || count > 12)
     throw new Error('Polygon requires 3 to 12 vertices.');
-  positive(diameter);
+  positive(maxCoordinateMm, diameter);
   return {
     kind: 'region',
     contours: [
@@ -202,6 +215,7 @@ export function standardAperture(
   values: readonly number[],
   scale: number,
   attributes: Attributes,
+  maxCoordinateMm = defaultInterpretationLimits.maxCoordinateMm as number,
 ): Aperture {
   const width = (values[0] ?? 0) * scale,
     height = (values[1] ?? 0) * scale;
@@ -217,13 +231,13 @@ export function standardAperture(
     throw new Error('Invalid standard aperture modifiers.');
   if (template === 'C' && width === 0 && values.slice(1).every((v) => v === 0))
     return { empty: true, strokeRadius: 0, attributes, cache: new Map() };
-  positive(width);
+  positive(maxCoordinateMm, width);
   if (template === 'C') {
     shape = { kind: 'circle', centre, radius: width / 2 };
     holeIndex = 1;
     minimum = width;
   } else if (template === 'R' || template === 'O') {
-    positive(height);
+    positive(maxCoordinateMm, height);
     holeIndex = 2;
     minimum = Math.min(width, height);
     if (template === 'R') shape = { kind: 'rectangle', centre, width, height };
@@ -240,7 +254,7 @@ export function standardAperture(
     }
   } else if (template === 'P') {
     const count = values[1] ?? 0;
-    shape = polygon(count, width, centre, values[2] ?? 0);
+    shape = polygon(count, width, centre, values[2] ?? 0, maxCoordinateMm);
     holeIndex = 3;
     minimum = width * Math.cos(Math.PI / count);
   } else throw new Error('Undefined aperture macro.');
@@ -249,7 +263,7 @@ export function standardAperture(
   const holeHeight = rectangular ? (values[holeIndex + 1] ?? 0) * scale : hole;
   const operations = [dark(shape)];
   if (rectangular) {
-    positive(hole, holeHeight);
+    positive(maxCoordinateMm, hole, holeHeight);
     // Historical polygon rotation changes the outer boundary, never the hole axes.
     const corners = [
       [-hole / 2, -holeHeight / 2],
@@ -355,9 +369,12 @@ export function macroAperture(
   onReassignment?: (span: SourceSpan) => void,
   contourCompatibility: {
     readonly allowLegacySyntax?: boolean;
+    readonly limits?: InterpretationOptions;
     readonly onCompatibility?: (kind: 'noop' | 'retrace', count: number, span: SourceSpan) => void;
   } = {},
 ): Aperture {
+  // Macro-local budgets share the layer policy from gerber.config.ts, without global state.
+  const limits = { ...defaultInterpretationLimits, ...contourCompatibility.limits };
   const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
   for (const statement of statements) {
@@ -374,13 +391,16 @@ export function macroAperture(
       variables.set(key, evaluateExpression(statement.expression, variables));
       continue;
     }
-    if (objects.length >= 1000) throw new Error('Macro primitive limit exceeded.');
+    if (objects.length >= limits.maxMacroPrimitives)
+      throw new Error('Macro primitive limit exceeded.');
     const p = statement.expressions.map((e) => evaluateExpression(e, variables));
     const get = (i: number) => p[i] ?? 0,
       mm = (i: number) => {
         const value = get(i) * scale;
-        if (!Number.isFinite(value) || Math.abs(value) > 100000)
-          throw new Error('Macro physical coordinates and dimensions exceed 100000 mm.');
+        if (!Number.isFinite(value) || Math.abs(value) > limits.maxCoordinateMm)
+          throw new Error(
+            `Macro physical coordinates and dimensions exceed ${limits.maxCoordinateMm} mm.`,
+          );
         return value;
       };
     const code = Number(statement.code);
@@ -405,7 +425,8 @@ export function macroAperture(
       operations = [];
       let radius = outer / 2;
       for (let n = 0; n < count && radius > 0 && thickness > 0; n++) {
-        if (operations.length >= 998) throw new Error('Moire expanded operation limit exceeded.');
+        if (operations.length >= limits.maxMoireOperations)
+          throw new Error('Moire expanded operation limit exceeded.');
         operations.push(dark({ kind: 'circle', centre, radius }));
         const inner = radius - thickness;
         if (inner <= 0) break;
@@ -420,6 +441,9 @@ export function macroAperture(
           dark({ kind: 'rectangle', centre, width: crossWidth, height: crossLength }),
         );
       }
+      // Include ring clears and crosshairs in the configured primitive operation budget.
+      if (operations.length > limits.maxMoireOperations)
+        throw new Error(`Moire expanded operation limit exceeded (${limits.maxMoireOperations}).`);
       // Ring clears and crosshairs are intrinsic to this primitive, like thermal gaps.
       if (!operations.length) continue;
       rotation = get(8);
@@ -429,7 +453,7 @@ export function macroAperture(
         outer = mm(2),
         inner = mm(3),
         gap = mm(4);
-      positive(outer);
+      positive(limits.maxCoordinateMm, outer);
       if (inner < 0 || inner >= outer || gap < 0 || gap >= outer / Math.sqrt(2))
         throw new Error('Invalid thermal dimensions.');
       operations = [dark({ kind: 'circle', centre, radius: outer / 2 })];
@@ -455,13 +479,13 @@ export function macroAperture(
       if (code === 1) {
         if (p.length !== 4 && p.length !== 5)
           throw new Error('Circle requires four or five parameters.');
-        positive(mm(1));
+        positive(limits.maxCoordinateMm, mm(1));
         shape = { kind: 'circle', centre: { x: mm(2), y: mm(3) }, radius: mm(1) / 2 };
         rotation = get(4);
       } else if (code === 21 || code === 22) {
         if (p.length !== 6) throw new Error('Centre line requires six parameters.');
         if (code === 22 && (mm(1) === 0 || mm(2) === 0) && mm(1) >= 0 && mm(2) >= 0) continue;
-        positive(mm(1), mm(2));
+        positive(limits.maxCoordinateMm, mm(1), mm(2));
         shape = {
           kind: 'rectangle',
           centre: {
@@ -474,13 +498,13 @@ export function macroAperture(
         rotation = get(5);
       } else if (code === 20 || code === 2) {
         if (p.length !== 7) throw new Error('Vector line requires seven parameters.');
-        positive(mm(1));
+        positive(limits.maxCoordinateMm, mm(1));
         const x = mm(2),
           y = mm(3),
           u = mm(4),
           v = mm(5),
           length = Math.hypot(u - x, v - y);
-        positive(length);
+        positive(limits.maxCoordinateMm, length);
         const dx = ((v - y) * mm(1)) / (2 * length),
           dy = ((u - x) * mm(1)) / (2 * length);
         shape = {
@@ -527,7 +551,7 @@ export function macroAperture(
         rotation = get(p.length - 1);
       } else if (code === 5) {
         if (p.length !== 6) throw new Error('Polygon requires six parameters.');
-        shape = polygon(get(1), mm(4), { x: mm(2), y: mm(3) }, 0);
+        shape = polygon(get(1), mm(4), { x: mm(2), y: mm(3) }, 0, limits.maxCoordinateMm);
         rotation = get(5);
       } else throw new Error(`Unsupported or legacy macro primitive ${code}.`);
       operations = [dark(shape)];

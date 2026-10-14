@@ -16,6 +16,7 @@ import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@ge
 import { strToU8, zipSync } from 'fflate';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
+import { gerberOptions, importLimits, projectLimits } from '../import/config';
 import { extractZip } from '../import/zip';
 import type { Camera } from '../viewer/camera';
 import type { ClearanceResult } from '../viewer/clearance';
@@ -26,13 +27,9 @@ import { validGeometry, validManifest, validRecipe } from './schema';
 
 // Expanded byte/node budgets, rather than compression ratio alone, bound highly repetitive artwork.
 // Limits apply symmetrically so every successfully saved project can be opened by this codec.
-export const projectLimits = {
-  compressed: 32_000_000,
-  total: 128_000_000,
-  entry: 32_000_000,
-  entries: 4096,
-  ratio: 2000,
-} as const;
+// Archive policy is configured in gerber.config.ts; original sources share import admission limits.
+export { projectLimits } from '../import/config';
+
 const features = ['canonical-geometry-v1', 'replacement-recipes-v1'];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -266,7 +263,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
     const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
-    if (sourceBytes.length > 1_000_000 || (layer.state === 'ready') !== !!current)
+    if (sourceBytes.length > importLimits.bytes || (layer.state === 'ready') !== !!current)
       fail('Invalid source size or layer readiness.');
     if (artworkReplacements.length && !artworkReplacementBase)
       fail('Replacement operations require a saved base.');
@@ -282,7 +279,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
       // Different placements commonly reuse the same DXF text. Hash it independently of alignment so
       // repeated adjustment recipes do not duplicate a large source inside each compressed member.
       const textBytes = strToU8(recipe.text as string);
-      if (textBytes.length > 1_000_000) fail('Replacement DXF source exceeds 1 MB.');
+      if (textBytes.length > importLimits.bytes)
+        fail(`Replacement DXF source exceeds ${importLimits.bytes} bytes.`);
       const textReference = await asset('sources', textBytes, 'dxf');
       const recipeReference = await asset(
         'recipes',
@@ -345,7 +343,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   // project alive during save would unnecessarily multiply memory for large artwork.
   add('project.json', bytes);
   const result = zipSync(files, { level: 6 });
-  if (result.length > projectLimits.compressed) fail('Compressed project exceeds 32 MB.');
+  if (result.length > projectLimits.compressed)
+    fail(`Compressed project exceeds ${projectLimits.compressed} bytes.`);
   extractZip(result, () => {}, projectLimits);
   return result;
 }
@@ -387,7 +386,8 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if (stored.interpretationOptions) validateInterpretationOptions(stored.interpretationOptions);
     if (!stored.source.startsWith('sources/')) fail('Invalid source asset reference.');
     const sourceBytes = files.get(stored.source) ?? fail('Missing original source.');
-    if (sourceBytes.length > 1_000_000) fail('Original source exceeds 1 MB.');
+    if (sourceBytes.length > importLimits.bytes)
+      fail(`Original source exceeds ${importLimits.bytes} bytes.`);
     const source = stored.source.endsWith('.bin') ? sourceBytes : decoder.decode(sourceBytes);
     const current = geometry(stored.geometry);
     if ((stored.state === 'ready') !== !!current)
@@ -402,7 +402,8 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       if (typeof reference !== 'string' || !/^sources\/[a-f0-9]{64}\.dxf$/.test(reference))
         fail('Invalid replacement source reference.');
       const textBytes = files.get(reference) ?? fail('Missing replacement DXF source.');
-      if (textBytes.length > 1_000_000) fail('Replacement DXF source exceeds 1 MB.');
+      if (textBytes.length > importLimits.bytes)
+        fail(`Replacement DXF source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
       return {
@@ -427,8 +428,9 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       // Rebuild only syntax/provenance; never reinterpret and change authoritative saved artwork on open.
       parseResult: sourceBytes.length
         ? parseGerber(source, {
-            maxSourceLength: 1_000_000,
-            maxCommands: 20_000,
+            maxSourceLength: gerberOptions.maxSourceLength,
+            maxCommands: gerberOptions.maxCommands,
+            maxDiagnostics: gerberOptions.maxDiagnostics,
             allowLegacySyntax:
               (stored.interpretationOptions ?? manifest.interpretationOptions).allowLegacySyntax !==
               false,

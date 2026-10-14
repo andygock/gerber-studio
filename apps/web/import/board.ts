@@ -2,7 +2,7 @@ import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-stud
 import { type Interpretation, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { classifyLayer } from './classification';
-import { gerberOptions } from './config';
+import { gerberOptions, importLimits } from './config';
 import { abortError } from './worker';
 
 // File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
@@ -21,7 +21,9 @@ export const emptyBoard: BoardDocument<GeometryDocument> = {
   boundsMm: null,
 };
 const colours = ['#8ee1bf', '#e5bc74', '#8ab6ed', '#e49bc8', '#c6b7ed'];
-export const importLimits = { files: 32, bytes: 1_000_000, totalBytes: 8_000_000 } as const;
+
+// Admission policy lives in root gerber.config.ts and is validated by import/config.ts.
+export { importLimits } from './config';
 
 // Leave a logical processor for the UI and cap simultaneous geometry jobs to bound memory use.
 export function importConcurrency(logicalProcessors: number): number {
@@ -97,7 +99,10 @@ export async function importFiles(
       file.size > importLimits.bytes ||
       totalBytes > importLimits.totalBytes
     )
-      return reject('RESOURCE_LIMIT', 'Limit: 32 layers, 1 MB per file, 8 MB per batch.');
+      return reject(
+        'RESOURCE_LIMIT',
+        `Limit: ${importLimits.files} layers, ${importLimits.bytes} bytes per file, ${importLimits.totalBytes} bytes per batch.`,
+      );
     else if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
       return reject(
         'UNSUPPORTED_FILE',

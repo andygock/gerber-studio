@@ -1,18 +1,53 @@
-# Gerber compatibility configuration
+# Gerber resource and compatibility configuration
 
-Edit `gerber.config.json` at the repository root, then rebuild/restart the app. The direct importer and Gerber Worker bundle the same file. This configuration is local; files are not uploaded.
+Edit `gerber.config.ts` at the repository root, then rebuild/restart the app. The direct importer and Gerber Worker bundle the same file. This configuration is local; files are not uploaded.
 
-```json
-{
-  "maxExpandedExposures": 10000,
-  "hideDeprecationWarnings": true,
-  "allowMacroVariableReassignment": true,
-  "negativeImageBoundsMm": null,
-  "standardGerber": null
-}
-```
+## Resource settings
 
-`maxExpandedExposures` limits expanded geometry operations per layer and per aperture/repeat frame. It defaults to 10,000 when omitted and must be a positive safe integer. Flashes and strokes count as operations; aperture blocks and step-and-repeat can multiply the count. Both import paths pass this setting through interpretation and final geometry resolution. Standalone interpreter callers can supply the same option. Other resource limits, including the 200,000 tessellated-vertex budget and source/command limits, still apply; increasing this setting can increase processing time and memory use.
+The commented TypeScript configuration replaces the old JSON file; do not keep a second JSON copy. Each variable is documented beside its value. This is developer-owned build configuration, never code loaded from an imported file/project. `apps/web/import/config.ts` validates and freezes it for UI, direct imports and Workers. Changing it requires rebuilding/restarting, including Worker bundles.
+
+All count/byte budgets must be positive safe integers. Unknown keys, non-object groups, zero, fractions, negative and non-finite values fail validation. Missing interpretation fields use portable defaults; omitted app groups/fields use the shipped root policy. Packages never import the app configuration and use per-call options so concurrent imports cannot change each other's policy.
+
+MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` and `maxSourceLength`, then check the independent command, expanded-operation, geometry and archive budgets. Increased limits can increase memory/time. Numerical tolerances and clipping arithmetic are not configurable resource caps.
+
+| Variable | Default | Scope and enforcement |
+| --- | ---: | --- |
+| `imports.files` | 32 | Workspace layer capacity including existing/rejected rows, root input count per batch. Import adapters, layer-create/copy UI and project layer schema. |
+| `imports.bytes` | 1,000,000 | Declared file bytes and actual decoded characters; original Gerber/replacement source bytes on project save/open. `import/board.ts`, `project/codec.ts`. |
+| `imports.totalBytes` | 8,000,000 | Cumulative bytes per batch; input and expanded archive batches. `import/board.ts`, `import/archive.ts`. |
+| `zip.compressed` | 8,000,000 | Compressed Gerber archive bytes. |
+| `zip.total` | 8,000,000 | Declared/actual expanded bytes across Gerber ZIP members. |
+| `zip.entry` | 1,000,000 | Declared/actual expanded bytes per member; extracted Gerbers also obey `imports.bytes`. |
+| `zip.entries` | 128 | Directory entries, including directories. |
+| `zip.ratio` | 100 | Maximum declared uncompressed/compressed ratio per member. |
+| `project.compressed` | 32,000,000 | Saved/opened compressed project bytes. |
+| `project.total` | 128,000,000 | Expanded project bytes across assets/manifest. |
+| `project.entry` | 32,000,000 | Expanded bytes per project member. |
+| `project.entries` | 4096 | Maximum project archive entries. |
+| `project.ratio` | 2000 | Per-member expansion ratio for repetitive artwork. |
+| `maxSourceLength` | 1,000,000 | Parser characters for strings / bytes for Uint8Array; interpretation and project syntax reconstruction. |
+| `maxCommands` | 20,000 | Parser command/extended-block statement budget per source. |
+| `maxDiagnostics` | 1000 | Parser diagnostic budget; exhaustion fails as incomplete input. Interpreter diagnostics remain separately reported. |
+| `maxExpandedExposures` | 10,000 | Expanded operations per layer/aperture/repeat frame, including aperture-local and final Boolean resolution. |
+| `maxRegionVertices` | 20,000 | Vertices across a region under construction; transformed regions share the budget. |
+| `maxGeometryVertices` | 200,000 | Aggregate tessellated input, intermediate Boolean output and aggregate resolved output per resolution. Also contour counts/project geometry arrays. |
+| `maxMacroPrimitives` | 1000 | Primitive groups in an instantiated aperture macro; assignments/comments do not count. |
+| `maxMoireOperations` | 998 | Ring dark/clear operations plus crosshairs in one moire primitive. The final clear/crosshairs now also count. |
+| `maxCoordinateMm` | 100,000 | Absolute decoded X/Y/I/J and aperture/macro coordinate/dimension magnitude in mm; also negative-image frame validation. |
+
+`import/zip.ts` receives Gerber/project archive budgets; structural ZIP/CRC/path validation stays unchanged. `gerber-interpreter/src/options.ts` validates interpretation policy and defines portable defaults. `index.ts` passes parsing budgets to the standalone parser and geometry budgets to `geometry/src/core.ts`; `apertures.ts` and `legacy.ts` propagate them into local resolution. Original enforcement points document their configuration source.
+
+The coordinate maximum must stay within the fixed safe integer clipping envelope `(2 ** 51 - 1) / 1_000_000` mm. The standalone parser retains its independent 16,000,000-character/byte and 250,000-command defaults; interpreter callers can explicitly provide the new options. The app's configured values override package defaults.
+
+Project open uses current installation resource limits while retaining historical interpretation settings for provenance. It reconstructs syntax without reinterpreting canonical artwork. Projects saved under higher budgets may fail on an installation with lower budgets.
+
+These settings cover the reported Gerber admission limits and their project counterparts. Export serialisation, matching/inspection searches, legacy curve sampling, macro expression complexity and region-validation work retain separate budgets. Increasing workspace layers does not raise exporters' separate layer budgets. Gerber syntax constraints and physical approximation tolerances remain unchanged.
+
+## Compatibility and physical context
+
+`maxArcDeviationMm` is the source arc-radius mismatch admission budget in physical mm (default 0.005, valid range 0–1). Zero requires exact radii. This is independent of Boolean approximation tolerance.
+
+`maxExpandedExposures` counts flashes/strokes after macro/block/repeat expansion. Raising it does not bypass geometry/source/command limits.
 
 Macro-variable reassignment is allowed by default. Each assignment evaluates its right-hand side using the previous values, then replaces the variable. Reassignment produces a warning with the source span. Set `allowMacroVariableReassignment` to `false` to reject it. This includes modifier variables and local variables previously assigned in the macro.
 
@@ -22,7 +57,7 @@ The standalone interpreter accepts the interpretation options above, excluding t
 
 `negativeImageBoundsMm` supplies a finite export frame in world millimetres for IPNEG, whose original background is unbounded. Without it conversion fails with a bounds-required diagnostic. The image is complemented and cropped to this frame after all image transforms:
 
-```json
+```typescript
 "negativeImageBoundsMm": {
   "min": { "x": -5, "y": -5 },
   "max": { "x": 5, "y": 5 }
@@ -31,7 +66,7 @@ The standalone interpreter accepts the interpretation options above, excluding t
 
 `standardGerber` supplies the missing physical context for Standard Gerber/RS-274-D. External aperture-wheel file syntax was never standardised, so supply the definitions explicitly. Dimensions are in the configured source units; coordinates decode by the configured format. Source FS/MO can override initial context once. No format or aperture sizes are guessed:
 
-```json
+```typescript
 "standardGerber": {
   "units": "mm",
   "format": {

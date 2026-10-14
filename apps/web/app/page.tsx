@@ -8,6 +8,7 @@ import {
   type ProcessingProgress,
   selectionItems,
 } from '@gerber-studio/geometry';
+import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
@@ -80,7 +81,8 @@ export default function Home() {
   const [initialProjectView, setInitialProjectView] = useState<ProjectView | undefined>();
   const [projectView, setProjectView] = useState<ProjectView>({ camera: initialCamera, pins: [] });
   const [projectExtras, setProjectExtras] = useState<Record<string, unknown>>({});
-  const [projectInterpretationOptions, setProjectInterpretationOptions] = useState(gerberOptions);
+  const [projectInterpretationOptions, setProjectInterpretationOptions] =
+    useState<InterpretationOptions>(gerberOptions);
   const [projectKind, setProjectKind] = useState<'open' | 'save' | null>(null);
   const projectController = useRef<AbortController | null>(null);
   const projectInput = useRef<HTMLInputElement>(null);
@@ -233,7 +235,7 @@ export default function Home() {
         if (token !== generation.current) return;
         const capacity = Math.max(0, importLimits.files - layerCount.current);
         if (!capacity) {
-          setStatus('32 layer limit reached; remove layers before importing.');
+          setStatus(`${importLimits.files} layer limit reached; remove layers before importing.`);
           return;
         }
         // Every input yields at least one entry or failure row, so later roots cannot fit.
@@ -401,7 +403,9 @@ export default function Home() {
   const createLayer = () => {
     if (busy || exporting || replacementApplying) return;
     if (layerCount.current >= importLimits.files) {
-      setStatus('32 layer limit reached; remove layers before creating a layer.');
+      setStatus(
+        `${importLimits.files} layer limit reached; remove layers before creating a layer.`,
+      );
       return;
     }
     const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
@@ -870,7 +874,7 @@ export default function Home() {
       return;
     }
     if (!file.arrayBuffer || file.size > projectLimits.compressed) {
-      setStatus('Project cannot be read or exceeds 32 MB.');
+      setStatus(`Project cannot be read or exceeds ${projectLimits.compressed} bytes.`);
       return;
     }
     const abort = new AbortController();

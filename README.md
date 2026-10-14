@@ -73,7 +73,7 @@ M05 adds grouped/per-layer R2013 outlines and filled normal HATCH in mm/in with 
 
 ## Arc compatibility configuration
 
-`gerber.config.json` sets `maxArcDeviationMm` to `0.005` (5 µm). This is the accepted difference between the source arc's start/end radii, in physical millimetres, independent of its FS coordinate precision. Set it between `0` and `1` mm; `0` requires equal radii apart from floating-point noise. Rebuild/restart after editing the bundled configuration. Standalone interpreter callers can pass the same option.
+`gerber.config.ts` sets `maxArcDeviationMm` to `0.005` (5 µm). This is the accepted difference between the source arc's start/end radii, in physical millimetres, independent of its FS coordinate precision. Set it between `0` and `1` mm; `0` requires equal radii apart from floating-point noise. Rebuild/restart after editing the bundled configuration. Standalone interpreter callers can pass the same option.
 
 Accepted rounded arcs preserve exact endpoints and stay inside the source radial band. Warnings report the measured deviation; rejected arcs report the limit and directed sweep. This setting does not change the existing Boolean/export approximation budget or bypass unsupported geometry.
 

@@ -1,5 +1,6 @@
 import { type GeometryDocument, resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
+import { importLimits } from '../import/config';
 import { artworkSubset, pasteArtwork } from './geometry';
 import { bakeReplacements } from './operations';
 
@@ -44,10 +45,10 @@ export function transferToNewLayer(
   ids: readonly string[],
   newId: string,
   move: boolean,
-  maxLayers = 32,
+  maxLayers = importLimits.files,
 ): readonly BoardLayer<GeometryDocument>[] {
   if (layers.length >= maxLayers)
-    throw new Error('32 layer limit reached; remove layers before creating a layer.');
+    throw new Error(`${maxLayers} layer limit reached; remove layers before creating a layer.`);
   if (layers.some((layer) => layer.id === newId)) throw new Error('New layer ID already exists.');
   const source = layers.find((layer) => layer.id === sourceId);
   if (source?.state !== 'ready' || source.geometry !== expectedGeometry)
@@ -92,7 +93,7 @@ export function copySelectedLayers(
   ids: readonly string[],
   merge: boolean,
   makeId: () => string,
-  maxLayers = 32,
+  maxLayers = importLimits.files,
 ): readonly BoardLayer<GeometryDocument>[] {
   const selected = layers.filter((layer) => ids.includes(layer.id));
   if (!selected.length || new Set(ids).size !== selected.length)
@@ -100,7 +101,7 @@ export function copySelectedLayers(
   if (selected.some((layer) => layer.state !== 'ready' || !layer.geometry))
     throw new Error('Only ready layers can be copied or merged.');
   if (layers.length + (merge ? 1 : selected.length) > maxLayers)
-    throw new Error('32 layer limit reached; remove layers before copying.');
+    throw new Error(`${maxLayers} layer limit reached; remove layers before copying.`);
   const result = [...layers];
   let combined = resolveExposures([]);
   for (const layer of selected) {

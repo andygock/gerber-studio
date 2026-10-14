@@ -1,18 +1,28 @@
 import Ajv from 'ajv';
+import { gerberOptions, importLimits } from '../import/config';
 
+// Resource bounds follow root gerber.config.ts, so increasing import policy also permits project round-trips.
 // The on-disk schema is deliberately separate from React/runtime types. Unknown optional fields are
 // preserved, while every field used by the application has a bounded, explicit contract.
 type Schema = Record<string, unknown>;
-const text = { type: 'string', maxLength: 1_000_000 };
+const text = { type: 'string', maxLength: importLimits.bytes };
 // Dimensions, angles and provenance transforms have different physical ranges. Keep a finite numerical
 // envelope here; authoritative world bounds are checked against the geometry engine's clipping range.
 const number = { type: 'number', minimum: -1e20, maximum: 1e20 };
 const positive = { ...number, exclusiveMinimum: 0 };
 const nonnegative = { ...number, minimum: 0 };
-const integer = { type: 'integer', minimum: 0, maximum: 1_000_000 };
+const integer = {
+  type: 'integer',
+  minimum: 0,
+  maximum: Math.max(importLimits.bytes, gerberOptions.maxCommands ?? 20_000),
+};
 const boolean = { type: 'boolean' };
 const choices = (...values: (string | null)[]): Schema => ({ enum: values });
-const array = (items: Schema, maxItems = 200_000, minItems = 0): Schema => ({
+const array = (
+  items: Schema,
+  maxItems = gerberOptions.maxGeometryVertices ?? 200_000,
+  minItems = 0,
+): Schema => ({
   type: 'array',
   items,
   maxItems,
@@ -50,7 +60,11 @@ const metadata = object(
   },
   ['span', 'polarity', 'aperture', 'apertureAttributes', 'objectAttributes'],
 );
-const vertices = array({ type: 'array', items: number, minItems: 3, maxItems: 3 }, 200_000, 2);
+const vertices = array(
+  { type: 'array', items: number, minItems: 3, maxItems: 3 },
+  gerberOptions.maxGeometryVertices,
+  2,
+);
 const contour = {
   oneOf: [
     object({ kind: { const: 'circle' }, centre: point, radius: positive, depth: integer }),
@@ -135,7 +149,7 @@ const layer = object(
         'code',
         'message',
       ]),
-      20_000,
+      gerberOptions.maxCommands,
     ),
     state: choices('ready', 'error'),
     geometry: nullable(reference),
@@ -252,7 +266,7 @@ export const validManifest = compile(
     worldUnits: { const: 'mm' },
     axis: { const: 'Y-up' },
     requiredFeatures: array(text, 32),
-    layers: array(layer, 32),
+    layers: array(layer, importLimits.files),
     selected: nullable(text),
     settings,
     viewer,

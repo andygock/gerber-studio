@@ -47,7 +47,11 @@ import {
   subtractExact,
 } from './coordinates.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
-import { type InterpretationOptions, validateInterpretationOptions } from './options.js';
+import {
+  defaultInterpretationLimits,
+  type InterpretationOptions,
+  validateInterpretationOptions,
+} from './options.js';
 import { validateRegionLines } from './regions.js';
 
 export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
@@ -56,6 +60,7 @@ const absBigInt = (value: bigint) => (value < 0n ? -value : value);
 
 export {
   type CoordinateFormat,
+  defaultInterpretationLimits,
   type InterpretationOptions,
   validateInterpretationOptions,
 } from './options.js';
@@ -76,25 +81,32 @@ export function interpretGerber(
   options: InterpretationOptions = {},
   onProgress?: ProgressReporter,
 ): Interpretation {
-  const sourceLength = source.length;
-  onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
-  const parseResult = parseGerber(source, {
-    maxSourceLength: 1_000_000,
-    maxCommands: 20_000,
-    allowLegacySyntax: options.allowLegacySyntax !== false,
-  });
-  onProgress?.({ stage: 'Parsing source', completed: sourceLength, total: sourceLength });
-  const diagnostics = [...parseResult.diagnostics];
+  // Validate before parsing so malformed options cannot disable admission checks.
+  let configurationDiagnostic: GerberDiagnostic | null = null;
   try {
     validateInterpretationOptions(options);
   } catch (cause) {
     options = {};
-    diagnostics.push({
+    configurationDiagnostic = {
       severity: 'error',
       code: 'INVALID_CONFIGURATION',
       message: cause instanceof Error ? cause.message : 'Invalid configuration.',
-    });
+    };
   }
+  const limits = { ...defaultInterpretationLimits, ...options };
+  const geometryLimits = { maxVertices: limits.maxGeometryVertices };
+  const sourceLength = source.length;
+  onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
+  // gerber.config.ts reaches both direct import and Worker through InterpretationOptions.
+  const parseResult = parseGerber(source, {
+    maxSourceLength: limits.maxSourceLength,
+    maxCommands: limits.maxCommands,
+    maxDiagnostics: limits.maxDiagnostics,
+    allowLegacySyntax: options.allowLegacySyntax !== false,
+  });
+  onProgress?.({ stage: 'Parsing source', completed: sourceLength, total: sourceLength });
+  const diagnostics = [...parseResult.diagnostics];
+  if (configurationDiagnostic) diagnostics.push(configurationDiagnostic);
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
   const maxExpandedExposures = options.maxExpandedExposures ?? DEFAULT_MAX_EXPANDED_EXPOSURES;
@@ -155,6 +167,7 @@ export function interpretGerber(
             definition.modifiers,
             standard.units === 'in' ? 25.4 : 1,
             {},
+            limits.maxCoordinateMm,
           ),
         );
         definitions.set(
@@ -310,7 +323,12 @@ export function interpretGerber(
         append(
           frame.operations.map((e) => ({
             ...e,
-            shape: transformShape(e.shape, identity, { x: x * repeat.xStep, y: y * repeat.yStep }),
+            shape: transformShape(
+              e.shape,
+              identity,
+              { x: x * repeat.xStep, y: y * repeat.yStep },
+              limits.maxGeometryVertices,
+            ),
           })),
           frame.objects,
           frame.sources,
@@ -329,7 +347,7 @@ export function interpretGerber(
     const error = (code: string, message: string) => fail(code, message, command.span);
     if (
       exposures.length > maxExpandedExposures ||
-      (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > 20000
+      (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > limits.maxRegionVertices
     ) {
       error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
       break;
@@ -430,6 +448,7 @@ export function interpretGerber(
                     }),
                   {
                     allowLegacySyntax: options.allowLegacySyntax !== false,
+                    limits,
                     onCompatibility: (kind, count, span) =>
                       diagnostics.push({
                         severity: 'warning',
@@ -445,7 +464,7 @@ export function interpretGerber(
                       }),
                   },
                 )
-              : standardAperture(p.template, values, scale, attributes),
+              : standardAperture(p.template, values, scale, attributes, limits.maxCoordinateMm),
           );
           definitions.set(
             number,
@@ -628,7 +647,7 @@ export function interpretGerber(
               append(
                 // Gerber fills each contour independently, then unions its material.
                 region.map((vertices) => ({
-                  shape: coordinateRegion([vertices], coordinateScale()),
+                  shape: coordinateRegion([vertices], coordinateScale(), limits),
                   polarity,
                 })),
                 [metadata(null)],
@@ -703,8 +722,11 @@ export function interpretGerber(
           !offset && activeFormat.notation === 'incremental'
             ? addExact(exactPoint?.[axis] ?? exactZero, value)
             : value;
-        if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
-          error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
+        if (
+          !Number.isFinite(exactNumber(result)) ||
+          Math.abs(exactNumber(result)) > limits.maxCoordinateMm
+        ) {
+          error('COORDINATE_OVERFLOW', `Coordinate exceeds ${limits.maxCoordinateMm} mm.`);
           return null;
         }
         return result;
@@ -725,8 +747,11 @@ export function interpretGerber(
         !offset && activeFormat.notation === 'incremental'
           ? addExact(exactPoint?.[axis] ?? exactZero, value)
           : value;
-      if (!Number.isFinite(exactNumber(result)) || Math.abs(exactNumber(result)) > 100000) {
-        error('COORDINATE_OVERFLOW', 'Coordinate exceeds 100000 mm.');
+      if (
+        !Number.isFinite(exactNumber(result)) ||
+        Math.abs(exactNumber(result)) > limits.maxCoordinateMm
+      ) {
+        error('COORDINATE_OVERFLOW', `Coordinate exceeds ${limits.maxCoordinateMm} mm.`);
         return null;
       }
       return result;
@@ -985,7 +1010,13 @@ export function interpretGerber(
         if (d === 3) {
           try {
             append(
-              flashAperture(aperture, transform, mapCoordinate(next, coordinateScale()), polarity),
+              flashAperture(
+                aperture,
+                transform,
+                mapCoordinate(next, coordinateScale()),
+                polarity,
+                limits,
+              ),
               [metadata(selected)],
             );
           } catch (cause) {
@@ -1018,11 +1049,17 @@ export function interpretGerber(
                   arc.end,
                   arc,
                   coordinateScale(),
+                  limits,
                 );
                 return shape ? [{ shape, polarity: 'dark' as const }] : [];
               });
               if (pieces.length) {
-                const resolved = resolveExposures(pieces);
+                const resolved = resolveExposures(
+                  pieces,
+                  maxExpandedExposures,
+                  undefined,
+                  geometryLimits,
+                );
                 shape = {
                   kind: 'compound',
                   contours: resolved.contours,
@@ -1038,6 +1075,7 @@ export function interpretGerber(
                   next,
                   arcs?.[0] ?? null,
                   coordinateScale(),
+                  limits,
                 ) ?? undefined;
           } catch (cause) {
             error(
@@ -1092,10 +1130,15 @@ export function interpretGerber(
         imageRotation !== 0 || imageOffset.x !== 0 || imageOffset.y !== 0
           ? exposures.map((e) => ({
               ...e,
-              shape: transformShape(transformShape(e.shape, identity, imageOffset), postTransform),
+              shape: transformShape(
+                transformShape(e.shape, identity, imageOffset, limits.maxGeometryVertices),
+                postTransform,
+                undefined,
+                limits.maxGeometryVertices,
+              ),
             }))
           : exposures;
-      geometry = resolveExposures(transformed, maxExpandedExposures, onProgress);
+      geometry = resolveExposures(transformed, maxExpandedExposures, onProgress, geometryLimits);
       if (negativeImage) {
         const frame = options.negativeImageBoundsMm;
         if (!frame) {
@@ -1124,7 +1167,7 @@ export function interpretGerber(
               },
               polarity: 'clear',
             });
-          geometry = resolveExposures(operations, undefined, onProgress);
+          geometry = resolveExposures(operations, maxExpandedExposures, onProgress, geometryLimits);
         }
       }
       if (geometry)

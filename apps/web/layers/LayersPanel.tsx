@@ -2,7 +2,7 @@
 
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { layerKinds } from '../import/classification';
-import { isDiagnosticVisible } from '../import/config';
+import { importLimits, isDiagnosticVisible } from '../import/config';
 import { type SelectionModifiers, selectOrdered } from '../selection/ordered';
 import { ContextMenu } from '../viewer/ContextMenu';
 import type { MenuAction } from '../viewer/MenuBar';
@@ -153,12 +153,13 @@ export function LayersPanel({
           ? [
               {
                 label: 'Duplicate selected layers',
-                disabled: !copyReady || layers.length + selectedIds.length > 32,
+                disabled: !copyReady || layers.length + selectedIds.length > importLimits.files,
                 run: () => onCopyLayers(false),
               },
               {
                 label: 'Merge copies into new layer',
-                disabled: !copyReady || selectedIds.length < 2 || layers.length >= 32,
+                disabled:
+                  !copyReady || selectedIds.length < 2 || layers.length >= importLimits.files,
                 run: () => onCopyLayers(true),
               },
             ]

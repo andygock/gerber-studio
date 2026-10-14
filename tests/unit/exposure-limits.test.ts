@@ -80,7 +80,7 @@ describe('configurable expanded exposure limits', () => {
     expect(overflow.diagnostics.some((d) => d.message.includes('limit exceeded (3)'))).toBe(true);
   });
 
-  it('imports more than 1000 operations using the bundled JSON configuration', async () => {
+  it('imports more than 1000 operations using the bundled TypeScript configuration', async () => {
     expect(gerberOptions.maxExpandedExposures).toBe(10000);
     expect(
       validateGerberConfiguration({ maxExpandedExposures: 42 }).gerberOptions.maxExpandedExposures,
