@@ -38,6 +38,7 @@ const features = [
   'vector-layer-sources-v1',
   'editable-drawings-v1',
   'rectangular-arrays-v1',
+  'polar-arrays-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -353,7 +354,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         (snapshot.board.layers.some((layer) =>
           layer.drawings?.some((d) => d.array?.kind === 'rectangular'),
         ) ||
-          feature !== 'rectangular-arrays-v1'),
+          feature !== 'rectangular-arrays-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.drawings?.some((d) => d.array?.kind === 'polar'),
+        ) ||
+          feature !== 'polar-arrays-v1'),
     ),
     layers,
     selected: snapshot.selected,
@@ -481,6 +486,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       !manifest.requiredFeatures.includes('rectangular-arrays-v1')
     )
       fail('Rectangular arrays require their capability flag.');
+    if (
+      drawings.some((d) => d.array?.kind === 'polar') &&
+      !manifest.requiredFeatures.includes('polar-arrays-v1')
+    )
+      fail('Polar arrays require their capability flag.');
     if (
       drawings.length &&
       (!drawingBase ||

@@ -17,6 +17,7 @@ export function DrawingToolbar({
   increment,
   onIncrement,
   onRectArray,
+  onPolarArray,
 }: {
   disabled: boolean;
   active?: DrawingKind | undefined;
@@ -30,6 +31,7 @@ export function DrawingToolbar({
   increment: number;
   onIncrement: (value: number) => void;
   onRectArray: () => void;
+  onPolarArray: () => void;
 }) {
   return (
     <fieldset className={styles.bar} aria-label="Drawing tools">
@@ -46,6 +48,9 @@ export function DrawingToolbar({
       ))}
       <button type="button" disabled={disabled} onClick={onRectArray}>
         Rect array
+      </button>
+      <button type="button" disabled={disabled} onClick={onPolarArray}>
+        Polar array
       </button>
       <label>
         Width{' '}

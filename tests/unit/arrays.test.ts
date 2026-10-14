@@ -15,6 +15,44 @@ const rect: DrawingArray = {
   angle: 0,
 };
 describe('physical arrays', () => {
+  it('uses distinct full-turn placements, signed partial sweeps and optional item rotation', () => {
+    const polar: DrawingArray = {
+      kind: 'polar',
+      count: 4,
+      centre: { x: 0, y: 0 },
+      sweep: 360,
+      rotateItems: true,
+    };
+    const circle = resolveShapes([{ kind: 'circle', centre: { x: 5, y: 0 }, radius: 1 }]),
+      result = arrayGeometry(circle, polar);
+    expect(result.areaMm2).toBeCloseTo(4 * Math.PI, 8);
+    expect(result.components).toBe(4);
+    expect(result.boundsMm?.min.x).toBeCloseTo(-6, 8);
+    expect(result.boundsMm?.max.y).toBeCloseTo(6, 8);
+    expect(arrayTransforms(polar).map((t) => t.angle)).toEqual([
+      0,
+      Math.PI / 2,
+      Math.PI,
+      (3 * Math.PI) / 2,
+    ]);
+    expect(arrayTransforms({ ...polar, count: 3, sweep: -180 }).map((t) => t.angle)).toEqual([
+      -0,
+      -Math.PI / 2,
+      -Math.PI,
+    ]);
+    expect(arrayGeometry(circle, { ...polar, count: 1, sweep: 0 }).areaMm2).toBeCloseTo(Math.PI, 8);
+    const rectangle = resolveShapes([
+      { kind: 'rectangle', centre: { x: 5, y: 0 }, width: 2, height: 1 },
+    ]);
+    expect(arrayGeometry(rectangle, polar).boundsMm?.max.y).toBeCloseTo(6, 8);
+    expect(arrayGeometry(rectangle, { ...polar, rotateItems: false }).boundsMm?.max.y).toBeCloseTo(
+      5.5,
+      8,
+    );
+    expect(() => arrayTransforms({ ...polar, sweep: 361 })).toThrow('sweep');
+    expect(() => arrayTransforms({ ...polar, sweep: 0 })).toThrow('non-zero');
+    expect(() => arrayTransforms({ ...polar, count: 513 })).toThrow('512');
+  });
   it('includes the seed once and uses physical pitch rather than bounding-box gaps', () => {
     const circle = resolveShapes([{ kind: 'circle', centre: { x: 0, y: 0 }, radius: 1 }]),
       result = arrayGeometry(circle, rect);

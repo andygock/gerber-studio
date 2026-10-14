@@ -73,6 +73,52 @@ async function modifyManifest(
   return zipSync(files, { level: 6 });
 }
 describe('versioned compressed project persistence', () => {
+  it('reopens polar array operands and permits changing count without losing the baseline', async () => {
+    const original = await snapshot(),
+      layer = original.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing fixture.');
+    const definitions = freezeDrawings([
+      {
+        id: 'polar',
+        enabled: true,
+        polarity: 'dark',
+        primitive: { kind: 'circle', centre: { x: 25, y: 0 }, radius: 1 },
+        array: { kind: 'polar', count: 4, centre: { x: 20, y: 0 }, sweep: 360, rotateItems: false },
+      },
+    ]);
+    const geometry = replayDrawings(layer.geometry, definitions);
+    original.board = withLayers([
+      {
+        ...layer,
+        geometry,
+        boundsMm: geometry.boundsMm,
+        drawingBase: layer.geometry,
+        drawings: definitions,
+      },
+    ]);
+    const bytes = await encodeProject(original),
+      restored = await decodeProject(bytes),
+      saved = restored.board.layers[0],
+      definition = saved?.drawings?.[0];
+    expect(definition).toEqual(definitions[0]);
+    expect(saved?.geometry?.areaMm2).toBeCloseTo(48 + 4 * Math.PI, 8);
+    if (!saved?.drawingBase || !definition || definition.array?.kind !== 'polar')
+      throw new Error('Missing polar operands.');
+    expect(
+      replayDrawings(saved.drawingBase, [
+        { ...definition, array: { ...definition.array, count: 8 } },
+      ]).areaMm2,
+    ).toBeCloseTo(48 + 8 * Math.PI, 8);
+    await expect(
+      decodeProject(
+        await modifyManifest(bytes, (m) => {
+          m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+            (f) => f !== 'polar-arrays-v1',
+          );
+        }),
+      ),
+    ).rejects.toThrow('capability');
+  });
   it('retains editable rectangular array settings and capability admission', async () => {
     const original = await snapshot(),
       layer = original.board.layers[0];

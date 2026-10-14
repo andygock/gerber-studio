@@ -246,6 +246,31 @@ it('opens rectangular array settings from the toolbar and routes selected materi
   expect(onArray.mock.calls[0]?.[3]).toMatchObject({ kind: 'rectangular', rows: 2, columns: 3 });
 });
 
+it('opens polar arrays from the toolbar and accepts centre/count/sweep/rotation settings', async () => {
+  const onArray = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings: vi.fn(), onArray },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Polar array' }));
+  fireEvent.change(screen.getByLabelText('Array Centre X (world mm)'), { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Array Sweep (degrees)'), { target: { value: '-180' } });
+  fireEvent.click(screen.getByLabelText('Array Rotate items'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply array' })));
+  expect(onArray.mock.calls[0]?.[3]).toMatchObject({
+    kind: 'polar',
+    count: 4,
+    centre: { x: 5, y: 0 },
+    sweep: -180,
+    rotateItems: false,
+  });
+});
+
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),

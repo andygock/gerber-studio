@@ -1593,6 +1593,7 @@ export function Viewer({
         increment={polarIncrement}
         onIncrement={setIncrement}
         onRectArray={() => startArray('rectangular')}
+        onPolarArray={() => startArray('polar')}
       />
       {contextMenu && (
         <ContextMenu
@@ -2063,6 +2064,7 @@ export function Viewer({
                   ids={selection.ids}
                   editing={editing}
                   kind={arrayKind}
+                  onKind={setArrayKind}
                   frame={frame}
                 />
               ),
@@ -2245,6 +2247,10 @@ export function Viewer({
             if (name === 'ARRAYRECT' || name === 'ARRAY') {
               startArray('rectangular');
               return 'Set array source, counts and pitches in the Array dock.';
+            }
+            if (name === 'ARRAYPOLAR') {
+              startArray('polar');
+              return 'Set array source, centre, count and sweep in the Array dock.';
             }
             const drawingCommand: Record<string, DrawingKind> = {
               // Aliases start complete tools; prompt options are handled before this command table.

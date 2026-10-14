@@ -157,7 +157,7 @@ const drawingPrimitive = {
     }),
   ],
 };
-const drawingArray = object({
+const rectangularArray = object({
   kind: { const: 'rectangular' },
   rows: { type: 'integer', minimum: 1, maximum: 512 },
   columns: { type: 'integer', minimum: 1, maximum: 512 },
@@ -165,6 +165,18 @@ const drawingArray = object({
   columnPitch: number,
   angle: number,
 });
+const drawingArray = {
+  oneOf: [
+    rectangularArray,
+    object({
+      kind: { const: 'polar' },
+      count: { type: 'integer', minimum: 1, maximum: 512 },
+      centre: point,
+      sweep: { type: 'number', minimum: -360, maximum: 360 },
+      rotateItems: boolean,
+    }),
+  ],
+};
 const drawing = object(
   {
     id: { type: 'string', minLength: 1, maxLength: 128 },

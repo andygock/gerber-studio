@@ -7,18 +7,26 @@ import type { ArtworkEditing } from '../artwork/types';
 import type { CoordinateFrame } from './coordinates';
 import styles from './DrawingPanel.module.css';
 
+// New arrays inherit only the current drafting frame; saved arrays retain their own physical settings.
+const defaultArray = (kind: DrawingArray['kind'], frame: CoordinateFrame): DrawingArray =>
+  kind === 'polar'
+    ? { kind, count: 4, centre: frame.origin, sweep: 360, rotateItems: true }
+    : { kind, rows: 2, columns: 2, rowPitch: 10, columnPitch: 10, angle: frame.angle };
+
 // Drawing arrays remain parametric; selected resolved material arrays are independent, baked copies.
 export function ArrayPanel({
   layer,
   ids,
   editing,
   kind,
+  onKind,
   frame,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
   editing: ArtworkEditing | undefined;
   kind: DrawingArray['kind'];
+  onKind: (kind: DrawingArray['kind']) => void;
   frame: CoordinateFrame;
 }) {
   const [chosen, setChosen] = useState(''),
@@ -31,30 +39,12 @@ export function ArrayPanel({
         ? 'material'
         : (definitions.at(-1)?.id ?? 'material');
   const definition = definitions.find((d) => d.id === source);
-  const [array, setArray] = useState<DrawingArray>({
-    kind: 'rectangular',
-    rows: 2,
-    columns: 2,
-    rowPitch: 10,
-    columnPitch: 10,
-    angle: frame.angle,
-  });
+  const [array, setArray] = useState<DrawingArray>(defaultArray(kind, frame));
   // biome-ignore lint/correctness/useExhaustiveDependencies: layer/source ownership resets form state even when both shapes have no saved array.
   useEffect(() => {
-    setArray(
-      definition?.array?.kind === kind
-        ? definition.array
-        : {
-            kind: 'rectangular',
-            rows: 2,
-            columns: 2,
-            rowPitch: 10,
-            columnPitch: 10,
-            angle: frame.angle,
-          },
-    );
+    setArray(definition?.array?.kind === kind ? definition.array : defaultArray(kind, frame));
     setStatus('');
-  }, [definition?.array, kind, frame.angle, layer?.id, source]);
+  }, [definition?.array, kind, frame, layer?.id, source]);
   const disabled =
     !layer?.geometry ||
     !!editing?.disabled ||
@@ -102,6 +92,17 @@ export function ArrayPanel({
       }}
     >
       <label>
+        Type{' '}
+        <select
+          aria-label="Array type"
+          value={kind}
+          onChange={(event) => onKind(event.target.value as DrawingArray['kind'])}
+        >
+          <option value="rectangular">Rectangular</option>
+          <option value="polar">Polar</option>
+        </select>
+      </label>
+      <label>
         Source{' '}
         <select
           aria-label="Array source"
@@ -122,13 +123,37 @@ export function ArrayPanel({
           : 'Keeps shape dimensions and array settings editable.'}{' '}
         Counts include the original.
       </p>
-      {number('Rows', array.rows, (rows) => setArray({ ...array, rows }))}
-      {number('Columns', array.columns, (columns) => setArray({ ...array, columns }))}
-      {number('Row pitch (mm)', array.rowPitch, (rowPitch) => setArray({ ...array, rowPitch }))}
-      {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
-        setArray({ ...array, columnPitch }),
+      {array.kind === 'rectangular' ? (
+        <>
+          {number('Rows', array.rows, (rows) => setArray({ ...array, rows }))}
+          {number('Columns', array.columns, (columns) => setArray({ ...array, columns }))}
+          {number('Row pitch (mm)', array.rowPitch, (rowPitch) => setArray({ ...array, rowPitch }))}
+          {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
+            setArray({ ...array, columnPitch }),
+          )}
+          {number('Angle (degrees)', array.angle, (angle) => setArray({ ...array, angle }))}
+        </>
+      ) : (
+        <>
+          {number('Count', array.count, (count) => setArray({ ...array, count }))}
+          {number('Centre X (world mm)', array.centre.x, (x) =>
+            setArray({ ...array, centre: { ...array.centre, x } }),
+          )}
+          {number('Centre Y (world mm)', array.centre.y, (y) =>
+            setArray({ ...array, centre: { ...array.centre, y } }),
+          )}
+          {number('Sweep (degrees)', array.sweep, (sweep) => setArray({ ...array, sweep }))}
+          <label>
+            <input
+              aria-label="Array Rotate items"
+              type="checkbox"
+              checked={array.rotateItems}
+              onChange={(event) => setArray({ ...array, rotateItems: event.target.checked })}
+            />{' '}
+            Rotate items
+          </label>
+        </>
       )}
-      {number('Angle (degrees)', array.angle, (angle) => setArray({ ...array, angle }))}
       <div className={styles.actions}>
         <button type="submit" disabled={disabled}>
           Apply array
@@ -154,7 +179,12 @@ export function ArrayPanel({
           </button>
         )}
       </div>
-      <p role="status">{status || 'Rectangular array; negative pitches reverse direction.'}</p>
+      <p role="status">
+        {status ||
+          (kind === 'polar'
+            ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
+            : 'Rectangular array; negative pitches reverse direction.')}
+      </p>
     </form>
   );
 }

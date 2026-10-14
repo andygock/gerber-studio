@@ -1,5 +1,9 @@
 # Project progress
 
+## Polar arrays — 15 October 2026
+
+Polar array/ARRAYPOLAR and shared dock support world centre, count, signed full/partial sweep and optional item rotation. Full turns omit repeated endpoint; partial sweeps include endpoints; count1 retains seed. Non-rotating copies orbit their bounding-box centres without changing orientation. Saved definitions require polar capability and support count adjustment after reopening. Independent four-circle area4π/bounds±6 and rotated/non-rotated rectangle extents, signed angle, limits, project and DOM checks added. Focused suites/types/formatter pairs precede separate checkpoint. Next: integrated checks, independent raster evidence and authorised in-app review.
+
 ## Rectangular arrays — 15 October 2026
 
 Rect array/ARRAYRECT/ARRAY opens bounded source/count/pitch/angle controls. Selected material arrays publish one Worker/history union and bake definitions; editable shape arrays retain dimensions/polarity/settings in project files with capability admission. Independent six-circle bounds/area/components and six clear holes establish expectations. Focused geometry/Worker/project/DOM tests, types and formatter pairs precede separate checkpoint. Next: polar arrays and integrated verification/native review.

@@ -695,7 +695,7 @@ export default function Home() {
       );
       if (owner.signal.aborted) return false;
       publishArtworkEdit(
-        'Rectangular array',
+        array.kind === 'polar' ? 'Polar array' : 'Rectangular array',
         board.layers.map((entry) =>
           entry.id === layerId
             ? {
