@@ -1851,7 +1851,7 @@ export function Viewer({
           editing?.onDrawings &&
           activeLayer?.geometry && (
             <DrawingVertexGrips
-              key={selectedDrawing.id}
+              key={`grips:${activeLayer.id}:${selectedDrawing.id}`}
               definition={selectedDrawing}
               disabled={editing.disabled}
               screen={(point) => worldToScreen(point, camera, viewport)}
@@ -1871,7 +1871,7 @@ export function Viewer({
         editing?.onDrawings &&
         activeLayer?.geometry ? (
           <DrawingDimensions
-            key={selectedDrawing.id}
+            key={`dimensions:${activeLayer.id}:${selectedDrawing.id}`}
             definition={selectedDrawing}
             position={{ x: 8, y: 8 }}
             disabled={editing.disabled}

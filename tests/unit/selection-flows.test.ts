@@ -198,6 +198,8 @@ it('accepts numeric rectangle/circle dimensions and keeps typed points exact wit
 });
 
 it('edits saved shape dimensions through the Draw dock with immutable owner callbacks', async () => {
+  // Selecting a definition mounts sibling overlays; each must own a distinct React identity.
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   const input = board(),
     layer = input.layers[0];
   if (!layer) throw new Error('Missing layer.');
@@ -225,6 +227,9 @@ it('edits saved shape dimensions through the Draw dock with immutable owner call
   expect(onDrawings.mock.calls[0]?.[0]).toBe('paste');
   expect(onDrawings.mock.calls[0]?.[1]).toBe(layer.geometry);
   expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
+  const messages = errors.mock.calls;
+  errors.mockRestore();
+  expect(messages.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
 });
 
 it('cycles overlapping editable operands without relying on merged material IDs', () => {
