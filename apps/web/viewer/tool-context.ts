@@ -26,6 +26,7 @@ export function availableToolTabs(context: ToolContext): readonly string[] {
     ...(context.comparableLayers >= 2 ? ['comparison'] : []),
     ...(context.dCodes ? ['dcodes'] : []),
     ...(context.material ? ['matching'] : []),
+    ...(context.material ? ['stencilChecks'] : []),
     ...(context.canReplace &&
     (context.selected || context.replacements || context.replacementPending)
       ? ['replacement']

@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil manufacturability checks — 15 October 2026
+
+M16 adds read-only cancellable Checks dock, local manufacturer-limit profiles, narrow boundary webs/openings, tiny areas, sharp corners and optional rectangular blank-edge checks. Findings select/fit openings; geometry/settings invalidate reports. Analytic0.2 mm gap, exact threshold uncertainty, contact, ring opening/metal distinction, profile storage and explicit incomplete limits pass focused tests. Approximated corners and missing blank are explicitly skipped; no exhaustive medial-axis/manufacturing-certification claim. Next: thickness/release then combined native review. Required types/dock checks/formatter pairs precede separate commit.
+
 ## Stencil window panes — 15 October 2026
 
 M16 adds bounded world-axis grids clipped to actual inset material/holes, optional actual-area target coverage and shared preview/acknowledgement/undo/export. PASS10 focused resize/window/component cases, root types and unrelated ezdxf production readback (six-window40 mm², units/closed boundaries/AUDIT). Reference hashes now use repository-required LF DXF bytes; independent geometry unchanged. Formatter pairs precede separate commit. Next: manufacturability then thickness/release, integrated native review.

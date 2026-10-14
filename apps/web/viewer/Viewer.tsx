@@ -85,6 +85,7 @@ import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
+import { StencilChecksPanel } from './StencilChecksPanel';
 import { StencilPanel } from './StencilPanel';
 import {
   crossingItems,
@@ -2398,6 +2399,25 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'stencilChecks',
+              label: 'Checks',
+              content: (
+                <StencilChecksPanel
+                  layer={activeLayer}
+                  onFinding={(ids, point) => {
+                    selection.select(ids, 'replace');
+                    setCursor(point);
+                    const bounds = unionBounds(
+                      session.items
+                        .filter((item) => ids.includes(item.id))
+                        .map((item) => item.bounds),
+                    );
+                    if (bounds) setCamera(fitCamera(bounds, viewport));
+                  }}
+                />
+              ),
+            },
             {
               id: 'stencil',
               label: 'Stencil',

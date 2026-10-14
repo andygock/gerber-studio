@@ -1,5 +1,7 @@
 # Gerber specification coverage
 
+M16 stencil resizing/window panes and manufacturability checks operate on resolved opening material; they add no Gerber syntax, source-fidelity or exporter-format claim. Signed offsets/affine scaling/grid clipping share canonical preview/export geometry with explicit approximation and topology admission. Checks have bounded analytic candidate scope, uncertainty and skipped/incomplete reporting. Independent analytical/unrelated DXF evidence: docs/STENCIL_PREPARATION.md and docs/milestones/M16.md.
+
 Precision drawing (M15) creates line/polyline strokes, filled rectangles/circles/regular polygons and ordered clear cuts in the existing world-mm material engine. Saved editable operands and rectangular/polar arrays are application editing features, without additional Gerber interpretation, source-command round trips or exporter conformance claims. Independent analytical, SVG raster and DXF reader evidence supplements scoped tests; approved Gerber fixtures are unchanged. Guide: [DRAWING.md](DRAWING.md).
 
 ## Local project persistence (M14)

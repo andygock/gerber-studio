@@ -26,7 +26,7 @@ const empty: ToolContext = {
 // Selection and operation eligibility are independent of the menu commands remaining available.
 it('exposes only actionable tools and retained editable data', () => {
   expect(availableToolTabs(empty)).toEqual([]);
-  expect(availableToolTabs({ ...empty, material: true })).toEqual(['matching']);
+  expect(availableToolTabs({ ...empty, material: true })).toEqual(['matching', 'stencilChecks']);
   expect(availableToolTabs({ ...empty, selected: true })).toEqual([
     'array',
     'move',

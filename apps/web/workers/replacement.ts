@@ -15,11 +15,17 @@ import {
   transformGeometry,
 } from '../artwork/replacement';
 import { previewStencil, type StencilEdit } from '../artwork/stencil';
+import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'stencilCheck';
+      readonly geometry: GeometryDocument;
+      readonly profile: StencilProfile;
+    }
   | {
       readonly kind: 'stencil';
       readonly geometry: GeometryDocument;
@@ -80,20 +86,23 @@ export type ReplacementJob =
     };
 export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
   ? DxfPattern
-  : T extends { kind: 'preview' | 'stencil' }
-    ? ReplacementPreview
-    : GeometryDocument;
+  : T extends { kind: 'stencilCheck' }
+    ? StencilReport
+    : T extends { kind: 'preview' | 'stencil' }
+      ? ReplacementPreview
+      : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
       readonly requestId: number;
       readonly kind: 'result';
-      readonly result: DxfPattern | GeometryDocument | ReplacementPreview;
+      readonly result: DxfPattern | GeometryDocument | ReplacementPreview | StencilReport;
     };
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
-): DxfPattern | GeometryDocument | ReplacementPreview {
+): DxfPattern | GeometryDocument | ReplacementPreview | StencilReport {
+  if (job.kind === 'stencilCheck') return checkStencil(job.geometry, job.profile);
   if (job.kind === 'stencil') return previewStencil(job.geometry, job.ids, job.edit);
   if (job.kind === 'array') {
     const copies = arrayGeometry(artworkSubset(job.geometry, job.ids), job.array, false);
