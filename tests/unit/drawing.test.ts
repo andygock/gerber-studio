@@ -1,7 +1,13 @@
 import { resolveExposures } from '@gerber-studio/geometry';
 import type { DrawingDefinition } from '@gerber-studio/shared';
 import { describe, expect, it } from 'vitest';
-import { drawingGeometry, replayDrawings } from '../../apps/web/artwork/drawing';
+import { drawingGeometry, freezeDrawings, replayDrawings } from '../../apps/web/artwork/drawing';
+import {
+  emptyArtworkHistory,
+  recordArtworkEdit,
+  replayArtworkEdit,
+} from '../../apps/web/artwork/history';
+import { newArtworkLayer } from '../../apps/web/artwork/layers';
 import { worldFrame } from '../../apps/web/viewer/coordinates';
 import {
   constrainDrawingPoint,
@@ -27,6 +33,31 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('retains definition identity through enable-only undo and redo', () => {
+    const definitions = freezeDrawings([line]),
+      base = resolveExposures([]),
+      geometry = replayDrawings(base, definitions);
+    const before = {
+      ...newArtworkLayer('draw', 'Drawing', geometry),
+      drawingBase: base,
+      drawings: definitions,
+    };
+    const changed = { ...before, drawings: freezeDrawings([{ ...line, enabled: false }]) };
+    const history = recordArtworkEdit(
+      emptyArtworkHistory,
+      'Disable shape',
+      [before],
+      [changed],
+      'draw',
+      'draw',
+    );
+    const undo = replayArtworkEdit(history, [changed], 'undo');
+    expect(undo?.layers[0]?.drawings?.[0]?.enabled).toBe(true);
+    if (!undo) throw new Error('Missing undo.');
+    expect(
+      replayArtworkEdit(undo.history, undo.layers, 'redo')?.layers[0]?.drawings?.[0]?.enabled,
+    ).toBe(false);
+  });
   it('projects Ortho in rotated UCS, preserves polar distance and accepts exact dimensions', () => {
     const frame = { origin: { x: 10, y: 20 }, angle: 90 };
     const p = constrainDrawingPoint({ x: 8, y: 25 }, { x: 10, y: 20 }, frame, true, 45);

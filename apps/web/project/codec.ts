@@ -14,6 +14,7 @@ import {
 import { parseGerber } from '@gerber-studio/gerber-parser';
 import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
+import { freezeDrawings } from '../artwork/drawing';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
@@ -35,6 +36,7 @@ const features = [
   'replacement-recipes-v1',
   'vector-replacement-sources-v1',
   'vector-layer-sources-v1',
+  'editable-drawings-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -76,6 +78,7 @@ type StoredLayer = Omit<
   | 'source'
   | 'geometry'
   | 'artworkReplacementBase'
+  | 'drawingBase'
   | 'artworkReplacements'
   | 'parseResult'
   | 'boundsMm'
@@ -84,6 +87,7 @@ type StoredLayer = Omit<
   source: string;
   geometry: string | null;
   artworkReplacementBase?: string | null;
+  drawingBase?: string | null;
   artworkReplacements: readonly StoredReplacement[];
 };
 interface Manifest {
@@ -257,12 +261,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   };
   const layers: StoredLayer[] = [];
   for (const layer of snapshot.board.layers) {
-    // Drawing persistence has its own checkpoint; never save a project that silently loses editability.
-    if (layer.drawings?.length) fail('Editable drawing project persistence is not enabled yet.');
     const {
       source,
       geometry: current,
       artworkReplacementBase,
+      drawingBase,
       artworkReplacements = [],
       parseResult: _parse,
       boundsMm: _bounds,
@@ -270,6 +273,9 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
       ...data
     } = layer;
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
+    freezeDrawings(layer.drawings ?? []);
+    if (layer.drawings?.length && (!drawingBase || layer.artworkReplacements?.length))
+      fail('Editable drawings require an exclusive saved baseline.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
     if (layer.sourceFormat === 'svg' && typeof source !== 'string')
       fail('SVG sources require XML text.');
@@ -326,6 +332,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
       ),
       geometry: await geometry(current),
       artworkReplacementBase: await geometry(artworkReplacementBase),
+      drawingBase: await geometry(drawingBase),
       artworkReplacements: replacements,
     });
   }
@@ -339,7 +346,9 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     requiredFeatures: features.filter(
       (feature) =>
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
-        (vectorLayers || feature !== 'vector-layer-sources-v1'),
+        (vectorLayers || feature !== 'vector-layer-sources-v1') &&
+        (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
+          feature !== 'editable-drawings-v1'),
     ),
     layers,
     selected: snapshot.selected,
@@ -460,6 +469,15 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if (new Set(operations.map((operation) => operation.id)).size !== operations.length)
       fail('Duplicate replacement operation ID.');
     const base = geometry(stored.artworkReplacementBase);
+    const drawingBase = geometry(stored.drawingBase),
+      drawings = freezeDrawings(stored.drawings ?? []);
+    if (
+      drawings.length &&
+      (!drawingBase ||
+        operations.length ||
+        !manifest.requiredFeatures.includes('editable-drawings-v1'))
+    )
+      fail('Editable drawings require an exclusive baseline and capability flag.');
     if (operations.length && !base) fail('Replacement operations require a saved base.');
     // Retain canonical artwork, but never publish truncated syntax/provenance when the current
     // installation has lower command/diagnostic budgets than the project was saved with.
@@ -482,6 +500,8 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       geometry: current,
       boundsMm: current?.boundsMm ?? null,
       artworkReplacementBase: base,
+      drawingBase,
+      drawings,
       artworkReplacements: operations,
       // Rebuild only syntax/provenance; never reinterpret and change authoritative saved artwork on open.
       parseResult,

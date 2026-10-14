@@ -131,6 +131,38 @@ const replacement = object({
   inputGeometry: reference,
   recipe: { type: 'string', pattern: '^recipes/[a-f0-9]{64}\\.json$' },
 });
+// Editable operands have their own bounded schema; saved resolved contours remain preview/export authority.
+const drawingPrimitive = {
+  oneOf: [
+    object({
+      kind: choices('line', 'polyline'),
+      points: array(point, 2048, 2),
+      width: positive,
+      closed: boolean,
+    }),
+    object({
+      kind: { const: 'rectangle' },
+      origin: point,
+      width: positive,
+      height: positive,
+      angle: number,
+    }),
+    object({ kind: { const: 'circle' }, centre: point, radius: positive }),
+    object({
+      kind: { const: 'polygon' },
+      centre: point,
+      radius: positive,
+      sides: { type: 'integer', minimum: 3, maximum: 256 },
+      angle: number,
+    }),
+  ],
+};
+const drawing = object({
+  id: { type: 'string', minLength: 1, maxLength: 128 },
+  enabled: boolean,
+  polarity: choices('dark', 'clear'),
+  primitive: drawingPrimitive,
+});
 const layer = object(
   {
     id: { type: 'string', minLength: 1, maxLength: 128 },
@@ -161,6 +193,8 @@ const layer = object(
     artworkEdited: boolean,
     artworkReplacementBase: nullable(reference),
     artworkReplacements: array(replacement, 32),
+    drawingBase: nullable(reference),
+    drawings: array(drawing, 128),
     objectMetadata: array({ $ref: '#/$defs/metadata' }),
   },
   [

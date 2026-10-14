@@ -196,6 +196,36 @@ it('accepts numeric rectangle/circle dimensions and keeps typed points exact wit
   expect(screen.getByRole('button', { name: 'Ortho' }).getAttribute('aria-pressed')).toBe('false');
 });
 
+it('edits saved shape dimensions through the Draw dock with immutable owner callbacks', async () => {
+  const input = board(),
+    layer = input.layers[0];
+  if (!layer) throw new Error('Missing layer.');
+  const definition = {
+    id: 'editable',
+    enabled: true,
+    polarity: 'dark' as const,
+    primitive: { kind: 'circle' as const, centre: { x: 20, y: 0 }, radius: 1 },
+  };
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: {
+        ...input,
+        layers: [{ ...layer, drawingBase: layer.geometry, drawings: [definition] }],
+      },
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Draw' }));
+  fireEvent.change(screen.getByLabelText('Shape Radius (mm)'), { target: { value: '2' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply dimensions' })));
+  expect(onDrawings.mock.calls[0]?.[0]).toBe('paste');
+  expect(onDrawings.mock.calls[0]?.[1]).toBe(layer.geometry);
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
+});
+
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),

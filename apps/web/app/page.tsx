@@ -11,6 +11,7 @@ import {
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { freezeDrawings } from '../artwork/drawing';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
 import {
@@ -635,7 +636,11 @@ export default function Home() {
     setReplacementApplying(true);
     try {
       const base = layer.drawingBase ?? expected;
-      const geometry = await replacementInWorker({ kind: 'drawing', base, drawings }, owner.signal);
+      const definitions = freezeDrawings(drawings);
+      const geometry = await replacementInWorker(
+        { kind: 'drawing', base, drawings: definitions },
+        owner.signal,
+      );
       if (owner.signal.aborted) return false;
       publishArtworkEdit(
         'Draw artwork',
@@ -646,7 +651,7 @@ export default function Home() {
                 geometry,
                 boundsMm: geometry.boundsMm,
                 drawingBase: base,
-                drawings,
+                drawings: definitions,
                 artworkReplacementBase: null,
                 artworkReplacements: [],
                 artworkEdited: true,

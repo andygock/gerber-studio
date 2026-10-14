@@ -12,6 +12,28 @@ import { combineArtwork } from './replacement';
 // Admission precedes allocation/clipping. Bounds are the configured world-mm envelope, not canvas pixels.
 export const drawingLimit = 128;
 export const drawingPointLimit = 2048;
+// Definitions must remain immutable across Worker structured clones and undo/project snapshots.
+export function freezeDrawings(
+  definitions: readonly DrawingDefinition[],
+): readonly DrawingDefinition[] {
+  if (
+    definitions.length > drawingLimit ||
+    new Set(definitions.map((d) => d.id)).size !== definitions.length
+  )
+    throw new Error('Invalid drawing operation count or duplicate identity.');
+  const copies = structuredClone(definitions);
+  const freeze = (value: unknown): void => {
+    if (value && typeof value === 'object') {
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+  };
+  for (const definition of copies) {
+    validateDrawing(definition);
+    freeze(definition);
+  }
+  return Object.freeze(copies);
+}
 // Checked indexing keeps malformed persisted definitions from producing partial operands.
 function vertex(points: readonly PointMm[], index: number): PointMm {
   const point = points[index];

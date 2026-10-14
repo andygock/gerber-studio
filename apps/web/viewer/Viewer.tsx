@@ -36,6 +36,7 @@ import {
 } from './camera';
 import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './coordinates';
 import { DCodesPanel } from './DCodesPanel';
+import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
 import {
   constrainDrawingPoint,
@@ -237,7 +238,7 @@ export function Viewer({
         ? 'measure'
         : mode === 'inspect'
           ? 'inspect'
-          : ['replacement', 'move', 'comparison', 'dcodes'].includes(previous)
+          : ['drawing', 'replacement', 'move', 'comparison', 'dcodes'].includes(previous)
             ? previous
             : 'matching',
     );
@@ -583,6 +584,7 @@ export function Viewer({
       geometry: selectableGeometry,
       polarity: drawingPolarity,
     });
+    setDockTab('drawing');
     canvas.current?.focus();
   };
   const commitDrawing = (primitive: DrawingPrimitive) => {
@@ -1564,9 +1566,15 @@ export function Viewer({
           }
         }}
         width={drawingWidth}
-        onWidth={setDrawingWidth}
+        onWidth={(value) => {
+          setDrawingWidth(value);
+          setDrawingInput((current) => (current ? { ...current, width: value } : null));
+        }}
         polarity={drawingPolarity}
-        onPolarity={setDrawingPolarity}
+        onPolarity={(value) => {
+          setDrawingPolarity(value);
+          setDrawingInput((current) => (current ? { ...current, polarity: value } : null));
+        }}
         ortho={ortho}
         onOrtho={setOrtho}
         increment={polarIncrement}
@@ -2032,6 +2040,11 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'drawing',
+              label: 'Draw',
+              content: <DrawingPanel layer={activeLayer} editing={editing} />,
+            },
             {
               id: 'move',
               label: 'Move',

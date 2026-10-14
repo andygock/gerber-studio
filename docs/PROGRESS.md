@@ -1,5 +1,9 @@
 # Project progress
 
+## Editable shapes and project persistence — 15 October 2026
+
+Draw dock edits physical definitions independently of resolved material IDs; apply/delete/enable/polarity all replay from immutable baseline through existing cancellable Worker and history. Project codec stores hashed baseline plus bounded immutable definitions and required capability, retaining authoritative material on open. Regression reopens F004+circle and independently verifies changing radius1→2 gives48+4π while retaining the original hole. Missing baseline/capability refused; history and dock callback covered. Updated the obsolete replacement-only bake comment to describe drawing operands too; replacement application explicitly clears drawing replay to avoid mixed baselines. Focused suites/types/formatter pairs precede separate persistence checkpoint. Next: rectangular and polar arrays, integrated verification/native review.
+
 ## Drawing precision — 15 October 2026
 
 Ortho/F8 and polar increments/F10 constrain unsnapped line/vertex picks in captured UCS; typed coordinates and geometric snaps retain exact points. Toolbar/commands share toggles. Numeric line length, WIDTH, rectangle D width,height and circle D diameter prompts implemented, with invalid-value refusal. Independent rotated-axis/distance/dimension and DOM primitive tests added. Focused tests/types/formatter pairs precede separate checkpoint. Next: durable editable definitions/editor and arrays.

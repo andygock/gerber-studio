@@ -1,0 +1,238 @@
+'use client';
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import type {
+  BoardLayer,
+  DrawingDefinition,
+  DrawingPrimitive,
+  PointMm,
+} from '@gerber-studio/shared';
+import { useEffect, useState } from 'react';
+import { validateDrawing } from '../artwork/drawing';
+import type { ArtworkEditing } from '../artwork/types';
+import styles from './DrawingPanel.module.css';
+
+// Definition selection is independent of resolved item IDs, which Boolean operations may merge or split.
+export function DrawingPanel({
+  layer,
+  editing,
+}: {
+  layer: BoardLayer<GeometryDocument> | undefined;
+  editing: ArtworkEditing | undefined;
+}) {
+  const [chosen, setChosen] = useState('');
+  const definitions = layer?.drawings ?? [];
+  const definition = definitions.find((item) => item.id === chosen) ?? definitions.at(-1);
+  if (!layer?.geometry || !definition)
+    return <p className={styles.empty}>Draw on a ready layer to edit shape dimensions.</p>;
+  return (
+    <section className={styles.panel} aria-label="Editable drawing shapes">
+      <label>
+        Shape{' '}
+        <select
+          aria-label="Editable drawing"
+          value={definition.id}
+          onChange={(event) => setChosen(event.target.value)}
+        >
+          {definitions.map((item, index) => (
+            <option key={item.id} value={item.id}>
+              {index + 1}. {item.primitive.kind} · {item.polarity === 'dark' ? 'add' : 'cut'}
+              {item.enabled ? '' : ' (off)'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <DrawingEditor
+        key={definition.id}
+        definition={definition}
+        owner={layer.geometry}
+        disabled={!editing?.onDrawings || editing.disabled}
+        onSave={async (value) => {
+          if (!editing?.onDrawings || !layer.geometry) return false;
+          return editing.onDrawings(
+            layer.id,
+            layer.geometry,
+            definitions.map((item) => (item.id === value.id ? value : item)),
+          );
+        }}
+        onDelete={async () =>
+          editing?.onDrawings && layer.geometry
+            ? editing.onDrawings(
+                layer.id,
+                layer.geometry,
+                definitions.filter((item) => item.id !== definition.id),
+              )
+            : false
+        }
+      />
+    </section>
+  );
+}
+
+// The form captures the geometry owner as well as dimensions; a stale form never publishes to a new layer.
+function DrawingEditor({
+  definition,
+  owner,
+  disabled,
+  onSave,
+  onDelete,
+}: {
+  definition: DrawingDefinition;
+  owner: GeometryDocument;
+  disabled: boolean;
+  onSave: (value: DrawingDefinition) => Promise<boolean>;
+  onDelete: () => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(definition),
+    [snapshot, setSnapshot] = useState(owner),
+    [status, setStatus] = useState('');
+  const [vertices, setVertices] = useState('');
+  useEffect(() => {
+    setDraft(definition);
+    setSnapshot(owner);
+    setStatus('');
+    setVertices(
+      definition.primitive.kind === 'line' || definition.primitive.kind === 'polyline'
+        ? definition.primitive.points.map((point) => `${point.x},${point.y}`).join('\n')
+        : '',
+    );
+  }, [definition, owner]);
+  const p = draft.primitive;
+  const patch = (values: Record<string, unknown>) =>
+    setDraft({ ...draft, primitive: { ...p, ...values } as DrawingPrimitive });
+  const number = (label: string, value: number, change: (value: number) => void) => (
+    <label key={label}>
+      {label}
+      <input
+        aria-label={`Shape ${label}`}
+        type="number"
+        step="any"
+        value={Number.isFinite(value) ? value : ''}
+        onChange={(event) =>
+          change(event.target.value === '' ? Number.NaN : Number(event.target.value))
+        }
+      />
+    </label>
+  );
+  const point = (label: string, value: PointMm, change: (value: PointMm) => void) => (
+    <div className={styles.pair}>
+      {number(`${label} X`, value.x, (x) => change({ ...value, x }))}
+      {number(`${label} Y`, value.y, (y) => change({ ...value, y }))}
+    </div>
+  );
+  const stale = snapshot !== owner;
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void (async () => {
+          try {
+            if (disabled || stale) throw new Error('Drawing editor is busy or stale.');
+            let value = draft;
+            if (p.kind === 'line' || p.kind === 'polyline') {
+              const points = vertices
+                .trim()
+                .split(/\n|;/)
+                .map((row) => {
+                  const values = row.split(',').map(Number);
+                  if (values.length !== 2 || !row.trim() || !values.every(Number.isFinite))
+                    throw new Error('Enter one x,y vertex per line.');
+                  return { x: values[0] as number, y: values[1] as number };
+                });
+              value = { ...draft, primitive: { ...p, points } };
+            }
+            validateDrawing(value);
+            setStatus(
+              (await onSave(value))
+                ? 'Dimensions applied.'
+                : 'Drawing not applied; see application status.',
+            );
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : String(error));
+          }
+        })();
+      }}
+    >
+      <label>
+        Operation{' '}
+        <select
+          aria-label="Shape operation"
+          value={draft.polarity}
+          onChange={(event) =>
+            setDraft({ ...draft, polarity: event.target.value as 'dark' | 'clear' })
+          }
+        >
+          <option value="dark">Add material</option>
+          <option value="clear">Cut hole</option>
+        </select>
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={draft.enabled}
+          onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })}
+        />{' '}
+        Enabled
+      </label>
+      {(p.kind === 'line' || p.kind === 'polyline') && (
+        <>
+          {number('Width (mm)', p.width, (width) => patch({ width }))}
+          <label>
+            Vertices (world mm)
+            <textarea
+              aria-label="Shape vertices"
+              rows={5}
+              value={vertices}
+              onChange={(event) => setVertices(event.target.value)}
+            />
+          </label>
+          {p.kind === 'polyline' && (
+            <label>
+              <input
+                type="checkbox"
+                checked={p.closed}
+                onChange={(event) => patch({ closed: event.target.checked })}
+              />{' '}
+              Closed fill
+            </label>
+          )}
+        </>
+      )}
+      {p.kind === 'rectangle' && (
+        <>
+          {point('Origin', p.origin, (origin) => patch({ origin }))}
+          {number('Width (mm)', p.width, (width) => patch({ width }))}
+          {number('Height (mm)', p.height, (height) => patch({ height }))}
+          {number('Angle (degrees)', p.angle, (angle) => patch({ angle }))}
+        </>
+      )}
+      {(p.kind === 'circle' || p.kind === 'polygon') && (
+        <>
+          {point('Centre', p.centre, (centre) => patch({ centre }))}
+          {number('Radius (mm)', p.radius, (radius) => patch({ radius }))}
+        </>
+      )}
+      {p.kind === 'polygon' && (
+        <>
+          {number('Sides', p.sides, (sides) => patch({ sides }))}
+          {number('Angle (degrees)', p.angle, (angle) => patch({ angle }))}
+        </>
+      )}
+      <div className={styles.actions}>
+        <button type="submit" disabled={disabled || stale}>
+          Apply dimensions
+        </button>
+        <button
+          type="button"
+          disabled={disabled || stale}
+          onClick={() => {
+            void onDelete().then((ok) => setStatus(ok ? 'Shape removed.' : 'Shape not removed.'));
+          }}
+        >
+          Delete shape
+        </button>
+      </div>
+      <p role="status">{status || 'Coordinates and dimensions in world mm.'}</p>
+    </form>
+  );
+}
