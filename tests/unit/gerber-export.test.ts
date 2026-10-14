@@ -1,13 +1,50 @@
 import { readFileSync } from 'node:fs';
 import { resolveShapes } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { strFromU8, unzipSync } from 'fflate';
 import gerberToSvg from 'gerber-to-svg';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { newArtworkLayer } from '../../apps/web/artwork/layers';
+import { exportBatch } from '../../apps/web/export/batch';
 import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
 
 // Approved independent source fixtures supply numerical truth; the unrelated reader also checks output.
 describe('resolved Gerber export', () => {
+  it('restores a nested island after clear-hole regions', () => {
+    const original = interpretGerber(readFileSync('tests/fixtures/m03/f014.gbr', 'utf8')).geometry;
+    if (!original) throw new Error('Missing approved F014 geometry.');
+    const restored = interpretGerber(exportGerber(original)).geometry;
+    expect(restored?.areaMm2).toBe(68);
+    expect(restored?.holes).toBe(1);
+    expect(restored?.components).toBe(2);
+  });
+  it('packages separate Gerber images or one unioned image through ZIP export', async () => {
+    const ring = interpretGerber(
+      readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8'),
+    ).geometry;
+    if (!ring) throw new Error('Missing approved F004 geometry.');
+    const fill = resolveShapes([
+      { kind: 'rectangle', centre: { x: 5, y: 5 }, width: 4, height: 4 },
+    ]);
+    const layers = [
+      newArtworkLayer('ring', 'ring.gbr', ring),
+      newArtworkLayer('fill', 'fill.gbr', fill),
+    ];
+    for (const arrangement of ['individual', 'grouped'] as const) {
+      const files = unzipSync(
+        await exportBatch(layers, { format: 'gbr', arrangement, svg: {}, dxf: {} }),
+      );
+      const images = Object.entries(files).filter(([name]) => name.endsWith('.gbr'));
+      expect(images.length).toBe(arrangement === 'individual' ? 2 : 1);
+      expect(
+        images.map(([, bytes]) => interpretGerber(strFromU8(bytes)).geometry?.areaMm2),
+      ).toEqual(arrangement === 'individual' ? [48, 16] : [64]);
+      expect(JSON.parse(strFromU8(files['report.json'] ?? new Uint8Array())).options.format).toBe(
+        'gbr',
+      );
+    }
+  });
   for (const [name, area, holes] of [
     ['f001-circle-flash.gbr', Math.PI, 0],
     ['f004-clear-hole.gbr', 48, 1],

@@ -1056,7 +1056,7 @@ export default function Home() {
         <input
           ref={input}
           className={styles.fileInput}
-          aria-label="Choose Gerber files"
+          aria-label="Choose Gerber or SVG files"
           type="file"
           multiple
           onChange={(event) => {

@@ -175,7 +175,7 @@ const file = (name: string, fixture: string) => {
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
 const picker = (files: readonly ImportFile[]) =>
-  fireEvent.change(screen.getByLabelText('Choose Gerber files'), { target: { files } });
+  fireEvent.change(screen.getByLabelText('Choose Gerber or SVG files'), { target: { files } });
 
 function openLayerMenu(index: number) {
   fireEvent.contextMenu(screen.getByRole('region', { name: `Layer ${index}` }), {
@@ -722,7 +722,7 @@ describe('DOM picker/drop and desktop controls', () => {
         .map((button) => button.textContent),
     ).toEqual(['File', 'Export', 'Edit', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
-    const input = screen.getByLabelText('Choose Gerber files');
+    const input = screen.getByLabelText('Choose Gerber or SVG files');
     const open = vi.spyOn(input, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG files…' }));

@@ -14,6 +14,7 @@ import {
   unionBounds,
   type Vertex,
 } from '@gerber-studio/geometry';
+import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
@@ -28,6 +29,8 @@ export interface DxfEntity {
 export interface DxfPattern {
   // Other vector sources already declare their physical units and carry resolved, immutable artwork.
   readonly geometry?: GeometryDocument;
+  // Source compatibility/approximation warnings remain visible before replacement placement.
+  readonly diagnostics?: readonly GerberDiagnostic[];
   readonly entities: readonly DxfEntity[];
   readonly layers: readonly string[];
   // Header units are a hint; the editor still requires an explicit unit confirmation.

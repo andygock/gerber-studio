@@ -1,4 +1,5 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
+import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement } from '@gerber-studio/shared';
 import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
 import { moveArtwork } from '../artwork/move';
@@ -10,6 +11,7 @@ import {
   type ReplacementRequest,
 } from '../artwork/replacement';
 import { readSvg, type SvgNode } from '../artwork/svg';
+import { gerberOptions } from '../import/config';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
@@ -20,7 +22,13 @@ export type ReplacementJob =
       readonly offset: { readonly x: number; readonly y: number };
     }
   | { readonly kind: 'difference'; readonly a: GeometryDocument; readonly b: GeometryDocument }
-  | { readonly kind: 'read'; readonly text: string; readonly svg?: SvgNode }
+  | {
+      readonly kind: 'read';
+      readonly text: string;
+      readonly svg?: SvgNode;
+      readonly format?: 'dxf' | 'svg' | 'gbr';
+      readonly options?: InterpretationOptions;
+    }
   | {
       readonly kind: 'import';
       readonly pattern: DxfPattern;
@@ -65,9 +73,31 @@ export function executeReplacementJob(
       { geometry: job.a, polarity: 'dark' },
       { geometry: job.b, polarity: 'clear' },
     ]);
-  if (job.kind === 'read') return job.svg ? readSvg(job.svg) : readDxf(job.text);
+  if (job.kind === 'read') {
+    if (job.format === 'gbr') {
+      // Use the normal Gerber interpreter, not a second geometry implementation or DXF conversion.
+      const result = interpretGerber(job.text, job.options ?? gerberOptions);
+      if (
+        !result.geometry?.boundsMm ||
+        result.diagnostics.some((item) => item.severity === 'error')
+      )
+        throw new Error(
+          result.diagnostics.map((item) => item.message).join('\n') ||
+            'Gerber contains no supported material.',
+        );
+      return {
+        entities: [],
+        geometry: result.geometry,
+        units: 'mm',
+        layers: ['Artwork'],
+        diagnostics: result.diagnostics,
+      };
+    }
+    if (job.format === 'svg' && !job.svg) throw new Error('SVG XML tree required.');
+    return job.svg ? readSvg(job.svg) : readDxf(job.text);
+  }
   if (job.kind === 'import') {
-    // Physical SVG artwork cannot be rescaled by changing a DXF header-unit override.
+    // Physical vector artwork cannot be rescaled by changing a DXF header-unit override.
     if (job.pattern.geometry) {
       if (job.units !== 'mm' || job.layers.length !== 1 || job.layers[0] !== 'Artwork')
         throw new Error('Vector artwork uses declared physical units and its complete image.');

@@ -87,47 +87,52 @@ async function upload() {
   await waitFor(() => expect(screen.getByLabelText('Replacement pattern preview')).toBeTruthy());
 }
 describe('pattern replacement user workflow', () => {
-  it('imports physical SVG, applies it and restores its format during adjustment', async () => {
-    const ui = setup();
-    fireEvent.click(screen.getByText('Replace selected matches…'));
-    const source =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>';
-    const file = new File([source], 'ring.svg', { type: 'image/svg+xml' });
-    Object.defineProperty(file, 'text', { value: () => Promise.resolve(source) });
-    fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
-      target: { files: [file] },
-    });
-    await screen.findByLabelText('Replacement pattern preview');
-    expect(screen.queryByLabelText('DXF drawing units')).toBeNull();
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply replacement');
-    fireEvent.click(screen.getByText('Apply replacement'));
-    await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
-    const operation = (
-      ui.apply.mock.calls[0] as unknown as [
-        string,
-        GeometryDocument,
-        ArtworkReplacement<GeometryDocument>,
-      ]
-    )[2];
-    expect(JSON.parse(operation.recipe).format).toBe('svg');
-    expect(operation.inserted.areaMm2).toBe(48);
-    expect(operation.inserted.holes).toBe(1);
-    const modified = replacementLayer(layer, [operation], replayReplacements(base, [operation]));
-    ui.rerender(
-      createElement(ReplacementPanel, {
-        layer: modified,
-        selection,
-        editing: ui.editing,
-        onOverlay: ui.onOverlay,
-        onPick: ui.onPick,
-      }),
-    );
-    fireEvent.click(screen.getByText('Adjust'));
-    await screen.findByLabelText('Replacement pattern preview');
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply adjustment');
-  });
+  it.each(['svg', 'gbr'] as const)(
+    'imports physical %s, applies it and restores its format during adjustment',
+    async (format) => {
+      const ui = setup();
+      fireEvent.click(screen.getByText('Replace selected matches…'));
+      const source =
+        format === 'gbr'
+          ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+          : '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>';
+      const file = new File([source], format === 'gbr' ? 'ring.gtl' : 'ring.svg');
+      Object.defineProperty(file, 'text', { value: () => Promise.resolve(source) });
+      fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
+        target: { files: [file] },
+      });
+      await screen.findByLabelText('Replacement pattern preview');
+      expect(screen.queryByLabelText('DXF drawing units')).toBeNull();
+      fireEvent.click(screen.getByText('Preview replacement'));
+      await screen.findByText('Apply replacement');
+      fireEvent.click(screen.getByText('Apply replacement'));
+      await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
+      const operation = (
+        ui.apply.mock.calls[0] as unknown as [
+          string,
+          GeometryDocument,
+          ArtworkReplacement<GeometryDocument>,
+        ]
+      )[2];
+      expect(JSON.parse(operation.recipe).format).toBe(format);
+      expect(operation.inserted.areaMm2).toBe(48);
+      expect(operation.inserted.holes).toBe(1);
+      const modified = replacementLayer(layer, [operation], replayReplacements(base, [operation]));
+      ui.rerender(
+        createElement(ReplacementPanel, {
+          layer: modified,
+          selection,
+          editing: ui.editing,
+          onOverlay: ui.onOverlay,
+          onPick: ui.onPick,
+        }),
+      );
+      fireEvent.click(screen.getByText('Adjust'));
+      await screen.findByLabelText('Replacement pattern preview');
+      fireEvent.click(screen.getByText('Preview replacement'));
+      await screen.findByText('Apply adjustment');
+    },
+  );
   it('requires acceptance of reported web warnings and resets acceptance after geometry changes', async () => {
     setup();
     await upload();

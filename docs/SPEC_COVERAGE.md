@@ -120,3 +120,7 @@ Current edited canonical contours export as FS66 mm G75 regions with explicit da
 ## SVG input — 14 October 2026
 
 Filled SVG imports into aligned layer and replacement flows with explicit source-format persistence. SVG units/viewBox/transforms/fill rules and bounded curve sampling are separate from Gerber conformance. Unsupported content fails explicitly; analytical and unrelated raster evidence covers the documented bounded subset in docs/VECTOR_INTERCHANGE.md. No Gerber interpretation support is expanded.
+
+## Gerber replacement source — 14 October 2026
+
+The normal interpreter now admits Gerber into pattern replacement without expanding Gerber geometry support. Resolved source units/holes and recorded compatibility settings remain authoritative; unknown geometry/errors/empty input fail before replacement. Approved F004/F006 plus actual saved-project/Worker/native-download checks verify the bounded adapter. SVG curve approximation and Gerber output scope remain separately documented in docs/VECTOR_INTERCHANGE.md.

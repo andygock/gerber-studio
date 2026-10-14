@@ -269,6 +269,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     } = layer;
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
+    if (layer.sourceFormat === 'svg' && typeof source !== 'string')
+      fail('SVG sources require XML text.');
     const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
     // Byte admission and parser character/byte admission are independent configured budgets.
     // Apply both on save/open so a saved source cannot exceed this installation's parser policy.
@@ -289,6 +291,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if (recipe.interpretationOptions !== undefined)
+        validateInterpretationOptions(recipe.interpretationOptions);
       // Different placements commonly reuse the same vector text. Hash it independently of alignment so
       // repeated adjustment recipes do not duplicate a large source inside each compressed member.
       const textBytes = strToU8(recipe.text as string);
@@ -409,6 +413,9 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     ids.add(stored.id);
     if (stored.interpretationOptions) validateInterpretationOptions(stored.interpretationOptions);
     if (!stored.source.startsWith('sources/')) fail('Invalid source asset reference.');
+    // The declared source format owns provenance reconstruction, so its asset suffix must agree.
+    if ((stored.sourceFormat === 'svg') !== stored.source.endsWith('.svg'))
+      fail('Source format disagrees with its asset reference.');
     const sourceBytes = files.get(stored.source) ?? fail('Missing original source.');
     if (sourceBytes.length > importLimits.bytes)
       fail(`Original source exceeds ${importLimits.bytes} bytes.`);
@@ -429,7 +436,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       const reference = (persisted as Record<string, unknown>).text;
       if (
         typeof reference !== 'string' ||
-        !/^sources\/[a-f0-9]{64}\.(dxf|svg)$/.test(reference) ||
+        !/^sources\/[a-f0-9]{64}\.(dxf|svg|gbr)$/.test(reference) ||
         !reference.endsWith(`.${(persisted as Record<string, unknown>).format ?? 'dxf'}`)
       )
         fail('Invalid replacement source reference.');
@@ -438,6 +445,8 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if ('interpretationOptions' in recipe)
+        validateInterpretationOptions(recipe.interpretationOptions);
       return {
         ...operation,
         recipe: JSON.stringify(recipe),

@@ -173,7 +173,7 @@ describe('versioned compressed project persistence', () => {
     const reopened = await decodeProject(bytes);
     expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
   });
-  it.each(['dxf', 'svg'] as const)(
+  it.each(['dxf', 'svg', 'gbr'] as const)(
     'keeps %s replacement bases, masks and adjustment recipes independently of undo',
     async (format) => {
       const original = await snapshot();
@@ -198,8 +198,11 @@ describe('versioned compressed project persistence', () => {
         text:
           format === 'svg'
             ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
-            : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+            : format === 'gbr'
+              ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+              : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
         filename: `pattern.${format}`,
+        ...(format === 'gbr' ? { interpretationOptions: gerberOptions } : {}),
         units: 'mm',
         layers: ['0'],
         referenceIds,
@@ -282,6 +285,14 @@ describe('versioned compressed project persistence', () => {
     original.selected = null;
     original.viewer = { camera: initialCamera, pins: [] };
     expect((await decodeProject(await encodeProject(original))).board.layers).toEqual([]);
+  });
+  it('rejects relabelling a Gerber asset as SVG instead of silently skipping its provenance', async () => {
+    const bytes = await modifyManifest(await encodeProject(await snapshot()), (manifest) => {
+      const layers = manifest.layers as Record<string, unknown>[];
+      if (!layers[0]) throw new Error('Missing fixture layer.');
+      layers[0].sourceFormat = 'svg';
+    });
+    await expect(decodeProject(bytes)).rejects.toThrow('Source format disagrees');
   });
   it('preserves optional future extension fields when resaving a known format', async () => {
     const bytes = await modifyManifest(await encodeProject(await snapshot()), (manifest) => {

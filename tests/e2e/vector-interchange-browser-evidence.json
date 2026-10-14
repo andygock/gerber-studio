@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "date": "2026-10-14",
+  "browser": "Codex in-app browser, local production server",
+  "viewportCssPixels": {
+    "width": 1200,
+    "height": 640
+  },
+  "reviewer": "Codex",
+  "checks": {
+    "nativeMultiplePickerSvgAndGerber": true,
+    "svgLayerAreaMm2": 48,
+    "svgLayerBoundsMm": [0, -8, 8, 0],
+    "svgReplacementAreaMm2": 48,
+    "svgReplacementBoundsMm": [21.4, 8.7, 29.4, 16.7],
+    "svgReplacementHoles": 1,
+    "gerberInchReplacementDiameterMm": 5.08,
+    "gerberReplacementAreaMm2": 20.268299163899908,
+    "gerberReplacementBoundsMm": [22.86, 10.16, 27.94, 15.24],
+    "svgAdjustmentRestored": true,
+    "gerberAdjustmentRestoredAfterProjectOpen": true,
+    "projectLayers": 2,
+    "warningsAndErrors": []
+  },
+  "scopeLimitations": [
+    "Actual OS file dragging and native Firefox file I/O were not exercised.",
+    "Screenshot is supplemental; unrelated reader/raster and Python archive readbacks establish independent evidence.",
+    "No original Gerber aperture/command/X2 metadata round trip is promised."
+  ],
+  "sourceSha256": {
+    "apps/web/artwork/svg.ts": "e741b5fc521a241c38e29d5a4495ec0519d3508db522658b4435ce238a5a72be",
+    "apps/web/artwork/ReplacementPanel.tsx": "76ccb7111fd62e767f6ab1fa9889f5ab0f36e265674e00d6317c83ea71b5298f",
+    "apps/web/artwork/PatternPreview.tsx": "c8682b65e6158cc00041ba942fad9528875fbff0dcb1f3730e13756e819c338e",
+    "apps/web/artwork/dxf.ts": "3b21e256d12034a02f190a58e86f81a36ee0274083d7386540c50518742c16a6",
+    "apps/web/artwork/replacement-worker.ts": "dcb2aab9f2c88a1678e58ba7be4e7ffd0bb823bbd059bee15714c77ecab707e2",
+    "apps/web/workers/replacement.ts": "58d485f0ce3d342a8cb0ed6e573c0f6455997f019bb859fd56ac1452c27542ad",
+    "apps/web/export/gerber.ts": "4af8b1f29e363a56c5ea2692bd900678acd7fb6bcd3af2257120b475ca94a4ce",
+    "apps/web/export/batch.ts": "13f3b0178c8acd492af35106178d4f3de230145030b25a8acc7d869d5a909c48",
+    "apps/web/export/ExportSettingsDialog.tsx": "f8d3b4b55daec287f5f60fa442c729eccc1d4b0d7f35c703dc61eb0f50e7cc8b",
+    "apps/web/import/board.ts": "7349d110faf4879c72afd48c63dac698a88b84ec4d861ec5ed3c84d44a4886d3",
+    "apps/web/import/worker.ts": "88bc1512cdee18b7455e066391af4f82c490222fd083bd330c6fa9b18773a63f",
+    "apps/web/app/page.tsx": "21d448407ed4afba0b90a41b808feea8e3261ec5daf241a9cf52ffc3eeb741d1",
+    "apps/web/layers/LayersPanel.tsx": "0dfec5e699a24e31f58a126923d9282a14fe111d5de5b4b8e9750a176fe18fd2",
+    "apps/web/project/codec.ts": "eee55282e05cc04ee28d8c06aa6b1db4c1c7b467ff271fb86367f728e37beefb",
+    "apps/web/project/schema.ts": "b166de68477e5f3e76b42ea8ab03ca35f1e6e337a129944ce4d157426c5caae4",
+    "packages/shared/src/index.ts": "f9ab4aff4c2c769e9ac87544a6d36cc1cdfe91ac8abb30550218b62014b28fbe",
+    "gerber.config.ts": "8705e807b520938373a3b8148f86c92d227b0bec4083a1e2bbb2337339c5aa5e"
+  },
+  "artifacts": {
+    "artifacts/ui/vector-interchange.png": "0392534b20fcde75b8182a2fa7e505d3b35923c0b954e3b0302fc787e126f1ae",
+    "artifacts/vector-interchange/ring.svg": "7031402a287d929d873becd81904deef01dada6ce5b69c4cd4c581105b005189",
+    "artifacts/vector-interchange/native-ring.gbr": "03ebc2a3c69ea05a97ca58d580d444c88b52f8d29bc75d53b9a8cbd34aa42a56",
+    "artifacts/vector-interchange/native-circle.gbr": "3dcbbe8591233fe5eb0415c72479780eac3d636d2b609c5b565bc8667a80d33f",
+    "artifacts/vector-interchange/native.gerberstudio": "47360a6cc295a5313ed8f590528cc74bb2aba74e97e1eaff2ddbe937829b367a",
+    "artifacts/vector-interchange/independent-gerber-readback.json": "8e8917ea8de419724c56335597afaf3d42f5f3bf5a389e84715fb00a26b778a0",
+    "artifacts/vector-interchange/independent-project-readback.json": "4e338f2c53d09f8a505c4fb565ce96b91395d704bb489c14f7703e541ded0114"
+  }
+}
