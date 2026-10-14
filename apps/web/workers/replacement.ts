@@ -14,11 +14,18 @@ import {
   type ReplacementRequest,
   transformGeometry,
 } from '../artwork/replacement';
+import { previewStencil, type StencilEdit } from '../artwork/stencil';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'stencil';
+      readonly geometry: GeometryDocument;
+      readonly ids: readonly string[];
+      readonly edit: StencilEdit;
+    }
   | {
       readonly kind: 'array';
       readonly geometry: GeometryDocument;
@@ -73,7 +80,7 @@ export type ReplacementJob =
     };
 export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
   ? DxfPattern
-  : T extends { kind: 'preview' }
+  : T extends { kind: 'preview' | 'stencil' }
     ? ReplacementPreview
     : GeometryDocument;
 export type ReplacementResponse =
@@ -87,6 +94,7 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
+  if (job.kind === 'stencil') return previewStencil(job.geometry, job.ids, job.edit);
   if (job.kind === 'array') {
     const copies = arrayGeometry(artworkSubset(job.geometry, job.ids), job.array, false);
     return copies.contours.length ? pasteArtwork(job.geometry, copies) : job.geometry;

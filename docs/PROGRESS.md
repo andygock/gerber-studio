@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil aperture resizing — 15 October 2026
+
+M16 implements selected-opening signed offsets, world-axis dimension percentages and isotropic target-area reduction with cancellable preview, stale-owner refusal, warning acknowledgement and one undoable baked-material edit. Independent mathematics/read-only review and six unrelated closed DXF references established before implementation; five actual resize exports pass independent ezdxf area/units/boundary/AUDIT checks. PASS21 focused cases, root types, package/production builds; formatter pairs/lint precede separate feature commit. Initial empty-offset/test-extension issues corrected. General curves expose approximation budgets; settings are session-local, saved canonical results remain durable. Next: window panes, manufacturability, thickness/release; integrated local native review follows. No approved Gerber golden or remote/tag action.
+
 ## Drawing overlay key fix — 15 October 2026
 
 Reproduced reported duplicate-child key warnings in the existing saved-shape selection/dimension flow: sibling grip and dimension overlays both used the shape UUID. Keys now include overlay role and layer identity, preserving per-shape remount behaviour without collisions. Regression failed with two warnings before the fix and passed afterwards; focused Biome check and required formatter pairs pass. No geometry change or broad/browser/build rerun. Next: user retry.

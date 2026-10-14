@@ -92,6 +92,97 @@ export function scaledCoordinate(mm: number): number {
     throw new Error('Geometry coordinate exceeds the safe clipping range.');
   return result;
 }
+
+// Offset resolved material, not source flashes. Positive distance expands openings and contracts their holes.
+// Straight edges use mitres (limit 2); general curved boundaries use explicitly budgeted 1 µm sampling.
+export function offsetGeometry(document: GeometryDocument, distanceMm: number): GeometryDocument {
+  validateContourParents(document);
+  if (!Number.isFinite(distanceMm) || Math.abs(distanceMm) > 1000)
+    throw new Error('Edge offset must be finite and within 1000 mm.');
+  if (!distanceMm) return document;
+  // Preserve the exact analytical circle rather than approximating the common isolated round aperture.
+  const circle = document.contours.length === 1 ? document.contours[0] : undefined;
+  if (circle?.kind === 'circle') {
+    const radius = circle.radius + distanceMm;
+    return radius <= 0
+      ? resolveExposures([])
+      : freezeGeometry({
+          ...resolveExposures([
+            { polarity: 'dark', shape: { kind: 'circle', centre: circle.centre, radius } },
+          ]),
+          approximated: document.approximated,
+          toleranceMm: document.toleranceMm,
+        });
+  }
+  const radii = document.contours.flatMap((c) =>
+    c.kind === 'circle'
+      ? [c.radius]
+      : c.vertices.flatMap((v, i) => {
+          const next = c.vertices[(i + 1) % c.vertices.length];
+          return v[2] && next ? [bulgeArc(v, next).radius] : [];
+        }),
+  );
+  const minRadius = radii.reduce((r, next) => Math.min(r, next), Infinity);
+  const sampleMm = Math.min(0.001, minRadius / 100);
+  let count = 0;
+  const datum = document.boundsMm?.min ?? { x: 0, y: 0 };
+  const paths = document.contours.map((contour) => {
+    const points = tessellate(contour, sampleMm, DEFAULT_MAX_GEOMETRY_VERTICES);
+    count += points.length;
+    if (count > DEFAULT_MAX_GEOMETRY_VERTICES) throw new Error('Offset vertex budget exceeded.');
+    // Local coordinates avoid cancellation in the offset engine far from the board origin.
+    const path = points.map((p) => ({
+      X: scaledCoordinate(p.x - datum.x),
+      Y: scaledCoordinate(p.y - datum.y),
+    }));
+    if (integerArea2(path) > 0 !== (contour.depth % 2 === 0)) path.reverse();
+    return path;
+  });
+  const offset = new Clipper.ClipperOffset(2, sampleMm * INTEGER_SCALE);
+  offset.AddPaths(paths, Clipper.JoinType.jtMiter, Clipper.EndType.etClosedPolygon);
+  const tree = new Clipper.PolyTree();
+  offset.Execute(tree, distanceMm * INTEGER_SCALE);
+  const contours: Contour[] = [];
+  const visit = (node: Clipper.PolyNode, depth: number) => {
+    const path = node.Contour();
+    count += path.length;
+    if (count > 2 * DEFAULT_MAX_GEOMETRY_VERTICES)
+      throw new Error('Offset result vertex budget exceeded.');
+    contours.push({
+      kind: 'path',
+      depth,
+      vertices: path.map((p) => {
+        const x = datum.x + p.X / INTEGER_SCALE,
+          y = datum.y + p.Y / INTEGER_SCALE;
+        scaledCoordinate(x);
+        scaledCoordinate(y);
+        return [x, y, 0];
+      }),
+    });
+    for (const child of node.Childs()) visit(child, depth + 1);
+  };
+  for (const child of tree.Childs()) visit(child, 0);
+  if (!contours.length) return resolveExposures([]);
+  // Re-admit through the canonical resolver: its topology validation remains authoritative.
+  const curved = document.contours.some(
+    (c) => c.kind === 'circle' || c.vertices.some((v) => v[2] !== 0),
+  );
+  const resolved = resolveExposures([
+    {
+      polarity: 'dark',
+      shape: { kind: 'compound', contours, approximated: curved || document.approximated },
+    },
+  ]);
+  // A circular chord's parallel mitre amplifies sagitta by offset/radius. Sagitta below radius/100 bounds this error.
+  const samplingError = curved
+    ? (2 * sampleMm * (1 + Math.abs(distanceMm) / minRadius)) / (1 - sampleMm / minRadius)
+    : 0;
+  return freezeGeometry({
+    ...resolved,
+    toleranceMm: Math.max(resolved.toleranceMm, document.toleranceMm + samplingError),
+    approximated: resolved.approximated || document.approximated || curved,
+  });
+}
 export function unionBounds(bounds: readonly (BoundsMm | null)[]): BoundsMm | null {
   const present = bounds.filter((b): b is BoundsMm => b !== null);
   if (!present.length) return null;

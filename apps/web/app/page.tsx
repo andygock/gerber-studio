@@ -722,6 +722,39 @@ export default function Home() {
       }
     }
   };
+  const applyStencil = async (
+    layerId: string,
+    expected: GeometryDocument,
+    geometry: GeometryDocument,
+    name: string,
+  ) => {
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      replacementController.current ||
+      board.layers.find((l) => l.id === layerId)?.geometry !== expected
+    )
+      return false;
+    // The preview Worker already resolves canonical geometry. Bake definitions to prevent later replay overwriting this edit.
+    publishArtworkEdit(
+      name,
+      board.layers.map((entry) =>
+        entry.id === layerId
+          ? {
+              ...bakeReplacements(entry),
+              geometry: freezeGeometry(geometry),
+              boundsMm: geometry.boundsMm,
+              artworkEdited: true,
+              objectMetadata: [],
+            }
+          : entry,
+      ),
+      layerId,
+    );
+    setStatus(`${name} applied; undo available.`);
+    return true;
+  };
   const placeSelection = async (
     kind: 'move' | 'copy',
     layerId: string,
@@ -1477,6 +1510,7 @@ export default function Home() {
             onAction: editArtwork,
             onDrawings: applyDrawings,
             onArray: applyMaterialArray,
+            onStencil: applyStencil,
             onMove: (layerId, expected, ids, offset) => {
               void placeSelection('move', layerId, expected, ids, offset);
             },

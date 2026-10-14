@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## Stencil preparation references — 15 October 2026
+
+M16 mathematical resize/window-pane expectations were established before implementation and cross-checked by a read-only GPT-6 Luna reviewer using twelve Python arithmetic assertions. Parent independently constructed six closed DXF examples and re-read them using ezdxf1.4.3, verifying units, areas, boundary counts and zero-error/fix AUDITs. Frozen SHA-256 values and approval are in tests/fixtures/stencil-preparation/manifest.json; scripts/reference/stencil_preparation.py has no production imports. Scope is analytical stencil operations, not new Gerber-source goldens. Existing approved references remain unchanged.
+
 ## PDF independent references — 2026-10-13
 
 Five unrelated ReportLab PDFs and frozen SHA-256 hashes in `tests/fixtures/pdf/cases.json` cover F004's 48 mm² ring, F006's 2.54 mm radius inch circle, A001's aligned separate mixed-unit layers/opacity, F014's 68 mm² nested island and independently authored touching square holes (56 mm²). `docs/reference-fixtures/M13-REVIEW.md` records approval, mathematical Bernstein cubic bounds and separation of vector accuracy from raster evidence. No existing Gerber fixture changed. PDF production verification uses pypdf and Poppler, never production-generated expectations.

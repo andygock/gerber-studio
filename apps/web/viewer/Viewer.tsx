@@ -85,6 +85,7 @@ import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
+import { StencilPanel } from './StencilPanel';
 import {
   crossingItems,
   type SelectionOperation,
@@ -1545,6 +1546,7 @@ export function Viewer({
     drawing: !!activeLayer?.drawings?.length || !!drawingInput,
     selectedDrawing: !!selectedDrawing,
     canMove: !!editing?.onMove,
+    canStencil: !!editing?.onStencil,
     canArray: !!(
       (selectedInspectPick && editing?.onArray) ||
       (selectedDrawing && editing?.onDrawings)
@@ -2396,6 +2398,18 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'stencil',
+              label: 'Stencil',
+              content: (
+                <StencilPanel
+                  layer={activeLayer}
+                  ids={selection.ids}
+                  editing={editing}
+                  onOverlay={setReplacementOverlay}
+                />
+              ),
+            },
             {
               id: 'array',
               label: 'Array',

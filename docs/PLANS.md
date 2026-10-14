@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Stencil preparation
+
+[M16](milestones/M16.md) is the active authorised plan: aperture resizing, window panes, manufacturability and thickness/release analysis, four separate master commits. [Stencil guide](STENCIL_PREPARATION.md) records physical contracts and limits.
+
 ## Precision drawing and arrays
 
 [M15](milestones/M15.md) is the active authorised plan: native precision primitives, compact drawing toolbar, Ortho/polar increments, numerical dimensions, saved editable shapes and rectangular/polar arrays. Separate feature checkpoints on master; [drawing guide](DRAWING.md) records material and editing contracts.

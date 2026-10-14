@@ -11,6 +11,13 @@ export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  // Commit an acknowledged stencil preview only while its immutable layer owner is still current.
+  readonly onStencil?: (
+    layerId: string,
+    expected: GeometryDocument,
+    geometry: GeometryDocument,
+    name: string,
+  ) => Promise<boolean>;
   readonly onArray?: (
     layerId: string,
     expected: GeometryDocument,

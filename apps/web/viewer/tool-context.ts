@@ -7,6 +7,7 @@ export interface ToolContext {
   readonly selectedDrawing: boolean;
   readonly canMove: boolean;
   readonly canArray: boolean;
+  readonly canStencil?: boolean;
   readonly canReplace: boolean;
   readonly replacements: boolean;
   readonly replacementPending: boolean;
@@ -18,6 +19,7 @@ export interface ToolContext {
 }
 export function availableToolTabs(context: ToolContext): readonly string[] {
   return [
+    ...(context.canStencil && context.selected ? ['stencil'] : []),
     ...(context.canArray && (context.selected || context.selectedDrawing) ? ['array'] : []),
     ...(context.drawing ? ['drawing'] : []),
     ...(context.canMove && context.selected ? ['move'] : []),
