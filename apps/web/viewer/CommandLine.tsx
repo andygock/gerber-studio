@@ -30,6 +30,8 @@ export function CommandLine({
   const nextId = useRef(0);
   const [position, setPosition] = useState<number | null>(null);
   const draft = useRef('');
+  // Prompt answers and temporary snap modifiers belong to input history, not command repetition.
+  const lastCommand = useRef('');
   const [zoomPrompt, setZoomPrompt] = useState(false);
   useImperativeHandle(
     handleRef,
@@ -60,10 +62,29 @@ export function CommandLine({
     DIST: 'Point distance',
   };
   const submit = () => {
-    // Empty Enter repeats the last command; navigation preserves the unfinished draft.
+    // Empty idle Enter repeats a command; empty prompted Enter is delegated as completion/default input.
     const entered = text.trim();
-    const command = zoomPrompt ? `ZOOM ${entered || 'R'}` : entered || history.at(-1) || '';
-    if (!command) return;
+    const command = zoomPrompt
+      ? `ZOOM ${entered || 'R'}`
+      : entered || (prompt ? '' : lastCommand.current);
+    if (!command && !prompt) return;
+    const modifier =
+      /^(END|MID|CEN|GCEN|QUA|INT|PER|TAN|NEA|NOD|INS|EXT|PAR|APP|M2P|MTP|FROM|NONE)$/i.test(
+        entered,
+      );
+    const rootCommand =
+      /^(MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
+        entered.split(/\s+/)[0] ?? '',
+      );
+    if (
+      command &&
+      !modifier &&
+      !/^[@#]?[+\-.\d]/.test(command) &&
+      (!prompt || rootCommand) &&
+      !zoomPrompt
+    )
+      lastCommand.current = command;
+    if (zoomPrompt && command) lastCommand.current = command;
     setHistory((current) => [...current.slice(-99), command]);
     setPosition(null);
     setText('');
@@ -155,13 +176,15 @@ export function CommandLine({
               setZoomPrompt(false);
               onCancel?.();
             }
-            // Space accepts a complete alias/zoom option, but remains a normal character in menu names.
+            // Space accepts command tokens and prompt values, while menu action names can contain spaces.
             if (
               event.key === ' ' &&
               (zoomPrompt ||
-                /^(Z|ZOOM|PAN|P|SELECT|COPY|CUT|PASTE|U|UNDO|REDO|ERASE|MOVE|COMPARE|DCODES|INSPECT|DIST)$/i.test(
+                !text.trim() ||
+                /^(Z|ZOOM|PAN|P|SELECT|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|U|UNDO|REDO|ERASE|MOVE|M|COMPARE|DCODES|INSPECT|DIST|UCS|WCS|HELP|END|MID|CEN|GCEN|QUA|INT|PER|TAN|NEA|NOD|INS|EXT|PAR|APP|M2P|MTP|FROM|NONE)$/i.test(
                   text.trim(),
-                ))
+                ) ||
+                (!!prompt && /^[@#]?[+\-.\d]/.test(text.trim())))
             ) {
               event.preventDefault();
               submit();

@@ -100,7 +100,7 @@ export function Viewer({
   // UCS is a session drafting frame; canonical geometry and exports always stay in WCS.
   const [frame, setFrame] = useState<CoordinateFrame>(worldFrame);
   const lastPoint = useRef<PointMm>({ x: 0, y: 0 });
-  const [coordinatePrompt, setCoordinatePrompt] = useState<'origin' | null>(null);
+  const [coordinatePrompt, setCoordinatePrompt] = useState<'origin' | 'angle' | null>(null);
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [localOrigin, setLocalOrigin] = useState(true);
@@ -1839,7 +1839,9 @@ export function Viewer({
             : snapOverride
               ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
               : coordinatePrompt
-                ? 'UCS: specify origin (pick or #x,y)'
+                ? coordinatePrompt === 'angle'
+                  ? 'UCS: specify rotation angle in degrees'
+                  : 'UCS: specify origin (pick or #x,y), or Z / World'
                 : placement
                   ? `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? 'destination' : 'base point'} (pick, #x,y or @dx,dy)`
                   : ''
@@ -1854,6 +1856,30 @@ export function Viewer({
           const words = command.trim().split(/\s+/),
             name = words[0]?.toUpperCase();
           try {
+            if (!command.trim()) {
+              if (placement?.kind === 'copy' && placement.base) {
+                setPlacement(null);
+                return 'COPY finished.';
+              }
+              return 'Specify a point or press Escape to cancel.';
+            }
+            if (coordinatePrompt === 'angle') {
+              const angle = Number(command);
+              if (!Number.isFinite(angle))
+                throw new Error('Enter a finite rotation angle in degrees.');
+              setFrame({ ...frame, angle: angle % 360 });
+              setCoordinatePrompt(null);
+              return `UCS angle ${angle} degrees.`;
+            }
+            if (coordinatePrompt === 'origin' && /^(Z|WORLD|W)$/i.test(name ?? '')) {
+              if (name === 'Z') {
+                setCoordinatePrompt('angle');
+                return 'Specify rotation angle in degrees.';
+              }
+              setFrame(worldFrame);
+              setCoordinatePrompt(null);
+              return 'WCS restored.';
+            }
             const aliases: Record<string, SnapMode> = {
               END: 'endpoint',
               MID: 'midpoint',

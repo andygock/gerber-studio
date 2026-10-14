@@ -1,5 +1,9 @@
 # Project progress
 
+## Command repetition and Space — 15 October 2026
+
+Separated repeatable commands from input-history coordinates/modifiers. Idle Enter/Space repeats the root command; pending Enter is delegated to completion/default handling. Space accepts snap/clipboard/UCS tokens and point answers. UCS Z supports sequential token/angle entry, preserving inline form. PASS five focused command/navigation tests and root TypeScript; whole-project formatter pairs/HEAD review precede checkpoint. The previous history/Space comments were rewritten because prompt answers no longer define command repetition. Next: snap/context and clipboard fixes; broader integrated verification follows.
+
 ## CAD interaction corrections — 15 October 2026
 
 In progress: user authorised fixing the compatibility audit and command-line focus overlap, with separate checkpoints. Removed external command-input focus outline (native caret retained) and inset the canvas focus ring so it cannot cover command history. CSS Modules only, accurate existing comments preserved. Verification: whole-project pnpm/Python formatter pairs and HEAD whitespace/diff review; no functional test needed for this bounded CSS correction. Next: command repetition/Space, one-shot NONE/context state, clipboard aliases, candidate cycling/markers, repeated COPY and UCS grid alignment. No remote/branch/worktree/tag action.
