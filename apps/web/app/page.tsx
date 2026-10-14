@@ -1145,7 +1145,7 @@ export default function Home() {
       }}
     >
       <header className={styles.header}>
-        <h1>Gerber Studio</h1>
+        <h1>Gerber Studio (alpha)</h1>
         <div ref={setMenuHost} className={styles.menuHost} />
         <output className={styles.projectName} title={projectName} aria-label="Project filename">
           {projectName}

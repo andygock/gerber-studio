@@ -1,5 +1,11 @@
 # Project progress
 
+## Alpha title and basic README — 15 October 2026
+
+Added `(alpha)` to the visible application heading and browser document title. Replaced the outdated feature/milestone catalogue in README with a generic description, alpha status, minimal local setup and links to current project documentation. No geometry, behaviour or existing code comments changed.
+
+Verification: reviewed the current HEAD diff and ran `git diff HEAD --check` (PASS). Functional tests and browser checks skipped for this text-only change. No commit, remote action or tag change. Next: review/commit the scoped title and documentation update.
+
 ## Drafting snaps and final verification — 15 October 2026
 
 COMPLETE for the authorised 2D material scope, saved as separate coordinate-frame/reference-placement/snapping master features. Persistent running geometric modes, one-point Object Snap Override menu/Shift-right-click/command aliases, filtered analytic line/circular queries, pins/origin Node and clipboard Insertion, M2P/FROM, extension/parallel/apparent projections and screen-sized snap feedback implemented. Intersection has bounded work and discards partial candidates; unmatched explicit overrides remain pending. Tool/Escape cancellation and stale-owner guards protect geometry; typed coordinates bypass snapping. docs/DRAFTING.md records syntax, independent mathematical expectations and all model-specific limitations. Existing approved fixtures and geometry/parser/export algorithms remain unchanged.
