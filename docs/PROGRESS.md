@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Vertex checkpoint: drag grips with existing snaps, insert midpoints, Delete vertices and type world X/Y coordinates. Width/closure/minimum counts retained; drag captures owner callback against stale publication. Focused DOM/root types/formatter pairs pass. Next: join/break/chamfer.
+
 Offset checkpoint: signed mm distance with explicit copy/resize choice, analytic closed primitive and mitre path offsets, collapse/self-crossing refusal. Concave closed paths explicitly refused pending topology-changing offset support. Focused independent normal/inset tests/root types/formatter pairs pass. Next: vertex grips and join/break/chamfer.
 
 Trim/Extend checkpoint: Draw boundary selector then canvas/coordinate pick, finite straight/analytic circular boundaries, centreline splitting/forward extension, immutable owner guard and Escape cancellation. Boolean-dependent split requires dissolve; closed paths/array-result cutters excluded explicitly. PASS focused independent intersection tests/root types/formatter pairs. Next: offset, vertex editing, join/break/chamfer.

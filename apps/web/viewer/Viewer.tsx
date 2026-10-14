@@ -42,6 +42,7 @@ import { DCodesPanel } from './DCodesPanel';
 import { DrawingDimensions } from './DrawingDimensions';
 import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
+import { DrawingVertexGrips } from './DrawingVertexGrips';
 import { DynamicDrawingInput } from './DynamicDrawingInput';
 import {
   constrainDrawingPoint,
@@ -1805,6 +1806,26 @@ export function Viewer({
         }}
         data-selecting={mode === 'select'}
       >
+        {selectedDrawing &&
+          !drawingInput &&
+          !pathOperation &&
+          editing?.onDrawings &&
+          activeLayer?.geometry && (
+            <DrawingVertexGrips
+              key={selectedDrawing.id}
+              definition={selectedDrawing}
+              disabled={editing.disabled}
+              screen={(point) => worldToScreen(point, camera, viewport)}
+              world={(event) => pickSnap(screenToWorld(screen(event), camera, viewport)).point}
+              save={(value) =>
+                editing.onDrawings?.(
+                  activeLayer.id,
+                  activeLayer.geometry as GeometryDocument,
+                  (activeLayer.drawings ?? []).map((d) => (d.id === value.id ? value : d)),
+                ) ?? Promise.resolve(false)
+              }
+            />
+          )}
         {selectedDrawing &&
         !selectedDrawing.boolean &&
         !drawingInput &&
