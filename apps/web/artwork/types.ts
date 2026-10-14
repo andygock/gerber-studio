@@ -30,6 +30,7 @@ export interface ArtworkEditing {
   readonly onPasteAt?: (point: PointMm) => void;
   readonly historyActions?: readonly MenuAction[];
   readonly canPaste?: boolean;
+  readonly hasClipboard?: boolean;
   readonly canCreate?: boolean;
   readonly onPaste?: () => void;
   // Reject a stale preview owner; return true only once the complete board/history edit has been published.

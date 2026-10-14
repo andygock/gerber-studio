@@ -603,23 +603,30 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
     expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
     const newLayer = screen.getByRole('button', { name: /Select layer 2: Layer 1/ });
+    const completePaste = async () => {
+      const field = screen.getByLabelText('Command:');
+      expect((field as HTMLInputElement).placeholder).toContain('destination');
+      fireEvent.change(field, { target: { value: '#0,0' } });
+      await act(async () => {
+        fireEvent.submit(field.closest('form') as HTMLFormElement);
+      });
+      expect(screen.getByText('Items (1)')).toBeTruthy();
+    };
     fireEvent.keyDown(newLayer, { key: 'v', ctrlKey: true });
-    expect(screen.getByLabelText('Import status').textContent).toContain(
-      'Pasted artwork into Layer 1.',
-    );
-    expect(screen.getByText('Items (1)')).toBeTruthy();
+    expect(screen.getByText('Items (0)')).toBeTruthy();
+    await completePaste();
     fireEvent.paste(newLayer);
-    expect(screen.getByText('Items (1)')).toBeTruthy();
+    await completePaste();
     fireEvent.click(screen.getByLabelText('Select item-0'));
     fireEvent.cut(canvas);
     expect(screen.getByText('Items (0)')).toBeTruthy();
     fireEvent.paste(newLayer);
-    expect(screen.getByText('Items (1)')).toBeTruthy();
+    await completePaste();
     layerAction(1, 'Paste artwork');
+    await completePaste();
     expect(screen.getByLabelText('Import status').textContent).toContain(
-      'Pasted artwork into hole.gbr.',
+      'Pasted artwork at reference destination.',
     );
-    expect(screen.getByText('Items (1)')).toBeTruthy();
     expect(screen.getByLabelText('Import status').textContent).toContain(
       'Bounds: (1.000, 1.000)–(9.000, 9.000) mm',
     );

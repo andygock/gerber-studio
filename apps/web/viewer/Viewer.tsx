@@ -9,7 +9,7 @@ import {
 } from '@gerber-studio/geometry';
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
@@ -71,6 +71,11 @@ import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
 import styles from './Viewer.module.css';
 
+// Clipboard UI outside the canvas delegates to the same point-prompt owner as drafting commands.
+export interface ViewerCommands {
+  paste: (layerId?: string | null) => void;
+}
+
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
   board,
@@ -84,7 +89,9 @@ export function Viewer({
   editing,
   initialProjectView,
   onProjectView,
+  handleRef,
 }: {
+  handleRef?: Ref<ViewerCommands>;
   board: BoardDocument<GeometryDocument>;
   preferences?: Preferences;
   onPreferences?: (patch: Partial<Preferences>) => void;
@@ -450,11 +457,17 @@ export function Viewer({
     ids: readonly string[];
     base: PointMm | null;
   } | null>(null);
-  const startPlacement = (kind: 'move' | 'copy' | 'copybase' | 'paste') => {
+  const startPlacement = (
+    kind: 'move' | 'copy' | 'copybase' | 'paste',
+    targetId = activeLayerId,
+  ) => {
+    const target = board.layers.find((layer) => layer.id === targetId);
     if (!editing || editing.disabled) throw new Error('Artwork editing is unavailable.');
     if (
       kind === 'paste'
-        ? !editing.canPaste
+        ? !(editing.hasClipboard ?? editing.canPaste) ||
+          target?.state !== 'ready' ||
+          !target.geometry
         : !selection.ids.length || !session.layerId || !selectableGeometry
     )
       throw new Error(
@@ -465,13 +478,22 @@ export function Viewer({
     setMode('select');
     setPlacement({
       kind,
-      layerId: session.layerId,
-      geometry: selectableGeometry,
+      layerId: kind === 'paste' ? targetId : session.layerId,
+      geometry: kind === 'paste' ? target?.geometry : selectableGeometry,
       ids: [...selection.ids],
       base: null,
     });
     canvas.current?.focus();
   };
+  useImperativeHandle(handleRef, () => ({
+    paste: (layerId = activeLayerId) => {
+      try {
+        startPlacement('paste', layerId);
+      } catch (error) {
+        setNavigationNotice(error instanceof Error ? error.message : String(error));
+      }
+    },
+  }));
   const acceptDraftPoint = (point: PointMm) => {
     if (coordinatePrompt) {
       lastPoint.current = point;
@@ -696,6 +718,11 @@ export function Viewer({
         },
         {
           label: 'Paste artwork',
+          disabled: editing.disabled || !editing.canPaste,
+          run: () => startPlacement('paste'),
+        },
+        {
+          label: 'Paste at original coordinates',
           disabled: editing.disabled || !editing.canPaste,
           run: () => editing.onPaste?.(),
         },
@@ -1168,6 +1195,11 @@ export function Viewer({
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;
         const key = event.key.toLowerCase();
+        if (key === 'c' && event.shiftKey && editing && !editing.disabled && selection.ids.length) {
+          event.preventDefault();
+          startPlacement('copybase');
+          return;
+        }
         const action = artworkActions.find(
           (entry) =>
             entry.label === (key === 'c' ? 'Copy artwork' : key === 'x' ? 'Cut artwork' : ''),
@@ -1924,8 +1956,15 @@ export function Viewer({
               COPYBASE: 'copybase',
               PASTE: 'paste',
               PASTECLIP: 'paste',
-              INSERT: 'paste',
             };
+            if (name === 'INSERT')
+              return 'INSERT requires a block/drawing source and is not supported. Use PASTECLIP for clipboard artwork, or import artwork files.';
+            if (name === 'PASTEORIG') {
+              if (!editing || editing.disabled || !editing.canPaste)
+                throw new Error('Clipboard paste is unavailable.');
+              editing.onPaste?.();
+              return 'Pasted at original world coordinates.';
+            }
             const operation = placementCommands[name ?? ''];
             if (operation && words.length === 1) {
               startPlacement(operation);
@@ -1968,7 +2007,7 @@ export function Viewer({
               return 'Measurement point accepted.';
             }
             if (name === 'HELP')
-              return 'Snaps: END/MID/CEN/GCEN/QUA/INT/PER/TAN/NEA/NOD/EXT/PAR/APP; M2P/FROM/NONE; MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/INSERT: destination; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
+              return 'Snaps: END/MID/CEN/GCEN/QUA/INT/PER/TAN/NEA/NOD/EXT/PAR/APP; M2P/FROM/NONE; MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/PASTECLIP: destination; PASTEORIG: original world placement; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
             return null;
           } catch (error) {
             return error instanceof Error ? error.message : String(error);

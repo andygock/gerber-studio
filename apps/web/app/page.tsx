@@ -58,7 +58,7 @@ import { projectStateKey } from '../project/state';
 import { projectInWorker } from '../project/worker';
 import { initialCamera } from '../viewer/camera';
 import { PaneBoundary } from '../viewer/PaneBoundary';
-import { Viewer } from '../viewer/Viewer';
+import { Viewer, type ViewerCommands } from '../viewer/Viewer';
 import styles from './page.module.css';
 
 function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: string) {
@@ -85,6 +85,7 @@ export default function Home() {
   const [projectInterpretationOptions, setProjectInterpretationOptions] =
     useState<InterpretationOptions>(gerberOptions);
   const [projectKind, setProjectKind] = useState<'open' | 'save' | null>(null);
+  const viewerCommands = useRef<ViewerCommands>(null);
   const projectController = useRef<AbortController | null>(null);
   const projectInput = useRef<HTMLInputElement>(null);
   const [projectQuestion, setProjectQuestion] = useState<ProjectQuestion | null>(null);
@@ -526,6 +527,12 @@ export default function Home() {
         setReplacementApplying(false);
       }
     }
+  };
+  // Menus, native paste events and layer actions share the viewer's destination prompt.
+  const requestPaste = (id: string | null = selected) => {
+    if (busy || exporting || replacementApplying || !artworkClipboard || !id) return;
+    selectLayer(id);
+    viewerCommands.current?.paste(id);
   };
   const canPaste =
     !busy &&
@@ -1108,7 +1115,7 @@ export default function Home() {
       onPasteCapture={(event) => {
         if (!isEditingText(event.target) && canPaste) {
           event.preventDefault();
-          pasteToLayer();
+          requestPaste();
         }
       }}
       onKeyDown={(event) => {
@@ -1140,7 +1147,7 @@ export default function Home() {
           canPaste
         ) {
           event.preventDefault();
-          pasteToLayer();
+          requestPaste();
         }
       }}
     >
@@ -1235,7 +1242,7 @@ export default function Home() {
           canCreate={
             !busy && !exporting && !replacementApplying && layerCount.current < importLimits.files
           }
-          onPaste={pasteToLayer}
+          onPaste={requestPaste}
           canPaste={!busy && !exporting && !replacementApplying && !!artworkClipboard}
           onFiles={(files) => receiveFiles(selectedFiles(files))}
           details={
@@ -1349,6 +1356,7 @@ export default function Home() {
           onProjectView={captureProjectView}
           onInspect={selectLayer}
           activeLayerId={selected}
+          handleRef={viewerCommands}
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
@@ -1378,6 +1386,7 @@ export default function Home() {
               void pasteAtPoint(point);
             },
             clipboardBase: artworkClipboard ? clipboardBase.current : undefined,
+            hasClipboard: !!artworkClipboard,
             canPaste,
             historyActions: [
               {

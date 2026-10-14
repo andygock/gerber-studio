@@ -787,7 +787,7 @@ describe('drafting reference commands', () => {
     submit('COPYBASE');
     submit('#2,3');
     expect(base.mock.calls[0]?.[3]).toEqual({ x: 7, y: 22 });
-    submit('INSERT');
+    submit('PASTECLIP');
     submit('#4,5');
     expect(paste.mock.calls[0]?.[0]).toEqual({ x: 5, y: 24 });
     submit('MOVE');
@@ -932,4 +932,45 @@ it('suppresses running snaps for one NONE point and resets keyboard context-menu
   fireEvent.keyDown(screen.getByRole('menu', { name: 'Object Snap Override' }), { key: 'Escape' });
   fireEvent.keyDown(canvas(), { key: 'F10', shiftKey: true });
   expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBeTruthy();
+});
+
+it('routes Ctrl+Shift+C and menu Paste through reference prompts and refuses misleading INSERT', () => {
+  const base = vi.fn(),
+    paste = vi.fn(),
+    original = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: {
+        disabled: false,
+        canPaste: true,
+        onAction: vi.fn(),
+        onCopyBase: base,
+        onPasteAt: paste,
+        onPaste: original,
+      },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.keyDown(canvas(), { key: 'c', ctrlKey: true, shiftKey: true });
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('#2,3');
+  expect(base.mock.calls[0]?.[3]).toEqual({ x: 2, y: 3 });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Paste artwork' }));
+  expect(paste).not.toHaveBeenCalled();
+  submit('#10,20');
+  expect(paste).toHaveBeenCalledWith({ x: 10, y: 20 });
+  submit('INSERT');
+  expect(field.closest('section')?.querySelector('[role="status"]')?.textContent).toContain(
+    'INSERT requires',
+  );
+  submit('PASTEORIG');
+  expect(original).toHaveBeenCalledTimes(1);
 });

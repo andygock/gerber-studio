@@ -1,5 +1,9 @@
 # Project progress
 
+## Clipboard placement access — 15 October 2026
+
+Ctrl+V/native paste, Edit/context Paste and layer Paste now share the viewer's destination prompt via a typed imperative boundary; no immediate hidden placement. Ctrl+Shift+C prompts for COPYBASE. PASTEORIG / Paste at original coordinates explicitly retains the legacy world placement; INSERT now diagnoses unsupported block/drawing insertion and directs users to clipboard/file import. Snapshot/busy/Worker/history guards remain authoritative. PASS four focused clipboard/reference tests after correcting old instant-paste assertions and ambiguous status queries; root types pass. Existing clipboard DOM coverage now completes actual point/Worker publication rather than assuming synchronous edits. Next: cycling/markers, UCS grid and repeated COPY. Formatter pairs and HEAD diff review precede checkpoint.
+
 ## One-point NONE and keyboard context — 15 October 2026
 
 NONE now bypasses snapping for the next accepted point without changing saved modes. Keyboard ContextMenu/Shift+F10 explicitly opens ordinary canvas actions instead of retaining the previous Shift-right-click menu state. Restored the original command dispatch/history regression and its accurate DOM comment; its old Z/Fit expectation now uses explicit ZOOM E to match current zoom semantics. PASS nine focused command/drafting DOM tests and root types. Next: consistent clipboard access and INSERT semantics, then snap feedback/cycling, UCS grid and repeated COPY. Formatter pairs and HEAD review precede checkpoint.
