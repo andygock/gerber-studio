@@ -1299,12 +1299,25 @@ it('does not resurrect a repeated COPY prompt after Escape while publication is 
   expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
 });
 
-it('opens snap overrides from pointer input without contextmenu and provides keyboard access', () => {
+it('avoids overlapping Firefox menus and provides cancellable Alt-right-click snap access', () => {
   render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
   const scale = canvas().dataset.scale;
+  // Firefox delivers pointer events but forces its own menu without contextmenu for Shift-right-click.
   fireEvent.pointerDown(canvas(), { button: 2, shiftKey: true, clientX: 400, clientY: 200 });
-  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
   fireEvent.pointerUp(canvas(), { button: 2, shiftKey: true, clientX: 400, clientY: 200 });
+  expect(screen.queryByRole('menu', { name: 'Object Snap Override' })).toBeNull();
+  fireEvent.pointerDown(canvas(), { button: 2, altKey: true, clientX: 400, clientY: 200 });
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    altKey: true,
+    clientX: 400,
+    clientY: 200,
+  });
+  fireEvent(canvas(), event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+  fireEvent.pointerUp(canvas(), { button: 2, altKey: true, clientX: 400, clientY: 200 });
   expect(canvas().dataset.scale).toBe(scale);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Midpoint' }));
   expect((screen.getByLabelText('Command:') as HTMLInputElement).placeholder).toContain('Midpoint');

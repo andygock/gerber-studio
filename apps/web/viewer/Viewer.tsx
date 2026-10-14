@@ -1908,8 +1908,8 @@ export function Viewer({
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label={`Gerber canvas: ${profile.label} controls; ${profile.note} Right click or Shift+F10 opens actions; arrows navigate; plus/minus zoom; Escape cancels`}
-          title={profile.note}
+          aria-label={`Gerber canvas: ${profile.label} controls; ${profile.note} Right click or Shift+F10 opens actions; Alt+right click or Ctrl+Shift+F10 opens snap overrides; arrows navigate; plus/minus zoom; Escape cancels`}
+          title={`${profile.note} Snap overrides: Alt+right click (all browsers), Shift+right click (except Firefox), or Ctrl+Shift+F10.`}
           data-navigation-profile={navigation.profile}
           data-zoom-tool={zoomTool ?? ''}
           data-snap-mode={(draftSnap ?? measurementTarget)?.mode ?? ''}
@@ -1930,9 +1930,12 @@ export function Viewer({
               return;
             }
             if (drag.current || selectionDrag.current) return;
-            setOverrideMenu(event.shiftKey);
+            // Firefox reserves Shift-right-click and skips this event. Alt-right-click
+            // reaches the cancellable contextmenu path, so only the application menu opens.
+            const snapMenu = event.shiftKey || event.altKey;
+            setOverrideMenu(snapMenu);
             if (
-              !event.shiftKey &&
+              !snapMenu &&
               !drawingInput &&
               !placement &&
               !coordinatePrompt &&
@@ -1945,15 +1948,6 @@ export function Viewer({
           }}
           onPointerDown={(event) => {
             if (drag.current || zoomWindow.current) return;
-            // Firefox bypasses contextmenu for Shift-right-click. Acquire the override from
-            // the pointer event before navigation, without capturing a gesture or accepting a point.
-            if (event.button === 2 && event.shiftKey) {
-              event.preventDefault();
-              suppressContext.current = false;
-              setOverrideMenu(true);
-              setContextMenu({ x: event.clientX, y: event.clientY });
-              return;
-            }
             const gesture = pointerNavigation(navigation.profile, event);
             if (event.button !== 0 && !gesture) return;
             event.currentTarget.focus();
