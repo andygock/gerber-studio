@@ -5,6 +5,7 @@ import {
   type NavigationSettings,
   normaliseNavigation,
 } from '../viewer/navigation';
+import { type SnapMode, snapModes } from '../viewer/snap-geometry';
 
 // Browser preferences contain scalar UI/default choices only; never artwork, filenames or file handles.
 export const preferenceKey = 'gerber-studio.preferences.v1';
@@ -32,6 +33,8 @@ export interface Preferences {
   grid: GridOptions;
   crosshair: boolean;
   snapping: boolean;
+  // Only geometric modes persist; procedural overrides are one-point session state.
+  snapModes: readonly SnapMode[];
   leftWidth: number;
   rightWidth: number;
   matchingTolerance: number;
@@ -45,6 +48,7 @@ export const defaultPreferences: Preferences = {
   grid: defaultGrid,
   crosshair: true,
   snapping: true,
+  snapModes: ['geometric-center', 'center', 'endpoint', 'nearest'],
   leftWidth: 280,
   rightWidth: 280,
   matchingTolerance: 0.1,
@@ -89,6 +93,15 @@ export function normalisePreferences(value: unknown): Preferences {
     },
     crosshair: typeof input.crosshair === 'boolean' ? input.crosshair : true,
     snapping: typeof input.snapping === 'boolean' ? input.snapping : true,
+    snapModes: Array.isArray(input.snapModes)
+      ? [
+          ...new Set(
+            input.snapModes.filter((mode): mode is (typeof snapModes)[number] =>
+              snapModes.includes(mode as (typeof snapModes)[number]),
+            ),
+          ),
+        ]
+      : defaultPreferences.snapModes,
     leftWidth: number(input.leftWidth, 240, 480, 280),
     rightWidth: number(input.rightWidth, 240, 480, 280),
     matchingTolerance: number(input.matchingTolerance, 0.000003, 1, 0.1),

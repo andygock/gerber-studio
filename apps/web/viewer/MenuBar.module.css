@@ -32,6 +32,9 @@
   top: 100%;
   left: 0;
   min-width: 190px;
+  /* Snap override menus are long; preserve access within the desktop workspace. */
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
   padding: var(--spacing-1);
   border: 1px solid var(--colour-border);
   background: var(--colour-surface);

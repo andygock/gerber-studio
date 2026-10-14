@@ -7,6 +7,7 @@ import {
 } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
 import type { InspectionLayer, InspectPick } from './inspection';
+import { edgeIntersections, edgeSnapPoints, type SnapMode, snapLabels } from './snap-geometry';
 
 const TAU = 2 * Math.PI;
 export const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -54,48 +55,80 @@ export interface SnapTarget {
   readonly label: string;
   readonly pick: InspectPick | null;
 }
-// The caller converts a screen-sized snap radius into millimetres; centres outrank endpoints and boundaries.
+// The caller converts a screen-sized radius to mm. An override replaces, rather than augments,
+// running modes; exhausting the query budget discards every partial candidate.
+export interface SnapOptions {
+  readonly modes?: readonly SnapMode[];
+  readonly override?: SnapMode | null;
+  readonly base?: PointMm | undefined;
+  readonly nodes?: readonly PointMm[];
+  readonly insertions?: readonly PointMm[];
+}
 export function snapPoint(
   layers: readonly InspectionLayer[],
   point: PointMm,
   radius: number,
+  options: SnapOptions = {},
 ): SnapTarget {
+  const modes = options.override
+    ? [options.override]
+    : (options.modes ?? ['geometric-center', 'center', 'endpoint', 'nearest']);
   const candidates: { target: SnapTarget; distance: number; priority: number }[] = [];
+  const edges: { edge: BoundaryEdge; pick: InspectPick }[] = [];
   let work = 0;
-  const add = (position: PointMm, label: string, pick: InspectPick, priority: number) => {
+  const free = (limited = false): SnapTarget => ({
+    point,
+    label: limited ? 'Snap limit — free point' : 'Free point',
+    pick: null,
+  });
+  const add = (position: PointMm, label: string, pick: InspectPick | null, priority: number) => {
     const d = distance(position, point);
-    if (d <= radius)
+    if (d <= radius && Number.isFinite(d))
       candidates.push({
-        target: { point: position, label: `${label} · ${pick.layer.displayName}`, pick },
+        target: {
+          point: position,
+          label: pick ? `${label} · ${pick.layer.displayName}` : label,
+          pick,
+        },
         distance: d,
         priority,
       });
   };
+  if (modes.includes('insertion'))
+    for (const p of options.insertions ?? []) add(p, 'Clipboard insertion', null, 0);
+  if (modes.includes('node')) for (const p of options.nodes ?? []) add(p, 'Node', null, 0);
   for (const { artwork } of [...layers].reverse())
     for (const pick of artwork) {
-      const item = pick.item;
-      if (
-        !item ||
-        item.bounds.min.x > point.x + radius ||
-        item.bounds.max.x < point.x - radius ||
-        item.bounds.min.y > point.y + radius ||
-        item.bounds.max.y < point.y - radius
-      )
-        continue;
-      add(item.centre, 'Centroid', pick, 0);
+      if (!pick.item) continue;
+      if (modes.includes('geometric-center')) add(pick.item.centre, 'Geometric Center', pick, 0);
       for (const edge of geometryEdges(pick.geometry)) {
-        // Exhaustion returns the original free point; a partial candidate list must not look like a verified snap.
-        if (++work > 20_000) return { point, label: 'Snap limit — free point', pick: null };
-        if (edge.arc) add(edge.arc.centre, 'Arc centre', pick, 0);
-        if (!edge.arc || Math.abs(edge.arc.sweep) < TAU - 1e-10) {
-          add(edge.start, 'Endpoint', pick, 1);
-          add(edge.end, 'Endpoint', pick, 1);
-        }
-        add(nearestPoint(point, edge), 'Boundary', pick, 2);
+        if (++work > 20000) return free(true);
+        for (const mode of modes)
+          for (const p of edgeSnapPoints(edge, mode, point, options.base))
+            add(p, snapLabels[mode], pick, mode === 'nearest' ? 2 : mode === 'center' ? 0 : 1);
+        // Finite intersection candidates must be close to both boundaries. Apparent intersections
+        // deliberately retain remote lines, so their separate pair budget remains essential.
+        if (
+          modes.includes('apparent-intersection') ||
+          (modes.includes('intersection') && distance(nearestPoint(point, edge), point) <= radius)
+        )
+          edges.push({ edge, pick });
       }
     }
+  if (modes.includes('intersection') || modes.includes('apparent-intersection')) {
+    for (let i = 0; i < edges.length; i++)
+      for (let j = i + 1; j < edges.length; j++) {
+        if (++work > 100000) return free(true);
+        const a = edges[i],
+          b = edges[j];
+        if (!a || !b) continue;
+        const apparent = modes.includes('apparent-intersection');
+        for (const p of edgeIntersections(a.edge, b.edge, apparent))
+          add(p, apparent ? 'Apparent Intersection' : 'Intersection', a.pick, 1);
+      }
+  }
   candidates.sort((a, b) => a.priority - b.priority || a.distance - b.distance);
-  return candidates[0]?.target ?? { point, label: 'Free point', pick: null };
+  return candidates[0]?.target ?? free();
 }
 export function centreHit(
   layers: readonly InspectionLayer[],

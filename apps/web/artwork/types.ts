@@ -26,6 +26,7 @@ export interface ArtworkEditing {
     ids: readonly string[],
     base: PointMm,
   ) => void;
+  readonly clipboardBase?: PointMm | undefined;
   readonly onPasteAt?: (point: PointMm) => void;
   readonly historyActions?: readonly MenuAction[];
   readonly canPaste?: boolean;

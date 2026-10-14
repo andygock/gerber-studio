@@ -124,3 +124,7 @@ Filled SVG imports into aligned layer and replacement flows with explicit source
 ## Gerber replacement source — 14 October 2026
 
 The normal interpreter now admits Gerber into pattern replacement without expanding Gerber geometry support. Resolved source units/holes and recorded compatibility settings remain authoritative; unknown geometry/errors/empty input fail before replacement. Approved F004/F006 plus actual saved-project/Worker/native-download checks verify the bounded adapter. SVG curve approximation and Gerber output scope remain separately documented in docs/VECTOR_INTERCHANGE.md.
+
+## Drafting queries and reference placement — 15 October 2026
+
+UCS entry/display, world-mm reference move/copy/paste, running snap filters and one-point/procedural overrides are viewer/editing features, with no additional Gerber syntax/interpretation or exporter conformance claim. Shared canonical material/hole geometry remains authoritative. Snaps query exact line/circular boundaries or existing admitted approximations, with explicit query limits; native ellipse/spline/block/text/3D entities remain outside the material model. Contracts and tests: docs/DRAFTING.md.

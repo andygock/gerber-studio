@@ -300,7 +300,7 @@ describe('selection and matching viewer flows', () => {
     click(-3.01, 5.01);
     click(1.01, 5.01);
     expect(screen.getByLabelText('Measured distance').textContent).toContain('4.000 mm');
-    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Centroid');
+    expect(screen.getByLabelText('Measurement controls').textContent).toContain('Geometric Center');
   });
   it('pins item inspection, cycles source operands and clears removed-layer details without moving camera', () => {
     const initial = board(),
@@ -464,7 +464,7 @@ describe('selection and matching viewer flows', () => {
     expect(Number(canvas().dataset.scale)).toBe(previousScale);
     expect(canvas().dataset.centreX).toBe(previousCentre);
     expect(screen.getByRole('group', { name: 'Cursor coordinates' }).getAttribute('title')).toBe(
-      'X 25.000 · Y 5.000 mm',
+      'WCS X 25.000 · Y 5.000 mm',
     );
     expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
@@ -818,4 +818,86 @@ describe('drafting reference commands', () => {
     expect(move.mock.calls[0]?.[3].y).toBeCloseTo(20, 10);
     expect(canvas().dataset.selectedCount).toBe('1');
   });
+});
+
+it('collects M2P and FROM reference points and releases a one-shot override after placement', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('M2P');
+  submit('#0,0');
+  expect(move).not.toHaveBeenCalled();
+  submit('#4,4');
+  submit('FROM');
+  submit('#10,10');
+  submit('@2,3');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 10, y: 11 });
+  submit('MOVE');
+  submit('END');
+  expect((field as HTMLInputElement).placeholder).toContain('Endpoint');
+  submit('#0,0');
+  expect((field as HTMLInputElement).placeholder).toContain('destination');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.contextMenu(canvas(), { shiftKey: true, clientX: 400, clientY: 200 });
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Midpoint' }));
+  expect((field as HTMLInputElement).placeholder).toContain('Midpoint');
+  expect(canvas().dataset.selectedCount).toBe('1');
+});
+it('keeps an unmatched override pending instead of accepting a free canvas point', () => {
+  const move = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onMove: move },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('MOVE');
+  submit('END');
+  click(100, 100);
+  expect(move).not.toHaveBeenCalled();
+  expect((field as HTMLInputElement).placeholder).toContain('Endpoint');
+  expect(screen.getByLabelText('Measured distance').textContent).toContain('No Endpoint');
+  submit('NONE');
+  submit('#0,0');
+  submit('@2,3');
+  expect(move.mock.calls[0]?.[3]).toEqual({ x: 2, y: 3 });
+});
+
+it('lets an origin pick own left clicks while the previous tool is Pan', () => {
+  render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('PAN');
+  submit('UCS');
+  click(100, 100);
+  fireEvent.pointerMove(canvas(), point(100, 100));
+  expect(screen.getByLabelText('Cursor coordinates').textContent).toContain('UCS');
+  expect(screen.getByLabelText('Cursor coordinates').getAttribute('title')).toBe(
+    'UCS X 0.000 · Y 0.000 mm',
+  );
 });

@@ -1377,6 +1377,7 @@ export default function Home() {
             onPasteAt: (point) => {
               void pasteAtPoint(point);
             },
+            clipboardBase: artworkClipboard ? clipboardBase.current : undefined,
             canPaste,
             historyActions: [
               {

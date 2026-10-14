@@ -65,6 +65,7 @@ import {
   selectionRectangle,
 } from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
+import { type SnapMode, snapLabels, snapModes } from './snap-geometry';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
@@ -112,6 +113,10 @@ export function Viewer({
     {
       label: 'Set UCS origin',
       run: () => {
+        setPlacement(null);
+        setProcedure(null);
+        setSnapOverride(null);
+        setZoomTool(null);
         setCoordinatePrompt('origin');
         canvas.current?.focus();
       },
@@ -194,6 +199,24 @@ export function Viewer({
     () => (clearance.result ? [clearance.result.a, clearance.result.b] : points),
     [clearance.result, points],
   );
+  const [localSnapModes, setLocalSnapModes] = useState<readonly SnapMode[]>([
+    'geometric-center',
+    'center',
+    'endpoint',
+    'nearest',
+  ]);
+  const runningSnaps = preferences?.snapModes ?? localSnapModes;
+  const setRunningSnaps = (modes: readonly SnapMode[]) => {
+    setLocalSnapModes(modes);
+    onPreferences?.({ snapModes: modes });
+  };
+  const [snapOverride, setSnapOverride] = useState<SnapMode | null>(null);
+  // Procedural point acquisition temporarily holds input; no intermediate point edits artwork.
+  const [procedure, setProcedure] = useState<{
+    kind: 'm2p' | 'from';
+    first: PointMm | null;
+  } | null>(null);
+  const [overrideMenu, setOverrideMenu] = useState(false);
   const [localSnapping, setLocalSnapping] = useState(true);
   const snapping = preferences?.snapping ?? localSnapping;
   const setSnapping = (value: boolean) => {
@@ -229,12 +252,33 @@ export function Viewer({
     () =>
       mode === 'measure'
         ? measurementKind === 'point'
-          ? snapping
-            ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm)
+          ? snapping || snapOverride
+            ? snapPoint(measurementLayers, cursor, 8 / camera.pixelsPerMm, {
+                modes: runningSnaps,
+                override: snapOverride,
+                base: lastPoint.current,
+                nodes: [
+                  frame.origin,
+                  ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+                ],
+                insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+              })
             : { point: cursor, label: 'Free point', pick: null }
           : centreHit(measurementLayers, cursor, 8 / camera.pixelsPerMm)
         : null,
-    [mode, measurementKind, snapping, measurementLayers, cursor, camera.pixelsPerMm],
+    [
+      mode,
+      measurementKind,
+      snapping,
+      snapOverride,
+      runningSnaps,
+      pins,
+      frame,
+      editing?.clipboardBase,
+      measurementLayers,
+      cursor,
+      camera.pixelsPerMm,
+    ],
   );
   useEffect(() => {
     // Geometry identity invalidates measurements after edits; free points have no layer owner to invalidate.
@@ -349,6 +393,10 @@ export function Viewer({
   const activateTool = (tool: typeof mode) => {
     selectionDrag.current = null;
     setMarquee(null);
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
     setZoomTool(null);
     zoomWindow.current = null;
     setMode(tool);
@@ -425,8 +473,8 @@ export function Viewer({
     canvas.current?.focus();
   };
   const acceptDraftPoint = (point: PointMm) => {
-    lastPoint.current = point;
     if (coordinatePrompt) {
+      lastPoint.current = point;
       setFrame({ ...frame, origin: point });
       setCoordinatePrompt(null);
       return;
@@ -440,6 +488,7 @@ export function Viewer({
       setPlacement(null);
       throw new Error('Placement cancelled: layer or geometry changed.');
     }
+    lastPoint.current = point;
     if (placement.kind === 'paste') {
       editing.onPasteAt?.(point);
       setPlacement(null);
@@ -464,6 +513,106 @@ export function Viewer({
     );
     setPlacement(null);
   };
+  const acceptInputPoint = (point: PointMm) => {
+    setSnapOverride(null);
+    if (procedure) {
+      if (!procedure.first) {
+        setProcedure({ ...procedure, first: point });
+        lastPoint.current = point;
+        return;
+      }
+      if (procedure.kind === 'm2p')
+        point = { x: (procedure.first.x + point.x) / 2, y: (procedure.first.y + point.y) / 2 };
+      setProcedure(null);
+    }
+    if (placement || coordinatePrompt) acceptDraftPoint(point);
+    else if (activeReplacementPick) {
+      lastPoint.current = point;
+      activeReplacementPick(point);
+    } else if (mode === 'measure') {
+      lastPoint.current = point;
+      commitPoint(point, false);
+    } else
+      throw new Error('Start MOVE, COPY, COPYBASE, PASTE, UCS or DIST before specifying a point.');
+  };
+  const pickSnap = (point: PointMm, layers = inspection) =>
+    snapping || snapOverride
+      ? snapPoint(layers, point, 8 / camera.pixelsPerMm, {
+          modes: runningSnaps,
+          override: snapOverride,
+          base: placement?.base ?? lastPoint.current,
+          nodes: [
+            frame.origin,
+            ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+          ],
+          insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+        })
+      : { point, label: 'Free point', pick: null };
+  const draftSnap = useMemo(
+    () =>
+      placement || coordinatePrompt || procedure || activeReplacementPick
+        ? snapping || snapOverride
+          ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
+              modes: runningSnaps,
+              override: snapOverride,
+              base: placement?.base ?? lastPoint.current,
+              nodes: [
+                frame.origin,
+                ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+              ],
+              insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+            })
+          : { point: cursor, label: 'Free point', pick: null }
+        : null,
+    [
+      placement,
+      coordinatePrompt,
+      procedure,
+      activeReplacementPick,
+      snapping,
+      snapOverride,
+      inspection,
+      cursor,
+      camera.pixelsPerMm,
+      runningSnaps,
+      pins,
+      frame.origin,
+      editing?.clipboardBase,
+    ],
+  );
+  const overrideActions: readonly MenuAction[] = [
+    ...[...snapModes, 'extension', 'parallel', 'apparent-intersection'].map((value) => {
+      const mode = value as SnapMode;
+      return {
+        label: snapLabels[mode],
+        run: () => {
+          setSnapOverride(mode);
+          canvas.current?.focus();
+        },
+      };
+    }),
+    {
+      label: 'Mid Between 2 Points (M2P)',
+      run: () => {
+        setProcedure({ kind: 'm2p', first: null });
+        canvas.current?.focus();
+      },
+    },
+    {
+      label: 'From',
+      run: () => {
+        setProcedure({ kind: 'from', first: null });
+        canvas.current?.focus();
+      },
+    },
+    {
+      label: 'None',
+      run: () => {
+        setSnapOverride(null);
+        setProcedure(null);
+      },
+    },
+  ];
   const placementActions: readonly MenuAction[] = [
     {
       label: 'Move with reference',
@@ -796,7 +945,11 @@ export function Viewer({
       );
       context.stroke();
     }
-    const position = worldToScreen(measurementTarget?.point ?? cursor, camera, viewport);
+    const position = worldToScreen(
+      draftSnap?.point ?? measurementTarget?.point ?? cursor,
+      camera,
+      viewport,
+    );
     context.setLineDash([]);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
@@ -806,6 +959,24 @@ export function Viewer({
       context.lineTo(position.x + 10, position.y);
       context.moveTo(position.x, position.y - 10);
       context.lineTo(position.x, position.y + 10);
+      context.stroke();
+    }
+    const liveSnap = draftSnap ?? measurementTarget;
+    if (liveSnap && liveSnap.label !== 'Free point') {
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      context.rect(position.x - 5, position.y - 5, 10, 10);
+      context.stroke();
+      context.fillStyle = '#ffd166';
+      context.font = '11px monospace';
+      context.fillText?.(liveSnap.label, position.x + 12, position.y - 12);
+    }
+    if (placement?.base) {
+      const base = worldToScreen(placement.base, camera, viewport);
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      context.moveTo(base.x, base.y);
+      context.lineTo(position.x, position.y);
       context.stroke();
     }
     if (renderedPoints.length) {
@@ -856,7 +1027,9 @@ export function Viewer({
     inspectedPick,
     relatedPicks,
     mode,
-    measurementTarget?.point,
+    measurementTarget,
+    draftSnap,
+    placement?.base,
     replacementOverlay,
     selectableGeometry,
     activeLayerId,
@@ -869,10 +1042,20 @@ export function Viewer({
     if (mode === 'measure') {
       const target =
         measurementKind === 'point'
-          ? snapping && applySnapping
-            ? snapPoint(measurementLayers, point, 8 / camera.pixelsPerMm)
+          ? (snapping || snapOverride) && applySnapping
+            ? pickSnap(point, measurementLayers)
             : { point, label: 'Free point', pick: null }
           : centreHit(measurementLayers, point, 8 / camera.pixelsPerMm);
+      if (
+        snapOverride &&
+        applySnapping &&
+        target &&
+        (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+      ) {
+        setNavigationNotice(`No ${snapLabels[snapOverride]} within snap radius.`);
+        return;
+      }
+      if (target) lastPoint.current = target.point;
       if (
         target &&
         !(
@@ -885,6 +1068,7 @@ export function Viewer({
           current.length === 1 && current[0] ? [current[0], target] : [target],
         );
     }
+    if (mode === 'measure') setSnapOverride(null);
     if (mode === 'inspect') {
       const hits = inspectionHits(inspection, point);
       // A repeat click is measured in screen pixels, keeping overlap cycling consistent at every zoom.
@@ -903,6 +1087,10 @@ export function Viewer({
       zoomCamera(current, viewport, { x: viewport.width / 2, y: viewport.height / 2 }, factor),
     );
   const beginZoomTool = (tool: 'window' | 'realtime') => {
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
     selectionDrag.current = null;
     zoomWindow.current = null;
     setMarquee(null);
@@ -944,7 +1132,7 @@ export function Viewer({
             ? 'Choose second point'
             : 'No measurement';
   const localCursor = toLocal(cursor, frame);
-  const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
+  const coordinateText = `${frame === worldFrame ? 'WCS' : 'UCS'} X ${localCursor.x.toFixed(3)} · Y ${localCursor.y.toFixed(3)} mm`;
   const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
   const gridSpacingText = grid.enabled
     ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
@@ -954,14 +1142,14 @@ export function Viewer({
       className={styles.viewer}
       data-external-menus={!!menuHost}
       onCopyCapture={(event) => {
-        const action = artworkActions[0];
+        const action = artworkActions.find((entry) => entry.label === 'Copy artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
           action.run();
         }
       }}
       onCutCapture={(event) => {
-        const action = artworkActions[1];
+        const action = artworkActions.find((entry) => entry.label === 'Cut artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
           action.run();
@@ -995,6 +1183,23 @@ export function Viewer({
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
+          {
+            label: 'Snaps',
+            actions: [
+              { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
+              ...snapModes.map((mode) => ({
+                label: snapLabels[mode],
+                checked: runningSnaps.includes(mode),
+                run: () =>
+                  setRunningSnaps(
+                    runningSnaps.includes(mode)
+                      ? runningSnaps.filter((entry) => entry !== mode)
+                      : [...runningSnaps, mode],
+                  ),
+              })),
+            ],
+          },
+          { label: 'Object Snap Override', actions: overrideActions },
           ...(artworkActions.length ? [{ label: 'Edit', actions: editActions }] : []),
           {
             label: 'View',
@@ -1077,30 +1282,35 @@ export function Viewer({
           shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
           position={contextMenu}
           onClose={closeContextMenu}
-          actions={[
-            ...editActions,
-            {
-              label: 'Fit all',
-              run: () => setCamera(fitCamera(bounds, viewport)),
-              disabled: !bounds,
-            },
-            { label: 'Zoom in', run: () => zoom(1.5) },
-            { label: 'Zoom out', run: () => zoom(1 / 1.5) },
-            ...zoomActions,
-            ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
-              label:
-                tool === 'pan'
-                  ? 'Pan'
-                  : tool === 'measure'
-                    ? 'Measure'
-                    : tool === 'inspect'
-                      ? 'Inspect'
-                      : 'Select',
-              checked: mode === tool,
-              run: () => activateTool(tool),
-            })),
-            { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
-          ]}
+          label={overrideMenu ? 'Object Snap Override' : 'Canvas actions'}
+          actions={
+            overrideMenu
+              ? overrideActions
+              : [
+                  ...editActions,
+                  {
+                    label: 'Fit all',
+                    run: () => setCamera(fitCamera(bounds, viewport)),
+                    disabled: !bounds,
+                  },
+                  { label: 'Zoom in', run: () => zoom(1.5) },
+                  { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+                  ...zoomActions,
+                  ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
+                    label:
+                      tool === 'pan'
+                        ? 'Pan'
+                        : tool === 'measure'
+                          ? 'Measure'
+                          : tool === 'inspect'
+                            ? 'Inspect'
+                            : 'Select',
+                    checked: mode === tool,
+                    run: () => activateTool(tool),
+                  })),
+                  { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
+                ]
+          }
         />
       )}
       <div
@@ -1128,7 +1338,8 @@ export function Viewer({
               return;
             }
             if (drag.current || selectionDrag.current) return;
-            if (mode === 'select') {
+            setOverrideMenu(event.shiftKey);
+            if (!event.shiftKey && !placement && !coordinatePrompt && mode === 'select') {
               const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
               if (hit && !selection.ids.includes(hit.id)) selection.select([hit.id], 'replace');
             }
@@ -1151,7 +1362,12 @@ export function Viewer({
             } else if (
               gesture ||
               (event.button === 0 && zoomTool === 'realtime') ||
-              (mode === 'pan' && !activeReplacementPick)
+              // Pending point acquisition owns left clicks even when the previous idle tool was Pan.
+              (mode === 'pan' &&
+                !activeReplacementPick &&
+                !coordinatePrompt &&
+                !placement &&
+                !procedure)
             ) {
               event.preventDefault();
               selectionDrag.current = null;
@@ -1169,6 +1385,7 @@ export function Viewer({
               !activeReplacementPick &&
               !coordinatePrompt &&
               !placement &&
+              !procedure &&
               mode === 'select' &&
               selectableGeometry
             )
@@ -1264,22 +1481,21 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (coordinatePrompt || placement) {
-              const point = snapPoint(
-                inspection,
-                screenToWorld(screen(event), camera, viewport),
-                8 / camera.pixelsPerMm,
-              ).point;
+            if (coordinatePrompt || placement || procedure || activeReplacementPick) {
+              const target = pickSnap(screenToWorld(screen(event), camera, viewport));
+              const point = target.point;
               try {
-                acceptDraftPoint(point);
+                if (
+                  snapOverride &&
+                  (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+                )
+                  throw new Error(
+                    `No ${snapLabels[snapOverride]} within snap radius; pick again or cancel override.`,
+                  );
+                acceptInputPoint(point);
               } catch (error) {
                 setNavigationNotice(error instanceof Error ? error.message : String(error));
               }
-              selectionDrag.current = null;
-              setMarquee(null);
-            } else if (activeReplacementPick) {
-              const world = screenToWorld(screen(event), camera, viewport);
-              activeReplacementPick(snapPoint(inspection, world, 8 / camera.pixelsPerMm).point);
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
@@ -1406,6 +1622,8 @@ export function Viewer({
               if (event.key === 'Escape') {
                 setCoordinatePrompt(null);
                 setPlacement(null);
+                setSnapOverride(null);
+                setProcedure(null);
                 if (zoomTool || zoomWindow.current) {
                   const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
                   drag.current = null;
@@ -1437,8 +1655,20 @@ export function Viewer({
                   selection.clear();
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
-              } else if (activeReplacementPick) activeReplacementPick(cursor);
-              else if (mode === 'select') {
+              } else if (placement || coordinatePrompt || procedure || activeReplacementPick) {
+                const target = pickSnap(cursor);
+                if (
+                  snapOverride &&
+                  (target.label === 'Free point' || target.label.startsWith('Snap limit'))
+                )
+                  setNavigationNotice('No matching snap; choose another point or cancel override.');
+                else
+                  try {
+                    acceptInputPoint(target.point);
+                  } catch (error) {
+                    setNavigationNotice(error instanceof Error ? error.message : String(error));
+                  }
+              } else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
                 selection.select(
                   hit ? [hit.id] : [],
@@ -1458,6 +1688,10 @@ export function Viewer({
           label="Tool panels"
           active={dockTab}
           onActive={(tab) => {
+            setPlacement(null);
+            setCoordinatePrompt(null);
+            setProcedure(null);
+            setSnapOverride(null);
             setDockTab(tab);
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
@@ -1601,20 +1835,60 @@ export function Viewer({
       <CommandLine
         handleRef={commandLine}
         prompt={
-          coordinatePrompt
-            ? 'UCS: specify origin (pick or #x,y)'
-            : placement
-              ? `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? 'destination' : 'base point'} (pick, #x,y or @dx,dy)`
-              : ''
+          procedure
+            ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
+            : snapOverride
+              ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
+              : coordinatePrompt
+                ? 'UCS: specify origin (pick or #x,y)'
+                : placement
+                  ? `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? 'destination' : 'base point'} (pick, #x,y or @dx,dy)`
+                  : ''
         }
         onCancel={() => {
           setCoordinatePrompt(null);
           setPlacement(null);
+          setSnapOverride(null);
+          setProcedure(null);
         }}
         onCommand={(command) => {
           const words = command.trim().split(/\s+/),
             name = words[0]?.toUpperCase();
           try {
+            const aliases: Record<string, SnapMode> = {
+              END: 'endpoint',
+              MID: 'midpoint',
+              CEN: 'center',
+              GCEN: 'geometric-center',
+              QUA: 'quadrant',
+              INT: 'intersection',
+              PER: 'perpendicular',
+              TAN: 'tangent',
+              NEA: 'nearest',
+              NOD: 'node',
+              INS: 'insertion',
+              EXT: 'extension',
+              PAR: 'parallel',
+              APP: 'apparent-intersection',
+            };
+            const snapMode =
+              aliases[name ?? ''] ??
+              ([...snapModes, 'extension', 'parallel', 'apparent-intersection'].find(
+                (value) => value.toUpperCase() === name,
+              ) as SnapMode | undefined);
+            if (snapMode && words.length === 1) {
+              setSnapOverride(snapMode);
+              return `Override: ${snapLabels[snapMode]}; pick next point.`;
+            }
+            if (name === 'M2P' || name === 'MTP' || name === 'FROM') {
+              setProcedure({ kind: name === 'FROM' ? 'from' : 'm2p', first: null });
+              return 'Specify reference point.';
+            }
+            if (name === 'NONE') {
+              setSnapOverride(null);
+              setProcedure(null);
+              return 'Overrides cleared.';
+            }
             const placementCommands: Record<string, 'move' | 'copy' | 'copybase' | 'paste'> = {
               MOVE: 'move',
               M: 'move',
@@ -1630,8 +1904,8 @@ export function Viewer({
               startPlacement(operation);
               return 'Specify reference point on canvas or enter coordinates.';
             }
-            if (placement) {
-              acceptDraftPoint(parseCoordinate(command, frame, lastPoint.current));
+            if (placement || procedure || (activeReplacementPick && /[,<]/.test(command))) {
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
               return 'Point accepted.';
             }
             if (name === 'UCS' || name === 'WCS') {
@@ -1648,8 +1922,8 @@ export function Viewer({
                 const angle = Number(words[2]);
                 if (!Number.isFinite(angle))
                   throw new Error('UCS Z requires a finite angle in degrees.');
-                setFrame({ ...frame, angle });
-                return `UCS angle ${angle}�.`;
+                setFrame({ ...frame, angle: angle % 360 });
+                return `UCS angle ${angle} degrees.`;
               }
               if (words.length !== 2)
                 throw new Error('Use UCS, UCS x,y, UCS Z angle, or UCS WORLD.');
@@ -1659,11 +1933,15 @@ export function Viewer({
               return 'UCS origin set.';
             }
             if (coordinatePrompt) {
-              acceptDraftPoint(parseCoordinate(command, frame, lastPoint.current));
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
               return 'UCS origin set.';
             }
+            if (mode === 'measure' && /[,<]/.test(command)) {
+              acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
+              return 'Measurement point accepted.';
+            }
             if (name === 'HELP')
-              return 'MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/INSERT: destination; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
+              return 'Snaps: END/MID/CEN/GCEN/QUA/INT/PER/TAN/NEA/NOD/EXT/PAR/APP; M2P/FROM/NONE; MOVE/COPY: base then destination; COPYBASE: clipboard reference; PASTE/INSERT: destination; UCS [x,y / Z degrees / WORLD], WCS; points: #x,y absolute UCS, @dx,dy relative UCS, @distance<degrees. All lengths in mm.';
             return null;
           } catch (error) {
             return error instanceof Error ? error.message : String(error);

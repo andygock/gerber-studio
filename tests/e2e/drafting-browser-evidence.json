@@ -1,0 +1,66 @@
+{
+  "date": "2026-10-15",
+  "reviewer": "Codex",
+  "scope": "Local production in-app browser, native input/picker and real edit Worker. Supplementary UI evidence; approved F004 independently establishes material truth.",
+  "sources": {
+    "apps/web/viewer/Viewer.tsx": "5c55856ef4d8f64396a7a134efc1cb5b2279202a5ee9e5d82564a4718a7e393a",
+    "apps/web/viewer/CommandLine.tsx": "a43b57e1eb3dc2bd5ceb8fbebf88ef4fc9519b4b9271f1c0495f25888e43e53c",
+    "apps/web/viewer/coordinates.ts": "f71a4b46dbcf1dab61fc16dbed4f6699d35c905ee153dcc460399957cc90ad5a",
+    "apps/web/viewer/origin.ts": "a800501d5c7ff41a34ea4a023e2436bc5d03216155e5829a21138e36d0bfcdb7",
+    "apps/web/viewer/measurements.ts": "3f7896479be567bc1e2e0793c3d6edb5d61f640a767de4b0d9b9ce3718fc9170",
+    "apps/web/viewer/snap-geometry.ts": "66cb5ecc63c106958a48740e0863d37b8137551c8648b377b4c6633ca6f13f01",
+    "apps/web/viewer/MenuBar.module.css": "97b51a2bdfd6e0cbc971e228d5f8d3d0083d04788f9bd4404c14b9ead9630f37",
+    "apps/web/preferences/settings.ts": "7bbf6efe64f6270ac5cbae4fe54a3a598a731e96a1c15cba39ac2b71279f8350",
+    "apps/web/app/page.tsx": "0a021ac67df415efc869cb393b10635b220cc840e006b65aa22fd059b067c4bc",
+    "apps/web/artwork/types.ts": "899b8b37bb9a23254983f3992bc4f9bc3f121dec906ebe2fd71a146fb7692e30",
+    "apps/web/artwork/move.ts": "71b67eab12dd9db349c24161bb81393a106351331a2127ced1f5d068a9899910",
+    "apps/web/workers/replacement.ts": "32a6c85d1030136f5adf459e63245d694fa8fb0d0920e9dba9d832f833e9e6b2"
+  },
+  "fixture": {
+    "path": "tests/fixtures/gerber/f004-clear-hole.gbr",
+    "sha256": "c288056f6797b1bf5e73534137ba77276c4627de6fb6cc4b2c8ee4c87a775c7c"
+  },
+  "screenshot": {
+    "path": "artifacts/ui/drafting-overrides.png",
+    "sha256": "4bcd144b47975f2d914d4b107732846d6ee5d9b76c540fb717d1a2142cb7f63a",
+    "viewport": [1200, 640],
+    "review": "Compact top menus, scroll-bounded overrides, area/topology inspector, UCS readout and separate ring holes are legible; no horizontal layout overflow."
+  },
+  "earlier_same_session_observations": [
+    "END override at a rounded native pixel snaps base exactly (18,3); #18,23 moves by exactly (0,20).",
+    "UCS M2P #0,0 / #4,4 sets origin (2,2); subsequent UCS FROM #10,10 / @2,3 sets world origin (14,15)."
+  ],
+  "limits": [
+    "Final source-bound native check covers picker/midpoint/move/copy/clipboard/UCS/menu layout. Earlier endpoint/procedural observations precede final minor tooltip/tool-cancellation/numerical changes; final DOM/analytic tests cover those behaviours.",
+    "No OS drag, Firefox, external native clipboard, full corpus or formal milestone-helper gate claim."
+  ],
+  "console_warnings_errors": [],
+  "placement_build_observations": [
+    "Real picker/Worker imports F004: area 48, one hole, bounds (1,1)-(9,9).",
+    "MID override native canvas pick at (5,1) is consumed; absolute destination (15,-1) moves by (10,-2), bounds (11,-1)-(19,7), area 48, one hole.",
+    "UCS origin (15,3), angle 90; COPY base #0,0 then @0,-20 gives world displacement (20,0), area 96, two holes, bounds (11,-1)-(39,7).",
+    "COPYBASE #0,0 and INSERT #0,-40 gives world reference (55,3), area 144, three holes, bounds (11,-1)-(59,7).",
+    "Fit after edit shows separate artwork; all override actions fit the reviewed minimum desktop workspace.",
+    "UCS cursor tooltip and displayed numbers agree after rotation; final console warn/error logs empty."
+  ],
+  "followup_sources": {
+    "apps/web/viewer/Viewer.tsx": "10151101ff0f898e2d64cdcb175ebbf585b2d318840b407f43de2f08489b5bfb",
+    "apps/web/viewer/CommandLine.tsx": "a43b57e1eb3dc2bd5ceb8fbebf88ef4fc9519b4b9271f1c0495f25888e43e53c",
+    "apps/web/viewer/coordinates.ts": "f71a4b46dbcf1dab61fc16dbed4f6699d35c905ee153dcc460399957cc90ad5a",
+    "apps/web/viewer/origin.ts": "a800501d5c7ff41a34ea4a023e2436bc5d03216155e5829a21138e36d0bfcdb7",
+    "apps/web/viewer/measurements.ts": "3f7896479be567bc1e2e0793c3d6edb5d61f640a767de4b0d9b9ce3718fc9170",
+    "apps/web/viewer/snap-geometry.ts": "66cb5ecc63c106958a48740e0863d37b8137551c8648b377b4c6633ca6f13f01",
+    "apps/web/viewer/MenuBar.module.css": "97b51a2bdfd6e0cbc971e228d5f8d3d0083d04788f9bd4404c14b9ead9630f37",
+    "apps/web/preferences/settings.ts": "7bbf6efe64f6270ac5cbae4fe54a3a598a731e96a1c15cba39ac2b71279f8350",
+    "apps/web/app/page.tsx": "0a021ac67df415efc869cb393b10635b220cc840e006b65aa22fd059b067c4bc",
+    "apps/web/artwork/types.ts": "899b8b37bb9a23254983f3992bc4f9bc3f121dec906ebe2fd71a146fb7692e30",
+    "apps/web/artwork/move.ts": "71b67eab12dd9db349c24161bb81393a106351331a2127ced1f5d068a9899910",
+    "apps/web/workers/replacement.ts": "32a6c85d1030136f5adf459e63245d694fa8fb0d0920e9dba9d832f833e9e6b2"
+  },
+  "followup_observations": [
+    "After the main screenshot/placement check, final review added pending-prompt precedence over Pan, a selection-marquee guard during procedural picks, and delayed last-point update until placement owner validation.",
+    "Final rebuilt production at 1200x640: PAN, UCS, native canvas point at world (100,100) consumes origin prompt, displays UCS X/Y zero and keeps camera centre exactly (0,0).",
+    "All 35 selection-flow regressions and root TypeScript pass after those guards; final Next build passes.",
+    "Follow-up native tab was automatically cleaned up before screenshot capture; no follow-up screenshot is claimed. Viewport reset and empty temporary-tab inventory confirmed."
+  ]
+}
