@@ -263,7 +263,13 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
     const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
-    if (sourceBytes.length > importLimits.bytes || (layer.state === 'ready') !== !!current)
+    // Byte admission and parser character/byte admission are independent configured budgets.
+    // Apply both on save/open so a saved source cannot exceed this installation's parser policy.
+    if (
+      sourceBytes.length > importLimits.bytes ||
+      source.length > gerberOptions.maxSourceLength ||
+      (layer.state === 'ready') !== !!current
+    )
       fail('Invalid source size or layer readiness.');
     if (artworkReplacements.length && !artworkReplacementBase)
       fail('Replacement operations require a saved base.');
@@ -389,6 +395,10 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if (sourceBytes.length > importLimits.bytes)
       fail(`Original source exceeds ${importLimits.bytes} bytes.`);
     const source = stored.source.endsWith('.bin') ? sourceBytes : decoder.decode(sourceBytes);
+    if (source.length > gerberOptions.maxSourceLength)
+      fail(
+        `Original source exceeds the configured parser limit (${gerberOptions.maxSourceLength}).`,
+      );
     const current = geometry(stored.geometry);
     if ((stored.state === 'ready') !== !!current)
       fail('Layer readiness disagrees with saved artwork.');
@@ -418,6 +428,20 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       fail('Duplicate replacement operation ID.');
     const base = geometry(stored.artworkReplacementBase);
     if (operations.length && !base) fail('Replacement operations require a saved base.');
+    // Retain canonical artwork, but never publish truncated syntax/provenance when the current
+    // installation has lower command/diagnostic budgets than the project was saved with.
+    const parseResult = sourceBytes.length
+      ? parseGerber(source, {
+          maxSourceLength: gerberOptions.maxSourceLength,
+          maxCommands: gerberOptions.maxCommands,
+          maxDiagnostics: gerberOptions.maxDiagnostics,
+          allowLegacySyntax:
+            (stored.interpretationOptions ?? manifest.interpretationOptions).allowLegacySyntax !==
+            false,
+        })
+      : null;
+    if (parseResult?.diagnostics.some((diagnostic) => diagnostic.code === 'RESOURCE_LIMIT'))
+      fail('Original source exceeds the configured parser command/diagnostic budget.');
     return {
       ...stored,
       source,
@@ -426,16 +450,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       artworkReplacementBase: base,
       artworkReplacements: operations,
       // Rebuild only syntax/provenance; never reinterpret and change authoritative saved artwork on open.
-      parseResult: sourceBytes.length
-        ? parseGerber(source, {
-            maxSourceLength: gerberOptions.maxSourceLength,
-            maxCommands: gerberOptions.maxCommands,
-            maxDiagnostics: gerberOptions.maxDiagnostics,
-            allowLegacySyntax:
-              (stored.interpretationOptions ?? manifest.interpretationOptions).allowLegacySyntax !==
-              false,
-          })
-        : null,
+      parseResult,
     };
   });
   if (manifest.selected !== null && !ids.has(manifest.selected))

@@ -39,7 +39,7 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 
 The coordinate maximum must stay within the fixed safe integer clipping envelope `(2 ** 51 - 1) / 1_000_000` mm. The standalone parser retains its independent 16,000,000-character/byte and 250,000-command defaults; interpreter callers can explicitly provide the new options. The app's configured values override package defaults.
 
-Project open uses current installation resource limits while retaining historical interpretation settings for provenance. It reconstructs syntax without reinterpreting canonical artwork. Projects saved under higher budgets may fail on an installation with lower budgets.
+Project save/open applies both `imports.bytes` (encoded bytes) and `maxSourceLength` (parser characters/bytes) to original sources. Open reconstructs syntax using current command/diagnostic budgets, and rejects resource-limited parsing before publishing the project; it never silently presents truncated provenance alongside ready artwork. Historical interpretation settings remain available for provenance, and canonical artwork is not reinterpreted. Projects saved under higher budgets may fail on an installation with lower budgets.
 
 These settings cover the reported Gerber admission limits and their project counterparts. Export serialisation, matching/inspection searches, legacy curve sampling, macro expression complexity and region-validation work retain separate budgets. Increasing workspace layers does not raise exporters' separate layer budgets. Gerber syntax constraints and physical approximation tolerances remain unchanged.
 

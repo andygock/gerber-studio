@@ -44,6 +44,12 @@ describe('resource configuration', () => {
     expect(() => validateInterpretationOptions({ maxCoordinateMm: 3_000_000_000 })).toThrow(
       'clipping range',
     );
+    expect(() =>
+      validateInterpretationOptions({
+        maxCoordinateMm: 10,
+        negativeImageBoundsMm: { min: { x: -11, y: -1 }, max: { x: 1, y: 1 } },
+      }),
+    ).toThrow('±10 mm');
   });
 
   it('allows source and command limits above the former hard caps, and reports exhaustion', () => {
@@ -152,5 +158,22 @@ describe('resource configuration', () => {
     );
     expect(reopened.board.layers[0]?.source).toBe(source);
     expect(reopened.board.layers[0]?.parseResult?.diagnostics).toEqual([]);
+    const saved = await encodeProject(reopened);
+    // Model rebuilding with lower parser policy: canonical artwork must not hide a truncated AST.
+    for (const budget of [{ maxSourceLength: source.length - 1 }, { maxCommands: 1 }]) {
+      vi.resetModules();
+      vi.doMock('../../gerber.config', () => ({
+        default: {
+          ...configuration,
+          imports: { ...configuration.imports, bytes: 1_100_000 },
+          maxSourceLength: 1_100_000,
+          ...budget,
+        },
+      }));
+      const codec = await import('../../apps/web/project/codec');
+      await expect(codec.decodeProject(saved)).rejects.toThrow('configured parser');
+      if ('maxSourceLength' in budget)
+        await expect(codec.encodeProject(reopened)).rejects.toThrow('source size');
+    }
   });
 });

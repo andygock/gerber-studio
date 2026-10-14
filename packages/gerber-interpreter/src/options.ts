@@ -118,7 +118,7 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
       bounds.min.y >= bounds.max.y)
   )
     throw new Error(
-      'negativeImageBoundsMm requires finite ordered min/max coordinates within ±100000 mm.',
+      `negativeImageBoundsMm requires finite ordered min/max coordinates within ±${options.maxCoordinateMm ?? defaultInterpretationLimits.maxCoordinateMm} mm.`,
     );
   const standard = options.standardGerber;
   if (
