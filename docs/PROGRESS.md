@@ -1,5 +1,9 @@
 # Project progress
 
+## Object Snap Override access — 15 October 2026
+
+Removed the top-level Object Snap Override menu to follow AutoCAD's Shift-right-click shortcut-menu convention. Retained the existing canvas context menu and command-line aliases; Snaps still configures running modes. Updated the header-menu expectation and drafting guide. Autodesk primary reference: https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-76B81C1A-373E-4BCD-975A-789FB36C89FE.htm. Existing comments and geometry unchanged. Verification: focused header-menu and Shift-right-click DOM checks plus required formatter/check pairs and HEAD diff review. No browser/full milestone gates needed for removing one redundant trigger; historical screenshot receipts remain historical. No remote action or tag change.
+
 ## Alpha title and basic README — 15 October 2026
 
 Added `(alpha)` to the visible application heading and browser document title. Replaced the outdated feature/milestone catalogue in README with a generic description, alpha status, minimal local setup and links to current project documentation. No geometry, behaviour or existing code comments changed.

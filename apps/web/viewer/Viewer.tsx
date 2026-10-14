@@ -1199,7 +1199,6 @@ export function Viewer({
               })),
             ],
           },
-          { label: 'Object Snap Override', actions: overrideActions },
           ...(artworkActions.length ? [{ label: 'Edit', actions: editActions }] : []),
           {
             label: 'View',

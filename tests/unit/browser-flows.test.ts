@@ -720,16 +720,7 @@ describe('DOM picker/drop and desktop controls', () => {
       within(menus)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([
-      'File',
-      'Export',
-      'Snaps',
-      'Object Snap Override',
-      'Edit',
-      'View',
-      'Inspect',
-      'Measure',
-    ]);
+    ).toEqual(['File', 'Export', 'Snaps', 'Edit', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
     const input = screen.getByLabelText('Choose Gerber or SVG files');
     const open = vi.spyOn(input, 'click');
