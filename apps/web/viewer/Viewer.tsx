@@ -16,7 +16,8 @@ import type {
   PointMm,
 } from '@gerber-studio/shared';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { primitiveVertices } from '../artwork/drawing';
+import { arrayGeometry } from '../artwork/arrays';
+import { drawingGeometry, primitiveVertices } from '../artwork/drawing';
 import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
@@ -512,6 +513,39 @@ export function Viewer({
       patternSelection.clear();
       setDrawingSelection({ layerId: activeLayerId, id });
     } else setDrawingSelection(null);
+  };
+  // Hit-test original operands, including clear cutters; resolved union IDs cannot identify overlaps.
+  const drawingPicks = useMemo(
+    () =>
+      (activeLayer?.drawings ?? [])
+        .filter((d) => d.enabled)
+        .map((definition) => {
+          const seed = drawingGeometry(definition);
+          const geometry = definition.array ? arrayGeometry(seed, definition.array) : seed;
+          return { definition, geometry, index: new SelectionIndex(selectionItems(geometry)) };
+        }),
+    [activeLayer?.drawings],
+  );
+  const overlap = useRef<{ point: PointMm; ids: readonly string[]; index: number } | null>(null);
+  const cycleDrawing = (point: PointMm, direction = 1): boolean => {
+    const ids = drawingPicks
+      .filter((pick) => pick.index.hit(point))
+      .map((pick) => pick.definition.id);
+    if (!ids.length) return false;
+    const previous = overlap.current;
+    const index =
+      previous &&
+      Math.hypot(previous.point.x - point.x, previous.point.y - point.y) * camera.pixelsPerMm < 4 &&
+      previous.ids.join('|') === ids.join('|')
+        ? (previous.index + direction + ids.length) % ids.length
+        : 0;
+    overlap.current = { point, ids, index };
+    selectDrawing(ids[index] ?? null);
+    setDockTab('drawing');
+    setNavigationNotice(
+      `Shape ${index + 1}/${ids.length} · ${drawingPicks.find((pick) => pick.definition.id === ids[index])?.definition.primitive.kind} · Tab cycles`,
+    );
+    return true;
   };
   const setPatternTolerance = patternSelection.setTolerance;
   const defaultTolerance = preferences?.matchingTolerance;
@@ -1228,6 +1262,21 @@ export function Viewer({
       context.stroke();
     }
     const liveSnap: SnapTarget | null = draftSnap ?? measurementTarget;
+    // Highlight the editable operand independently of its Boolean material contribution.
+    const selectedOperand = drawingPicks.find((pick) => pick.definition.id === selectedDrawing?.id);
+    if (selectedOperand) {
+      context.setTransform(
+        camera.pixelsPerMm,
+        0,
+        0,
+        -camera.pixelsPerMm,
+        viewport.width / 2 - camera.centre.x * camera.pixelsPerMm,
+        viewport.height / 2 + camera.centre.y * camera.pixelsPerMm,
+      );
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      strokeGeometry(context, selectedOperand.geometry, '#ffd166');
+      context.setTransform(1, 0, 0, 1, 0, 0);
+    }
     if (liveSnap?.mode) {
       context.strokeStyle = '#ffd166';
       drawSnapMarker(context, position, liveSnap.mode);
@@ -1340,6 +1389,8 @@ export function Viewer({
     drawingInput,
     selectableGeometry,
     activeLayerId,
+    drawingPicks,
+    selectedDrawing,
   ]);
   const screen = (event: { clientX: number; clientY: number }): PointMm => {
     const rect = canvas.current?.getBoundingClientRect();
@@ -1946,6 +1997,17 @@ export function Viewer({
                 const position = screen(event),
                   world = screenToWorld(position, camera, viewport);
                 try {
+                  if (
+                    Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) < 4 &&
+                    gesture.operation !== 'remove' &&
+                    cycleDrawing(world)
+                  ) {
+                    selectionDrag.current = null;
+                    setMarquee(null);
+                    if (event.currentTarget.hasPointerCapture(event.pointerId))
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    return;
+                  }
                   const hits =
                     Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
                       ? (position.x < gesture.start.x ? crossingItems : marqueeItems)(
@@ -1995,6 +2057,16 @@ export function Viewer({
             if (event.button === 1) event.preventDefault();
           }}
           onKeyDown={(event) => {
+            if (
+              event.key === 'Tab' &&
+              mode === 'select' &&
+              !drawingInput &&
+              !placement &&
+              cycleDrawing(cursor, event.shiftKey ? -1 : 1)
+            ) {
+              event.preventDefault();
+              return;
+            }
             const activeSnap = draftSnap ?? measurementTarget;
             if (event.key === 'Tab' && (activeSnap?.candidateCount ?? 0) > 1) {
               event.preventDefault();

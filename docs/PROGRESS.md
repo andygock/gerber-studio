@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Overlap selection checkpoint: original enabled drawing operands/cutters/arrays remain selectable independently of resolved material. Repeated clicks or Tab cycle; Shift+Tab reverses, highlight and Draw editor identify the selected definition. Focused overlap and existing dimension-editor checks pass; initial test locator corrected from preview to canvas. Root types and formatter pairs before commit. Next: annotations and remaining geometry editing operations.
+
 Authorised dynamic dimensions, overlap selection, editable annotations, booleans, trim/extend, offset, vertex grips, join/break and chamfer with separate commits. First checkpoint: cursor-local dimension fields (length/angle, rectangle width/height, radius/diameter), native Tab navigation, Enter placement, partial draft preservation and blank-field cursor direction. Existing @relative/polar syntax retained. PASS focused DOM mathematical entry regression and root types; formatter pairs before commit. Remaining editing features follow; no full-suite/browser rerun.
 
 ## Contextual tool dock — 15 October 2026

@@ -227,6 +227,41 @@ it('edits saved shape dimensions through the Draw dock with immutable owner call
   expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
 });
 
+it('cycles overlapping editable operands without relying on merged material IDs', () => {
+  const input = board(),
+    layer = input.layers[0];
+  if (!layer) throw new Error('Missing layer.');
+  render(
+    createElement(Viewer, {
+      board: {
+        ...input,
+        layers: [
+          {
+            ...layer,
+            drawings: [1, 2].map((radius) => ({
+              id: `circle-${radius}`,
+              enabled: true,
+              polarity: 'dark' as const,
+              primitive: { kind: 'circle' as const, centre: { x: 0, y: 0 }, radius },
+            })),
+          },
+        ],
+      },
+      activeLayerId: 'paste',
+      onInspect: vi.fn(),
+      editing: { disabled: false, onAction: vi.fn(), onDrawings: vi.fn() },
+    }),
+  );
+  const canvas = document.querySelector('canvas');
+  if (!canvas) throw new Error('Missing canvas.');
+  fireEvent.keyDown(canvas, { key: 'Tab' });
+  expect((screen.getByLabelText('Editable drawing') as HTMLSelectElement).value).toBe('circle-1');
+  fireEvent.keyDown(canvas, { key: 'Tab' });
+  expect((screen.getByLabelText('Editable drawing') as HTMLSelectElement).value).toBe('circle-2');
+  fireEvent.keyDown(canvas, { key: 'Tab', shiftKey: true });
+  expect((screen.getByLabelText('Editable drawing') as HTMLSelectElement).value).toBe('circle-1');
+});
+
 it('shows selection tools only while material is selected', () => {
   render(
     createElement(Viewer, {
