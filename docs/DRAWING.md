@@ -7,3 +7,5 @@ LINE and POLYLINE have an explicit physical width and round joins/caps. A closed
 Editable drawing operations rebuild in order from their saved baseline. Material operations outside the drawing editor bake the current artwork and end parametric editing of those definitions; undo restores the prior definitions. This avoids a later dimension adjustment silently erasing independent edits.
 
 Implementation and independent expectations: [M15](milestones/M15.md). Subsequent feature checkpoints extend this guide with command syntax and persistence guarantees.
+
+`RECTANGLE` / `RECTANG` / `REC`: pick two opposite corners. Sides follow the UCS captured at command start. Reversed corners are admitted without negative dimensions; zero width/height is refused. Drawing toolbar buttons start the same prompts.

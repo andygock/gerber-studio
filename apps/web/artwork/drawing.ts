@@ -5,7 +5,7 @@ import {
   type Shape,
   scaledCoordinate,
 } from '@gerber-studio/geometry';
-import type { DrawingDefinition, PointMm } from '@gerber-studio/shared';
+import type { DrawingDefinition, DrawingPrimitive, PointMm } from '@gerber-studio/shared';
 import { gerberOptions } from '../import/config';
 import { combineArtwork } from './replacement';
 
@@ -110,6 +110,22 @@ function region(points: readonly PointMm[]): Shape {
   return { kind: 'region', contours: [points.map((p) => [p.x, p.y, 0])] };
 }
 
+// A rectangle's editable dimensions are local; only its resolved vertices enter world-mm geometry.
+export function primitiveVertices(p: DrawingPrimitive): readonly PointMm[] {
+  if (p.kind === 'line' || p.kind === 'polyline') return p.points;
+  if (p.kind !== 'rectangle') return [];
+  const a = (p.angle * Math.PI) / 180;
+  return [
+    [0, 0],
+    [p.width, 0],
+    [p.width, p.height],
+    [0, p.height],
+  ].map(([x = 0, y = 0]) => ({
+    x: p.origin.x + x * Math.cos(a) - y * Math.sin(a),
+    y: p.origin.y + x * Math.sin(a) + y * Math.cos(a),
+  }));
+}
+
 // Primitive material is resolved through the existing analytic circle/capsule/region engine.
 export function drawingGeometry(definition: DrawingDefinition): GeometryDocument {
   validateDrawing(definition);
@@ -124,6 +140,7 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
           end,
           radius: p.width / 2,
         }));
+  else if (p.kind === 'rectangle') shapes = [region(primitiveVertices(p))];
   else throw new Error('This drawing tool is not available yet.');
   return freezeGeometry(
     resolveExposures(

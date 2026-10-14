@@ -1,10 +1,10 @@
 import type { DrawingPrimitive, PointMm } from '@gerber-studio/shared';
 import { drawingPointLimit } from '../artwork/drawing';
-import type { CoordinateFrame } from './coordinates';
+import { type CoordinateFrame, toLocal, toWorld } from './coordinates';
 
 export type DrawingKind = DrawingPrimitive['kind'];
 // Tools are enabled at separate verified checkpoints; the shared prompt contract also supports dimensions.
-export const drawingTools: readonly DrawingKind[] = ['line', 'polyline'];
+export const drawingTools: readonly DrawingKind[] = ['line', 'polyline', 'rectangle'];
 export interface DrawingInput {
   readonly kind: DrawingKind;
   readonly points: readonly PointMm[];
@@ -13,6 +13,8 @@ export interface DrawingInput {
   readonly frame: CoordinateFrame;
 }
 export function drawingPrompt(input: DrawingInput): string {
+  if (input.kind === 'rectangle')
+    return `RECTANGLE: ${input.points.length ? 'opposite corner' : 'first corner'}`;
   if (!input.points.length) return `${input.kind.toUpperCase()}: first point`;
   return `${input.kind.toUpperCase()}: next point${input.kind === 'polyline' ? ' / Close / Enter to finish' : ''}`;
 }
@@ -28,6 +30,21 @@ export function drawingPoint(
     throw new Error('Choose a distinct next point.');
   if (input.kind === 'line' && points.length === 2)
     return { primitive: { kind: 'line', points, width: input.width, closed: false } };
+  if (input.kind === 'rectangle' && previous) {
+    const frame = { ...input.frame, origin: previous },
+      local = toLocal(point, frame);
+    if (Math.abs(local.x) < 0.000001 || Math.abs(local.y) < 0.000001)
+      throw new Error('Rectangle needs non-zero width and height.');
+    return {
+      primitive: {
+        kind: 'rectangle',
+        origin: toWorld({ x: Math.min(0, local.x), y: Math.min(0, local.y) }, frame),
+        width: Math.abs(local.x),
+        height: Math.abs(local.y),
+        angle: input.frame.angle,
+      },
+    };
+  }
   return { input: { ...input, points } };
 }
 export function finishPolyline(input: DrawingInput, closed: boolean): DrawingPrimitive {

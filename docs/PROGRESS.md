@@ -1,5 +1,9 @@
 # Project progress
 
+## Rectangle drawing — 15 October 2026
+
+RECTANGLE/RECTANG/REC and toolbar tool resolve two opposite corners in the captured UCS into world-mm material. Transient outline, zero-dimension refusal and reversed-corner handling included. Independent 8×6/90° area48/bounds(-6,0)–(0,8) regression; focused drawing tests/root types and formatter pairs precede separate checkpoint. Next: circle, polygon, precision controls, persistence and arrays. No remote/fixture/tag changes.
+
 ## Precision drawing M15 — 15 October 2026
 
 In progress, authorised native CAD primitives/precision/persistence/arrays with separate feature commits. LINE/POLYLINE use existing typed/snapped UCS point entry, explicit round-ended width and dark/clear layer operations. Compact toolbar beneath menus; Worker replay, stale owner/Escape guards and undo snapshots include definitions. Independent reference design recorded before implementation in M15, using analytical maths and a read-only reference agent's unrelated Python calculation. PASS package builds, root types and 42 drawing/selection tests; initial optional-prop/test layer identity and role-query errors corrected. Formatters pass; final comment/import/lint/diff review precedes checkpoint. Drawing project save temporarily refuses rather than losing definitions; persistence follows its own checkpoint. No approved fixture/remote/branch/worktree/tag change. Next: rectangle, circle and polygon separately, then precision/persistence/arrays.

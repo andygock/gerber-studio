@@ -15,6 +15,7 @@ import type {
   PointMm,
 } from '@gerber-studio/shared';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { primitiveVertices } from '../artwork/drawing';
 import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
@@ -1150,12 +1151,26 @@ export function Viewer({
       // This transient centreline is not exportable material; physical width resolves in the Worker.
       context.strokeStyle = '#ffd166';
       context.beginPath();
-      drawingInput.points.forEach((point, index) => {
+      let points = drawingInput.points;
+      let closed = false;
+      if (drawingInput.kind === 'rectangle') {
+        try {
+          const primitive = drawingPoint(drawingInput, draftSnap?.point ?? cursor).primitive;
+          if (primitive) {
+            points = primitiveVertices(primitive);
+            closed = true;
+          }
+        } catch {
+          /* A zero-sized transient corner has no drawable outline. */
+        }
+      }
+      points.forEach((point, index) => {
         const p = worldToScreen(point, camera, viewport);
         if (index === 0) context.moveTo(p.x, p.y);
         else context.lineTo(p.x, p.y);
       });
-      context.lineTo(position.x, position.y);
+      if (closed) context.closePath();
+      else context.lineTo(position.x, position.y);
       context.stroke();
     }
     if (placement?.base) {
@@ -2117,6 +2132,9 @@ export function Viewer({
               POLYLINE: 'polyline',
               PLINE: 'polyline',
               PL: 'polyline',
+              RECTANGLE: 'rectangle',
+              RECTANG: 'rectangle',
+              REC: 'rectangle',
             };
             const kind = drawingCommand[name ?? ''];
             if (kind && drawingTools.includes(kind)) {

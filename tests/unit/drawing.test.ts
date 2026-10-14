@@ -21,6 +21,35 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('keeps rectangle dimensions in UCS while resolving rotated world bounds', () => {
+    const primitive = {
+      kind: 'rectangle' as const,
+      origin: { x: 0, y: 0 },
+      width: 8,
+      height: 6,
+      angle: 90,
+    };
+    const g = drawingGeometry({ ...line, primitive });
+    expect(g.areaMm2).toBeCloseTo(48, 8);
+    expect(g.boundsMm?.min.x).toBeCloseTo(-6, 8);
+    expect(g.boundsMm?.max.y).toBeCloseTo(8, 8);
+    const entered = drawingPoint(
+      {
+        kind: 'rectangle',
+        points: [{ x: 0, y: 0 }],
+        width: 1,
+        sides: 6,
+        frame: { origin: { x: 0, y: 0 }, angle: 90 },
+      },
+      { x: -6, y: 8 },
+    ).primitive;
+    expect(entered?.kind).toBe('rectangle');
+    if (entered?.kind === 'rectangle') {
+      expect(entered.width).toBeCloseTo(8, 10);
+      expect(entered.height).toBeCloseTo(6, 10);
+      expect(entered.angle).toBe(90);
+    }
+  });
   it('resolves round-ended strokes with independent area/bounds and unions repeated segments', () => {
     const g = drawingGeometry(line);
     expect(g.areaMm2).toBeCloseTo(4 + Math.PI / 4, 8);
