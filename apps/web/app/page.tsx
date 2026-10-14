@@ -618,6 +618,57 @@ export default function Home() {
       );
     }
   };
+  // Drafting replays against a fixed baseline. The edit lock protects all board mutation while the Worker runs.
+  const applyDrawings = async (
+    layerId: string,
+    expected: GeometryDocument,
+    drawings: readonly import('@gerber-studio/shared').DrawingDefinition[],
+  ) => {
+    if (busy || exporting || replacementApplying || replacementController.current) return false;
+    const layer = board.layers.find((entry) => entry.id === layerId);
+    if (!layer || layer.geometry !== expected) {
+      setStatus('Drawing owner is stale.');
+      return false;
+    }
+    const owner = new AbortController();
+    replacementController.current = owner;
+    setReplacementApplying(true);
+    try {
+      const base = layer.drawingBase ?? expected;
+      const geometry = await replacementInWorker({ kind: 'drawing', base, drawings }, owner.signal);
+      if (owner.signal.aborted) return false;
+      publishArtworkEdit(
+        'Draw artwork',
+        board.layers.map((entry) =>
+          entry.id === layerId
+            ? {
+                ...entry,
+                geometry,
+                boundsMm: geometry.boundsMm,
+                drawingBase: base,
+                drawings,
+                artworkReplacementBase: null,
+                artworkReplacements: [],
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : entry,
+        ),
+        layerId,
+      );
+      setStatus(`Drawing updated in ${layer.displayName}; ${drawings.length} editable shapes.`);
+      return true;
+    } catch (error) {
+      if (!owner.signal.aborted)
+        setStatus(`Drawing failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    } finally {
+      if (replacementController.current === owner) {
+        replacementController.current = null;
+        setReplacementApplying(false);
+      }
+    }
+  };
   // Terminate expensive unions on cancellation and publish one atomic history transaction.
   const placeSelection = async (
     kind: 'move' | 'copy',
@@ -1372,6 +1423,7 @@ export default function Home() {
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
+            onDrawings: applyDrawings,
             onMove: (layerId, expected, ids, offset) => {
               void placeSelection('move', layerId, expected, ids, offset);
             },

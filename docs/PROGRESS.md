@@ -1,5 +1,9 @@
 # Project progress
 
+## Precision drawing M15 — 15 October 2026
+
+In progress, authorised native CAD primitives/precision/persistence/arrays with separate feature commits. LINE/POLYLINE use existing typed/snapped UCS point entry, explicit round-ended width and dark/clear layer operations. Compact toolbar beneath menus; Worker replay, stale owner/Escape guards and undo snapshots include definitions. Independent reference design recorded before implementation in M15, using analytical maths and a read-only reference agent's unrelated Python calculation. PASS package builds, root types and 42 drawing/selection tests; initial optional-prop/test layer identity and role-query errors corrected. Formatters pass; final comment/import/lint/diff review precedes checkpoint. Drawing project save temporarily refuses rather than losing definitions; persistence follows its own checkpoint. No approved fixture/remote/branch/worktree/tag change. Next: rectangle, circle and polygon separately, then precision/persistence/arrays.
+
 ## CAD interaction fixes final verification — 15 October 2026
 
 COMPLETE for the requested audit/focus scope. Separate master checkpoints: 200c737 focus, 52386c4 command repetition/Space, 4b23959 one-point NONE/keyboard context, ecc77b1 clipboard/INSERT, 2fd1281 cycling/markers, 0ff192c UCS grid, 4913b9b repeated COPY. Final small follow-up keeps sequential UCS Z/World options out of the remembered root command. All requested compatibility gaps from this audit are handled; native blocks/ellipse/spline/3D clipboard entities remain the documented material-model limits.

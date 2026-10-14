@@ -1,0 +1,158 @@
+import {
+  freezeGeometry,
+  type GeometryDocument,
+  resolveExposures,
+  type Shape,
+  scaledCoordinate,
+} from '@gerber-studio/geometry';
+import type { DrawingDefinition, PointMm } from '@gerber-studio/shared';
+import { gerberOptions } from '../import/config';
+import { combineArtwork } from './replacement';
+
+// Admission precedes allocation/clipping. Bounds are the configured world-mm envelope, not canvas pixels.
+export const drawingLimit = 128;
+export const drawingPointLimit = 2048;
+// Checked indexing keeps malformed persisted definitions from producing partial operands.
+function vertex(points: readonly PointMm[], index: number): PointMm {
+  const point = points[index];
+  if (!point) throw new Error('Missing drawing vertex.');
+  return point;
+}
+export function validateDrawing(definition: DrawingDefinition): void {
+  if (
+    !definition.id ||
+    definition.id.length > 128 ||
+    typeof definition.enabled !== 'boolean' ||
+    !['dark', 'clear'].includes(definition.polarity)
+  )
+    throw new Error('Invalid drawing identity or polarity.');
+  const positive = (value: number) => {
+    if (!Number.isFinite(value) || value <= 0 || value > 1_000_000)
+      throw new Error('Dimensions must be positive and at most 1000000 mm.');
+  };
+  const point = (value: PointMm) => {
+    if (
+      !value ||
+      ![value.x, value.y].every(Number.isFinite) ||
+      Math.max(Math.abs(value.x), Math.abs(value.y)) > 1_000_000
+    )
+      throw new Error('Drawing coordinates exceed the world-mm envelope.');
+    scaledCoordinate(value.x);
+    scaledCoordinate(value.y);
+  };
+  const p = definition.primitive;
+  if (p.kind === 'line' || p.kind === 'polyline') {
+    if (
+      !Array.isArray(p.points) ||
+      p.points.length < 2 ||
+      p.points.length > drawingPointLimit ||
+      typeof p.closed !== 'boolean' ||
+      (p.kind === 'line' && (p.points.length !== 2 || p.closed))
+    )
+      throw new Error('Invalid line/polyline point count.');
+    p.points.forEach(point);
+    positive(p.width);
+    if (p.closed && p.points.length < 3) throw new Error('A closed polyline needs three vertices.');
+    for (let i = 1; i < p.points.length; i++)
+      if (
+        Math.hypot(
+          vertex(p.points, i).x - vertex(p.points, i - 1).x,
+          vertex(p.points, i).y - vertex(p.points, i - 1).y,
+        ) < 0.000001
+      )
+        throw new Error('Consecutive drawing points must be distinct.');
+  } else if (p.kind === 'rectangle') {
+    point(p.origin);
+    positive(p.width);
+    positive(p.height);
+    if (!Number.isFinite(p.angle)) throw new Error('Invalid rectangle angle.');
+  } else if (p.kind === 'circle' || p.kind === 'polygon') {
+    point(p.centre);
+    positive(p.radius);
+    if (
+      p.kind === 'polygon' &&
+      (!Number.isInteger(p.sides) || p.sides < 3 || p.sides > 256 || !Number.isFinite(p.angle))
+    )
+      throw new Error('Polygon needs 3–256 sides and a finite angle.');
+  } else throw new Error('Unknown drawing primitive.');
+}
+
+// A closed region must be simple: crossing/touching non-adjacent edges have no unambiguous hole contract.
+function region(points: readonly PointMm[]): Shape {
+  const cross = (a: PointMm, b: PointMm, c: PointMm) =>
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const on = (a: PointMm, b: PointMm, c: PointMm) =>
+    Math.abs(cross(a, b, c)) <= 1e-10 &&
+    c.x >= Math.min(a.x, b.x) - 1e-9 &&
+    c.x <= Math.max(a.x, b.x) + 1e-9 &&
+    c.y >= Math.min(a.y, b.y) - 1e-9 &&
+    c.y <= Math.max(a.y, b.y) + 1e-9;
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = vertex(points, i),
+      b = vertex(points, (i + 1) % points.length);
+    area += a.x * b.y - b.x * a.y;
+    for (let j = i + 1; j < points.length; j++) {
+      if (j === i + 1 || (i === 0 && j === points.length - 1)) continue;
+      const c = vertex(points, j),
+        d = vertex(points, (j + 1) % points.length);
+      if (
+        (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) ||
+        on(a, b, c) ||
+        on(a, b, d) ||
+        on(c, d, a) ||
+        on(c, d, b)
+      )
+        throw new Error('Closed drawing boundaries cannot cross or touch themselves.');
+    }
+  }
+  if (Math.abs(area) < 1e-12) throw new Error('Closed drawing has zero area.');
+  return { kind: 'region', contours: [points.map((p) => [p.x, p.y, 0])] };
+}
+
+// Primitive material is resolved through the existing analytic circle/capsule/region engine.
+export function drawingGeometry(definition: DrawingDefinition): GeometryDocument {
+  validateDrawing(definition);
+  const p = definition.primitive;
+  let shapes: Shape[];
+  if (p.kind === 'line' || p.kind === 'polyline')
+    shapes = p.closed
+      ? [region(p.points)]
+      : p.points.slice(1).map((end, i) => ({
+          kind: 'capsule',
+          start: vertex(p.points, i),
+          end,
+          radius: p.width / 2,
+        }));
+  else throw new Error('This drawing tool is not available yet.');
+  return freezeGeometry(
+    resolveExposures(
+      shapes.map((shape) => ({ shape, polarity: 'dark' as const })),
+      undefined,
+      undefined,
+      { maxVertices: gerberOptions.maxGeometryVertices },
+    ),
+  );
+}
+
+// Polarity is applied sequentially within one layer; later clear operands can only remove existing material.
+export function replayDrawings(
+  base: GeometryDocument,
+  definitions: readonly DrawingDefinition[],
+): GeometryDocument {
+  if (
+    definitions.length > drawingLimit ||
+    new Set(definitions.map((d) => d.id)).size !== definitions.length
+  )
+    throw new Error(`At most ${drawingLimit} uniquely identified drawing operations per layer.`);
+  let result = base;
+  for (const definition of definitions) {
+    validateDrawing(definition);
+    if (definition.enabled)
+      result = combineArtwork([
+        { geometry: result, polarity: 'dark' },
+        { geometry: drawingGeometry(definition), polarity: definition.polarity },
+      ]);
+  }
+  return freezeGeometry(result);
+}

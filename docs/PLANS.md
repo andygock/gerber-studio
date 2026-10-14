@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Precision drawing and arrays
+
+[M15](milestones/M15.md) is the active authorised plan: native precision primitives, compact drawing toolbar, Ortho/polar increments, numerical dimensions, saved editable shapes and rectangular/polar arrays. Separate feature checkpoints on master; [drawing guide](DRAWING.md) records material and editing contracts.
+
 ## Vector interchange follow-up
 
 The authorised 14 October follow-up is implemented as separate master features: current-artwork Gerber export, SVG layer/replacement import and Gerber replacement import. [Vector interchange](VECTOR_INTERCHANGE.md) records physical/source-format contracts, independent evidence and explicit limitations; [M14](milestones/M14.md) and [progress](PROGRESS.md) record scoped verification without changing historical milestone tags. Clipboard integration remains advice only.

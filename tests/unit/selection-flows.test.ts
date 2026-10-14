@@ -106,6 +106,49 @@ afterEach(() => {
   viewport.height = 550;
   viewport.notify = null;
 });
+
+it('draws LINE and finishes POLYLINE through existing coordinate entry, with Escape and stale-owner guards', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  const props = {
+    board: board(),
+    activeLayerId: 'paste',
+    onInspect: () => {},
+    editing: { disabled: false, onAction: vi.fn(), onDrawings },
+  };
+  const view = render(createElement(Viewer, props));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+  submit('#0,0');
+  submit('@4,0');
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive).toEqual({
+    kind: 'line',
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+    ],
+    width: 1,
+    closed: false,
+  });
+  submit('PLINE');
+  submit('#0,0');
+  submit('#4,0');
+  submit('');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+  submit('LINE');
+  submit('#0,0');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  submit('#2,0');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+  submit('LINE');
+  submit('#0,0');
+  view.rerender(createElement(Viewer, { ...props, activeLayerId: 'changed' }));
+  submit('#4,0');
+  expect(onDrawings).toHaveBeenCalledTimes(2);
+});
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),

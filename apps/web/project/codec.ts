@@ -257,6 +257,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   };
   const layers: StoredLayer[] = [];
   for (const layer of snapshot.board.layers) {
+    // Drawing persistence has its own checkpoint; never save a project that silently loses editability.
+    if (layer.drawings?.length) fail('Editable drawing project persistence is not enabled yet.');
     const {
       source,
       geometry: current,

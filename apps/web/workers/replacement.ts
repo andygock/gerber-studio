@@ -1,6 +1,7 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
-import type { ArtworkReplacement } from '@gerber-studio/shared';
+import type { ArtworkReplacement, DrawingDefinition } from '@gerber-studio/shared';
+import { replayDrawings } from '../artwork/drawing';
 import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
 import { pasteArtwork } from '../artwork/geometry';
 import { copyArtwork, moveArtwork } from '../artwork/move';
@@ -17,6 +18,11 @@ import { gerberOptions } from '../import/config';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'drawing';
+      readonly base: GeometryDocument;
+      readonly drawings: readonly DrawingDefinition[];
+    }
   | {
       readonly kind: 'move' | 'copy';
       readonly geometry: GeometryDocument;
@@ -74,6 +80,7 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
+  if (job.kind === 'drawing') return replayDrawings(job.base, job.drawings);
   if (job.kind === 'move' || job.kind === 'copy')
     return (job.kind === 'move' ? moveArtwork : copyArtwork)(job.geometry, job.ids, job.offset);
   if (job.kind === 'paste')

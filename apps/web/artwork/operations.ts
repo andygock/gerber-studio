@@ -41,5 +41,11 @@ export function replacementLayer(
 export function bakeReplacements(
   layer: BoardLayer<GeometryDocument>,
 ): BoardLayer<GeometryDocument> {
-  return { ...layer, artworkReplacementBase: null, artworkReplacements: [] };
+  return {
+    ...layer,
+    artworkReplacementBase: null,
+    artworkReplacements: [],
+    drawingBase: null,
+    drawings: [],
+  };
 }

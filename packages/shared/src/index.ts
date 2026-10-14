@@ -14,6 +14,38 @@ export interface BoundsMm {
   readonly min: PointMm;
   readonly max: PointMm;
 }
+
+// Editable drafting operands are world-mm definitions, separate from their Boolean-resolved material.
+// Angles are counter-clockwise degrees. Rectangle origin is its local lower-left corner; polygon radius
+// is the circumradius. Open polylines use round caps/joins with an explicit physical width.
+export type DrawingPrimitive =
+  | {
+      readonly kind: 'line' | 'polyline';
+      readonly points: readonly PointMm[];
+      readonly width: number;
+      readonly closed: boolean;
+    }
+  | {
+      readonly kind: 'rectangle';
+      readonly origin: PointMm;
+      readonly width: number;
+      readonly height: number;
+      readonly angle: number;
+    }
+  | { readonly kind: 'circle'; readonly centre: PointMm; readonly radius: number }
+  | {
+      readonly kind: 'polygon';
+      readonly centre: PointMm;
+      readonly radius: number;
+      readonly sides: number;
+      readonly angle: number;
+    };
+export interface DrawingDefinition {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly polarity: 'dark' | 'clear';
+  readonly primitive: DrawingPrimitive;
+}
 // Capture definition, attributes and transform at command execution; later modal changes must not mutate
 // provenance.
 export interface ObjectAttributeSnapshot {
@@ -82,6 +114,9 @@ export interface BoardLayer<Geometry> {
   readonly artworkEdited?: boolean;
   readonly artworkReplacementBase?: Geometry | null;
   readonly artworkReplacements?: readonly ArtworkReplacement<Geometry>[];
+  // Ordered drawing replay retains a fixed baseline; independent material edits bake these operands.
+  readonly drawingBase?: Geometry | null;
+  readonly drawings?: readonly DrawingDefinition[];
   readonly objectMetadata?: readonly ObjectAttributeSnapshot[];
 }
 

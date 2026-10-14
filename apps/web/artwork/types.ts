@@ -1,11 +1,17 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
-import type { ArtworkReplacement, PointMm } from '@gerber-studio/shared';
+import type { ArtworkReplacement, DrawingDefinition, PointMm } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
 export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  // Submit a complete immutable drawing list; the application publishes only a non-stale Worker result.
+  readonly onDrawings?: (
+    layerId: string,
+    expected: GeometryDocument,
+    drawings: readonly DrawingDefinition[],
+  ) => Promise<boolean>;
   // Offsets are world millimetres; the session owner rejects stale geometry and publishes one history edit.
   readonly onMove?: (
     layerId: string,

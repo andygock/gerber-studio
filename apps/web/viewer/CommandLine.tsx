@@ -73,7 +73,7 @@ export function CommandLine({
         entered,
       );
     const rootCommand =
-      /^(MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
+      /^(LINE|L|PLINE|POLYLINE|PL|RECTANGLE|RECTANG|REC|CIRCLE|C|POLYGON|POL|MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
         entered.split(/\s+/)[0] ?? '',
       );
     // UCS Z/World are options at the active prompt, not new repeatable commands.

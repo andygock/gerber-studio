@@ -1,0 +1,37 @@
+import type { DrawingPrimitive, PointMm } from '@gerber-studio/shared';
+import { drawingPointLimit } from '../artwork/drawing';
+import type { CoordinateFrame } from './coordinates';
+
+export type DrawingKind = DrawingPrimitive['kind'];
+// Tools are enabled at separate verified checkpoints; the shared prompt contract also supports dimensions.
+export const drawingTools: readonly DrawingKind[] = ['line', 'polyline'];
+export interface DrawingInput {
+  readonly kind: DrawingKind;
+  readonly points: readonly PointMm[];
+  readonly width: number;
+  readonly sides: number;
+  readonly frame: CoordinateFrame;
+}
+export function drawingPrompt(input: DrawingInput): string {
+  if (!input.points.length) return `${input.kind.toUpperCase()}: first point`;
+  return `${input.kind.toUpperCase()}: next point${input.kind === 'polyline' ? ' / Close / Enter to finish' : ''}`;
+}
+// Typed coordinates and mouse picks share this reducer; owners/cancellation remain with the viewer.
+export function drawingPoint(
+  input: DrawingInput,
+  point: PointMm,
+): { input?: DrawingInput; primitive?: DrawingPrimitive } {
+  if (input.points.length >= drawingPointLimit) throw new Error('Drawing point limit reached.');
+  const points = [...input.points, point];
+  const previous = input.points.at(-1);
+  if (previous && Math.hypot(point.x - previous.x, point.y - previous.y) < 0.000001)
+    throw new Error('Choose a distinct next point.');
+  if (input.kind === 'line' && points.length === 2)
+    return { primitive: { kind: 'line', points, width: input.width, closed: false } };
+  return { input: { ...input, points } };
+}
+export function finishPolyline(input: DrawingInput, closed: boolean): DrawingPrimitive {
+  if (input.kind !== 'polyline' || input.points.length < (closed ? 3 : 2))
+    throw new Error('Pick at least two points (three to close).');
+  return { kind: 'polyline', points: input.points, width: input.width, closed };
+}

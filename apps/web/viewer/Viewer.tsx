@@ -8,7 +8,12 @@ import {
   unionBounds,
 } from '@gerber-studio/geometry';
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
-import type { BoardDocument, PointMm } from '@gerber-studio/shared';
+import type {
+  BoardDocument,
+  DrawingDefinition,
+  DrawingPrimitive,
+  PointMm,
+} from '@gerber-studio/shared';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
@@ -30,6 +35,15 @@ import {
 } from './camera';
 import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './coordinates';
 import { DCodesPanel } from './DCodesPanel';
+import { DrawingToolbar } from './DrawingToolbar';
+import {
+  type DrawingInput,
+  type DrawingKind,
+  drawingPoint,
+  drawingPrompt,
+  drawingTools,
+  finishPolyline,
+} from './drawing-input';
 import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
 import {
@@ -110,6 +124,13 @@ export function Viewer({
   const [frame, setFrame] = useState<CoordinateFrame>(worldFrame);
   const lastPoint = useRef<PointMm>({ x: 0, y: 0 });
   const [coordinatePrompt, setCoordinatePrompt] = useState<'origin' | 'angle' | null>(null);
+  // A prompt owns the selected immutable layer; changing layers/geometry invalidates unfinished drawing.
+  const [drawingInput, setDrawingInput] = useState<
+    | (DrawingInput & { layerId: string; geometry: GeometryDocument; polarity: 'dark' | 'clear' })
+    | null
+  >(null);
+  const [drawingWidth, setDrawingWidth] = useState(1);
+  const [drawingPolarity, setDrawingPolarity] = useState<'dark' | 'clear'>('dark');
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
   const [localOrigin, setLocalOrigin] = useState(true);
@@ -403,6 +424,7 @@ export function Viewer({
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
   const zoomWindow = useRef<{ start: PointMm; world: PointMm; pointerId: number } | null>(null);
   const activateTool = (tool: typeof mode) => {
+    setDrawingInput(null);
     selectionDrag.current = null;
     setMarquee(null);
     setPlacement(null);
@@ -468,6 +490,7 @@ export function Viewer({
     kind: 'move' | 'copy' | 'copybase' | 'paste',
     targetId = activeLayerId,
   ) => {
+    setDrawingInput(null);
     const target = board.layers.find((layer) => layer.id === targetId);
     if (!editing || editing.disabled) throw new Error('Artwork editing is unavailable.');
     if (
@@ -505,7 +528,66 @@ export function Viewer({
       }
     },
   }));
+  const startDrawing = (kind: DrawingKind) => {
+    if (!editing?.onDrawings || editing.disabled || !activeLayerId || !selectableGeometry)
+      throw new Error('Choose a visible ready layer before drawing.');
+    if (!(drawingWidth > 0) || !Number.isFinite(drawingWidth))
+      throw new Error('Specify a positive drawing width in mm.');
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
+    setZoomTool(null);
+    setMode('select');
+    setDrawingInput({
+      kind,
+      points: [],
+      width: drawingWidth,
+      sides: 6,
+      frame,
+      layerId: activeLayerId,
+      geometry: selectableGeometry,
+      polarity: drawingPolarity,
+    });
+    canvas.current?.focus();
+  };
+  const commitDrawing = (primitive: DrawingPrimitive) => {
+    if (
+      !drawingInput ||
+      !editing?.onDrawings ||
+      editing.disabled ||
+      drawingInput.layerId !== activeLayerId ||
+      drawingInput.geometry !== selectableGeometry
+    )
+      throw new Error('Drawing cancelled: layer or geometry changed.');
+    const definition: DrawingDefinition = {
+      id: crypto.randomUUID(),
+      enabled: true,
+      polarity: drawingInput.polarity,
+      primitive,
+    };
+    void editing.onDrawings(drawingInput.layerId, drawingInput.geometry, [
+      ...(activeLayer?.drawings ?? []),
+      definition,
+    ]);
+    setDrawingInput(null);
+  };
   const acceptDraftPoint = (point: PointMm) => {
+    if (drawingInput) {
+      if (
+        editing?.disabled ||
+        drawingInput.layerId !== activeLayerId ||
+        drawingInput.geometry !== selectableGeometry
+      ) {
+        setDrawingInput(null);
+        throw new Error('Drawing cancelled: layer or geometry changed.');
+      }
+      const next = drawingPoint(drawingInput, point);
+      if (next.primitive) commitDrawing(next.primitive);
+      else if (next.input) setDrawingInput({ ...drawingInput, ...next.input });
+      lastPoint.current = point;
+      return;
+    }
     if (coordinatePrompt) {
       lastPoint.current = point;
       setFrame(
@@ -593,7 +675,7 @@ export function Viewer({
         point = { x: (procedure.first.x + point.x) / 2, y: (procedure.first.y + point.y) / 2 };
       setProcedure(null);
     }
-    if (placement || coordinatePrompt) acceptDraftPoint(point);
+    if (drawingInput || placement || coordinatePrompt) acceptDraftPoint(point);
     else if (activeReplacementPick) {
       lastPoint.current = point;
       activeReplacementPick(point);
@@ -619,7 +701,7 @@ export function Viewer({
       : { point, label: 'Free point', pick: null };
   const draftSnap = useMemo(
     () =>
-      placement || coordinatePrompt || procedure || activeReplacementPick
+      drawingInput || placement || coordinatePrompt || procedure || activeReplacementPick
         ? snapping || snapOverride
           ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
               index: snapCycle,
@@ -635,6 +717,7 @@ export function Viewer({
           : { point: cursor, label: 'Free point', pick: null }
         : null,
     [
+      drawingInput,
       placement,
       coordinatePrompt,
       procedure,
@@ -1063,6 +1146,18 @@ export function Viewer({
         position.y - 12,
       );
     }
+    if (drawingInput?.points.length) {
+      // This transient centreline is not exportable material; physical width resolves in the Worker.
+      context.strokeStyle = '#ffd166';
+      context.beginPath();
+      drawingInput.points.forEach((point, index) => {
+        const p = worldToScreen(point, camera, viewport);
+        if (index === 0) context.moveTo(p.x, p.y);
+        else context.lineTo(p.x, p.y);
+      });
+      context.lineTo(position.x, position.y);
+      context.stroke();
+    }
     if (placement?.base) {
       const base = worldToScreen(placement.base, camera, viewport);
       context.strokeStyle = '#ffd166';
@@ -1123,6 +1218,7 @@ export function Viewer({
     draftSnap,
     placement?.base,
     replacementOverlay,
+    drawingInput,
     selectableGeometry,
     activeLayerId,
   ]);
@@ -1179,6 +1275,7 @@ export function Viewer({
       zoomCamera(current, viewport, { x: viewport.width / 2, y: viewport.height / 2 }, factor),
     );
   const beginZoomTool = (tool: 'window' | 'realtime') => {
+    setDrawingInput(null);
     setPlacement(null);
     setCoordinatePrompt(null);
     setProcedure(null);
@@ -1373,6 +1470,21 @@ export function Viewer({
           },
         ]}
       />
+      <DrawingToolbar
+        disabled={!editing?.onDrawings || editing.disabled || !selectableGeometry}
+        active={drawingInput?.kind}
+        start={(kind) => {
+          try {
+            startDrawing(kind);
+          } catch (error) {
+            setNavigationNotice(error instanceof Error ? error.message : String(error));
+          }
+        }}
+        width={drawingWidth}
+        onWidth={setDrawingWidth}
+        polarity={drawingPolarity}
+        onPolarity={setDrawingPolarity}
+      />
       {contextMenu && (
         <ContextMenu
           shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
@@ -1440,7 +1552,13 @@ export function Viewer({
             }
             if (drag.current || selectionDrag.current) return;
             setOverrideMenu(event.shiftKey);
-            if (!event.shiftKey && !placement && !coordinatePrompt && mode === 'select') {
+            if (
+              !event.shiftKey &&
+              !drawingInput &&
+              !placement &&
+              !coordinatePrompt &&
+              mode === 'select'
+            ) {
               const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
               if (hit && !selection.ids.includes(hit.id)) selection.select([hit.id], 'replace');
             }
@@ -1467,6 +1585,7 @@ export function Viewer({
               (mode === 'pan' &&
                 !activeReplacementPick &&
                 !coordinatePrompt &&
+                !drawingInput &&
                 !placement &&
                 !procedure)
             ) {
@@ -1485,6 +1604,7 @@ export function Viewer({
             } else if (
               !activeReplacementPick &&
               !coordinatePrompt &&
+              !drawingInput &&
               !placement &&
               !procedure &&
               mode === 'select' &&
@@ -1588,7 +1708,13 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
-            if (coordinatePrompt || placement || procedure || activeReplacementPick) {
+            if (
+              drawingInput ||
+              coordinatePrompt ||
+              placement ||
+              procedure ||
+              activeReplacementPick
+            ) {
               const target = pickSnap(screenToWorld(screen(event), camera, viewport));
               const point = target.point;
               try {
@@ -1736,6 +1862,7 @@ export function Viewer({
               event.preventDefault();
               if (event.key === 'Escape') {
                 setCoordinatePrompt(null);
+                setDrawingInput(null);
                 setPlacement(null);
                 setSnapOverride(null);
                 setProcedure(null);
@@ -1770,7 +1897,13 @@ export function Viewer({
                   selection.clear();
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
-              } else if (placement || coordinatePrompt || procedure || activeReplacementPick) {
+              } else if (
+                drawingInput ||
+                placement ||
+                coordinatePrompt ||
+                procedure ||
+                activeReplacementPick
+              ) {
                 const target = pickSnap(cursor);
                 if (
                   snapOverride &&
@@ -1803,6 +1936,7 @@ export function Viewer({
           label="Tool panels"
           active={dockTab}
           onActive={(tab) => {
+            setDrawingInput(null);
             setPlacement(null);
             setCoordinatePrompt(null);
             setProcedure(null);
@@ -1950,21 +2084,24 @@ export function Viewer({
       <CommandLine
         handleRef={commandLine}
         prompt={
-          procedure
-            ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
-            : snapOverride
-              ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
-              : coordinatePrompt
-                ? coordinatePrompt === 'angle'
-                  ? 'UCS: specify rotation angle in degrees'
-                  : 'UCS: specify origin (pick or #x,y), or Z / World'
-                : placement
-                  ? placement.pending
-                    ? 'COPY: processing accepted destination…'
-                    : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
-                  : ''
+          drawingInput && !procedure && !snapOverride
+            ? drawingPrompt(drawingInput)
+            : procedure
+              ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
+              : snapOverride
+                ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
+                : coordinatePrompt
+                  ? coordinatePrompt === 'angle'
+                    ? 'UCS: specify rotation angle in degrees'
+                    : 'UCS: specify origin (pick or #x,y), or Z / World'
+                  : placement
+                    ? placement.pending
+                      ? 'COPY: processing accepted destination…'
+                      : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
+                    : ''
         }
         onCancel={() => {
+          setDrawingInput(null);
           setCoordinatePrompt(null);
           setPlacement(null);
           setSnapOverride(null);
@@ -1974,6 +2111,26 @@ export function Viewer({
           const words = command.trim().split(/\s+/),
             name = words[0]?.toUpperCase();
           try {
+            const drawingCommand: Record<string, DrawingKind> = {
+              LINE: 'line',
+              L: 'line',
+              POLYLINE: 'polyline',
+              PLINE: 'polyline',
+              PL: 'polyline',
+            };
+            const kind = drawingCommand[name ?? ''];
+            if (kind && drawingTools.includes(kind)) {
+              startDrawing(kind);
+              return drawingPrompt({ kind, points: [], width: drawingWidth, sides: 6, frame });
+            }
+            if (drawingInput && !command.trim()) {
+              commitDrawing(finishPolyline(drawingInput, false));
+              return 'Polyline finished.';
+            }
+            if (drawingInput && /^(C|CLOSE)$/i.test(command)) {
+              commitDrawing(finishPolyline(drawingInput, true));
+              return 'Polyline closed.';
+            }
             if (!command.trim()) {
               if (placement?.kind === 'copy' && placement.base) {
                 setPlacement(null);
@@ -2054,7 +2211,12 @@ export function Viewer({
               startPlacement(operation);
               return 'Specify reference point on canvas or enter coordinates.';
             }
-            if (placement || procedure || (activeReplacementPick && /[,<]/.test(command))) {
+            if (
+              drawingInput ||
+              placement ||
+              procedure ||
+              (activeReplacementPick && /[,<]/.test(command))
+            ) {
               acceptInputPoint(parseCoordinate(command, frame, lastPoint.current));
               return 'Point accepted.';
             }
