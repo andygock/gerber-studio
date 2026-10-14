@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Offset checkpoint: signed mm distance with explicit copy/resize choice, analytic closed primitive and mitre path offsets, collapse/self-crossing refusal. Concave closed paths explicitly refused pending topology-changing offset support. Focused independent normal/inset tests/root types/formatter pairs pass. Next: vertex grips and join/break/chamfer.
+
 Trim/Extend checkpoint: Draw boundary selector then canvas/coordinate pick, finite straight/analytic circular boundaries, centreline splitting/forward extension, immutable owner guard and Escape cancellation. Boolean-dependent split requires dissolve; closed paths/array-result cutters excluded explicitly. PASS focused independent intersection tests/root types/formatter pairs. Next: offset, vertex editing, join/break/chamfer.
 
 Editable Booleans checkpoint: Union/Subtract/Intersect/XOR retain bounded DAG operand references, result preview and area, update/dissolve controls and project capability. Sources remain dimension-editable without double material contribution. PASS independent overlap areas24/8/8/16, source-width update32, graph refusal, persistence/capability and original drawing checks (37 unique across scoped runs), shared build/root types; formatter pairs before commit. Corrected initial shared-dist/lint diagnostics. Next: trim/extend, offsets and remaining path editing.

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
 import { DrawingBooleanTools } from './DrawingBooleanTools';
+import { DrawingOffsetTools } from './DrawingOffsetTools';
 import styles from './DrawingPanel.module.css';
 import { PathEditingTools, type PathOperation } from './PathEditingTools';
 
@@ -60,6 +61,22 @@ export function DrawingPanel({
           ))}
         </select>
       </label>
+      {editing?.onDrawings && (
+        <DrawingOffsetTools
+          key={`offset:${definition.id}`}
+          definition={definition}
+          disabled={editing.disabled}
+          save={(value, copy) =>
+            editing.onDrawings?.(
+              layer.id,
+              layer.geometry as GeometryDocument,
+              copy
+                ? [...definitions, value]
+                : definitions.map((d) => (d.id === value.id ? value : d)),
+            ) ?? Promise.resolve(false)
+          }
+        />
+      )}
       {onPathOperation && (
         <PathEditingTools
           definitions={definitions}
