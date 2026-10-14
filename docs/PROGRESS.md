@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Trim/Extend checkpoint: Draw boundary selector then canvas/coordinate pick, finite straight/analytic circular boundaries, centreline splitting/forward extension, immutable owner guard and Escape cancellation. Boolean-dependent split requires dissolve; closed paths/array-result cutters excluded explicitly. PASS focused independent intersection tests/root types/formatter pairs. Next: offset, vertex editing, join/break/chamfer.
+
 Editable Booleans checkpoint: Union/Subtract/Intersect/XOR retain bounded DAG operand references, result preview and area, update/dissolve controls and project capability. Sources remain dimension-editable without double material contribution. PASS independent overlap areas24/8/8/16, source-width update32, graph refusal, persistence/capability and original drawing checks (37 unique across scoped runs), shared build/root types; formatter pairs before commit. Corrected initial shared-dist/lint diagnostics. Next: trim/extend, offsets and remaining path editing.
 
 Dimension annotations checkpoint: selected definition displays editable radius, rectangle dimensions or segment lengths; Enter publishes through Worker/history. Independent segment5→10 endpoint(6,8) DOM regression/root types/formatter pairs pass. Next: geometry operations.

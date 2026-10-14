@@ -18,6 +18,7 @@ import type {
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { primitiveVertices, resolveDrawingDefinitions } from '../artwork/drawing';
 import { artworkSubset } from '../artwork/geometry';
+import { extendPath, trimPath } from '../artwork/path-editing';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
@@ -163,6 +164,13 @@ export function Viewer({
     | null
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
+  const [pathOperation, setPathOperation] = useState<{
+    kind: 'trim' | 'extend';
+    selected: DrawingDefinition;
+    boundary: DrawingDefinition;
+    layerId: string;
+    owner: GeometryDocument;
+  } | null>(null);
   const [drawingSelection, setDrawingSelection] = useState<{ layerId: string; id: string } | null>(
     null,
   );
@@ -686,6 +694,43 @@ export function Viewer({
     setDockTab('array');
   };
   const acceptDraftPoint = (point: PointMm) => {
+    if (pathOperation) {
+      if (
+        editing?.disabled ||
+        pathOperation.layerId !== activeLayerId ||
+        pathOperation.owner !== selectableGeometry ||
+        !editing?.onDrawings
+      ) {
+        setPathOperation(null);
+        throw new Error('Path edit cancelled: layer or geometry changed.');
+      }
+      const { selected, boundary, kind } = pathOperation;
+      const primitives =
+        kind === 'trim'
+          ? trimPath(selected.primitive, boundary.primitive, point)
+          : [extendPath(selected.primitive, boundary.primitive, point)];
+      // Splitting a referenced operand would invalidate Boolean identity; require dissolving its result first.
+      if (
+        primitives.length !== 1 &&
+        activeLayer?.drawings?.some((d) => d.boolean?.operands.includes(selected.id))
+      )
+        throw new Error('Dissolve the dependent Boolean before splitting this operand.');
+      void editing.onDrawings(
+        pathOperation.layerId,
+        pathOperation.owner,
+        (activeLayer?.drawings ?? []).flatMap((d) =>
+          d.id === selected.id
+            ? primitives.map((primitive, i) => ({
+                ...selected,
+                id: i ? crypto.randomUUID() : selected.id,
+                primitive,
+              }))
+            : [d],
+        ),
+      );
+      setPathOperation(null);
+      return;
+    }
     if (drawingInput) {
       if (
         editing?.disabled ||
@@ -788,7 +833,7 @@ export function Viewer({
         point = { x: (procedure.first.x + point.x) / 2, y: (procedure.first.y + point.y) / 2 };
       setProcedure(null);
     }
-    if (drawingInput || placement || coordinatePrompt) acceptDraftPoint(point);
+    if (pathOperation || drawingInput || placement || coordinatePrompt) acceptDraftPoint(point);
     else if (activeReplacementPick) {
       lastPoint.current = point;
       activeReplacementPick(point);
@@ -1983,6 +2028,18 @@ export function Viewer({
               return;
             }
             if (event.button !== 0) return;
+            if (pathOperation) {
+              try {
+                acceptDraftPoint(screenToWorld(screen(event), camera, viewport));
+              } catch (error) {
+                setNavigationNotice(String(error));
+              }
+              selectionDrag.current = null;
+              setMarquee(null);
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              return;
+            }
             if (
               drawingInput ||
               coordinatePrompt ||
@@ -2160,6 +2217,7 @@ export function Viewer({
               if (event.key === 'Escape') {
                 setCoordinatePrompt(null);
                 setDrawingInput(null);
+                setPathOperation(null);
                 setPlacement(null);
                 setSnapOverride(null);
                 setProcedure(null);
@@ -2283,6 +2341,23 @@ export function Viewer({
                   editing={editing}
                   selectedId={selectedDrawing?.id}
                   onSelected={selectDrawing}
+                  onPathOperation={(kind, selected, boundary) => {
+                    if (!activeLayer?.geometry) return;
+                    setPathOperation({
+                      kind,
+                      selected,
+                      boundary,
+                      layerId: activeLayer.id,
+                      owner: activeLayer.geometry,
+                    });
+                    setDrawingInput(null);
+                    setNavigationNotice(
+                      kind === 'trim'
+                        ? 'Pick the path portion to remove.'
+                        : 'Pick the endpoint to extend.',
+                    );
+                    canvas.current?.focus();
+                  }}
                 />
               ),
             },
@@ -2652,6 +2727,7 @@ export function Viewer({
               return `${drawingInput.kind.toUpperCase()} accepted.`;
             }
             if (
+              pathOperation ||
               (drawingInput && !/^(UCS|WCS)$/i.test(name ?? '')) ||
               placement ||
               procedure ||

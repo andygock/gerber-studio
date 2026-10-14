@@ -11,6 +11,7 @@ import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
 import { DrawingBooleanTools } from './DrawingBooleanTools';
 import styles from './DrawingPanel.module.css';
+import { PathEditingTools, type PathOperation } from './PathEditingTools';
 
 // Definition selection is independent of resolved item IDs, which Boolean operations may merge or split.
 export function DrawingPanel({
@@ -18,11 +19,15 @@ export function DrawingPanel({
   editing,
   selectedId,
   onSelected,
+  onPathOperation,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   editing: ArtworkEditing | undefined;
   selectedId?: string | null | undefined;
   onSelected?: ((id: string) => void) | undefined;
+  onPathOperation?:
+    | ((operation: PathOperation, selected: DrawingDefinition, boundary: DrawingDefinition) => void)
+    | undefined;
 }) {
   const [chosen, setChosen] = useState('');
   const definitions = layer?.drawings ?? [];
@@ -55,6 +60,14 @@ export function DrawingPanel({
           ))}
         </select>
       </label>
+      {onPathOperation && (
+        <PathEditingTools
+          definitions={definitions}
+          selected={definition}
+          disabled={!!editing?.disabled}
+          start={onPathOperation}
+        />
+      )}
       {editing?.onDrawings && (
         <DrawingBooleanTools
           key={definition.id}
