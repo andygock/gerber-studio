@@ -16,6 +16,7 @@ export function DrawingToolbar({
   onOrtho,
   increment,
   onIncrement,
+  onRectArray,
 }: {
   disabled: boolean;
   active?: DrawingKind | undefined;
@@ -28,6 +29,7 @@ export function DrawingToolbar({
   onOrtho: (value: boolean) => void;
   increment: number;
   onIncrement: (value: number) => void;
+  onRectArray: () => void;
 }) {
   return (
     <fieldset className={styles.bar} aria-label="Drawing tools">
@@ -42,6 +44,9 @@ export function DrawingToolbar({
           {kind === 'polyline' ? 'Polyline' : kind.charAt(0).toUpperCase() + kind.slice(1)}
         </button>
       ))}
+      <button type="button" disabled={disabled} onClick={onRectArray}>
+        Rect array
+      </button>
       <label>
         Width{' '}
         <input

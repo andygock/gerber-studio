@@ -10,6 +10,7 @@ import {
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type {
   BoardDocument,
+  DrawingArray,
   DrawingDefinition,
   DrawingPrimitive,
   PointMm,
@@ -21,6 +22,7 @@ import { type ReplacementOverlay, ReplacementPanel } from '../artwork/Replacemen
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
+import { ArrayPanel } from './ArrayPanel';
 import { CommandLine, type CommandLineHandle } from './CommandLine';
 import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
 import { ContextMenu } from './ContextMenu';
@@ -159,6 +161,7 @@ export function Viewer({
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
   const [ortho, setOrtho] = useState(false);
+  const [arrayKind, setArrayKind] = useState<DrawingArray['kind']>('rectangular');
   const [polarIncrement, setPolarIncrement] = useState(0);
   const lastPolarIncrement = useRef(45);
   const setIncrement = (angle: number) => {
@@ -238,7 +241,7 @@ export function Viewer({
         ? 'measure'
         : mode === 'inspect'
           ? 'inspect'
-          : ['drawing', 'replacement', 'move', 'comparison', 'dcodes'].includes(previous)
+          : ['array', 'drawing', 'replacement', 'move', 'comparison', 'dcodes'].includes(previous)
             ? previous
             : 'matching',
     );
@@ -607,6 +610,16 @@ export function Viewer({
       definition,
     ]);
     setDrawingInput(null);
+  };
+  const startArray = (kind: DrawingArray['kind']) => {
+    setDrawingInput(null);
+    setPlacement(null);
+    setCoordinatePrompt(null);
+    setProcedure(null);
+    setSnapOverride(null);
+    setZoomTool(null);
+    setArrayKind(kind);
+    setDockTab('array');
   };
   const acceptDraftPoint = (point: PointMm) => {
     if (drawingInput) {
@@ -1579,6 +1592,7 @@ export function Viewer({
         onOrtho={setOrtho}
         increment={polarIncrement}
         onIncrement={setIncrement}
+        onRectArray={() => startArray('rectangular')}
       />
       {contextMenu && (
         <ContextMenu
@@ -2041,6 +2055,19 @@ export function Viewer({
           }}
           tabs={[
             {
+              id: 'array',
+              label: 'Array',
+              content: (
+                <ArrayPanel
+                  layer={activeLayer}
+                  ids={selection.ids}
+                  editing={editing}
+                  kind={arrayKind}
+                  frame={frame}
+                />
+              ),
+            },
+            {
               id: 'drawing',
               label: 'Draw',
               content: <DrawingPanel layer={activeLayer} editing={editing} />,
@@ -2214,6 +2241,10 @@ export function Viewer({
             if (drawingInput?.kind === 'polyline' && /^(C|CLOSE)$/i.test(command)) {
               commitDrawing(finishPolyline(drawingInput, true));
               return 'Polyline closed.';
+            }
+            if (name === 'ARRAYRECT' || name === 'ARRAY') {
+              startArray('rectangular');
+              return 'Set array source, counts and pitches in the Array dock.';
             }
             const drawingCommand: Record<string, DrawingKind> = {
               // Aliases start complete tools; prompt options are handled before this command table.

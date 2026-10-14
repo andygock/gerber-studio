@@ -1,9 +1,10 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
-import type { ArtworkReplacement, DrawingDefinition } from '@gerber-studio/shared';
+import type { ArtworkReplacement, DrawingArray, DrawingDefinition } from '@gerber-studio/shared';
+import { arrayGeometry } from '../artwork/arrays';
 import { replayDrawings } from '../artwork/drawing';
 import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
-import { pasteArtwork } from '../artwork/geometry';
+import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { copyArtwork, moveArtwork } from '../artwork/move';
 import { replayReplacements } from '../artwork/operations';
 import {
@@ -18,6 +19,12 @@ import { gerberOptions } from '../import/config';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'array';
+      readonly geometry: GeometryDocument;
+      readonly ids: readonly string[];
+      readonly array: DrawingArray;
+    }
   | {
       readonly kind: 'drawing';
       readonly base: GeometryDocument;
@@ -80,6 +87,10 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview {
+  if (job.kind === 'array') {
+    const copies = arrayGeometry(artworkSubset(job.geometry, job.ids), job.array, false);
+    return copies.contours.length ? pasteArtwork(job.geometry, copies) : job.geometry;
+  }
   if (job.kind === 'drawing') return replayDrawings(job.base, job.drawings);
   if (job.kind === 'move' || job.kind === 'copy')
     return (job.kind === 'move' ? moveArtwork : copyArtwork)(job.geometry, job.ids, job.offset);

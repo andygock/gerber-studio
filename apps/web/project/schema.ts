@@ -157,12 +157,24 @@ const drawingPrimitive = {
     }),
   ],
 };
-const drawing = object({
-  id: { type: 'string', minLength: 1, maxLength: 128 },
-  enabled: boolean,
-  polarity: choices('dark', 'clear'),
-  primitive: drawingPrimitive,
+const drawingArray = object({
+  kind: { const: 'rectangular' },
+  rows: { type: 'integer', minimum: 1, maximum: 512 },
+  columns: { type: 'integer', minimum: 1, maximum: 512 },
+  rowPitch: number,
+  columnPitch: number,
+  angle: number,
 });
+const drawing = object(
+  {
+    id: { type: 'string', minLength: 1, maxLength: 128 },
+    enabled: boolean,
+    polarity: choices('dark', 'clear'),
+    primitive: drawingPrimitive,
+    array: drawingArray,
+  },
+  ['id', 'enabled', 'polarity', 'primitive'],
+);
 const layer = object(
   {
     id: { type: 'string', minLength: 1, maxLength: 128 },

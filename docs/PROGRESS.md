@@ -1,5 +1,9 @@
 # Project progress
 
+## Rectangular arrays — 15 October 2026
+
+Rect array/ARRAYRECT/ARRAY opens bounded source/count/pitch/angle controls. Selected material arrays publish one Worker/history union and bake definitions; editable shape arrays retain dimensions/polarity/settings in project files with capability admission. Independent six-circle bounds/area/components and six clear holes establish expectations. Focused geometry/Worker/project/DOM tests, types and formatter pairs precede separate checkpoint. Next: polar arrays and integrated verification/native review.
+
 ## Editable shapes and project persistence — 15 October 2026
 
 Draw dock edits physical definitions independently of resolved material IDs; apply/delete/enable/polarity all replay from immutable baseline through existing cancellable Worker and history. Project codec stores hashed baseline plus bounded immutable definitions and required capability, retaining authoritative material on open. Regression reopens F004+circle and independently verifies changing radius1→2 gives48+4π while retaining the original hole. Missing baseline/capability refused; history and dock callback covered. Updated the obsolete replacement-only bake comment to describe drawing operands too; replacement application explicitly clears drawing replay to avoid mixed baselines. Focused suites/types/formatter pairs precede separate persistence checkpoint. Next: rectangular and polar arrays, integrated verification/native review.

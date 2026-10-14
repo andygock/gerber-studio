@@ -73,6 +73,50 @@ async function modifyManifest(
   return zipSync(files, { level: 6 });
 }
 describe('versioned compressed project persistence', () => {
+  it('retains editable rectangular array settings and capability admission', async () => {
+    const original = await snapshot(),
+      layer = original.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing fixture.');
+    const definitions = freezeDrawings([
+      {
+        id: 'array',
+        enabled: true,
+        polarity: 'dark',
+        primitive: { kind: 'circle', centre: { x: 20, y: 0 }, radius: 1 },
+        array: {
+          kind: 'rectangular',
+          rows: 2,
+          columns: 3,
+          columnPitch: 10,
+          rowPitch: 20,
+          angle: 0,
+        },
+      },
+    ]);
+    const geometry = replayDrawings(layer.geometry, definitions);
+    original.board = withLayers([
+      {
+        ...layer,
+        geometry,
+        boundsMm: geometry.boundsMm,
+        drawingBase: layer.geometry,
+        drawings: definitions,
+      },
+    ]);
+    const bytes = await encodeProject(original),
+      restored = await decodeProject(bytes);
+    expect(restored.board.layers[0]?.drawings).toEqual(definitions);
+    expect(restored.board.layers[0]?.geometry?.areaMm2).toBeCloseTo(48 + 6 * Math.PI, 8);
+    await expect(
+      decodeProject(
+        await modifyManifest(bytes, (m) => {
+          m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+            (f) => f !== 'rectangular-arrays-v1',
+          );
+        }),
+      ),
+    ).rejects.toThrow('capability');
+  });
   it('preserves editable operands and baseline and permits dimension changes after reopen', async () => {
     const original = await snapshot(),
       layer = original.board.layers[0];

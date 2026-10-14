@@ -1,11 +1,22 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
-import type { ArtworkReplacement, DrawingDefinition, PointMm } from '@gerber-studio/shared';
+import type {
+  ArtworkReplacement,
+  DrawingArray,
+  DrawingDefinition,
+  PointMm,
+} from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
 
 export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  readonly onArray?: (
+    layerId: string,
+    expected: GeometryDocument,
+    ids: readonly string[],
+    array: DrawingArray,
+  ) => Promise<boolean>;
   // Submit a complete immutable drawing list; the application publishes only a non-stale Worker result.
   readonly onDrawings?: (
     layerId: string,

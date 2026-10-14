@@ -40,11 +40,21 @@ export type DrawingPrimitive =
       readonly sides: number;
       readonly angle: number;
     };
+// Array counts include the seed. Rectangular pitches follow the stored local angle in the world-mm frame.
+export type DrawingArray = {
+  readonly kind: 'rectangular';
+  readonly rows: number;
+  readonly columns: number;
+  readonly rowPitch: number;
+  readonly columnPitch: number;
+  readonly angle: number;
+};
 export interface DrawingDefinition {
   readonly id: string;
   readonly enabled: boolean;
   readonly polarity: 'dark' | 'clear';
   readonly primitive: DrawingPrimitive;
+  readonly array?: DrawingArray;
 }
 // Capture definition, attributes and transform at command execution; later modal changes must not mutate
 // provenance.

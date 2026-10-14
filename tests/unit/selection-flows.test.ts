@@ -226,6 +226,26 @@ it('edits saved shape dimensions through the Draw dock with immutable owner call
   expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
 });
 
+it('opens rectangular array settings from the toolbar and routes selected material through its owner', async () => {
+  const onArray = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings: vi.fn(), onArray },
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Rect array' }));
+  fireEvent.change(screen.getByLabelText('Array Rows'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Array Columns'), { target: { value: '3' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply array' })));
+  expect(onArray.mock.calls[0]?.[0]).toBe('paste');
+  expect(onArray.mock.calls[0]?.[2]).toEqual(['item-0']);
+  expect(onArray.mock.calls[0]?.[3]).toMatchObject({ kind: 'rectangular', rows: 2, columns: 3 });
+});
+
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),

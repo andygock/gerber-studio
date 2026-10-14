@@ -675,6 +675,53 @@ export default function Home() {
     }
   };
   // Terminate expensive unions on cancellation and publish one atomic history transaction.
+  const applyMaterialArray = async (
+    layerId: string,
+    expected: GeometryDocument,
+    ids: readonly string[],
+    array: import('@gerber-studio/shared').DrawingArray,
+  ) => {
+    if (busy || exporting || replacementApplying || replacementController.current || !ids.length)
+      return false;
+    const layer = board.layers.find((entry) => entry.id === layerId);
+    if (layer?.geometry !== expected) return false;
+    const owner = new AbortController();
+    replacementController.current = owner;
+    setReplacementApplying(true);
+    try {
+      const geometry = await replacementInWorker(
+        { kind: 'array', geometry: expected, ids, array },
+        owner.signal,
+      );
+      if (owner.signal.aborted) return false;
+      publishArtworkEdit(
+        'Rectangular array',
+        board.layers.map((entry) =>
+          entry.id === layerId
+            ? {
+                ...bakeReplacements(entry),
+                geometry,
+                boundsMm: geometry.boundsMm,
+                artworkEdited: true,
+                objectMetadata: [],
+              }
+            : entry,
+        ),
+        layerId,
+      );
+      setStatus('Array applied to selected material; drawing definitions baked.');
+      return true;
+    } catch (error) {
+      if (!owner.signal.aborted)
+        setStatus(error instanceof Error ? error.message : 'Array failed.');
+      return false;
+    } finally {
+      if (replacementController.current === owner) {
+        replacementController.current = null;
+        setReplacementApplying(false);
+      }
+    }
+  };
   const placeSelection = async (
     kind: 'move' | 'copy',
     layerId: string,
@@ -1429,6 +1476,7 @@ export default function Home() {
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
             onDrawings: applyDrawings,
+            onArray: applyMaterialArray,
             onMove: (layerId, expected, ids, offset) => {
               void placeSelection('move', layerId, expected, ids, offset);
             },

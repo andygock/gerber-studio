@@ -37,6 +37,7 @@ const features = [
   'vector-replacement-sources-v1',
   'vector-layer-sources-v1',
   'editable-drawings-v1',
+  'rectangular-arrays-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -348,7 +349,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
-          feature !== 'editable-drawings-v1'),
+          feature !== 'editable-drawings-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.drawings?.some((d) => d.array?.kind === 'rectangular'),
+        ) ||
+          feature !== 'rectangular-arrays-v1'),
     ),
     layers,
     selected: snapshot.selected,
@@ -471,6 +476,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     const base = geometry(stored.artworkReplacementBase);
     const drawingBase = geometry(stored.drawingBase),
       drawings = freezeDrawings(stored.drawings ?? []);
+    if (
+      drawings.some((d) => d.array?.kind === 'rectangular') &&
+      !manifest.requiredFeatures.includes('rectangular-arrays-v1')
+    )
+      fail('Rectangular arrays require their capability flag.');
     if (
       drawings.length &&
       (!drawingBase ||

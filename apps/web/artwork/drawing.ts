@@ -7,6 +7,7 @@ import {
 } from '@gerber-studio/geometry';
 import type { DrawingDefinition, DrawingPrimitive, PointMm } from '@gerber-studio/shared';
 import { gerberOptions } from '../import/config';
+import { arrayGeometry, validateArray } from './arrays';
 import { combineArtwork } from './replacement';
 
 // Admission precedes allocation/clipping. Bounds are the configured world-mm envelope, not canvas pixels.
@@ -63,6 +64,7 @@ export function validateDrawing(definition: DrawingDefinition): void {
     scaledCoordinate(value.y);
   };
   const p = definition.primitive;
+  if (definition.array) validateArray(definition.array);
   if (p.kind === 'line' || p.kind === 'polyline') {
     if (
       !Array.isArray(p.points) ||
@@ -196,7 +198,12 @@ export function replayDrawings(
     if (definition.enabled)
       result = combineArtwork([
         { geometry: result, polarity: 'dark' },
-        { geometry: drawingGeometry(definition), polarity: definition.polarity },
+        {
+          geometry: definition.array
+            ? arrayGeometry(drawingGeometry(definition), definition.array)
+            : drawingGeometry(definition),
+          polarity: definition.polarity,
+        },
       ]);
   }
   return freezeGeometry(result);
