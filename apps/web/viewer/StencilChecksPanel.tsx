@@ -9,6 +9,8 @@ import {
   type StencilReport,
 } from '../artwork/stencil-checks';
 import { readStencilProfiles, saveStencilProfile } from '../artwork/stencil-profiles';
+import resultStyles from './StencilChecksPanel.module.css';
+import { StencilReleasePanel } from './StencilReleasePanel';
 import styles from './ToolsPanel.module.css';
 
 // Reports belong to exact geometry and scalar limits; hidden tabs retain settings but never stale findings.
@@ -66,7 +68,7 @@ export function StencilChecksPanel({
           onChange={(e) => {
             const selected = profiles[e.target.value];
             if (selected) {
-              setProfile(selected);
+              setProfile({ ...defaultStencilProfile, ...selected });
               setName(e.target.value);
             }
           }}
@@ -99,6 +101,15 @@ export function StencilChecksPanel({
       >
         Save stencil profile
       </button>
+      <StencilReleasePanel
+        layer={layer}
+        settings={{
+          thicknessMm: profile.thicknessMm ?? 0.1,
+          minimumAreaRatio: profile.minimumAreaRatio ?? 0.66,
+        }}
+        onSettings={(settings) => setProfile({ ...profile, ...settings })}
+        onFinding={onFinding}
+      />
       {field('Minimum web (mm)', profile.minimumWebMm, (minimumWebMm) =>
         setProfile({ ...profile, minimumWebMm }),
       )}
@@ -114,7 +125,7 @@ export function StencilChecksPanel({
       {field('Minimum blank-edge clearance (mm)', profile.minimumEdgeMm, (minimumEdgeMm) =>
         setProfile({ ...profile, minimumEdgeMm }),
       )}
-      <label>
+      <label className={resultStyles.toggle}>
         <input
           type="checkbox"
           checked={!!profile.blank}
@@ -209,7 +220,7 @@ export function StencilChecksPanel({
                 : 'No findings before the checks stopped; result incomplete.'}
             </p>
           ) : (
-            <table aria-label="Stencil findings">
+            <table className={resultStyles.results} aria-label="Stencil findings">
               <thead>
                 <tr>
                   <th>Finding</th>

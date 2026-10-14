@@ -6,10 +6,17 @@ import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { checkStencil } from '../../apps/web/artwork/stencil-checks';
 import { readStencilProfiles } from '../../apps/web/artwork/stencil-profiles';
+import { analyseStencilRelease } from '../../apps/web/artwork/stencil-release';
 import { StencilChecksPanel } from '../../apps/web/viewer/StencilChecksPanel';
 
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
-  replacementInWorker: vi.fn((job) => Promise.resolve(checkStencil(job.geometry, job.profile))),
+  replacementInWorker: vi.fn((job) =>
+    Promise.resolve(
+      job.kind === 'stencilRelease'
+        ? analyseStencilRelease(job.geometry, job.settings)
+        : checkStencil(job.geometry, job.profile),
+    ),
+  ),
 }));
 afterEach(() => {
   cleanup();
@@ -41,4 +48,22 @@ it('selects findings, invalidates changed limits and saves a bounded local profi
   expect(readStencilProfiles()['My supplier']?.minimumAreaMm2).toBe(0.1);
   localStorage.setItem('gerber-studio.stencil-profiles.v1', '{"invalid":{"minimumWebMm":"bad"}}');
   expect(readStencilProfiles()).toEqual({});
+});
+
+it('analyses release, selects a below-limit opening and saves thickness with the profile', async () => {
+  const onFinding = vi.fn();
+  render(createElement(StencilChecksPanel, { layer, onFinding }));
+  fireEvent.click(screen.getByText('Analyse release'));
+  await waitFor(() =>
+    expect(screen.getByRole('table', { name: 'Stencil release results' })).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'item-0: below limit' }));
+  expect(onFinding).toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Foil thickness (mm)'), { target: { value: '0.15' } });
+  expect(screen.queryByRole('table', { name: 'Stencil release results' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Stencil profile name'), {
+    target: { value: 'Foil 150µm' },
+  });
+  fireEvent.click(screen.getByText('Save stencil profile'));
+  expect(readStencilProfiles()['Foil 150µm']?.thicknessMm).toBe(0.15);
 });

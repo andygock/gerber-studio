@@ -7,9 +7,12 @@ import {
 } from '@gerber-studio/geometry';
 import type { BoundsMm, PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
+import { validateStencilRelease } from './stencil-release';
 
 // User/manufacturer limits are inputs, not an asserted universal stencil process specification.
 export interface StencilProfile {
+  readonly thicknessMm?: number;
+  readonly minimumAreaRatio?: number;
   readonly minimumWebMm: number;
   readonly minimumOpeningMm: number;
   readonly minimumAreaMm2: number;
@@ -18,6 +21,8 @@ export interface StencilProfile {
   readonly blank: BoundsMm | null;
 }
 export const defaultStencilProfile: StencilProfile = {
+  thicknessMm: 0.1,
+  minimumAreaRatio: 0.66,
   minimumWebMm: 0.2,
   minimumOpeningMm: 0.2,
   minimumAreaMm2: 0.04,
@@ -42,6 +47,11 @@ export interface StencilReport {
   readonly note: string;
 }
 export function validateStencilProfile(profile: StencilProfile) {
+  // Earlier local profiles have no release settings; default them without accepting invalid present fields.
+  validateStencilRelease({
+    thicknessMm: profile.thicknessMm === undefined ? 0.1 : profile.thicknessMm,
+    minimumAreaRatio: profile.minimumAreaRatio === undefined ? 0.66 : profile.minimumAreaRatio,
+  });
   if (
     ![
       profile.minimumWebMm,

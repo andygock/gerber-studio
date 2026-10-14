@@ -27,3 +27,11 @@ Run checks off-thread; click a finding to select its openings and fit the view. 
 Web checks use analytic line/arc closest boundary pairs with a witness segment that cannot cross intervening openings. Same-loop concave gaps in metal are considered; hole-to-outer gaps inside opening material are opening widths, not metal webs. Opening checks include world-axis span and non-adjacent boundary separations. Adjacent-edge taper is handled by corner checks, not an exhaustive medial-axis calculation. Original corner angles are not asserted for approximated geometry; this skipped scope is explicit. Checks are not a complete manufacturing certification.
 
 Budgets:20000 boundaries,2million work steps,1000 unique findings and15 seconds. Exceeding a budget reports incomplete results and retains only labelled partial findings. The rectangular blank supports edge checks only, not arbitrary sheet connectivity or mechanical strength analysis.
+
+## Thickness and release analysis
+
+In **Checks → Release analysis**, enter uniform foil thickness in mm and minimum area ratio, then **Analyse release**. The named local profile also stores thickness and ratio limits; earlier profiles receive defaults. The initial0.1 mm/0.66 values are editable starting values, not universal process approval.
+
+Each connected opening reports area, total perimeter (including hole walls), wall area, nominal filled-opening volume and dimensionless area ratio. Ratio is `A/(P×t)`; nominal volume is `A×t`. Exact arcs use arc length. These follow the opening-area/wall-area definition in [Indium's stencil design reference](https://www.indium.com/blog/smt-stencil-design-formula-for-area-ratio-of-elongated-d/). Nominal volume does not predict deposited paste or transfer efficiency; the model assumes straight walls and the entered uniform thickness.
+
+Exact boundaries include conservative grid intervals: below-limit, within-limit or uncertain. Approximate boundary error cannot establish an arbitrary perimeter bound, so these ratios remain explicitly unverified. Click a result to select/fit the opening; filter flagged results and page through100 rows at a time. Limits:10000 openings,200000 boundaries, thickness above0 and up to10 mm, ratio limit0–100. Analysis is cancellable and invalidated by geometry/settings changes. No geometry edit occurs.

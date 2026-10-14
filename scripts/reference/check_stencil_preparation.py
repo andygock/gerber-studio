@@ -19,7 +19,11 @@ for name, truth in manifest.items():
             ).hexdigest()
             == truth["sha256"]
         )
-for path in sorted((ROOT / "artifacts/stencil-preparation").glob("*.dxf")):
+production = ROOT / "artifacts/stencil-preparation"
+assert all(
+    (production / f"{name}.dxf").is_file() for name in manifest if name != "review"
+)
+for path in sorted(production.glob("*.dxf")):
     truth = manifest[path.stem]
     doc = ezdxf.readfile(path)
     assert doc.units == 4
@@ -45,3 +49,39 @@ for path in sorted((ROOT / "artifacts/stencil-preparation").glob("*.dxf")):
     actual = max(areas) - min(areas) if path.stem == "ring" else sum(areas)
     assert math.isclose(actual, truth["areaMm2"], abs_tol=1e-5), (path, actual)
     print(f"PASS {path.stem}: independent area/units/closed boundaries/AUDIT")
+
+# Optional native-download evidence is read directly, independently of the application's project codec.
+native = ROOT / "artifacts/stencil-preparation-native.gerberstudio"
+if native.exists():
+    import zipfile
+
+    with zipfile.ZipFile(native) as archive:
+        project = json.loads(archive.read("project.json"))
+        assert project["worldUnits"] == "mm" and project["axis"] == "Y-up"
+        reference = project["layers"][0]["geometry"]
+        payload = archive.read(reference)
+        assert hashlib.sha256(payload).hexdigest() in reference
+        geometry = json.loads(payload)
+        assert len(geometry["contours"]) == 6 and geometry["holes"] == 0
+        areas = []
+        for contour in geometry["contours"]:
+            assert contour["kind"] == "path" and contour["depth"] == 0
+            points = contour["vertices"]
+            assert all(p[2] == 0 for p in points)
+            areas.append(
+                abs(
+                    sum(
+                        a[0] * b[1] - a[1] * b[0]
+                        for a, b in zip(points, points[1:] + points[:1])
+                    )
+                )
+                / 2
+            )
+        assert math.isclose(sum(areas), 40, abs_tol=1e-10)
+        assert geometry["boundsMm"] == {
+            "min": {"x": 0, "y": 2},
+            "max": {"x": 10, "y": 8},
+        }
+        print(
+            "PASS native project: source-independent six-window area/bounds/units/hash readback"
+        )

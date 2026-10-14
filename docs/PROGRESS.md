@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil thickness/release and integrated verification — 15 October 2026
+
+M16 adds saved foil thickness/ratio limits, exact area/perimeter (including hole walls), nominal volume/area ratio, bounded paged selectable results, grid uncertainty and approximate-unverified status. PASS24 unique integrated stencil cases,7 final release/component checks, root types, final production build, lint/styles/API policy and whole-project formatter pairs. Native resize/undo, six-pane40 mm²/41.667% preview, web finding selection, thickness0.1→0.2 volume4→8/ratio halving, local profile save/reload and project save/reopen pass. Actual downloaded DXF independently verifies six closed loops/area40/bounds(0,2)–(10,8)/units/AUDIT; Python separately reads native project hash/material. Final1200×640 screenshot reviewed: artifacts/ui/stencil-preparation.jpg; hashed receipt distinguishes final fresh-tab presentation/interval changes from earlier functional observations. No manufacturing certification, approximate-perimeter certainty, full historical/Firefox gate or remote action claim. Next: fourth feature checkpoint then user use/review; no implementation blocker.
+
 ## Stencil manufacturability checks — 15 October 2026
 
 M16 adds read-only cancellable Checks dock, local manufacturer-limit profiles, narrow boundary webs/openings, tiny areas, sharp corners and optional rectangular blank-edge checks. Findings select/fit openings; geometry/settings invalidate reports. Analytic0.2 mm gap, exact threshold uncertainty, contact, ring opening/metal distinction, profile storage and explicit incomplete limits pass focused tests. Approximated corners and missing blank are explicitly skipped; no exhaustive medial-axis/manufacturing-certification claim. Next: thickness/release then combined native review. Required types/dock checks/formatter pairs precede separate commit.

@@ -1,0 +1,61 @@
+{
+  "artifacts": {
+    "artifacts/stencil-preparation-native.dxf": "ed8dec6891f0ef97d438ed7560292973c1e79bd307be36f1f04884695e154f41",
+    "artifacts/stencil-preparation-native.gerberstudio": "55780573b1600675551721debac59509ce18c9204e8372c4ec6bd64d262a4c05"
+  },
+  "warnings": [],
+  "scope": "Local production Workers, native file chooser/downloads and review; no Firefox/full historical milestone gate claim",
+  "screenshot": "artifacts/ui/stencil-preparation.jpg",
+  "date": "2026-10-15",
+  "errors": [],
+  "independentNativeProject": "Python ZipFile/JSON/SHA256/shoelace: six windows, area40, world-mm bounds, hashed canonical geometry",
+  "checks": {
+    "selectableFinding": true,
+    "profileSaveReload": true,
+    "measuredWebMm": 1,
+    "minimumWebMm": 1.1
+  },
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "screenshotSha256": "cee228e27dbb3dc577d4afb1288ec266f7496bba3a08e46141a01e2fbf37215a",
+  "projectSaveReopen": true,
+  "reviewer": "Codex",
+  "sourceHashes": {
+    "apps/web/viewer/StencilReleasePanel.tsx": "edbdeab7a78504e7768dc8100a19c2e184dd9f102daf728efaf341ddfa37ee86",
+    "apps/web/viewer/StencilPanel.tsx": "8ed6298853df0fb3560694f4fda7527528bffd695110d963c1d25c927d895527",
+    "apps/web/artwork/stencil.ts": "356729f30f92402931e0cc38c36c993bb3ea86d908ac02de44b06082717f52a8",
+    "apps/web/viewer/StencilChecksPanel.module.css": "3810912a39660686f1f93718a44c5a709e37b9892c9f181f89ebcf89cda70aee",
+    "apps/web/artwork/stencil-checks.ts": "4a005fab0c413204bfca287a3f197e1beccb7464645bd6f4f60bdc8cb1d4ef82",
+    "apps/web/viewer/StencilChecksPanel.tsx": "fd490a4a08216610335f06e5d3531edcf94f46483f8b273e5e28223a6b2de6ec",
+    "apps/web/artwork/stencil-release.ts": "89a377a426d3a63fe99712d8e185981c115bff8ae80b6dfd233bb833364d6723",
+    "packages/geometry/src/core.ts": "451b6a64697466274408bf2d61beb65f55a77d02f0b91b6442b4c01aac9e34d9",
+    "apps/web/workers/replacement.ts": "669659a659e431dbf3683f2ef6c958db97d9a07095cb71d6cede3ecf48720746"
+  },
+  "release": {
+    "minimumNominalRatios": [6.4516129032, 3.2258064516],
+    "thicknessesMm": [0.1, 0.2],
+    "selectableBelowLimit": true,
+    "nominalVolumesMm3": [4, 8]
+  },
+  "panes": {
+    "resultAreaMm2": 40,
+    "components": 6,
+    "coveragePercent": 41.6666666667,
+    "inputAreaMm2": 96,
+    "bridgeMm": 1,
+    "rows": 2,
+    "columns": 3,
+    "insetMm": 1
+  },
+  "browser": "Codex in-app browser",
+  "resize": {
+    "resultAreaMm2": 5.25,
+    "insetMm": 0.25,
+    "undoAreaMm2": 8,
+    "inputAreaMm2": 8
+  },
+  "presentation": "Fresh final production tab after arc-interval/table/checkbox refinement; earlier functional observations separately recorded above",
+  "independentNativeDxf": "ezdxf: six closed loops, area40, bounds(0,2)-(10,8), mm, zero-error/fix AUDIT"
+}

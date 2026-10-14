@@ -1,0 +1,26 @@
+/* Physical results wrap inside the compact dock; table contents must not widen the canvas workspace. */
+.results {
+  table-layout: fixed;
+}
+.results th,
+.results td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.results button {
+  max-width: 100%;
+  text-align: left;
+}
+.results small {
+  display: block;
+}
+/* Checkbox labels remain one compact row instead of inheriting full-width numeric field layout. */
+.toggle:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.toggle input[type="checkbox"] {
+  width: auto;
+  flex: none;
+}
