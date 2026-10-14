@@ -7,6 +7,7 @@ import { drawingTools } from './drawing-input';
 // Pictograms keep the bar compact; explicit names and native tooltips preserve discoverability and keyboard access.
 export function DrawingToolbar({
   disabled,
+  arrayDisabled,
   active,
   start,
   width,
@@ -21,6 +22,7 @@ export function DrawingToolbar({
   onPolarArray,
 }: {
   disabled: boolean;
+  arrayDisabled?: boolean;
   active?: DrawingKind | undefined;
   start: (kind: DrawingKind) => void;
   width: number;
@@ -51,7 +53,7 @@ export function DrawingToolbar({
       ))}
       <button
         type="button"
-        disabled={disabled}
+        disabled={arrayDisabled ?? disabled}
         aria-label="Rect array"
         title="Rectangular array (ARRAYRECT)"
         onClick={onRectArray}
@@ -60,7 +62,7 @@ export function DrawingToolbar({
       </button>
       <button
         type="button"
-        disabled={disabled}
+        disabled={arrayDisabled ?? disabled}
         aria-label="Polar array"
         title="Polar array (ARRAYPOLAR)"
         onClick={onPolarArray}

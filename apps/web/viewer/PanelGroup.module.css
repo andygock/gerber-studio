@@ -1,4 +1,7 @@
 /* The dock owns scrolling; tab bodies may shrink without forcing the desktop canvas off screen. */
+.group[hidden] {
+  display: none;
+}
 .group {
   display: flex;
   flex-direction: column;

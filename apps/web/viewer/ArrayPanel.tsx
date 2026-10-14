@@ -21,6 +21,8 @@ export function ArrayPanel({
   kind,
   onKind,
   frame,
+  drawingId,
+  onDrawingSelected,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -28,15 +30,19 @@ export function ArrayPanel({
   kind: DrawingArray['kind'];
   onKind: (kind: DrawingArray['kind']) => void;
   frame: CoordinateFrame;
+  drawingId?: string | null | undefined;
+  onDrawingSelected?: ((id: string | null) => void) | undefined;
 }) {
   const [chosen, setChosen] = useState(''),
     [status, setStatus] = useState('');
   const definitions = layer?.drawings ?? [];
-  const source =
-    chosen === 'material' || definitions.some((d) => d.id === chosen)
-      ? chosen
-      : ids.length
-        ? 'material'
+  // The current selection owns the source; stale form choices must not target a different shape.
+  const source = ids.length
+    ? 'material'
+    : drawingId && definitions.some((d) => d.id === drawingId)
+      ? drawingId
+      : definitions.some((d) => d.id === chosen)
+        ? chosen
         : (definitions.at(-1)?.id ?? 'material');
   const definition = definitions.find((d) => d.id === source);
   const [array, setArray] = useState<DrawingArray>(defaultArray(kind, frame));
@@ -107,9 +113,12 @@ export function ArrayPanel({
         <select
           aria-label="Array source"
           value={source}
-          onChange={(event) => setChosen(event.target.value)}
+          onChange={(event) => {
+            setChosen(event.target.value);
+            onDrawingSelected?.(event.target.value === 'material' ? null : event.target.value);
+          }}
         >
-          <option value="material">Selected material ({ids.length})</option>
+          {ids.length > 0 && <option value="material">Selected material ({ids.length})</option>}
           {definitions.map((d, index) => (
             <option key={d.id} value={d.id}>
               {index + 1}. {d.primitive.kind} (editable)

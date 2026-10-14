@@ -89,6 +89,7 @@ import {
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { type SnapMode, type SnapOverride, snapLabels, snapModes } from './snap-geometry';
 import { drawSnapMarker } from './snap-marker';
+import { availableToolTabs } from './tool-context';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
@@ -160,6 +161,9 @@ export function Viewer({
     | null
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
+  const [drawingSelection, setDrawingSelection] = useState<{ layerId: string; id: string } | null>(
+    null,
+  );
   const [ortho, setOrtho] = useState(false);
   const [arrayKind, setArrayKind] = useState<DrawingArray['kind']>('rectangular');
   const [polarIncrement, setPolarIncrement] = useState(0);
@@ -497,6 +501,17 @@ export function Viewer({
     }
   }, [selectableGeometry, activeLayerId]);
   const patternSelection = usePatternSelection(session);
+  const selectedDrawing =
+    drawingSelection?.layerId === activeLayerId
+      ? activeLayer?.drawings?.find((definition) => definition.id === drawingSelection.id)
+      : undefined;
+  // Parametric definitions and resolved material are separate selection contexts; switching explicitly clears the other.
+  const selectDrawing = (id: string | null) => {
+    if (id && activeLayerId) {
+      patternSelection.clear();
+      setDrawingSelection({ layerId: activeLayerId, id });
+    } else setDrawingSelection(null);
+  };
   const setPatternTolerance = patternSelection.setTolerance;
   const defaultTolerance = preferences?.matchingTolerance;
   const appliedTolerance = useRef<number | undefined>(undefined);
@@ -508,6 +523,14 @@ export function Viewer({
   }, [defaultTolerance, setPatternTolerance]);
   const selection = {
     ...patternSelection,
+    select: (ids: readonly string[], operation: SelectionOperation) => {
+      setDrawingSelection(null);
+      patternSelection.select(ids, operation);
+    },
+    clear: () => {
+      setDrawingSelection(null);
+      patternSelection.clear();
+    },
     setTolerance: (value: string) => {
       setPatternTolerance(value);
       const number = Number(value);
@@ -515,6 +538,10 @@ export function Viewer({
         onPreferences?.({ matchingTolerance: number });
     },
   };
+  const selectedMaterialIds = new Set(selection.ids);
+  const selectedInspectPick = inspection
+    .find((layer) => layer.layer.id === activeLayerId)
+    ?.artwork.find((pick) => pick.item && selectedMaterialIds.has(pick.item.id));
   // Capture immutable owners at command start; later selection changes cannot retarget an edit.
   const [placement, setPlacement] = useState<{
     kind: 'move' | 'copy' | 'copybase' | 'paste';
@@ -610,9 +637,12 @@ export function Viewer({
       ...(activeLayer?.drawings ?? []),
       definition,
     ]);
+    selectDrawing(definition.id);
     setDrawingInput(null);
   };
   const startArray = (kind: DrawingArray['kind']) => {
+    if (!availablePanels.includes('array') || editing?.disabled)
+      throw new Error('Select material or an editable shape before applying an array.');
     setDrawingInput(null);
     setPlacement(null);
     setCoordinatePrompt(null);
@@ -1374,6 +1404,32 @@ export function Viewer({
     setZoomTool(tool);
     canvas.current?.focus();
   };
+  const availablePanels = availableToolTabs({
+    material: session.items.length > 0,
+    selected: !!selectedInspectPick,
+    drawing: !!activeLayer?.drawings?.length || !!drawingInput,
+    selectedDrawing: !!selectedDrawing,
+    canMove: !!editing?.onMove,
+    canArray: !!(
+      (selectedInspectPick && editing?.onArray) ||
+      (selectedDrawing && editing?.onDrawings)
+    ),
+    canReplace: !!editing?.onReplacement,
+    replacements: !!activeLayer?.artworkReplacements?.length,
+    replacementPending: !!activeReplacementPick || !!replacementOverlay,
+    inspected: mode === 'inspect' && !!inspectedPick,
+    measuring: mode === 'measure',
+    measurements: !!targets.length || !!pins.length,
+    dCodes: !!activeLayer?.parseResult?.commands.some(
+      (command) =>
+        command.kind === 'parameter' &&
+        (command.parameter.code === 'AD' ||
+          (command.parameter.code === 'AB' && command.parameter.aperture !== undefined)),
+    ),
+    comparableLayers: board.layers.filter(
+      (layer) => layer.state === 'ready' && layer.geometry?.boundsMm,
+    ).length,
+  });
   const selectedBounds = unionBounds(
     session.items.filter((item) => selection.ids.includes(item.id)).map((item) => item.bounds),
   );
@@ -1573,6 +1629,7 @@ export function Viewer({
       />
       <DrawingToolbar
         disabled={!editing?.onDrawings || editing.disabled || !selectableGeometry}
+        arrayDisabled={!!editing?.disabled || !availablePanels.includes('array')}
         active={drawingInput?.kind}
         start={(kind) => {
           try {
@@ -1636,7 +1693,11 @@ export function Viewer({
       )}
       <div
         className={styles.workspace}
-        style={{ gridTemplateColumns: `minmax(0, 1fr) 6px ${rightWidth}px` }}
+        style={{
+          gridTemplateColumns: availablePanels.length
+            ? `minmax(0, 1fr) 6px ${rightWidth}px`
+            : 'minmax(0, 1fr)',
+        }}
         data-selecting={mode === 'select'}
       >
         <canvas
@@ -2049,15 +2110,18 @@ export function Viewer({
             }
           }}
         />
-        <PaneBoundary
-          label="Resize right pane"
-          side="right"
-          width={rightWidth}
-          onWidth={setRightWidth}
-        />
+        {availablePanels.length > 0 && (
+          <PaneBoundary
+            label="Resize right pane"
+            side="right"
+            width={rightWidth}
+            onWidth={setRightWidth}
+          />
+        )}
         <PanelGroup
           label="Tool panels"
           active={dockTab}
+          available={availablePanels}
           onActive={(tab) => {
             setDrawingInput(null);
             setPlacement(null);
@@ -2065,6 +2129,9 @@ export function Viewer({
             setProcedure(null);
             setSnapOverride(null);
             setDockTab(tab);
+            if (tab === 'drawing')
+              selectDrawing(selectedDrawing?.id ?? activeLayer?.drawings?.at(-1)?.id ?? null);
+            if (tab === 'inspect' && selectedInspectPick) pickInspection(selectedInspectPick);
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
@@ -2079,13 +2146,22 @@ export function Viewer({
                   kind={arrayKind}
                   onKind={setArrayKind}
                   frame={frame}
+                  drawingId={selectedDrawing?.id}
+                  onDrawingSelected={selectDrawing}
                 />
               ),
             },
             {
               id: 'drawing',
               label: 'Draw',
-              content: <DrawingPanel layer={activeLayer} editing={editing} />,
+              content: (
+                <DrawingPanel
+                  layer={activeLayer}
+                  editing={editing}
+                  selectedId={selectedDrawing?.id}
+                  onSelected={selectDrawing}
+                />
+              ),
             },
             {
               id: 'move',

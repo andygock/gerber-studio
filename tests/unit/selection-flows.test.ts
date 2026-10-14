@@ -227,6 +227,28 @@ it('edits saved shape dimensions through the Draw dock with immutable owner call
   expect(onDrawings.mock.calls[0]?.[2][0].primitive.radius).toBe(2);
 });
 
+it('shows selection tools only while material is selected', () => {
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: vi.fn(),
+      editing: { disabled: false, onAction: vi.fn(), onArray: vi.fn(), onMove: vi.fn() },
+    }),
+  );
+  expect(screen.queryByRole('tab', { name: 'Array' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Inspect' })).toBeNull();
+  expect((screen.getByRole('button', { name: 'Rect array' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  expect(screen.getByRole('tab', { name: 'Array' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Inspect' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(screen.queryByRole('tab', { name: 'Array' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Inspect' })).toBeNull();
+});
+
 it('opens rectangular array settings from the toolbar and routes selected material through its owner', async () => {
   const onArray = vi.fn().mockResolvedValue(true);
   render(

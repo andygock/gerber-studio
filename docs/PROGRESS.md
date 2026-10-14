@@ -1,5 +1,9 @@
 # Project progress
 
+## Contextual tool dock — 15 October 2026
+
+Tool tabs follow actionable context: material/definition selection enables arrays, selected material enables Move/Inspect/replacement, comparisons require two ready layers, and D-codes require aperture declarations. Draw retains access to saved dimensions; measuring and saved measurements retain their panel. Empty docks release canvas space. Dormant forms stay mounted and keyboard navigation skips unavailable tabs. Array source follows the current selection rather than stale form choices. PASS: 45 existing selection-flow tests, one focused selection/clear regression, three context/pictogram DOM tests, root TypeScript and production build. Required formatter pairs pass before checkpoint. No additional native browser/corpus validation: user requested fast turnaround and these UI changes have focused DOM coverage. The previously proposed additional visual check is deferred; existing drawing screenshot predates these UI refinements. Next: user review; no implementation blocker.
+
 ## Toolbar pictograms — 15 October 2026
 
 Replaced drawing/array/Ortho button text with small native SVG pictograms, retaining explicit accessible names, command/F8 tooltips and keyboard button behaviour. Qualified CSS Modules preserve compact sizes against workspace defaults. Focused toolbar DOM check/root types and required formatter pairs precede separate checkpoint; no broad/browser rerun for this isolated presentation change. The obsolete text-button comment now explains accessible pictograms. Next: contextual tool tabs, then one visual check of the combined UI changes.

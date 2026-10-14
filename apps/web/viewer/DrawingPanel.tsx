@@ -15,23 +15,35 @@ import styles from './DrawingPanel.module.css';
 export function DrawingPanel({
   layer,
   editing,
+  selectedId,
+  onSelected,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   editing: ArtworkEditing | undefined;
+  selectedId?: string | null | undefined;
+  onSelected?: ((id: string) => void) | undefined;
 }) {
   const [chosen, setChosen] = useState('');
   const definitions = layer?.drawings ?? [];
-  const definition = definitions.find((item) => item.id === chosen) ?? definitions.at(-1);
+  const definition =
+    definitions.find((item) => item.id === (selectedId ?? chosen)) ?? definitions.at(-1);
   if (!layer?.geometry || !definition)
     return <p className={styles.empty}>Draw on a ready layer to edit shape dimensions.</p>;
   return (
-    <section className={styles.panel} aria-label="Editable drawing shapes">
+    <section
+      className={styles.panel}
+      aria-label="Editable drawing shapes"
+      onFocusCapture={() => onSelected?.(definition.id)}
+    >
       <label>
         Shape{' '}
         <select
           aria-label="Editable drawing"
           value={definition.id}
-          onChange={(event) => setChosen(event.target.value)}
+          onChange={(event) => {
+            setChosen(event.target.value);
+            onSelected?.(event.target.value);
+          }}
         >
           {definitions.map((item, index) => (
             <option key={item.id} value={item.id}>
