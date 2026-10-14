@@ -1,5 +1,9 @@
 # Project progress
 
+## Precision drawing verification and UI follow-up — 15 October 2026
+
+Requested geometry/precision/persistence/arrays implemented in eight separate master feature commits. PASS 141 integrated tests, then58 final targeted tests (144 unique), root types/package builds/production build, lint/styles/browser policy and formatter pairs. Independent sharp/librsvg/ezdxf validates array exports; Python separately reads actual native project definitions/baseline/material and hashes. Native rectangle/cut/rectangular-polar arrays, save/reopen/radius adjustment and LINE/closed POLYLINE/POLYGON material checks pass. Reviewed minimum-workspace screenshot shows compact toolbar without overflow; receipt distinguishes those native observations from the later translated-area/bounds/caption-only refinements verified by focused tests/build. Existing approved fixtures untouched. Replacement-only bake comment/no-drawing limitation updated for accurate contracts. No failed check or remote/branch/worktree/tag action; no formal milestone-helper/Firefox/packed-parser claim. Next authorised follow-up: pictogram toolbar with tooltips and operation/selection-dependent tabs. User requested fast turnaround, so use targeted checks only.
+
 ## Polar arrays — 15 October 2026
 
 Polar array/ARRAYPOLAR and shared dock support world centre, count, signed full/partial sweep and optional item rotation. Full turns omit repeated endpoint; partial sweeps include endpoints; count1 retains seed. Non-rotating copies orbit their bounding-box centres without changing orientation. Saved definitions require polar capability and support count adjustment after reopening. Independent four-circle area4π/bounds±6 and rotated/non-rotated rectangle extents, signed angle, limits, project and DOM checks added. Focused suites/types/formatter pairs precede separate checkpoint. Next: integrated checks, independent raster evidence and authorised in-app review.

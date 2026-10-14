@@ -181,6 +181,7 @@ export function Viewer({
     {
       label: 'Set UCS origin',
       run: () => {
+        setDrawingInput(null);
         setPlacement(null);
         setProcedure(null);
         setSnapOverride(null);
@@ -749,7 +750,9 @@ export function Viewer({
             insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
           })
         : { point, label: 'Free point', pick: null };
-    return constrainDraftTarget(target, drawingInput, ortho, polarIncrement) ?? target;
+    return (
+      constrainDraftTarget(target, procedure ? null : drawingInput, ortho, polarIncrement) ?? target
+    );
   };
   const draftSnap = useMemo(
     () =>
@@ -769,7 +772,7 @@ export function Viewer({
               })
             : { point: cursor, label: 'Free point', pick: null }
           : null,
-        drawingInput,
+        procedure ? null : drawingInput,
         ortho,
         polarIncrement,
       ),
@@ -2008,6 +2011,16 @@ export function Viewer({
                 else if (mode === 'inspect') clearInspection();
                 else clearMeasurement();
               } else if (
+                drawingInput?.kind === 'polyline' &&
+                drawingInput.points.length >= 2 &&
+                !procedure
+              ) {
+                try {
+                  commitDrawing(finishPolyline(drawingInput, false));
+                } catch (error) {
+                  setNavigationNotice(error instanceof Error ? error.message : String(error));
+                }
+              } else if (
                 drawingInput ||
                 placement ||
                 coordinatePrompt ||
@@ -2322,6 +2335,7 @@ export function Viewer({
             if (name === 'HELP')
               return 'Drawing: LINE/L, PLINE/PL (Enter finishes, C closes), RECTANGLE/REC (D width,height), CIRCLE/C (radius or D diameter), POLYGON/POL (sides, centre, circumradius); WIDTH mm; ORTHO ON/OFF (F8), POLAR 15/30/45/90/OFF (F10). Typed points: #x,y, @dx,dy, @distance<angle; UCS/WCS, MOVE/COPY/COPYBASE/PASTECLIP/PASTEORIG and snap modifiers remain available.';
             if (drawingInput && !command.trim()) {
+              if (drawingInput.kind !== 'polyline') return drawingPrompt(drawingInput);
               commitDrawing(finishPolyline(drawingInput, false));
               return 'Polyline finished.';
             }
@@ -2436,7 +2450,7 @@ export function Viewer({
               !/[,<]/.test(command)
             ) {
               commitDrawing(drawingDimension(drawingInput, command));
-              return 'Circle accepted.';
+              return `${drawingInput.kind.toUpperCase()} accepted.`;
             }
             if (
               (drawingInput && !/^(UCS|WCS)$/i.test(name ?? '')) ||

@@ -66,9 +66,9 @@ export function DrawingToolbar({
         mm
       </label>
       <label>
-        Operation{' '}
         <select
           aria-label="Drawing operation"
+          title="Drawing operation"
           value={polarity}
           onChange={(event) => onPolarity(event.target.value as 'dark' | 'clear')}
         >

@@ -33,6 +33,37 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('admits small translated regions without cancellation and rejects generated out-of-range bounds', () => {
+    const primitive = {
+      kind: 'rectangle' as const,
+      origin: { x: 900000, y: 900000 },
+      width: 0.001,
+      height: 0.001,
+      angle: 0,
+    };
+    expect(drawingGeometry({ ...line, primitive }).areaMm2).toBeCloseTo(0.000001, 10);
+    expect(() =>
+      drawingGeometry({
+        ...line,
+        primitive: { kind: 'circle', centre: { x: 1_000_000, y: 0 }, radius: 1 },
+      }),
+    ).toThrow('coordinate envelope');
+  });
+  it('rejects aggregate array work before replay and cyclic definition extensions before freezing', () => {
+    const definition: DrawingDefinition = {
+      id: 'large',
+      enabled: true,
+      polarity: 'dark',
+      primitive: { kind: 'polygon', centre: { x: 0, y: 0 }, radius: 2, sides: 256, angle: 0 },
+      array: { kind: 'polar', count: 512, centre: { x: 0, y: 0 }, sweep: 360, rotateItems: true },
+    };
+    expect(() =>
+      replayDrawings(resolveExposures([]), [definition, { ...definition, id: 'second' }]),
+    ).toThrow('vertex budget');
+    const cyclic = { ...line, extension: {} as Record<string, unknown> };
+    cyclic.extension.self = cyclic.extension;
+    expect(() => freezeDrawings([cyclic])).toThrow('structural limits');
+  });
   it('retains definition identity through enable-only undo and redo', () => {
     const definitions = freezeDrawings([line]),
       base = resolveExposures([]),

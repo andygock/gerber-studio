@@ -134,8 +134,13 @@ function DrawingEditor({
                 .trim()
                 .split(/\n|;/)
                 .map((row) => {
-                  const values = row.split(',').map(Number);
-                  if (values.length !== 2 || !row.trim() || !values.every(Number.isFinite))
+                  const tokens = row.split(','),
+                    values = tokens.map(Number);
+                  if (
+                    values.length !== 2 ||
+                    tokens.some((token) => !token.trim()) ||
+                    !values.every(Number.isFinite)
+                  )
                     throw new Error('Enter one x,y vertex per line.');
                   return { x: values[0] as number, y: values[1] as number };
                 });

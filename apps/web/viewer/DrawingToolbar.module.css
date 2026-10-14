@@ -5,15 +5,19 @@
   border: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 2px 4px;
   border-bottom: 1px solid var(--colour-border);
   white-space: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
 }
-.bar button {
-  padding: 2px 6px;
+/* Qualify the controls beyond the workspace defaults so production stylesheet order cannot enlarge this row. */
+.bar button[type="button"] {
+  padding: 2px 4px;
   font-size: 12px;
+  line-height: 18px;
+  height: 24px;
 }
 .bar button[aria-pressed="true"] {
   border-color: var(--colour-accent);
@@ -24,10 +28,15 @@
   gap: 4px;
   font-size: 12px;
 }
-.bar input {
-  width: 65px;
+.bar label input[type="number"] {
+  width: 52px;
   padding: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  height: 24px;
 }
-.bar select {
+.bar label select {
   padding: 2px;
+  font-size: 12px;
+  height: 24px;
 }

@@ -1,5 +1,7 @@
 # Gerber specification coverage
 
+Precision drawing (M15) creates line/polyline strokes, filled rectangles/circles/regular polygons and ordered clear cuts in the existing world-mm material engine. Saved editable operands and rectangular/polar arrays are application editing features, without additional Gerber interpretation, source-command round trips or exporter conformance claims. Independent analytical, SVG raster and DXF reader evidence supplements scoped tests; approved Gerber fixtures are unchanged. Guide: [DRAWING.md](DRAWING.md).
+
 ## Local project persistence (M14)
 
 The versioned `.gerberstudio` archive preserves existing canonical world-mm geometry, holes/contour ownership, source provenance and layer alignment, together with editable replacement bases/recipes. Opening reconstructs bounded syntax state using recorded compatibility settings without reinterpreting saved artwork. File menus and both existing drop areas share atomic project replacement; undo/clipboard/caches are excluded. Schema/resource/version/hash checks and unchanged F004/A001 round trips verify persistence, not additional Gerber interpretation or SVG/DXF/PDF coverage. Format and limits: [PROJECT_FILES.md](PROJECT_FILES.md); scoped verification: [M14](milestones/M14.md). No approved fixture or historical milestone tag changes.

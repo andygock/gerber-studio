@@ -73,13 +73,14 @@ export function CommandLine({
         entered,
       );
     const rootCommand =
-      /^(LINE|L|PLINE|POLYLINE|PL|RECTANGLE|RECTANG|REC|CIRCLE|C|POLYGON|POL|MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
+      /^(LINE|L|PLINE|POLYLINE|PL|RECTANGLE|RECTANG|REC|CIRCLE|C|POLYGON|POL|ARRAY|ARRAYRECT|ARRAYPOLAR|ORTHO|POLAR|MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
         entered.split(/\s+/)[0] ?? '',
       );
     // UCS Z/World are options at the active prompt, not new repeatable commands.
     const ucsOption = prompt?.startsWith('UCS:') && /^(Z|W|WORLD|O|ORIGIN)$/i.test(entered);
     const drawingOption =
-      !!prompt && /^(C|CLOSE|D|DIMENSIONS|DIAMETER|W|WIDTH)(?:\s|$)/i.test(entered);
+      (prompt?.startsWith('POLYLINE:') && /^(C|CLOSE)$/i.test(entered)) ||
+      (!!prompt && /^(D|DIMENSIONS|DIAMETER|W|WIDTH)(?:\s|$)/i.test(entered));
     if (
       command &&
       !ucsOption &&
@@ -187,7 +188,7 @@ export function CommandLine({
               event.key === ' ' &&
               (zoomPrompt ||
                 !text.trim() ||
-                /^(Z|ZOOM|PAN|P|SELECT|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|U|UNDO|REDO|ERASE|MOVE|M|COMPARE|DCODES|INSPECT|DIST|UCS|WCS|HELP|END|MID|CEN|GCEN|QUA|INT|PER|TAN|NEA|NOD|INS|EXT|PAR|APP|M2P|MTP|FROM|NONE)$/i.test(
+                /^(LINE|L|PLINE|POLYLINE|PL|RECTANGLE|RECTANG|REC|CIRCLE|C|POLYGON|POL|ARRAY|ARRAYRECT|ARRAYPOLAR|D|DIMENSIONS|DIAMETER|CLOSE|Z|ZOOM|PAN|P|SELECT|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|U|UNDO|REDO|ERASE|MOVE|M|COMPARE|DCODES|INSPECT|DIST|UCS|WCS|HELP|END|MID|CEN|GCEN|QUA|INT|PER|TAN|NEA|NOD|INS|EXT|PAR|APP|M2P|MTP|FROM|NONE)$/i.test(
                   text.trim(),
                 ) ||
                 (!!prompt && /^[@#]?[+\-.\d]/.test(text.trim())))

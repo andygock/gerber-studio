@@ -192,6 +192,7 @@ it('accepts numeric rectangle/circle dimensions and keeps typed points exact wit
     radius: 2,
     sides: 4,
   });
+  expect(field.closest('section')?.textContent).toContain('POLYGON accepted.');
   fireEvent.keyDown(field, { key: 'F8' });
   expect(screen.getByRole('button', { name: 'Ortho' }).getAttribute('aria-pressed')).toBe('false');
 });
@@ -269,6 +270,40 @@ it('opens polar arrays from the toolbar and accepts centre/count/sweep/rotation 
     sweep: -180,
     rotateItems: false,
   });
+});
+
+it('finishes a canvas-owned polyline with Enter and cancels drawing before picking a UCS origin', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('PLINE');
+  submit('#0,0');
+  submit('#4,0');
+  fireEvent.keyDown(canvas(), { key: 'Enter' });
+  expect(onDrawings).toHaveBeenCalledTimes(1);
+  submit('LINE');
+  submit('#0,0');
+  fireEvent.click(screen.getByRole('button', { name: 'View menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Set UCS origin' }));
+  submit('#10,20');
+  expect(onDrawings).toHaveBeenCalledTimes(1);
+  expect((field as HTMLInputElement).placeholder).not.toContain('LINE');
+  submit('LINE');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.change(field, { target: { value: 'CIRCLE' } });
+  fireEvent.keyDown(field, { key: ' ' });
+  expect((field as HTMLInputElement).placeholder).toContain('CIRCLE');
 });
 
 function board(): BoardDocument<GeometryDocument> {

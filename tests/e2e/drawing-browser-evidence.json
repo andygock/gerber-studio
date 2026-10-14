@@ -1,0 +1,107 @@
+{
+  "date": "2026-10-15",
+  "reviewer": "Codex",
+  "final_sources": {
+    "apps/web/viewer/Viewer.tsx": "fafaff1df6c4c6079aeb05fee1c482c404d81ba8dd24d21a932d6641af775603",
+    "apps/web/viewer/Viewer.module.css": "8a7b0e901f2f117c0d9e01e9ba1218e684d6dffd9498b329b779c7b518e4d566",
+    "apps/web/viewer/CommandLine.tsx": "9b485d31bb0d9a2fe1bda4aa06b48ac251ebd42a1d34e14ea175e096f8762726",
+    "apps/web/viewer/DrawingToolbar.tsx": "9db3aacaa746f97a4ca1f603c2180eb8667e90a2520d86873f1adefc979d3266",
+    "apps/web/viewer/DrawingToolbar.module.css": "d73b2ec4bddcdd54066dc0a379a2a19f48be2217c6bc465f14f80d0fa7cc9267",
+    "apps/web/viewer/DrawingPanel.tsx": "848ae98f8c7a8c55e446b9c457bc3f0518892ad8f1c93c0b7a75a8f4469b10d1",
+    "apps/web/viewer/ArrayPanel.tsx": "8f5455beeaeff939471e291c09b6551d6604d2b30bcc188d27c0b909f0b2110d",
+    "apps/web/artwork/drawing.ts": "f040cf1b294cc68a529607eb357dbf232a9bc31685043b4d4128cb9c50d1ff40",
+    "apps/web/artwork/arrays.ts": "ed40157d951ea34c0530d083078cf6d0a622b3098aa66e774fe00a60e9e77a0c",
+    "apps/web/app/page.tsx": "274f1600e095313145042a96ef19e2770ac02263048d0768c9618cd3c7552541",
+    "apps/web/project/codec.ts": "da4ec2d651ed084eb8cb8d7ba21a502c259a06b1819dde0631e8c95e30d3db82",
+    "apps/web/project/schema.ts": "0fd1c0262aa85aa2a8461ec3f0c7f2e171059a0a9b283722e8d2efdb47b4ab08",
+    "packages/shared/src/index.ts": "ee2034f8088c9b42c5f04d9d6e63fac046f5a5b654005cb792bd9350c4db9891"
+  },
+  "native_scope": "Production native observations precede only the final translated-area/generated-bounds guard and polygon command-caption refinement. Final guards have 58 targeted tests, root types and production build evidence; screenshot shows the compact-toolbar build.",
+  "screenshot": {
+    "path": "artifacts/ui/drawing-patterns.png",
+    "review": "Four radius0.2 holes, exact material area, editable dimensions and all toolbar controls fit without horizontal/vertical overflow. Toolbar client/scroll dimensions are 914x29.",
+    "sha256": "afeffa886ac96a89eb256320b694d4128f28730d9ee9fd40f8b1e0a7ca1e06a2",
+    "viewport": [1200, 640]
+  },
+  "project": {
+    "path": "artifacts/drawing/precision-drawing-native.gerberstudio",
+    "independent": "Python ZipFile/JSON/SHA256 verifies original rectangle48, radius0.4 circle, polar4 centre(4,3), empty baseline, current area48-4*pi*0.4^2, four holes and every asset hash.",
+    "sha256": "296b27c7dbda007c1b90a3438f0e83a5b8ad8ab21bcac8f676f52ad5f02b143a"
+  },
+  "independent_exports": {
+    "reviewer": "Codex",
+    "date": "2026-10-15",
+    "method": "Independent Euclidean maths and hand-authored SVG rasterised by sharp/librsvg",
+    "sharp": {
+      "aom": "3.15.1",
+      "archive": "3.8.9",
+      "cairo": "1.18.6",
+      "cgif": "0.5.4",
+      "exif": "0.6.26",
+      "expat": "2.8.5",
+      "ffi": "3.8.0",
+      "fontconfig": "2.18.3",
+      "freetype": "2.14.3",
+      "fribidi": "1.0.17",
+      "glib": "2.90.0",
+      "harfbuzz": "14.5.0",
+      "heif": "1.23.5",
+      "highway": "1.4.0",
+      "imagequant": "2.4.1",
+      "lcms": "2.19.1",
+      "mozjpeg": "0826579",
+      "pango": "1.58.2",
+      "pixman": "0.46.4",
+      "png": "1.6.58",
+      "proxy-libintl": "0.5",
+      "rsvg": "2.63.2",
+      "tiff": "4.7.2",
+      "uhdr": "2.0.2",
+      "vips": "8.18.7",
+      "webp": "1.6.0",
+      "xml2": "2.15.4",
+      "zlib-ng": "2.3.3",
+      "sharp": "0.35.5"
+    },
+    "cases": [
+      {
+        "name": "rectangular",
+        "area": 18.84955592153876,
+        "components": 6,
+        "alphaDifference": 0,
+        "actualSha256": "fda2025721e04827666852e071ea4429d137a2264b5a3cf6c7457ae598eee27e",
+        "referenceSha256": "810c5cd3251b5d4d41f003911f805d1b97761e51537a0653be13253351d3ad74",
+        "dxfSha256": "9f1d2093336ce7dfa9b50b03bba8e7e4c594e0eea306786efaa80e46c1fbcee5"
+      },
+      {
+        "name": "polar",
+        "area": 12.566370614359172,
+        "components": 4,
+        "alphaDifference": 0,
+        "actualSha256": "699968985d41c0f4d3173c2971b7321ecc82beaca40fdc0bf0fb5521ec0bd669",
+        "referenceSha256": "cf32b72c119343ef9c243b65568b5e701521ce9b5b4d6480930416a8a2d10182",
+        "dxfSha256": "420ae7ecd62ab75f3d34e7e454a07799e6508b1bf67ea56063979bb070d0a166"
+      }
+    ]
+  },
+  "observations": [
+    "Rectangle8x6 gives48 mm2; radius1 clear circle gives44.858407/one hole.",
+    "Radius0.4 six-hole rectangular array gives44.984071/six holes.",
+    "Polar4 around(4,3), seed(5,3), radius0.4 gives45.989381/four holes.",
+    "Actual Blob project save and native picker reopen retain definitions and array; radius0.2 adjustment gives47.497345/four holes.",
+    "Final compact-toolbar build draws physical width1 line, closed4x4 polyline and radius2 four-gon: area28.785398, three components, bounds(19.5,-2)-(32,9).",
+    "Toolbar clientHeight/scrollHeight29 and clientWidth/scrollWidth914 at1200x640; fields and focus remain legible."
+  ],
+  "warnings_errors": [],
+  "limitations": [
+    "No native OS drop, Firefox file-I/O, full corpus, packed parser or formal milestone-helper/tag claim.",
+    "Parametric shape arrays retain definitions; independent material edits bake them and undo restores earlier snapshots."
+  ],
+  "resolved_test_issues": [
+    "Initial localhost navigation preceded server startup.",
+    "DOM role picker deadlines resolved by native AX file input.",
+    "Project replacement resets dock; Draw selected explicitly after reopen.",
+    "Polar degrees/radians mismatch caught and corrected by independent area fixture.",
+    "Workspace defaults overrode compact CSS; qualified controls fixed actual production sizes."
+  ]
+}

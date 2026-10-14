@@ -2,6 +2,8 @@
 
 Status: **PLANNED**. Version 1.2, 11 October 2026. This is a specification, not a claim of implemented functionality.
 
+Authorised extension, 15 October 2026: [M15](milestones/M15.md) adds native precision drawing, editable saved dimensions and rectangular/polar arrays, with separate feature commits. [Drawing guide](DRAWING.md) records physical material contracts and limitations. Gerber interpretation and original-source fidelity are unchanged.
+
 Authorised extension, 14 October 2026: [M14](milestones/M14.md) adds local compressed project save/open through File menus and the existing drop zone. The versioned format preserves canonical artwork, historical sources, layer state, editable replacement operands, export settings and camera/measurements, excluding undo and disposable caches. No Gerber geometry or exporter conformance is expanded.
 
 Authorised extension, 13 October 2026: [M13](milestones/M13.md) adds local vector PDF export from the shared resolved geometry, including main/layer-manager actions, actual-size and explicitly labelled fitted artwork/A4/A3 pages, colours/opaque black, outlines, margins and PDF ZIPs. The new PDF conversion has its own independently bounded 0.0001 mm cubic approximation; it does not expand Gerber interpretation or alter SVG/DXF guarantees. Original milestone estimates below remain historical planning figures.

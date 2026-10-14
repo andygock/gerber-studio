@@ -23,9 +23,14 @@ export function freezeDrawings(
   )
     throw new Error('Invalid drawing operation count or duplicate identity.');
   const copies = structuredClone(definitions);
-  const freeze = (value: unknown): void => {
+  let nodes = 0;
+  const freeze = (value: unknown, depth = 0): void => {
+    if (++nodes > 2_000_000 || depth > 64)
+      throw new Error('Drawing definitions exceed structural limits.');
     if (value && typeof value === 'object') {
-      Object.values(value).forEach(freeze);
+      Object.values(value).forEach((child) => {
+        freeze(child, depth + 1);
+      });
       Object.freeze(value);
     }
   };
@@ -112,10 +117,12 @@ function region(points: readonly PointMm[]): Shape {
     c.y >= Math.min(a.y, b.y) - 1e-9 &&
     c.y <= Math.max(a.y, b.y) + 1e-9;
   let area = 0;
+  // Translate the shoelace sum to a local datum; small shapes must not lose area at large world offsets.
+  const origin = vertex(points, 0);
   for (let i = 0; i < points.length; i++) {
     const a = vertex(points, i),
       b = vertex(points, (i + 1) % points.length);
-    area += a.x * b.y - b.x * a.y;
+    area += (a.x - origin.x) * (b.y - origin.y) - (b.x - origin.x) * (a.y - origin.y);
     for (let j = i + 1; j < points.length; j++) {
       if (j === i + 1 || (i === 0 && j === points.length - 1)) continue;
       const c = vertex(points, j),
@@ -172,7 +179,7 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
   else if (p.kind === 'rectangle' || p.kind === 'polygon') shapes = [region(primitiveVertices(p))];
   else if (p.kind === 'circle') shapes = [{ kind: 'circle', centre: p.centre, radius: p.radius }];
   else throw new Error('This drawing tool is not available yet.');
-  return freezeGeometry(
+  const geometry = freezeGeometry(
     resolveExposures(
       shapes.map((shape) => ({ shape, polarity: 'dark' as const })),
       undefined,
@@ -180,6 +187,18 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
       { maxVertices: gerberOptions.maxGeometryVertices },
     ),
   );
+  const bounds = geometry.boundsMm;
+  if (
+    bounds &&
+    Math.max(
+      Math.abs(bounds.min.x),
+      Math.abs(bounds.min.y),
+      Math.abs(bounds.max.x),
+      Math.abs(bounds.max.y),
+    ) > 1_000_000
+  )
+    throw new Error('Drawing exceeds the world-mm coordinate envelope.');
+  return geometry;
 }
 
 // Polarity is applied sequentially within one layer; later clear operands can only remove existing material.
@@ -193,6 +212,30 @@ export function replayDrawings(
   )
     throw new Error(`At most ${drawingLimit} uniquely identified drawing operations per layer.`);
   let result = base;
+  // Admit aggregate replay work before resolving any operand; per-array limits alone would permit many
+  // individually valid arrays to multiply the layer's vertex allocation without a bound.
+  let vertices = base.contours.reduce(
+    (sum, c) => sum + (c.kind === 'circle' ? 4 : c.vertices.length),
+    0,
+  );
+  for (const definition of definitions) {
+    validateDrawing(definition);
+    if (!definition.enabled) continue;
+    const p = definition.primitive,
+      array = definition.array;
+    const seed =
+      p.kind === 'polygon'
+        ? p.sides
+        : p.kind === 'line' || p.kind === 'polyline'
+          ? p.closed
+            ? p.points.length
+            : 4 * (p.points.length - 1)
+          : 4;
+    const count = array ? (array.kind === 'polar' ? array.count : array.rows * array.columns) : 1;
+    vertices += seed * count;
+    if (vertices > gerberOptions.maxGeometryVertices)
+      throw new Error('Drawing replay exceeds the configured geometry vertex budget.');
+  }
   for (const definition of definitions) {
     validateDrawing(definition);
     if (definition.enabled)
