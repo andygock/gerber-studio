@@ -128,3 +128,5 @@ The normal interpreter now admits Gerber into pattern replacement without expand
 ## Drafting queries and reference placement — 15 October 2026
 
 UCS entry/display, world-mm reference move/copy/paste, running snap filters and one-point/procedural overrides are viewer/editing features, with no additional Gerber syntax/interpretation or exporter conformance claim. Shared canonical material/hole geometry remains authoritative. Snaps query exact line/circular boundaries or existing admitted approximations, with explicit query limits; native ellipse/spline/block/text/3D entities remain outside the material model. Contracts and tests: docs/DRAFTING.md.
+
+CAD interaction corrections (15 October): Tab/deduplicated snap candidates, feature markers, one-point NONE, UCS visual grid, consistent clipboard reference prompts, repeated COPY and command/keyboard corrections remain viewer/edit operations. They do not expand Gerber syntax, source fidelity or exporter conformance; current canonical world-mm material/holes and existing approximation budgets remain authoritative. Scoped evidence: tests/e2e/cad-interaction-browser-evidence.json.

@@ -1,0 +1,59 @@
+{
+  "date": "2026-10-15",
+  "reviewer": "Codex",
+  "scope": "Local production in-app browser, native input/file picker and real edit Workers. Supplementary UI evidence; approved F004 is independent material truth.",
+  "hash_encoding": "Source hashes are SHA-256 of UTF-8 text with LF line endings; screenshot/fixture hashes are raw bytes.",
+  "ui_build_commit": "4913b9b",
+  "ui_build_sources": {
+    "apps/web/viewer/Viewer.tsx": "aa8d0676f33e2c13cfe7b0f0844d66095b28376705f4e39ce65cab4603a8972a",
+    "apps/web/viewer/Viewer.module.css": "5b664c5195ccdc684b53bb48172310f1f00e41e561d58061e507d5daddd7d2d6",
+    "apps/web/viewer/CommandLine.tsx": "3029dd3660847f517475649e05abea7b94ffaf599e5b8f7d8be01280f3dab1c9",
+    "apps/web/viewer/CommandLine.module.css": "d78b2185adbafbfa96771172c42c2bac5f1507d13fdd0eab87b8f473fe236fa7",
+    "apps/web/viewer/measurements.ts": "8e0e9211cacd0e25cb4322d064c59c3084de0d35661c523bd67ffa451fc6b9f7",
+    "apps/web/viewer/snap-geometry.ts": "8d244d5f2a738187ada94b113bb9489d23ed46b489921d81832a2473cf2dc0a1",
+    "apps/web/viewer/snap-marker.ts": "77e81e20b195f903653a88f392cada704f2b1a23ace9c6f90675391a39018f27",
+    "apps/web/viewer/grid.ts": "df4cabeeff93db361db61986aac4b2121898e83f24530c6b2ad226b9d70da8e2",
+    "apps/web/artwork/types.ts": "77d4b8be4a255edc288c8dc9677f8f15ee974ea242cb4602c2fb70b704d0d718",
+    "apps/web/app/page.tsx": "3d34a36d11f7a0a3b3bd15fc9ac4d1daad115194e4e08cffe1bab6fa1514bd28"
+  },
+  "final_sources": {
+    "apps/web/viewer/Viewer.tsx": "aa8d0676f33e2c13cfe7b0f0844d66095b28376705f4e39ce65cab4603a8972a",
+    "apps/web/viewer/Viewer.module.css": "5b664c5195ccdc684b53bb48172310f1f00e41e561d58061e507d5daddd7d2d6",
+    "apps/web/viewer/CommandLine.tsx": "ca37c58dc796227af57cf90176a3bd0cda354a514466666331711ee034a19518",
+    "apps/web/viewer/CommandLine.module.css": "d78b2185adbafbfa96771172c42c2bac5f1507d13fdd0eab87b8f473fe236fa7",
+    "apps/web/viewer/measurements.ts": "8e0e9211cacd0e25cb4322d064c59c3084de0d35661c523bd67ffa451fc6b9f7",
+    "apps/web/viewer/snap-geometry.ts": "8d244d5f2a738187ada94b113bb9489d23ed46b489921d81832a2473cf2dc0a1",
+    "apps/web/viewer/snap-marker.ts": "77e81e20b195f903653a88f392cada704f2b1a23ace9c6f90675391a39018f27",
+    "apps/web/viewer/grid.ts": "df4cabeeff93db361db61986aac4b2121898e83f24530c6b2ad226b9d70da8e2",
+    "apps/web/artwork/types.ts": "77d4b8be4a255edc288c8dc9677f8f15ee974ea242cb4602c2fb70b704d0d718",
+    "apps/web/app/page.tsx": "3d34a36d11f7a0a3b3bd15fc9ac4d1daad115194e4e08cffe1bab6fa1514bd28"
+  },
+  "screenshot": {
+    "path": "artifacts/ui/cad-interaction-focus.png",
+    "sha256": "8da12c990e2d0a5d1b15f71a842fa33ad97cb76107dc5b5e03f7b1c6d464ab6d",
+    "viewport": [1200, 640],
+    "review": "Input caret/draft, command history and prompt text are legible with no external input outline. Three separate ring holes, 45-degree UCS grid and midpoint triangle are visible; dense panels scroll independently."
+  },
+  "fixture": {
+    "path": "tests/fixtures/gerber/f004-clear-hole.gbr",
+    "sha256": "c288056f6797b1bf5e73534137ba77276c4627de6fb6cc4b2c8ee4c87a775c7c"
+  },
+  "observations": [
+    "Picker/Worker imports F004 at 48 mm2, one hole, bounds (1,1)-(9,9).",
+    "COPY Space, #0,0 Space, #20,0 Enter produces 96 mm2/two holes; next #40,0 Enter produces 144 mm2/three holes without multiplying copied geometry.",
+    "Empty Enter finishes COPY. UNDO removes one copy, empty Enter repeats UNDO; REDO restores one copy.",
+    "Ctrl+Shift+C prompts for COPYBASE; base #5,5 and Ctrl+V with the browser test clipboard prompt for a destination; #45,5 returns 144 mm2/three holes and bounds (1,1)-(49,9).",
+    "Near inner ring corner, native Tab changes candidate 0 endpoint to candidate 1 nearest, with three candidates total.",
+    "NONE produces zero geometric candidates and a free raw point, then is consumed when the base point is accepted.",
+    "Shift-right-click opens Object Snap Override; closing it then Shift+F10 opens ordinary Canvas actions.",
+    "UCS origin (5,5), angle45 rotates the mm grid; MID produces a triangle at world (1,5).",
+    "Focused command input has computed outlineStyle none. Keyboard-focused canvas has focus-visible true and outlineOffset -2px.",
+    "INSERT explicitly directs to PASTECLIP/file import rather than silently pasting.",
+    "Console warnings/errors empty. Grid off/mm preset and WCS restored; viewport reset; test clipboard text replaced with empty text; temporary tab and port3002 server closed."
+  ],
+  "final_followup": "After the UI-build check, only the command repeat classification changed: UCS Z/World options no longer replace the remembered root UCS command. All four command-line tests, final production build/root types pass after that correction. UI/geometry behaviour and screenshots are unchanged; no separate native UCS-option repeat claim.",
+  "limits": [
+    "Browser clipboard required a harmless test text item before Ctrl+V; no native OS/CAD clipboard integration claim. Initial canvas prepare deadline was resolved using observed canvas bounds and native focus.",
+    "No full milestone/corpus/packed-parser/Firefox/native OS drag gate claim; core geometry/parser/export code and approved fixtures unchanged."
+  ]
+}

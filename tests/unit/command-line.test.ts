@@ -70,3 +70,26 @@ test('aliases, repeat, draft history and unavailable actions', () => {
   expect(run).toHaveBeenCalledTimes(2);
   expect(screen.getByRole('status').textContent).toContain('unavailable');
 });
+
+it('keeps sequential UCS options out of command repetition', () => {
+  const onCommand = vi.fn(() => 'Accepted');
+  const view = render(createElement(CommandLine, { actions: [], onCommand }));
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('UCS');
+  view.rerender(
+    createElement(CommandLine, {
+      actions: [],
+      onCommand,
+      prompt: 'UCS: specify origin or Z / World',
+    }),
+  );
+  submit('Z');
+  submit('45');
+  view.rerender(createElement(CommandLine, { actions: [], onCommand }));
+  submit('');
+  expect(onCommand).toHaveBeenLastCalledWith('UCS');
+});

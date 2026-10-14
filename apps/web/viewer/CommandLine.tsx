@@ -76,8 +76,11 @@ export function CommandLine({
       /^(MOVE|M|COPY|CO|COPYBASE|COPYCLIP|CUT|PASTE|PASTECLIP|PASTEORIG|UCS|WCS|DIST|PAN|SELECT|UNDO|U|REDO|ZOOM|Z|HELP)$/i.test(
         entered.split(/\s+/)[0] ?? '',
       );
+    // UCS Z/World are options at the active prompt, not new repeatable commands.
+    const ucsOption = prompt?.startsWith('UCS:') && /^(Z|W|WORLD|O|ORIGIN)$/i.test(entered);
     if (
       command &&
+      !ucsOption &&
       !modifier &&
       !/^[@#]?[+\-.\d]/.test(command) &&
       (!prompt || rootCommand) &&
