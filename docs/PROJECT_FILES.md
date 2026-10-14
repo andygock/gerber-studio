@@ -10,6 +10,8 @@ An asterisk beside the filename indicates unsaved project data. New/Open asks be
 
 ## Version 1 contract
 
+Precision drawing additionally preserves immutable shape definitions and a separate hashed drawing baseline. Projects require `editable-drawings-v1`, plus `rectangular-arrays-v1` or `polar-arrays-v1` when used. Those capabilities prevent older applications from silently dropping editable settings. Adjustments explicitly replay shapes; opening retains saved canonical material. [Drawing guide](DRAWING.md) describes editing, array and baking rules.
+
 ```text
 project.json                  Format, required features, layers, settings, camera/pins
 sources/<sha256>.gbr           Original UTF-8 Gerber text

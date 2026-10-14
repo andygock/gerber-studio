@@ -30,6 +30,9 @@ export function replacementLayer(
     geometry,
     artworkReplacementBase: layer.artworkReplacementBase ?? layer.geometry,
     artworkReplacements: operations,
+    // Replacement replay starts from current material and intentionally ends drawing-definition replay.
+    drawingBase: null,
+    drawings: [],
     boundsMm: geometry.boundsMm,
     artworkEdited: true,
     // Imported object metadata cannot describe newly clipped or inserted boundaries.
@@ -37,9 +40,15 @@ export function replacementLayer(
   };
 }
 
-/** Independent geometry edits bake the visible result; replay must not erase those later edits. */
+// Independent material edits bake both replacement and drawing operands, so later replay cannot erase them.
 export function bakeReplacements(
   layer: BoardLayer<GeometryDocument>,
 ): BoardLayer<GeometryDocument> {
-  return { ...layer, artworkReplacementBase: null, artworkReplacements: [] };
+  return {
+    ...layer,
+    artworkReplacementBase: null,
+    artworkReplacements: [],
+    drawingBase: null,
+    drawings: [],
+  };
 }
