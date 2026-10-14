@@ -1,0 +1,5 @@
+# CAD operation reference - 2026-10-14
+
+Reference design precedes implementation. Reviewer: Codex. Existing approved F005 is a 6 x 4 mm rectangle, area 24 mm², centre (25.4,12.7). Translating by (+2,0) produces 4 x 4 overlap and 2 x 4 directional differences: 8 mm² each. Equal documents have zero differences. F004 outer 8 x 8 minus centred 4 x 4 has area 48 and one hole; against the solid outer, only solid-minus-ring contributes 16 mm². A (+3,-2) translation moves F004 bounds (1,1)-(9,9) to (4,-1)-(12,7), preserving area and hole. Bounding-box centre alignment moves those bounds back exactly.
+
+Independent validation: Python integer unit-cell set enumeration (no production imports) confirms 8/8 directional areas and 48 ring area before implementation; approved F004/F005 source and unrelated-tool evidence remain frozen in the reference manifest. These are mathematical regressions using existing approved sources, not newly approved golden files. Numerical clipping uses existing resolver grid/error budgets; comparison must display uncertainty and cannot claim sub-tolerance identity.

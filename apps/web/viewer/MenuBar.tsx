@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './MenuBar.module.css';
+import { fixedMenuShortcuts } from './navigation';
 
 export interface MenuAction {
   label: string;
+  // Keep presentation hints separate from command identity/guards; profile changes only update hints.
+  shortcut?: string;
   run: () => void;
   disabled?: boolean;
   checked?: boolean;
@@ -14,9 +17,11 @@ export interface MenuAction {
 export function MenuBar({
   menus,
   host,
+  shortcutFor,
 }: {
   host?: HTMLElement | null;
   menus: readonly { label: string; actions: readonly MenuAction[] }[];
+  shortcutFor?: (label: string) => string | undefined;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -124,13 +129,15 @@ export function MenuBar({
                   role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                   aria-checked={action.checked}
                   disabled={action.disabled}
+                  aria-label={action.label}
+                  title={menuActionText(action, shortcutFor)}
                   onClick={() => {
                     close();
                     action.run();
                   }}
                 >
                   <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
-                  {action.label}
+                  {menuActionText(action, shortcutFor)}
                 </button>
               ))}
             </div>
@@ -140,4 +147,14 @@ export function MenuBar({
     </nav>
   );
   return host ? createPortal(bar, host) : bar;
+}
+
+// Shared by dropdown/context menus so custom and profile shortcuts never diverge visually.
+export function menuActionText(
+  action: MenuAction,
+  shortcutFor?: (label: string) => string | undefined,
+): string {
+  const shortcut =
+    shortcutFor?.(action.label) ?? action.shortcut ?? fixedMenuShortcuts[action.label];
+  return shortcut ? `${action.label} (${shortcut})` : action.label;
 }

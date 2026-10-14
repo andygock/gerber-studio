@@ -1,6 +1,6 @@
 .viewer {
   display: grid;
-  grid-template-rows: 26px 1fr 28px;
+  grid-template-rows: 26px minmax(0, 1fr) auto 28px;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -23,27 +23,74 @@
   min-height: 0;
   min-width: 0;
 }
+/* Fixed tracks prevent toggle labels, coordinate digits and measurement/latency text from moving
+ * neighbouring fields. The expandable measurement track clips long results with a full-text tooltip. */
 .readout {
-  display: flex;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: 56px 76px 92px 218px minmax(180px, 1fr) 184px;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-  padding: 0 var(--spacing-2);
+  gap: 6px;
+  padding: 0 4px;
   color: var(--colour-muted);
   border-top: 1px solid var(--colour-border);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* When menus are portalled into the application header, remove their local grid row without shrinking the
  * canvas.
  */
 .viewer[data-external-menus="true"] {
-  grid-template-rows: 1fr 28px;
+  grid-template-rows: minmax(0, 1fr) auto 28px;
 }
 
 .emptyPanel {
   margin: var(--spacing-2);
+  color: var(--colour-muted);
+}
+
+/* Compact status switches fit the fixed readout row without creating a vertical scrollbar. */
+.viewer .readout button {
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.readoutField,
+.coordinates > span,
+.renderStats > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coordinates {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: 100px 112px;
+  gap: 6px;
+  min-width: 0;
+}
+.renderStats {
+  display: grid;
+  grid-template-columns: 92px 86px;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Toggle feedback changes paint only; border thickness and button tracks stay constant. */
+.viewer .readout button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+}
+.viewer .readout button[aria-pressed="false"] {
   color: var(--colour-muted);
 }

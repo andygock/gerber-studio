@@ -1,15 +1,16 @@
 'use client';
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
-import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
 import {
+  freezeGeometry,
   type GeometryDocument,
   type ProcessingProgress,
   selectionItems,
 } from '@gerber-studio/geometry';
+import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
 import {
@@ -21,7 +22,11 @@ import {
 import { bakeReplacements, replacementLayer } from '../artwork/operations';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { type ArtworkAction, isEditingText } from '../artwork/types';
+import type { BatchOptions } from '../export/batch';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
+import { exportGerberLayers } from '../export/gerber';
+import { PdfExportDialog } from '../export/PdfExportDialog';
+import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { exportInWorker, exportPdfInWorker } from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
@@ -34,10 +39,24 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
+import { gerberOptions } from '../import/config';
 import { progressPercent } from '../import/progress';
-import { processInWorker } from '../import/worker';
+import { processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
+import { PreferencesDialog } from '../preferences/PreferencesDialog';
+import { defaultExportSettings } from '../preferences/settings';
+import { usePreferences } from '../preferences/usePreferences';
+import {
+  type ProjectSettings,
+  type ProjectSnapshot,
+  type ProjectView,
+  projectLimits,
+} from '../project/codec';
+import { ProjectDialog, type ProjectQuestion } from '../project/ProjectDialog';
+import { projectStateKey } from '../project/state';
+import { projectInWorker } from '../project/worker';
+import { initialCamera } from '../viewer/camera';
 import { PaneBoundary } from '../viewer/PaneBoundary';
 import { Viewer } from '../viewer/Viewer';
 import styles from './page.module.css';
@@ -53,8 +72,45 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 }
 // Owns session data and publishes board edits; the viewer owns transient camera/tool state.
 export default function Home() {
-  const [leftWidth, setLeftWidth] = useState(280);
+  const { preferences, update: updatePreferences, persistent } = usePreferences();
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const leftWidth = preferences.leftWidth;
+  const setLeftWidth = (width: number) => updatePreferences({ leftWidth: width });
   const [board, setBoard] = useState(emptyBoard);
+  const [projectName, setProjectName] = useState('Untitled.gerberstudio');
+  const [projectEpoch, setProjectEpoch] = useState(0);
+  const [initialProjectView, setInitialProjectView] = useState<ProjectView | undefined>();
+  const [projectView, setProjectView] = useState<ProjectView>({ camera: initialCamera, pins: [] });
+  const [projectExtras, setProjectExtras] = useState<Record<string, unknown>>({});
+  const [projectInterpretationOptions, setProjectInterpretationOptions] =
+    useState<InterpretationOptions>(gerberOptions);
+  const [projectKind, setProjectKind] = useState<'open' | 'save' | null>(null);
+  const projectController = useRef<AbortController | null>(null);
+  const projectInput = useRef<HTMLInputElement>(null);
+  const [projectQuestion, setProjectQuestion] = useState<ProjectQuestion | null>(null);
+  const questionAnswer = useRef<((answer: string | null) => void) | null>(null);
+  // Resolve modal decisions without native JavaScript prompts; pending questions also guard queued drops.
+  const askProjectQuestion = (question: ProjectQuestion) =>
+    new Promise<string | null>((resolve) => {
+      questionAnswer.current = resolve;
+      setProjectQuestion(question);
+    });
+  const answerProjectQuestion = (answer: string | null) => {
+    questionAnswer.current?.(answer);
+    questionAnswer.current = null;
+    setProjectQuestion(null);
+  };
+  const [savedProject, setSavedProject] = useState<{
+    board: typeof board;
+    settings: string | null;
+    viewer: string | null;
+    selected: string | null;
+  }>({ board: emptyBoard, settings: null, viewer: null, selected: null });
+  const captureProjectView = useCallback((view: ProjectView) => {
+    setProjectView((current) =>
+      projectStateKey(current) === projectStateKey(view) ? current : view,
+    );
+  }, []);
   const [artworkHistory, setArtworkHistory] = useState(emptyArtworkHistory);
   const [artworkClipboard, setArtworkClipboard] = useState<GeometryDocument | null>(null);
   // Active inspection is separate from the layer group selected for bulk actions.
@@ -69,25 +125,72 @@ export default function Home() {
   const [replacementApplying, setReplacementApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
-  const [status, setStatus] = useState('Choose or drop Gerber files.');
-  const [svgMode, setSvgMode] = useState<'artwork' | 'outlines'>('artwork');
-  const [svgUnits, setSvgUnits] = useState<'mm' | 'in'>('mm');
-  const [dxfMode, setDxfMode] = useState<'outlines' | 'filled'>('outlines');
-  const [dxfUnits, setDxfUnits] = useState<'mm' | 'in'>('mm');
+  const [status, setStatus] = useState('Choose or drop Gerber/SVG files, or open a project.');
+  const {
+    svgMode,
+    svgUnits,
+    dxfMode,
+    dxfUnits,
+    batchFormat,
+    arrangement,
+    pdf: pdfSettings,
+  } = preferences.exports;
+  // Export defaults are browser-owned. The v1 project settings field is retained as a compatibility
+  // snapshot, but opening/newing a project must never overwrite the user's preferences.
+  const setExports = (patch: Partial<ProjectSettings>) =>
+    updatePreferences((current) => ({ exports: { ...current.exports, ...patch } }));
+  const setSvgMode = (value: ProjectSettings['svgMode']) => setExports({ svgMode: value });
+  const setSvgUnits = (value: ProjectSettings['svgUnits']) => setExports({ svgUnits: value });
+  const setDxfMode = (value: ProjectSettings['dxfMode']) => setExports({ dxfMode: value });
+  const setDxfUnits = (value: ProjectSettings['dxfUnits']) => setExports({ dxfUnits: value });
+  const setBatchFormat = (value: ProjectSettings['batchFormat']) =>
+    setExports({ batchFormat: value });
+  const setArrangement = (value: ProjectSettings['arrangement']) =>
+    setExports({ arrangement: value });
+  const setPdfSettings = (
+    update: PdfPrintSettings | ((current: PdfPrintSettings) => PdfPrintSettings),
+  ) =>
+    updatePreferences((current) => ({
+      exports: {
+        ...current.exports,
+        pdf: typeof update === 'function' ? update(current.exports.pdf) : update,
+      },
+    }));
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [batchFormat, setBatchFormat] = useState<'svg' | 'dxf' | 'pdf'>('svg');
-  const [pdfSettings, setPdfSettings] = useState<Required<PdfOptions>>({
-    mode: 'artwork',
-    appearance: 'colours',
-    pageSize: 'artwork',
-    orientation: 'portrait',
-    scale: 'actual',
-    marginMm: 0,
-    strokeWidthMm: 0.05,
-  });
-  const [arrangement, setArrangement] = useState<'individual' | 'grouped'>('individual');
+  // A pending modal owns the clicked layer snapshot; confirming later cannot export a different board.
+  const [pdfExport, setPdfExport] = useState<
+    | { kind: 'file'; layers: readonly BoardLayer<GeometryDocument>[]; name: string | null }
+    | { kind: 'zip'; layers: readonly BoardLayer<GeometryDocument>[]; options: BatchOptions }
+    | null
+  >(null);
+  const projectSettings = {
+    ...(projectExtras.settings as ProjectSettings | undefined),
+    svgMode,
+    svgUnits,
+    dxfMode,
+    dxfUnits,
+    pdf: pdfSettings,
+    batchFormat,
+    arrangement,
+  };
+  const viewerJson = projectStateKey(projectView);
+  const projectDirty =
+    board !== savedProject.board ||
+    viewerJson !== (savedProject.viewer ?? projectStateKey({ camera: initialCamera, pins: [] })) ||
+    selected !== savedProject.selected;
+  const dirtyRef = useRef(projectDirty);
+  dirtyRef.current = projectDirty;
+  useEffect(() => {
+    if (!projectDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [projectDirty]);
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Serialise batches so capacity reservations see earlier imports; files within a batch run in parallel.
@@ -112,10 +215,13 @@ export default function Home() {
       generation.current++;
       controller.current?.abort();
       exportController.current?.abort();
+      projectController.current?.abort();
+      questionAnswer.current?.(null);
     },
     [],
   );
   const importBatch = (files: readonly ImportFile[]) => {
+    if (projectController.current || questionAnswer.current) return;
     if (replacementController.current) {
       setStatus('Wait for the pattern operation before importing.');
       return;
@@ -130,7 +236,7 @@ export default function Home() {
         if (token !== generation.current) return;
         const capacity = Math.max(0, importLimits.files - layerCount.current);
         if (!capacity) {
-          setStatus('32 layer limit reached; remove layers before importing.');
+          setStatus(`${importLimits.files} layer limit reached; remove layers before importing.`);
           return;
         }
         // Every input yields at least one entry or failure row, so later roots cannot fit.
@@ -188,11 +294,17 @@ export default function Home() {
               report();
             },
             process: (source, file, index) =>
-              processInWorker(source, abort.signal, (message, progress) => {
-                if (!active.has(index)) return;
-                active.set(index, { name: file.name, message, ...(progress ? { progress } : {}) });
-                report();
-              }),
+              file.name.toLowerCase().endsWith('.svg')
+                ? processSvgInWorker(source, abort.signal)
+                : processInWorker(source, abort.signal, (message, progress) => {
+                    if (!active.has(index)) return;
+                    active.set(index, {
+                      name: file.name,
+                      message,
+                      ...(progress ? { progress } : {}),
+                    });
+                    report();
+                  }),
           });
           if (token !== generation.current) return;
           // Append only a fully settled batch; partial cancelled work must never enter the board/history.
@@ -233,17 +345,22 @@ export default function Home() {
   const cancel = () => {
     generation.current++;
     controller.current?.abort();
-    setStatus('Import cancelled; existing layers retained.');
+    projectController.current?.abort();
+    setStatus(
+      projectKind
+        ? 'Project operation cancelled; current project retained.'
+        : 'Import cancelled; existing layers retained.',
+    );
   };
   const updateLayer = (id: string, patch: Partial<BoardLayer<GeometryDocument>>) => {
-    if (replacementController.current) return;
+    if (replacementController.current || projectController.current) return;
     setBoard((current) =>
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
   };
   // Removing a layer breaks artwork-history ownership, so discard transactions before changing membership.
   const removeLayers = (ids: readonly string[]) => {
-    if (replacementController.current) return;
+    if (replacementController.current || projectController.current) return;
     setArtworkHistory(emptyArtworkHistory);
     const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
     if (selected && ids.includes(selected)) {
@@ -293,7 +410,9 @@ export default function Home() {
   const createLayer = () => {
     if (busy || exporting || replacementApplying) return;
     if (layerCount.current >= importLimits.files) {
-      setStatus('32 layer limit reached; remove layers before creating a layer.');
+      setStatus(
+        `${importLimits.files} layer limit reached; remove layers before creating a layer.`,
+      );
       return;
     }
     const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
@@ -402,7 +521,7 @@ export default function Home() {
       const chosen = new Set(ids);
       const copied = artworkSubset(geometry, ids);
       const remaining =
-        action === 'cut'
+        action === 'cut' || action === 'delete'
           ? artworkSubset(
               geometry,
               selectionItems(geometry)
@@ -410,10 +529,11 @@ export default function Home() {
                 .map((item) => item.id),
             )
           : null;
-      setArtworkClipboard(copied);
+      // Deletion retains the session clipboard; Cut deliberately replaces it.
+      if (action !== 'delete') setArtworkClipboard(copied);
       if (remaining)
         publishArtworkEdit(
-          'Cut artwork',
+          action === 'delete' ? 'Delete artwork' : 'Cut artwork',
           board.layers.map((candidate) =>
             candidate.id === layerId
               ? {
@@ -427,7 +547,9 @@ export default function Home() {
           ),
           layerId,
         );
-      setStatus(`${action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`);
+      setStatus(
+        `${action === 'delete' ? 'Deleted' : action === 'cut' ? 'Cut' : 'Copied'} ${new Set(ids).size} artwork items.`,
+      );
     } catch (error) {
       setStatus(
         `Artwork ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -515,7 +637,7 @@ export default function Home() {
   const settings: SvgOptions = { mode: svgMode, units: svgUnits };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
-  const save = (id: string, type: 'svg' | 'dxf' | 'pdf') => {
+  const save = (id: string, type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
     if (!layer?.geometry?.boundsMm) return;
@@ -528,22 +650,34 @@ export default function Home() {
     }
     try {
       const data =
+        type === 'gbr'
+          ? exportGerberLayers([{ ...layer, visible: true }])
+          : type === 'svg'
+            ? exportSvgLayers([{ ...layer, visible: true }], settings)
+            : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
+      download(
+        data,
+        name,
         type === 'svg'
-          ? exportSvgLayers([{ ...layer, visible: true }], settings)
-          : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
-      download(data, name, type === 'svg' ? 'image/svg+xml' : 'application/dxf');
+          ? 'image/svg+xml'
+          : type === 'gbr'
+            ? 'application/octet-stream'
+            : 'application/dxf',
+      );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  const saveBoard = (type: 'svg' | 'dxf' | 'pdf') => {
+  const saveBoard = (type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     if (type === 'pdf') {
-      void savePdf(board.layers, `board-${pdfSettings.mode}.pdf`);
+      savePdf(board.layers, null);
       return;
     }
     try {
-      if (type === 'svg')
+      if (type === 'gbr')
+        download(exportGerberLayers(board.layers), 'board.gbr', 'application/octet-stream');
+      else if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
       else
         download(
@@ -592,16 +726,8 @@ export default function Home() {
       setExporting(false);
     }
   };
-  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string) => {
-    const request = { layers: exportSnapshot(layers), options: pdfSettings };
-    return runExport(
-      (signal) => exportPdfInWorker(request, signal, setStatus),
-      name,
-      'application/pdf',
-      pdfSettings.scale === 'fit'
-        ? 'PDF exported; fitted scale is labelled on the page.'
-        : 'PDF exported at actual size; print at Actual size / 100%.',
-    );
+  const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string | null) => {
+    setPdfExport({ kind: 'file', layers: exportSnapshot(layers), name });
   };
   const saveZip = () => {
     const request = {
@@ -611,15 +737,243 @@ export default function Home() {
         arrangement,
         svg: settings,
         dxf: dxfSettings,
-        pdf: pdfSettings,
+        pdf: { ...pdfSettings, appearance: 'black' as const },
       },
     };
+    if (batchFormat === 'pdf') {
+      setPdfExport({ kind: 'zip', ...request });
+      return;
+    }
     return runExport(
       (signal) => exportInWorker(request, signal, setStatus),
       `board-${arrangement}-${batchFormat}.zip`,
       'application/zip',
       'ZIP exported; report.json includes every layer and diagnostic.',
     );
+  };
+  const pdfName =
+    pdfExport?.kind === 'zip'
+      ? `board-${pdfExport.options.arrangement}-pdf.zip`
+      : (pdfExport?.name ?? `board-${pdfSettings.mode}.pdf`);
+  const confirmPdfExport = () => {
+    if (!pdfExport) return;
+    // Black is a printing contract, not a saved appearance choice; enforce it for both file and ZIP jobs.
+    const options = { ...pdfSettings, appearance: 'black' as const };
+    if (pdfExport.kind === 'file') {
+      const request = { layers: pdfExport.layers, options };
+      void runExport(
+        (signal) => exportPdfInWorker(request, signal, setStatus),
+        pdfName,
+        'application/pdf',
+        options.scale === 'fit'
+          ? 'PDF exported; fitted scale is labelled on the page.'
+          : 'PDF exported at actual size; print at Actual size / 100%.',
+      );
+    } else {
+      const request = { layers: pdfExport.layers, options: { ...pdfExport.options, pdf: options } };
+      void runExport(
+        (signal) => exportInWorker(request, signal, setStatus),
+        pdfName,
+        'application/zip',
+        'ZIP exported; report.json includes every layer and diagnostic.',
+      );
+    }
+  };
+  const newProject = async () => {
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      projectController.current ||
+      questionAnswer.current
+    )
+      return;
+    if (
+      dirtyRef.current &&
+      !(await askProjectQuestion({
+        kind: 'discard',
+        message: 'Discard unsaved changes and start a new project?',
+      }))
+    )
+      return;
+    generation.current++;
+    layerCount.current = 0;
+    names.current = [];
+    setBoard(emptyBoard);
+    selectLayer(null);
+    setArtworkHistory(emptyArtworkHistory);
+    setArtworkClipboard(null);
+    const view = { camera: initialCamera, pins: [] };
+    setProjectView(view);
+    setInitialProjectView(view);
+    setProjectEpoch((epoch) => epoch + 1);
+    setProjectExtras({});
+    setProjectInterpretationOptions(gerberOptions);
+    setProjectName('Untitled.gerberstudio');
+    setSavedProject({
+      board: emptyBoard,
+      settings: projectStateKey(defaultExportSettings),
+      viewer: projectStateKey(view),
+      selected: null,
+    });
+    setStatus('New project. Choose or drop Gerber/SVG files, or open a project.');
+  };
+  const saveProject = async (saveAs = false) => {
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      projectController.current ||
+      questionAnswer.current
+    )
+      return;
+    let name = projectName;
+    if (saveAs || name === 'Untitled.gerberstudio') {
+      const answer = await askProjectQuestion({ kind: 'filename', initial: name });
+      if (answer === null) return;
+      name = Array.from(answer.trim(), (character) =>
+        character.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(character) ? '-' : character,
+      )
+        .join('')
+        .slice(0, 180);
+      if (!name || /^\.+$/.test(name)) {
+        setStatus('Enter a project filename.');
+        return;
+      }
+      if (!/\.gerberstudio$/i.test(name)) name += '.gerberstudio';
+    }
+    const snapshot: ProjectSnapshot = {
+      board,
+      selected,
+      settings: projectSettings,
+      viewer: projectView,
+      extras: projectExtras,
+      interpretationOptions: projectInterpretationOptions,
+    };
+    const abort = new AbortController();
+    projectController.current = abort;
+    setBusy(true);
+    setProjectKind('save');
+    setImportPercent(undefined);
+    setStatus('Saving project');
+    try {
+      const result = await projectInWorker({ kind: 'save', snapshot }, abort.signal);
+      if (abort.signal.aborted || result.kind !== 'saved') return;
+      download(Uint8Array.from(result.bytes), name, 'application/zip');
+      setProjectName(name);
+      // Mark the captured snapshot saved, not any camera/selection changes made during compression.
+      setSavedProject({
+        board: snapshot.board,
+        settings: projectStateKey(snapshot.settings),
+        viewer: projectStateKey(snapshot.viewer),
+        selected: snapshot.selected,
+      });
+      setStatus(`Project saved: ${name} · ${(result.bytes.length / 1024).toFixed(1)} KiB`);
+    } catch (error) {
+      setStatus(
+        abort.signal.aborted
+          ? 'Project save cancelled.'
+          : `Project save failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    } finally {
+      if (projectController.current === abort) projectController.current = null;
+      setBusy(false);
+      setProjectKind(null);
+    }
+  };
+  const openProject = async (file: ImportFile) => {
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      projectController.current ||
+      questionAnswer.current
+    ) {
+      setStatus('Wait for the current operation before opening a project.');
+      return;
+    }
+    if (!file.arrayBuffer || file.size > projectLimits.compressed) {
+      setStatus(`Project cannot be read or exceeds ${projectLimits.compressed} bytes.`);
+      return;
+    }
+    const abort = new AbortController();
+    projectController.current = abort;
+    setBusy(true);
+    setProjectKind('open');
+    setImportPercent(undefined);
+    setStatus(`Opening project: ${file.name}`);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (abort.signal.aborted) return;
+      const result = await projectInWorker({ kind: 'open', bytes }, abort.signal);
+      if (abort.signal.aborted || result.kind !== 'opened') return;
+      // Validate first, then ask about replacing unsaved work. Damaged files never discard the open board.
+      if (
+        dirtyRef.current &&
+        !(await askProjectQuestion({
+          kind: 'discard',
+          message: `Discard unsaved changes and open ${file.name}?`,
+        }))
+      ) {
+        setStatus('Project open cancelled; current project retained.');
+        return;
+      }
+      const snapshot = result.snapshot;
+      // Structured clone drops Object.freeze; restore shared immutable geometry identity at publication.
+      for (const layer of snapshot.board.layers) {
+        if (layer.geometry) freezeGeometry(layer.geometry);
+        if (layer.artworkReplacementBase) freezeGeometry(layer.artworkReplacementBase);
+        for (const operation of layer.artworkReplacements ?? []) {
+          freezeGeometry(operation.removalMask);
+          freezeGeometry(operation.inserted);
+          freezeGeometry(operation.inputGeometry);
+        }
+      }
+      generation.current++;
+      layerCount.current = snapshot.board.layers.length;
+      names.current = snapshot.board.layers.map((layer) => layer.sourceName);
+      setBoard(snapshot.board);
+      selectLayer(snapshot.selected);
+      setArtworkHistory(emptyArtworkHistory);
+      setArtworkClipboard(null);
+      setProjectExtras(snapshot.extras ?? {});
+      setProjectInterpretationOptions(snapshot.interpretationOptions);
+      setProjectView(snapshot.viewer);
+      setInitialProjectView(snapshot.viewer);
+      setProjectEpoch((epoch) => epoch + 1);
+      setProjectName(file.name);
+      setSettingsOpen(false);
+      setPdfExport(null);
+      setSavedProject({
+        board: snapshot.board,
+        settings: projectStateKey(snapshot.settings),
+        viewer: projectStateKey(snapshot.viewer),
+        selected: snapshot.selected,
+      });
+      setStatus(`Project opened: ${file.name} · ${snapshot.board.layers.length} layers`);
+    } catch (error) {
+      setStatus(
+        abort.signal.aborted
+          ? 'Project open cancelled; current project retained.'
+          : `Project open failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    } finally {
+      if (projectController.current === abort) projectController.current = null;
+      setBusy(false);
+      setProjectKind(null);
+    }
+  };
+  // Picker, layer drop and canvas drop share this routing. Projects replace a whole session, whereas
+  // Gerber/SVG/ZIP imports append layers; mixing these in one drop would have ambiguous replacement order.
+  const receiveFiles = (files: readonly ImportFile[]) => {
+    const projects = files.filter((file) => /\.gerberstudio$/i.test(file.name));
+    if (projects.length) {
+      if (files.length !== 1) {
+        setStatus('Open one project at a time, separately from artwork files.');
+        return;
+      }
+      void openProject(projects[0] as ImportFile);
+    } else importBatch(files);
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
@@ -648,6 +1002,15 @@ export default function Home() {
         }
       }}
       onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !isEditingText(event.target)) {
+          const key = event.key.toLowerCase();
+          if (key === 's' || key === 'o') {
+            event.preventDefault();
+            if (key === 's') void saveProject(event.shiftKey);
+            else if (!busy && !exporting && !replacementApplying) projectInput.current?.click();
+            return;
+          }
+        }
         if (
           (event.ctrlKey || event.metaKey) &&
           !event.altKey &&
@@ -674,18 +1037,46 @@ export default function Home() {
       <header className={styles.header}>
         <h1>Gerber Studio</h1>
         <div ref={setMenuHost} className={styles.menuHost} />
+        <output className={styles.projectName} title={projectName} aria-label="Project filename">
+          {projectName}
+          {projectDirty ? ' *' : ''}
+        </output>
+        <input
+          ref={projectInput}
+          className={styles.fileInput}
+          aria-label="Open project file"
+          type="file"
+          accept=".gerberstudio"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void openProject(file);
+            event.target.value = '';
+          }}
+        />
         <input
           ref={input}
           className={styles.fileInput}
-          aria-label="Choose Gerber files"
+          aria-label="Choose Gerber or SVG files"
           type="file"
           multiple
           onChange={(event) => {
-            if (event.target.files) importBatch(selectedFiles(event.target.files));
+            if (event.target.files) receiveFiles(selectedFiles(event.target.files));
             event.target.value = '';
           }}
         />
       </header>
+      {projectQuestion && (
+        <ProjectDialog question={projectQuestion} onAnswer={answerProjectQuestion} />
+      )}
+      {preferencesOpen && (
+        <PreferencesDialog
+          preferences={preferences}
+          onChange={updatePreferences}
+          persistent={persistent}
+          onClose={() => setPreferencesOpen(false)}
+          onExports={() => setSettingsOpen(true)}
+        />
+      )}
       {settingsOpen && (
         <ExportSettingsDialog
           svgMode={svgMode}
@@ -705,8 +1096,20 @@ export default function Home() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
+      {pdfExport && (
+        <PdfExportDialog
+          pdf={pdfSettings}
+          setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
+          name={pdfName}
+          zip={pdfExport.kind === 'zip'}
+          onClose={() => setPdfExport(null)}
+          onExport={confirmPdfExport}
+        />
+      )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <LayersPanel
+          ratio={preferences.layerSplit}
+          onRatio={(ratio) => updatePreferences({ layerSplit: ratio })}
           layers={board.layers}
           selected={selected}
           selectedIds={selectedIds}
@@ -724,7 +1127,7 @@ export default function Home() {
           }
           onPaste={pasteToLayer}
           canPaste={!busy && !exporting && !replacementApplying && !!artworkClipboard}
-          onFiles={(files) => importBatch(selectedFiles(files))}
+          onFiles={(files) => receiveFiles(selectedFiles(files))}
           details={
             <section className={styles.inspector} aria-label="Layer inspector">
               {inspected ? (
@@ -823,16 +1226,73 @@ export default function Home() {
           if (!event.dataTransfer.files.length) return;
           event.preventDefault();
           setDragActive(false);
-          importBatch(selectedFiles(event.dataTransfer.files));
+          receiveFiles(selectedFiles(event.dataTransfer.files));
         }}
       >
         <Viewer
+          preferences={preferences}
+          onPreferences={updatePreferences}
+          onShowPreferences={() => setPreferencesOpen(true)}
+          key={projectEpoch}
           board={board}
+          initialProjectView={initialProjectView}
+          onProjectView={captureProjectView}
           onInspect={selectLayer}
           activeLayerId={selected}
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
+            // Reuse the terminable edit Worker and mutation lock so cancellation cannot publish partial movement.
+            onMove: async (layerId, expected, ids, offset) => {
+              if (busy || exporting || replacementApplying || replacementController.current) return;
+              const layer = board.layers.find((entry) => entry.id === layerId);
+              if (layer?.geometry !== expected) {
+                setStatus('Selection is stale.');
+                return;
+              }
+              if (offset.x === 0 && offset.y === 0) {
+                setStatus('Objects are already at the requested position.');
+                return;
+              }
+              const owner = new AbortController();
+              replacementController.current = owner;
+              setReplacementApplying(true);
+              try {
+                const geometry = await replacementInWorker(
+                  { kind: 'move', geometry: expected, ids, offset },
+                  owner.signal,
+                );
+                if (owner.signal.aborted) return;
+                publishArtworkEdit(
+                  'Move artwork',
+                  board.layers.map((entry) =>
+                    entry.id === layerId
+                      ? {
+                          ...bakeReplacements(entry),
+                          geometry,
+                          boundsMm: geometry.boundsMm,
+                          artworkEdited: true,
+                          objectMetadata: [],
+                        }
+                      : entry,
+                  ),
+                  layerId,
+                );
+                setStatus(
+                  `Moved ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
+                );
+              } catch (error) {
+                if (!owner.signal.aborted)
+                  setStatus(
+                    `Move failed: ${error instanceof Error ? error.message : String(error)}`,
+                  );
+              } finally {
+                if (replacementController.current === owner) {
+                  replacementController.current = null;
+                  setReplacementApplying(false);
+                }
+              }
+            },
             canPaste,
             historyActions: [
               {
@@ -856,7 +1316,39 @@ export default function Home() {
             {
               label: 'File',
               actions: [
-                { label: 'Open…', run: () => input.current?.click() },
+                {
+                  label: 'New project',
+                  run: newProject,
+                  disabled: busy || exporting || replacementApplying,
+                },
+                {
+                  label: 'Open project…',
+                  run: () => projectInput.current?.click(),
+                  disabled: busy || exporting || replacementApplying,
+                },
+                {
+                  label: 'Save project',
+                  run: () => {
+                    void saveProject();
+                  },
+                  disabled: busy || exporting || replacementApplying,
+                },
+                {
+                  label: 'Save project as…',
+                  run: () => {
+                    void saveProject(true);
+                  },
+                  disabled: busy || exporting || replacementApplying,
+                },
+                {
+                  label: 'Import Gerber/SVG files…',
+                  run: () => input.current?.click(),
+                  disabled: !!projectKind,
+                },
+                {
+                  label: 'Preferences…',
+                  run: () => setPreferencesOpen(true),
+                },
                 {
                   label: 'New layer',
                   run: createLayer,
@@ -883,6 +1375,15 @@ export default function Home() {
                 {
                   label: 'Export visible DXF',
                   run: () => saveBoard('dxf'),
+                  disabled:
+                    busy ||
+                    exporting ||
+                    replacementApplying ||
+                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                },
+                {
+                  label: 'Export visible Gerber',
+                  run: () => saveBoard('gbr'),
                   disabled:
                     busy ||
                     exporting ||
@@ -918,7 +1419,9 @@ export default function Home() {
             className={styles.dropPrompt}
             onClick={() => input.current?.click()}
           >
-            {dragActive ? 'Drop files to append layers' : 'Drop Gerber files here or choose files'}
+            {dragActive
+              ? 'Drop Gerber/SVG files to append layers, or a project to open'
+              : 'Drop Gerber, SVG or project files here, or choose files'}
           </button>
         )}
       </section>
@@ -939,7 +1442,9 @@ export default function Home() {
             <progress
               aria-label={
                 busy
-                  ? 'Import progress'
+                  ? projectKind
+                    ? 'Project progress'
+                    : 'Import progress'
                   : replacementApplying
                     ? 'Pattern operation progress'
                     : 'Export progress'
@@ -954,7 +1459,7 @@ export default function Home() {
             />
             {busy && (
               <button type="button" onClick={cancel}>
-                Cancel import
+                {projectKind ? 'Cancel project operation' : 'Cancel import'}
               </button>
             )}
             {exporting && (

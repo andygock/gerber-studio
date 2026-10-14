@@ -9,7 +9,8 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
     if ('kind' in request) {
       send({ kind: 'progress', message: 'Exporting vector PDF' });
       const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
-      bytes = await exportPdfLayers(request.layers, request.options);
+      // The application printing policy also applies at the Worker boundary, independently of modal defaults.
+      bytes = await exportPdfLayers(request.layers, { ...request.options, appearance: 'black' });
     } else {
       bytes = await exportBatch(request.layers, request.options, (message) =>
         send({ kind: 'progress', message }),

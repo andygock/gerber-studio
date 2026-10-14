@@ -23,6 +23,15 @@
   margin: 0 var(--spacing-2) 0 0;
   font-size: 1rem;
 }
+/* The filename uses spare header space without pushing menus beyond the desktop workspace. */
+.projectName {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .header label {
   display: flex;
   gap: var(--spacing-1);

@@ -223,6 +223,9 @@ importers:
       '@gerber-studio/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       fflate:
         specifier: 0.8.3
         version: 0.8.3

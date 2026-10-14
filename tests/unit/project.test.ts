@@ -1,0 +1,393 @@
+import { readFileSync } from 'node:fs';
+import { containsPoint, type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
+import {
+  defaultAlignment,
+  prepareReplacement,
+  referenceInstance,
+} from '../../apps/web/artwork/replacement';
+import { importFiles, withLayers } from '../../apps/web/import/board';
+import { gerberOptions } from '../../apps/web/import/config';
+import { extractZip } from '../../apps/web/import/zip';
+import {
+  decodeProject,
+  encodeProject,
+  type ProjectSnapshot,
+  projectLimits,
+  restorePins,
+  serialisePins,
+} from '../../apps/web/project/codec';
+import { initialCamera } from '../../apps/web/viewer/camera';
+import { inspectionLayers } from '../../apps/web/viewer/inspection';
+
+// Unchanged approved F004/A001 define holes, physical dimensions and mixed-unit alignment independently
+// of this persistence implementation. Round trips must preserve those analytic contours without replay.
+async function snapshot(): Promise<ProjectSnapshot> {
+  let id = 0;
+  const files = [
+    'f004-clear-hole.gbr',
+    'f005-layer-mm-rectangle.gbr',
+    'f006-layer-inch-circle.gbr',
+  ].map((name) => {
+    const source = readFileSync(`tests/fixtures/gerber/${name}`, 'utf8');
+    return { name, size: source.length, text: async () => source };
+  });
+  const layers = await importFiles(files, () => `layer-${++id}`);
+  return {
+    board: withLayers(layers),
+    selected: 'layer-1',
+    interpretationOptions: gerberOptions,
+    viewer: { camera: { centre: { x: 12.7, y: -4.5 }, pixelsPerMm: 23.75 }, pins: [] },
+    settings: {
+      svgMode: 'outlines',
+      svgUnits: 'in',
+      dxfMode: 'filled',
+      dxfUnits: 'mm',
+      batchFormat: 'pdf',
+      arrangement: 'grouped',
+      pdf: {
+        mode: 'artwork',
+        pageSize: 'a4',
+        orientation: 'landscape',
+        scale: 'fit',
+        marginMm: 5,
+        strokeWidthMm: 0.05,
+      },
+    },
+  };
+}
+async function modifyManifest(
+  bytes: Uint8Array,
+  change: (manifest: Record<string, unknown>, files: Record<string, Uint8Array>) => void,
+) {
+  const files = unzipSync(bytes);
+  const manifest = JSON.parse(strFromU8(files['project.json'] as Uint8Array)) as Record<
+    string,
+    unknown
+  >;
+  change(manifest, files);
+  files['project.json'] = strToU8(JSON.stringify(manifest));
+  return zipSync(files, { level: 6 });
+}
+describe('versioned compressed project persistence', () => {
+  it('persists per-layer preview styles and rejects invalid style values', async () => {
+    const original = await snapshot();
+    original.board = withLayers(
+      original.board.layers.map((layer, index) => ({
+        ...layer,
+        viewMode: index === 0 ? 'outlines' : 'filled',
+      })),
+    );
+    const bytes = await encodeProject(original);
+    const restored = await decodeProject(bytes);
+    expect(restored.board.layers.map((layer) => layer.viewMode)).toEqual([
+      'outlines',
+      'filled',
+      'filled',
+    ]);
+    expect(restored.board.layers[0]?.geometry?.boundsMm).toEqual(
+      original.board.layers[0]?.geometry?.boundsMm,
+    );
+    const bad = await modifyManifest(bytes, (manifest) => {
+      const layer = (manifest.layers as { viewMode: string }[])[0];
+      if (!layer) throw new Error('Missing test layer');
+      layer.viewMode = 'wireframe';
+    });
+    await expect(decodeProject(bad)).rejects.toThrow();
+  });
+  it('preserves supported large aperture identifiers instead of applying an array-count limit', async () => {
+    const original = await snapshot();
+    // Changing the D-code leaves approved F005's independently specified 24 mm² rectangle unchanged.
+    const source = readFileSync('tests/fixtures/gerber/f005-layer-mm-rectangle.gbr', 'utf8')
+      .replace('ADD10R', 'ADD1000001R')
+      .replace('D10*', 'D1000001*');
+    original.board = withLayers(
+      await importFiles(
+        [{ name: 'high-code.gbr', size: source.length, text: async () => source }],
+        () => 'high-code',
+      ),
+    );
+    original.selected = 'high-code';
+    const saved = await decodeProject(await encodeProject(original));
+    expect(saved.board.layers[0]?.geometry?.areaMm2).toBe(24);
+    expect(saved.board.layers[0]?.objectMetadata?.[0]?.aperture).toBe(1_000_001);
+  });
+  it('retains aligned layers, exact holes, source inspection, display/settings and camera', async () => {
+    const original = await snapshot();
+    original.board = withLayers(
+      original.board.layers.map((layer, index) => ({
+        ...layer,
+        displayName: `Saved ${index}`,
+        visible: index !== 2,
+        colour: '#123abc',
+        opacity: 0.4,
+        classification: 'copper',
+        classificationSource: 'manual',
+      })),
+    );
+    const bytes = await encodeProject(original);
+    const result = await decodeProject(bytes);
+    expect(result.settings).toEqual(original.settings);
+    expect(result.viewer).toEqual(original.viewer);
+    expect(result.selected).toBe('layer-1');
+    // JSON normalises signed zero; +/-0 bulges both mean a straight edge and carry no geometric distinction.
+    expect(result.board.layers.map((layer) => layer.geometry)).toEqual(
+      JSON.parse(JSON.stringify(original.board.layers.map((layer) => layer.geometry))),
+    );
+    expect(result.board.layers[0]?.geometry?.areaMm2).toBe(48);
+    expect(result.board.layers[0]?.geometry?.holes).toBe(1);
+    expect(
+      containsPoint(result.board.layers[0]?.geometry as GeometryDocument, { x: 5, y: 5 }),
+    ).toBe(false);
+    expect(result.board.layers[1]?.boundsMm).toEqual({
+      min: { x: 22.4, y: 10.7 },
+      max: { x: 28.4, y: 14.7 },
+    });
+    expect(result.board.layers[2]?.sourceUnits).toBe('in');
+    expect(result.board.layers[0]?.parseResult).toEqual(original.board.layers[0]?.parseResult);
+    expect(result.board.layers[0]?.interpretationOptions).toEqual(gerberOptions);
+    expect(result.board.layers[0]?.objectMetadata).toEqual(
+      original.board.layers[0]?.objectMetadata,
+    );
+    expect(Object.isFrozen(result.board.layers[0]?.geometry?.contours)).toBe(true);
+    expect(result.board.layers[2]?.visible).toBe(false);
+    expect(result.board.layers[1]?.colour).toBe('#123abc');
+    const files = extractZip(bytes, () => {}, projectLimits);
+    expect(bytes.length).toBeLessThan(files.reduce((sum, entry) => sum + entry.bytes.length, 0));
+    const manifest = strFromU8(
+      files.find((entry) => entry.name === 'project.json')?.bytes as Uint8Array,
+    );
+    expect(manifest).not.toMatch(/parseResult|processingMs|artworkHistory|clipboard/);
+  });
+  it('deduplicates sources/geometry shared by layer copies and preserves immutable identity', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    if (!layer) throw new Error('Missing reference layer');
+    original.board = withLayers([layer, { ...layer, id: 'copy', displayName: 'Copy' }]);
+    const bytes = await encodeProject(original);
+    const entries = extractZip(bytes, () => {}, projectLimits);
+    expect(entries.filter((entry) => entry.name.startsWith('geometry/'))).toHaveLength(1);
+    expect(entries.filter((entry) => entry.name.startsWith('sources/'))).toHaveLength(1);
+    const reopened = await decodeProject(bytes);
+    expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
+  });
+  it.each(['dxf', 'svg', 'gbr'] as const)(
+    'keeps %s replacement bases, masks and adjustment recipes independently of undo',
+    async (format) => {
+      const original = await snapshot();
+      const layer = original.board.layers[1];
+      const pattern = original.board.layers[0]?.geometry;
+      if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
+      const items = selectionItems(layer.geometry);
+      const referenceIds = items.map((item) => item.id);
+      const instances = [referenceInstance(referenceIds)];
+      const request = {
+        base: layer.geometry,
+        pattern,
+        referenceIds,
+        instances,
+        alignment: defaultAlignment,
+        boundary: null,
+        minimumWebMm: 0,
+      };
+      const preview = prepareReplacement(request);
+      const recipe = JSON.stringify({
+        format,
+        text:
+          format === 'svg'
+            ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
+            : format === 'gbr'
+              ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+              : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+        filename: `pattern.${format}`,
+        ...(format === 'gbr' ? { interpretationOptions: gerberOptions } : {}),
+        units: 'mm',
+        layers: ['0'],
+        referenceIds,
+        instances,
+        alignment: defaultAlignment,
+        boundary: null,
+        minimumWebMm: 0,
+      });
+      const operation = {
+        id: 'replacement-1',
+        name: 'Replace',
+        enabled: true,
+        inputGeometry: layer.geometry,
+        removalMask: preview.removalMask,
+        inserted: preview.inserted,
+        recipe,
+      };
+      original.board = withLayers([replacementLayer(layer, [operation], preview.geometry)]);
+      original.selected = layer.id;
+      const result = await decodeProject(await encodeProject(original));
+      const saved = result.board.layers[0];
+      expect(saved?.artworkReplacements?.[0]?.recipe).toBe(recipe);
+      expect(saved?.artworkReplacements?.[0]?.inputGeometry).toBe(saved?.artworkReplacementBase);
+      if (!saved?.artworkReplacementBase) throw new Error('Missing saved replacement base');
+      expect(
+        replayReplacements(
+          saved.artworkReplacementBase,
+          (saved.artworkReplacements ?? []).map((entry) => ({ ...entry, enabled: false })),
+        ),
+      ).toEqual(layer.geometry);
+      expect(
+        JSON.stringify(
+          replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? [])
+            .contours,
+        ),
+      ).toBe(JSON.stringify(saved.geometry?.contours));
+    },
+  );
+  it('restores named measurement owners and free points without serialising runtime picks', async () => {
+    const original = await snapshot();
+    const pick = inspectionLayers(original.board)[0]?.artwork[0];
+    if (!pick) throw new Error('Missing inspected item');
+    original.viewer.pins = serialisePins([
+      {
+        id: 4,
+        label: 'Board width',
+        kind: 'point',
+        clearance: null,
+        targets: [
+          { point: { x: 1, y: 2 }, label: 'Edge', pick },
+          { point: { x: 3, y: 4 }, label: 'Free', pick: null },
+        ],
+      },
+    ]);
+    const saved = await decodeProject(await encodeProject(original));
+    const pins = restorePins(saved.viewer, saved.board);
+    expect(pins[0]?.targets[0]?.pick?.layer).toBe(saved.board.layers[0]);
+    expect(pins[0]?.targets[1]?.pick).toBeNull();
+    expect(serialisePins(pins)).toEqual(original.viewer.pins);
+  });
+  it('round-trips empty and rejected layers and byte sources', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    if (!layer) throw new Error('Missing layer');
+    original.board = withLayers([
+      {
+        ...layer,
+        state: 'error',
+        source: strToU8('invalid gerber'),
+        geometry: null,
+        boundsMm: null,
+        diagnostics: [{ severity: 'error', code: 'INVALID', message: 'Invalid source' }],
+      },
+    ]);
+    const result = await decodeProject(await encodeProject(original));
+    expect(result.board.layers[0]?.state).toBe('error');
+    expect(result.board.layers[0]?.source).toEqual(strToU8('invalid gerber'));
+    expect(result.board.layers[0]?.geometry).toBeNull();
+    original.board = withLayers([]);
+    original.selected = null;
+    original.viewer = { camera: initialCamera, pins: [] };
+    expect((await decodeProject(await encodeProject(original))).board.layers).toEqual([]);
+  });
+  it('rejects relabelling a Gerber asset as SVG instead of silently skipping its provenance', async () => {
+    const bytes = await modifyManifest(await encodeProject(await snapshot()), (manifest) => {
+      const layers = manifest.layers as Record<string, unknown>[];
+      if (!layers[0]) throw new Error('Missing fixture layer.');
+      layers[0].sourceFormat = 'svg';
+    });
+    await expect(decodeProject(bytes)).rejects.toThrow('Source format disagrees');
+  });
+  it('preserves optional future extension fields when resaving a known format', async () => {
+    const bytes = await modifyManifest(await encodeProject(await snapshot()), (manifest) => {
+      manifest.extensions = { fixtureNotes: 'Future optional data' };
+      manifest.futureOptional = { value: 42 };
+      (manifest.settings as Record<string, unknown>).futureSetting = true;
+      ((manifest.settings as Record<string, unknown>).pdf as Record<string, unknown>).futurePdf =
+        'retained';
+    });
+    const reopened = await decodeProject(bytes);
+    const saved = await decodeProject(await encodeProject(reopened));
+    expect(saved.extras?.extensions).toEqual({ fixtureNotes: 'Future optional data' });
+    expect(saved.extras?.futureOptional).toEqual({ value: 42 });
+    expect(saved.extras?.settings).toMatchObject({
+      futureSetting: true,
+      pdf: { futurePdf: 'retained' },
+    });
+  });
+  for (const [name, change, message] of [
+    [
+      'version',
+      (m: Record<string, unknown>) => {
+        m.version = 2;
+      },
+      /version/,
+    ],
+    [
+      'required feature',
+      (m: Record<string, unknown>) => {
+        m.requiredFeatures = ['future-required'];
+      },
+      /requires features/,
+    ],
+    [
+      'world units',
+      (m: Record<string, unknown>) => {
+        m.worldUnits = 'in';
+      },
+      /manifest/,
+    ],
+    [
+      'camera',
+      (m: Record<string, unknown>) => {
+        (m.viewer as Record<string, unknown>).camera = { centre: { x: 0, y: 0 }, pixelsPerMm: 0 };
+      },
+      /manifest/,
+    ],
+    [
+      'active layer',
+      (m: Record<string, unknown>) => {
+        m.selected = 'missing';
+      },
+      /active layer/,
+    ],
+    [
+      'prototype key',
+      (m: Record<string, unknown>) => {
+        m.extensions = JSON.parse('{"__proto__":{"unsafe":true}}');
+      },
+      /Unsafe/,
+    ],
+  ] as const) {
+    it(`rejects invalid ${name} before returning a project`, async () => {
+      const bytes = await modifyManifest(await encodeProject(await snapshot()), change);
+      await expect(decodeProject(bytes)).rejects.toThrow(message);
+    });
+  }
+  it('rejects missing assets, inconsistent geometry and corrupted asset hashes', async () => {
+    const bytes = await encodeProject(await snapshot());
+    const missing = await modifyManifest(bytes, (_manifest, files) => {
+      delete files[Object.keys(files).find((key) => key.startsWith('geometry/')) as string];
+    });
+    await expect(decodeProject(missing)).rejects.toThrow('Missing geometry');
+    const corrupted = await modifyManifest(bytes, (_manifest, files) => {
+      const key = Object.keys(files).find((key) => key.startsWith('geometry/')) as string;
+      files[key] = strToU8('{}');
+    });
+    await expect(decodeProject(corrupted)).rejects.toThrow('checksum');
+    const original = await snapshot();
+    const first = original.board.layers[0];
+    if (!first?.geometry) throw new Error('Missing geometry');
+    original.board = withLayers([{ ...first, geometry: { ...first.geometry, areaMm2: 49 } }]);
+    await expect(encodeProject(original)).rejects.toThrow('area or topology');
+  });
+  it('rejects malformed, truncated and oversized archives and invalid save state', async () => {
+    await expect(decodeProject(new Uint8Array(22))).rejects.toThrow('Missing ZIP');
+    await expect(decodeProject(new Uint8Array(projectLimits.compressed + 1))).rejects.toThrow(
+      'size',
+    );
+    const bytes = await encodeProject(await snapshot());
+    await expect(decodeProject(bytes.slice(0, -1))).rejects.toThrow();
+    const original = await snapshot();
+    original.board = withLayers(
+      original.board.layers.map((layer) => ({ ...layer, state: 'pending' })),
+    );
+    await expect(encodeProject(original)).rejects.toThrow('imports to finish');
+  });
+});

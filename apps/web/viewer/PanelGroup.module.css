@@ -17,7 +17,8 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  flex-wrap: nowrap;
+  /* Extra operational tabs wrap within a narrow dock rather than consuming canvas width. */
+  flex-wrap: wrap;
 }
 .group .header button,
 .section .sectionHeader {

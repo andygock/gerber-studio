@@ -1,0 +1,43 @@
+/* The modal is bounded by the desktop workspace; only its body scrolls. */
+.dialog {
+  width: 390px;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+  color: var(--colour-foreground);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.dialog header,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+}
+.dialog h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.body {
+  padding: 8px;
+  max-height: calc(100dvh - 140px);
+  overflow: auto;
+}
+.body fieldset {
+  margin: 0 0 8px;
+  border: 1px solid var(--colour-border);
+}
+.body label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0;
+}
+.body input[type="number"] {
+  width: 90px;
+}

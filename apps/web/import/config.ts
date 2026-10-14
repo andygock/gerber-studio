@@ -1,24 +1,63 @@
 import {
-  type InterpretationOptions,
+  defaultInterpretationLimits,
   validateInterpretationOptions,
 } from '@gerber-studio/gerber-interpreter';
 import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
-import configuration from '../../../gerber.config.json';
+import configuration from '../../../gerber.config';
 
 // Separate presentation policy from interpreter options and validate once for both UI and Worker bundles.
 export function validateGerberConfiguration(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new Error('Gerber configuration must be an object.');
-  const { hideDeprecationWarnings = true, ...options } = input as Record<string, unknown>;
+  const {
+    hideDeprecationWarnings = true,
+    imports,
+    zip,
+    project,
+    ...options
+  } = input as Record<string, unknown>;
+  // Validate app-only transport policy here; standalone interpretation never knows about files/ZIPs.
+  const group = <T extends Record<string, number>>(
+    name: string,
+    value: unknown,
+    defaults: T,
+  ): T => {
+    if (value === undefined) return Object.freeze({ ...defaults });
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw new Error(`${name} must be an object.`);
+    for (const key of Object.keys(value))
+      if (!Object.hasOwn(defaults, key)) throw new Error(`Unknown ${name} limit: ${key}.`);
+    const resolved = { ...defaults, ...value } as T;
+    for (const [key, limit] of Object.entries(resolved))
+      if (!Number.isSafeInteger(limit) || limit < 1)
+        throw new Error(`${name}.${key} must be a positive safe integer.`);
+    return Object.freeze(resolved);
+  };
+  const importLimits = group('imports', imports, configuration.imports);
+  const zipLimits = group('zip', zip, configuration.zip);
+  const projectLimits = group('project', project, configuration.project);
   if (typeof hideDeprecationWarnings !== 'boolean')
     throw new Error('hideDeprecationWarnings must be a boolean.');
-  return { hideDeprecationWarnings, gerberOptions: validateInterpretationOptions(options) };
+  return {
+    hideDeprecationWarnings,
+    gerberOptions: Object.freeze({
+      ...defaultInterpretationLimits,
+      ...validateInterpretationOptions(options),
+    }),
+    importLimits,
+    zipLimits,
+    projectLimits,
+  };
 }
 
+// One immutable policy per bundle; both UI and Workers import this boundary.
 const appConfiguration = validateGerberConfiguration(configuration);
 
 /** Bundled into both import paths; edit the root file then rebuild/restart the app. */
-export const gerberOptions: InterpretationOptions = appConfiguration.gerberOptions;
+export const gerberOptions = appConfiguration.gerberOptions;
+export const importLimits = appConfiguration.importLimits;
+export const zipLimits = appConfiguration.zipLimits;
+export const projectLimits = appConfiguration.projectLimits;
 export const hideDeprecationWarnings = appConfiguration.hideDeprecationWarnings;
 
 const deprecationCodes = new Set([

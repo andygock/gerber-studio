@@ -1,0 +1,26 @@
+/* Bounded history expands upwards within the desktop grid without hiding the command input. */
+.panel {
+  border-top: 1px solid var(--colour-border);
+  padding: 4px 8px;
+  min-width: 0;
+}
+.panel form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel input {
+  flex: 1;
+  min-width: 0;
+}
+.log {
+  max-height: 120px;
+  overflow: auto;
+  font-family: monospace;
+}
+.response {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--colour-muted);
+}

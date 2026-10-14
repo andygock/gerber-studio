@@ -3,8 +3,36 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MenuBar } from '../../apps/web/viewer/MenuBar.js';
+import { defaultNavigation, navigationMenuShortcut } from '../../apps/web/viewer/navigation';
 
 afterEach(cleanup);
+it('updates visible shortcut hints for an open menu without changing command identity', () => {
+  const menus = [{ label: 'View', actions: [{ label: 'Fit all', run: vi.fn() }] }];
+  const view = render(
+    createElement(MenuBar, {
+      menus,
+      shortcutFor: (label) => navigationMenuShortcut(defaultNavigation, label),
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'View menu' }));
+  expect(screen.getByRole('menuitem', { name: 'Fit all' }).textContent).toBe('Fit all (F)');
+  view.rerender(
+    createElement(MenuBar, {
+      menus,
+      shortcutFor: (label) =>
+        navigationMenuShortcut({ ...defaultNavigation, profile: 'altium' }, label),
+    }),
+  );
+  expect(screen.getByRole('menuitem', { name: 'Fit all' }).textContent).toBe('Fit all (V F)');
+  view.rerender(
+    createElement(MenuBar, {
+      menus,
+      shortcutFor: (label) =>
+        navigationMenuShortcut({ ...defaultNavigation, bindings: { fit: '' } }, label),
+    }),
+  );
+  expect(screen.getByRole('menuitem', { name: 'Fit all' }).textContent).toBe('Fit all');
+});
 it('dismisses on outside pointer and Escape, restores focus, and runs an action once', () => {
   const run = vi.fn();
   render(

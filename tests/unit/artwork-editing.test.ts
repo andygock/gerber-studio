@@ -277,3 +277,14 @@ describe('whole-layer copying and material union', () => {
     ).toThrow('ready');
   });
 });
+
+it('copies per-layer preview style while merged layers use the filled default', () => {
+  const source = {
+    ...newArtworkLayer('source', 'Source', fixture('tests/fixtures/gerber/f004-clear-hole.gbr')),
+    viewMode: 'outlines' as const,
+  };
+  const copied = copySelectedLayers([source], ['source'], false, () => 'copy');
+  expect(copied.at(-1)?.viewMode).toBe('outlines');
+  const merged = copySelectedLayers([source], ['source'], true, () => 'merged');
+  expect(merged.at(-1)?.viewMode).toBe('filled');
+});

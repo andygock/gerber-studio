@@ -75,16 +75,64 @@ function setup() {
   return { ...mounted, onOverlay, onPick, apply, toggle, editing };
 }
 async function upload() {
-  fireEvent.click(screen.getByText('Replace selected matches with DXF…'));
+  fireEvent.click(screen.getByText('Replace selected matches…'));
   const source = readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8');
   const file = new File([source], 'windows.dxf', { type: 'application/dxf' });
   Object.defineProperty(file, 'text', { value: () => Promise.resolve(source) });
-  fireEvent.change(screen.getByLabelText('Upload replacement DXF'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
+    target: { files: [file] },
+  });
   await waitFor(() => expect(screen.getByText('Confirm units and layers')).toBeTruthy());
   fireEvent.click(screen.getByText('Confirm units and layers'));
-  await waitFor(() => expect(screen.getByLabelText('DXF pattern preview')).toBeTruthy());
+  await waitFor(() => expect(screen.getByLabelText('Replacement pattern preview')).toBeTruthy());
 }
 describe('pattern replacement user workflow', () => {
+  it.each(['svg', 'gbr'] as const)(
+    'imports physical %s, applies it and restores its format during adjustment',
+    async (format) => {
+      const ui = setup();
+      fireEvent.click(screen.getByText('Replace selected matches…'));
+      const source =
+        format === 'gbr'
+          ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+          : '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>';
+      const file = new File([source], format === 'gbr' ? 'ring.gtl' : 'ring.svg');
+      Object.defineProperty(file, 'text', { value: () => Promise.resolve(source) });
+      fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
+        target: { files: [file] },
+      });
+      await screen.findByLabelText('Replacement pattern preview');
+      expect(screen.queryByLabelText('DXF drawing units')).toBeNull();
+      fireEvent.click(screen.getByText('Preview replacement'));
+      await screen.findByText('Apply replacement');
+      fireEvent.click(screen.getByText('Apply replacement'));
+      await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
+      const operation = (
+        ui.apply.mock.calls[0] as unknown as [
+          string,
+          GeometryDocument,
+          ArtworkReplacement<GeometryDocument>,
+        ]
+      )[2];
+      expect(JSON.parse(operation.recipe).format).toBe(format);
+      expect(operation.inserted.areaMm2).toBe(48);
+      expect(operation.inserted.holes).toBe(1);
+      const modified = replacementLayer(layer, [operation], replayReplacements(base, [operation]));
+      ui.rerender(
+        createElement(ReplacementPanel, {
+          layer: modified,
+          selection,
+          editing: ui.editing,
+          onOverlay: ui.onOverlay,
+          onPick: ui.onPick,
+        }),
+      );
+      fireEvent.click(screen.getByText('Adjust'));
+      await screen.findByLabelText('Replacement pattern preview');
+      fireEvent.click(screen.getByText('Preview replacement'));
+      await screen.findByText('Apply adjustment');
+    },
+  );
   it('requires acceptance of reported web warnings and resets acceptance after geometry changes', async () => {
     setup();
     await upload();
@@ -131,7 +179,7 @@ describe('pattern replacement user workflow', () => {
     fireEvent.click(screen.getByText('Adjust'));
     await screen.findByText('Confirm units and layers');
     fireEvent.click(screen.getByText('Confirm units and layers'));
-    await screen.findByLabelText('DXF pattern preview');
+    await screen.findByLabelText('Replacement pattern preview');
     fireEvent.change(screen.getByLabelText('Replacement offset X (mm)'), {
       target: { value: '2' },
     });
@@ -181,7 +229,7 @@ describe('pattern replacement user workflow', () => {
     expect(screen.queryByText('Apply replacement')).toBeNull();
     expect(ui.onOverlay.mock.calls.at(-1)?.[0]).toBeNull();
     fireEvent.change(screen.getByLabelText('DXF drawing units'), { target: { value: 'in' } });
-    expect(screen.queryByLabelText('DXF pattern preview')).toBeNull();
+    expect(screen.queryByLabelText('Replacement pattern preview')).toBeNull();
     expect((screen.getByText('Preview replacement') as HTMLButtonElement).disabled).toBe(true);
     ui.rerender(
       createElement(ReplacementPanel, {
@@ -192,7 +240,7 @@ describe('pattern replacement user workflow', () => {
         onPick: ui.onPick,
       }),
     );
-    expect(screen.queryByLabelText('Upload replacement DXF')).toBeNull();
+    expect(screen.queryByLabelText('Upload replacement artwork')).toBeNull();
   });
   it('connects snapped board anchors and rejects a two-point distance mismatch', async () => {
     const ui = setup();

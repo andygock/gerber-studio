@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import { nearestPoint } from '../viewer/measurements';
 import styles from './ReplacementPanel.module.css';
 
-// Local Y-up DXF view; screen fitting changes only the camera, never the pattern's physical scale or origin.
+// Local Y-up artwork view; screen fitting changes only the camera, never physical scale or origin.
 export function PatternPreview({
   geometry,
   onPoint,
@@ -61,7 +61,7 @@ export function PatternPreview({
       className={styles.preview}
       width={width}
       height={height}
-      aria-label="DXF pattern preview"
+      aria-label="Replacement pattern preview"
       role="img"
       onPointerDown={(event) => {
         if (event.button !== 0) return;

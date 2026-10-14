@@ -2,18 +2,20 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './ContextMenu.module.css';
-import type { MenuAction } from './MenuBar';
+import { type MenuAction, menuActionText } from './MenuBar';
 
 export function ContextMenu({
   position,
   actions,
   onClose,
   label = 'Canvas actions',
+  shortcutFor,
 }: {
   position: { x: number; y: number };
   actions: readonly MenuAction[];
   onClose: (restoreFocus: boolean) => void;
   label?: string;
+  shortcutFor?: (label: string) => string | undefined;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [location, setLocation] = useState(position);
@@ -83,13 +85,14 @@ export function ContextMenu({
           role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
           aria-checked={action.checked}
           disabled={action.disabled}
+          title={menuActionText(action, shortcutFor)}
           onClick={() => {
             onClose(true);
             action.run();
           }}
         >
           <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
-          {action.label}
+          {menuActionText(action, shortcutFor)}
         </button>
       ))}
     </div>

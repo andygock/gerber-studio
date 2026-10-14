@@ -1,0 +1,34 @@
+/* Dense operational forms stay inside the independently scrolling dock. */
+.panel {
+  padding: 8px;
+  min-width: 0;
+}
+.panel form,
+.panel label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.panel input,
+.panel select {
+  width: 100%;
+  min-width: 0;
+}
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.panel td,
+.panel th {
+  padding: 4px;
+  border-bottom: 1px solid var(--colour-border);
+  text-align: left;
+}
+.panel tr[aria-selected="true"] {
+  background: var(--colour-background);
+  outline: 1px solid var(--colour-accent);
+}
+.panel dd {
+  margin-left: 0;
+  overflow-wrap: anywhere;
+}
