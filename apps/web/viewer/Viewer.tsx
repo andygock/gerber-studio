@@ -39,6 +39,7 @@ import {
 } from './camera';
 import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './coordinates';
 import { DCodesPanel } from './DCodesPanel';
+import { DrawingDimensions } from './DrawingDimensions';
 import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
 import { DynamicDrawingInput } from './DynamicDrawingInput';
@@ -1762,6 +1763,21 @@ export function Viewer({
         }}
         data-selecting={mode === 'select'}
       >
+        {selectedDrawing && !drawingInput && editing?.onDrawings && activeLayer?.geometry ? (
+          <DrawingDimensions
+            key={selectedDrawing.id}
+            definition={selectedDrawing}
+            position={{ x: 8, y: 8 }}
+            disabled={editing.disabled}
+            save={(value) =>
+              editing.onDrawings?.(
+                activeLayer.id,
+                activeLayer.geometry as GeometryDocument,
+                (activeLayer.drawings ?? []).map((d) => (d.id === value.id ? value : d)),
+              ) ?? Promise.resolve(false)
+            }
+          />
+        ) : null}
         {drawingInput?.points.length && !procedure ? (
           <DynamicDrawingInput
             key={`${drawingInput.kind}:${drawingInput.points.length}`}
