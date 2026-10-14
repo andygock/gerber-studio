@@ -16,8 +16,7 @@ import type {
   PointMm,
 } from '@gerber-studio/shared';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { arrayGeometry } from '../artwork/arrays';
-import { drawingGeometry, primitiveVertices } from '../artwork/drawing';
+import { primitiveVertices, resolveDrawingDefinitions } from '../artwork/drawing';
 import { artworkSubset } from '../artwork/geometry';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
@@ -516,17 +515,15 @@ export function Viewer({
     } else setDrawingSelection(null);
   };
   // Hit-test original operands, including clear cutters; resolved union IDs cannot identify overlaps.
-  const drawingPicks = useMemo(
-    () =>
-      (activeLayer?.drawings ?? [])
-        .filter((d) => d.enabled)
-        .map((definition) => {
-          const seed = drawingGeometry(definition);
-          const geometry = definition.array ? arrayGeometry(seed, definition.array) : seed;
-          return { definition, geometry, index: new SelectionIndex(selectionItems(geometry)) };
-        }),
-    [activeLayer?.drawings],
-  );
+  const drawingPicks = useMemo(() => {
+    const resolved = resolveDrawingDefinitions(activeLayer?.drawings ?? []);
+    return (activeLayer?.drawings ?? [])
+      .filter((d) => d.enabled)
+      .map((definition) => {
+        const geometry = resolved.get(definition.id) as GeometryDocument;
+        return { definition, geometry, index: new SelectionIndex(selectionItems(geometry)) };
+      });
+  }, [activeLayer?.drawings]);
   const overlap = useRef<{ point: PointMm; ids: readonly string[]; index: number } | null>(null);
   const cycleDrawing = (point: PointMm, direction = 1): boolean => {
     const ids = drawingPicks
@@ -1763,7 +1760,11 @@ export function Viewer({
         }}
         data-selecting={mode === 'select'}
       >
-        {selectedDrawing && !drawingInput && editing?.onDrawings && activeLayer?.geometry ? (
+        {selectedDrawing &&
+        !selectedDrawing.boolean &&
+        !drawingInput &&
+        editing?.onDrawings &&
+        activeLayer?.geometry ? (
           <DrawingDimensions
             key={selectedDrawing.id}
             definition={selectedDrawing}

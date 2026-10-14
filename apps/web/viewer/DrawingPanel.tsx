@@ -9,6 +9,7 @@ import type {
 import { useEffect, useState } from 'react';
 import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
+import { DrawingBooleanTools } from './DrawingBooleanTools';
 import styles from './DrawingPanel.module.css';
 
 // Definition selection is independent of resolved item IDs, which Boolean operations may merge or split.
@@ -47,35 +48,50 @@ export function DrawingPanel({
         >
           {definitions.map((item, index) => (
             <option key={item.id} value={item.id}>
-              {index + 1}. {item.primitive.kind} · {item.polarity === 'dark' ? 'add' : 'cut'}
+              {index + 1}. {item.boolean?.operation ?? item.primitive.kind} ·{' '}
+              {item.polarity === 'dark' ? 'add' : 'cut'}
               {item.enabled ? '' : ' (off)'}
             </option>
           ))}
         </select>
       </label>
-      <DrawingEditor
-        key={definition.id}
-        definition={definition}
-        owner={layer.geometry}
-        disabled={!editing?.onDrawings || editing.disabled}
-        onSave={async (value) => {
-          if (!editing?.onDrawings || !layer.geometry) return false;
-          return editing.onDrawings(
-            layer.id,
-            layer.geometry,
-            definitions.map((item) => (item.id === value.id ? value : item)),
-          );
-        }}
-        onDelete={async () =>
-          editing?.onDrawings && layer.geometry
-            ? editing.onDrawings(
-                layer.id,
-                layer.geometry,
-                definitions.filter((item) => item.id !== definition.id),
-              )
-            : false
-        }
-      />
+      {editing?.onDrawings && (
+        <DrawingBooleanTools
+          key={definition.id}
+          definitions={definitions}
+          selected={definition}
+          disabled={editing.disabled}
+          save={(values) =>
+            editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+            Promise.resolve(false)
+          }
+        />
+      )}
+      {!definition.boolean && (
+        <DrawingEditor
+          key={definition.id}
+          definition={definition}
+          owner={layer.geometry}
+          disabled={!editing?.onDrawings || editing.disabled}
+          onSave={async (value) => {
+            if (!editing?.onDrawings || !layer.geometry) return false;
+            return editing.onDrawings(
+              layer.id,
+              layer.geometry,
+              definitions.map((item) => (item.id === value.id ? value : item)),
+            );
+          }}
+          onDelete={async () =>
+            editing?.onDrawings && layer.geometry
+              ? editing.onDrawings(
+                  layer.id,
+                  layer.geometry,
+                  definitions.filter((item) => item.id !== definition.id),
+                )
+              : false
+          }
+        />
+      )}
     </section>
   );
 }

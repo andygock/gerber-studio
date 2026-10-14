@@ -39,6 +39,7 @@ const features = [
   'editable-drawings-v1',
   'rectangular-arrays-v1',
   'polar-arrays-v1',
+  'drawing-booleans-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -347,6 +348,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     // Older applications must refuse unsupported adjustment sources before publishing a project.
     requiredFeatures: features.filter(
       (feature) =>
+        (snapshot.board.layers.some((layer) => layer.drawings?.some((d) => d.boolean)) ||
+          feature !== 'drawing-booleans-v1') &&
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -481,6 +484,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     const base = geometry(stored.artworkReplacementBase);
     const drawingBase = geometry(stored.drawingBase),
       drawings = freezeDrawings(stored.drawings ?? []);
+    if (
+      drawings.some((d) => d.boolean) &&
+      !manifest.requiredFeatures.includes('drawing-booleans-v1')
+    )
+      fail('Boolean drawings require their capability flag.');
     if (
       drawings.some((d) => d.array?.kind === 'rectangular') &&
       !manifest.requiredFeatures.includes('rectangular-arrays-v1')

@@ -63,6 +63,11 @@ export interface DrawingDefinition {
   readonly polarity: 'dark' | 'clear';
   readonly primitive: DrawingPrimitive;
   readonly array?: DrawingArray;
+  // References retain editable operands; each source contributes through its result instead of twice.
+  readonly boolean?: {
+    readonly operation: 'union' | 'subtract' | 'intersect' | 'xor';
+    readonly operands: readonly [string, string];
+  };
 }
 // Capture definition, attributes and transform at command execution; later modal changes must not mutate
 // provenance.

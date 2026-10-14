@@ -73,6 +73,46 @@ async function modifyManifest(
   return zipSync(files, { level: 6 });
 }
 describe('versioned compressed project persistence', () => {
+  it('preserves Boolean references and refuses a missing capability', async () => {
+    const original = await snapshot(),
+      layer = original.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing geometry.');
+    const a = {
+      id: 'a',
+      enabled: true,
+      polarity: 'dark' as const,
+      primitive: { kind: 'circle' as const, centre: { x: 20, y: 0 }, radius: 1 },
+    };
+    const b = { ...a, id: 'b', primitive: { ...a.primitive, radius: 0.5 } };
+    const result = {
+      ...a,
+      id: 'result',
+      boolean: { operation: 'subtract' as const, operands: ['a', 'b'] as const },
+    };
+    const definitions = freezeDrawings([a, b, result]),
+      geometry = replayDrawings(layer.geometry, definitions);
+    original.board = withLayers([
+      {
+        ...layer,
+        geometry,
+        boundsMm: geometry.boundsMm,
+        drawingBase: layer.geometry,
+        drawings: definitions,
+      },
+    ]);
+    const bytes = await encodeProject(original),
+      restored = await decodeProject(bytes);
+    expect(restored.board.layers[0]?.drawings).toEqual(definitions);
+    await expect(
+      decodeProject(
+        await modifyManifest(bytes, (m) => {
+          m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+            (f) => f !== 'drawing-booleans-v1',
+          );
+        }),
+      ),
+    ).rejects.toThrow('capability');
+  });
   it('reopens polar array operands and permits changing count without losing the baseline', async () => {
     const original = await snapshot(),
       layer = original.board.layers[0];

@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Editable Booleans checkpoint: Union/Subtract/Intersect/XOR retain bounded DAG operand references, result preview and area, update/dissolve controls and project capability. Sources remain dimension-editable without double material contribution. PASS independent overlap areas24/8/8/16, source-width update32, graph refusal, persistence/capability and original drawing checks (37 unique across scoped runs), shared build/root types; formatter pairs before commit. Corrected initial shared-dist/lint diagnostics. Next: trim/extend, offsets and remaining path editing.
+
 Dimension annotations checkpoint: selected definition displays editable radius, rectangle dimensions or segment lengths; Enter publishes through Worker/history. Independent segment5→10 endpoint(6,8) DOM regression/root types/formatter pairs pass. Next: geometry operations.
 
 Overlap selection checkpoint: original enabled drawing operands/cutters/arrays remain selectable independently of resolved material. Repeated clicks or Tab cycle; Shift+Tab reverses, highlight and Draw editor identify the selected definition. Focused overlap and existing dimension-editor checks pass; initial test locator corrected from preview to canvas. Root types and formatter pairs before commit. Next: annotations and remaining geometry editing operations.
