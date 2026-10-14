@@ -97,3 +97,69 @@ describe('stencil opening resizing', () => {
     ).toThrow();
   });
 });
+
+describe('stencil window panes', () => {
+  const settings = {
+    kind: 'panes' as const,
+    rows: 2,
+    columns: 3,
+    webMm: 1,
+    insetMm: 1,
+    coveragePercent: null,
+  };
+  it('matches the independent six-window area, dimensions and coverage', () => {
+    const g = rectangle(12, 8);
+    const p = previewStencil(g, ids(g), settings);
+    expect(p.geometry.areaMm2).toBeCloseTo(40, 5);
+    expect(p.geometry.components).toBe(6);
+    expect((100 * p.inserted.areaMm2) / g.areaMm2).toBeCloseTo(41.6666667, 4);
+    for (const item of selectionItems(p.geometry)) {
+      expect(item.bounds.max.x - item.bounds.min.x).toBeCloseTo(8 / 3, 5);
+      expect(item.bounds.max.y - item.bounds.min.y).toBeCloseTo(2.5, 6);
+    }
+  });
+  it('solves target coverage using clipped area and refuses impossible targets', () => {
+    const g = rectangle(12, 8);
+    const p = previewStencil(g, ids(g), { ...settings, coveragePercent: 30 });
+    expect(p.geometry.areaMm2 / g.areaMm2).toBeCloseTo(0.3, 5);
+    expect(() => previewStencil(g, ids(g), { ...settings, coveragePercent: 50 })).toThrow(
+      'available coverage',
+    );
+  });
+  it('clips actual holes and curved boundaries and checks invalid budgets', () => {
+    const ring = resolveExposures([
+      {
+        polarity: 'dark',
+        shape: { kind: 'rectangle', centre: { x: 0, y: 0 }, width: 12, height: 8 },
+      },
+      {
+        polarity: 'clear',
+        shape: { kind: 'rectangle', centre: { x: 0, y: 0 }, width: 2, height: 2 },
+      },
+    ]);
+    const p = previewStencil(ring, ids(ring), { ...settings, insetMm: 0, rows: 1, columns: 1 });
+    expect(p.geometry.holes).toBe(1);
+    expect(p.geometry.areaMm2).toBeCloseTo(92, 6);
+    const circle = resolveExposures([
+      { polarity: 'dark', shape: { kind: 'circle', centre: { x: 0, y: 0 }, radius: 2 } },
+    ]);
+    const circular = previewStencil(circle, ids(circle), {
+      ...settings,
+      rows: 2,
+      columns: 2,
+      insetMm: 0.1,
+      webMm: 0.2,
+    });
+    expect(circular.geometry.components).toBe(4);
+    expect(circular.geometry.areaMm2).toBeLessThan(circle.areaMm2);
+    for (const patch of [
+      { rows: 0 },
+      { rows: 101 },
+      { webMm: -1 },
+      { webMm: 0 },
+      { insetMm: 10 },
+      { coveragePercent: Number.NaN },
+    ])
+      expect(() => previewStencil(ring, ids(ring), { ...settings, ...patch })).toThrow();
+  });
+});

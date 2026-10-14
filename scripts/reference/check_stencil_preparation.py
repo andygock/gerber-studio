@@ -1,6 +1,7 @@
 """Read production DXFs against frozen independent truth without production imports."""
 
 import json
+import hashlib
 import math
 from pathlib import Path
 
@@ -10,6 +11,14 @@ ROOT = Path(__file__).resolve().parents[2]
 manifest = json.loads(
     (ROOT / "tests/fixtures/stencil-preparation/manifest.json").read_text()
 )
+for name, truth in manifest.items():
+    if name != "review":
+        assert (
+            hashlib.sha256(
+                (ROOT / f"tests/fixtures/stencil-preparation/{name}.dxf").read_bytes()
+            ).hexdigest()
+            == truth["sha256"]
+        )
 for path in sorted((ROOT / "artifacts/stencil-preparation").glob("*.dxf")):
     truth = manifest[path.stem]
     doc = ezdxf.readfile(path)

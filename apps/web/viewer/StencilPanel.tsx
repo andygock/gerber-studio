@@ -22,6 +22,11 @@ export function StencilPanel({
   onOverlay: (overlay: ReplacementOverlay | null) => void;
 }) {
   const [mode, setMode] = useState<StencilEdit['kind']>('offset');
+  const [rows, setRows] = useState(2),
+    [columns, setColumns] = useState(2),
+    [web, setWeb] = useState(0.3),
+    [inset, setInset] = useState(0.1),
+    [coverage, setCoverage] = useState('');
   const [offset, setOffset] = useState(-0.05),
     [width, setWidth] = useState(90),
     [height, setHeight] = useState(90),
@@ -35,7 +40,20 @@ export function StencilPanel({
     [busy, setBusy] = useState(false),
     [ack, setAck] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  const key = JSON.stringify([layer?.id, ids, mode, offset, width, height, reduction]);
+  const key = JSON.stringify([
+    layer?.id,
+    ids,
+    mode,
+    offset,
+    width,
+    height,
+    reduction,
+    rows,
+    columns,
+    web,
+    inset,
+    coverage,
+  ]);
   const owner = layer?.geometry;
   const valid = preview?.key === key && preview.owner === owner ? preview : null;
   // Cancellation must also guard captured late callbacks, not just terminate the Worker transport.
@@ -78,6 +96,7 @@ export function StencilPanel({
           <option value="offset">Edge offset</option>
           <option value="dimensions">Retained dimensions</option>
           <option value="area">Area reduction</option>
+          <option value="panes">Window panes</option>
         </select>
       </label>
       {mode === 'offset' ? (
@@ -90,6 +109,24 @@ export function StencilPanel({
           {field('Retained width (%)', width, setWidth)}
           {field('Retained height (%)', height, setHeight)}
           <p>World X/Y axes; each opening keeps its bounds centre.</p>
+        </>
+      ) : mode === 'panes' ? (
+        <>
+          {field('Window rows', rows, setRows)}
+          {field('Window columns', columns, setColumns)}
+          {field('Bridge width (mm)', web, setWeb)}
+          {field('Edge inset (mm)', inset, setInset)}
+          <label>
+            Target coverage (%) — optional
+            <input
+              aria-label="Target coverage (%)"
+              type="number"
+              step="any"
+              value={coverage}
+              onChange={(e) => setCoverage(e.target.value)}
+            />
+          </label>
+          <p>World-axis grid clipped to inset material, including holes.</p>
         </>
       ) : (
         field('Area reduction (%)', reduction, setReduction)
@@ -112,7 +149,16 @@ export function StencilPanel({
               ? { kind: mode, distanceMm: offset }
               : mode === 'dimensions'
                 ? { kind: mode, widthPercent: width, heightPercent: height }
-                : { kind: mode, reductionPercent: reduction };
+                : mode === 'panes'
+                  ? {
+                      kind: mode,
+                      rows,
+                      columns,
+                      webMm: web,
+                      insetMm: inset,
+                      coveragePercent: coverage === '' ? null : Number(coverage),
+                    }
+                  : { kind: mode, reductionPercent: reduction };
           void replacementInWorker({ kind: 'stencil', geometry: owner, ids, edit }, task.signal)
             .then((result) => {
               if (task.signal.aborted || controller.current !== task) return;
@@ -150,6 +196,15 @@ export function StencilPanel({
             {valid.result.inserted.areaMm2.toFixed(4)} mm²; {valid.result.inserted.components}{' '}
             openings, {valid.result.inserted.holes} holes.
           </p>
+          {mode === 'panes' && (
+            <p>
+              Actual paste coverage{' '}
+              {((100 * valid.result.inserted.areaMm2) / valid.result.removalMask.areaMm2).toFixed(
+                3,
+              )}
+              % of selected opening area.
+            </p>
+          )}
           <p>
             Result bounds{' '}
             {valid.result.inserted.boundsMm
@@ -176,7 +231,12 @@ export function StencilPanel({
             onClick={() => {
               if (!layer || !editing?.onStencil) return;
               void editing
-                .onStencil(layer.id, valid.owner, valid.result.geometry, 'Resize stencil openings')
+                .onStencil(
+                  layer.id,
+                  valid.owner,
+                  valid.result.geometry,
+                  mode === 'panes' ? 'Generate stencil window panes' : 'Resize stencil openings',
+                )
                 .then((ok) => {
                   setStatus(ok ? 'Stencil edit applied.' : 'Preview is stale or editing is busy.');
                   if (ok) {

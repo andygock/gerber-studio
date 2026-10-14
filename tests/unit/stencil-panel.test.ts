@@ -69,3 +69,24 @@ it('requires acknowledgement for disappeared openings', async () => {
   fireEvent.click(screen.getByLabelText('Accept preview warnings'));
   expect((screen.getByText('Apply stencil edit') as HTMLButtonElement).disabled).toBe(false);
 });
+
+it('submits window settings and shows actual coverage before applying', async () => {
+  const apply = vi.fn(async () => true);
+  render(
+    createElement(StencilPanel, {
+      layer,
+      ids,
+      editing: { disabled: false, onAction: vi.fn(), onStencil: apply },
+      onOverlay: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil operation'), { target: { value: 'panes' } });
+  fireEvent.click(screen.getByText('Preview stencil edit'));
+  await waitFor(() => expect(screen.getByText(/Actual paste coverage/)).toBeTruthy());
+  fireEvent.click(screen.getByLabelText('Accept preview warnings'));
+  fireEvent.click(screen.getByText('Apply stencil edit'));
+  await waitFor(() => expect(apply).toHaveBeenCalled());
+  expect(apply.mock.calls[0]).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText('Bridge width (mm)'), { target: { value: '0.2' } });
+  expect(screen.queryByText('Apply stencil edit')).toBeNull();
+});

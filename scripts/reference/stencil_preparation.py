@@ -48,6 +48,8 @@ for name, (area, count) in cases.items():
         rectangle(model, -width / 2, -height / 2, width, height)
     path = OUT / f"{name}.dxf"
     doc.saveas(path)
+    # Match the repository's LF DXF policy before hashing; checkout must preserve approved bytes.
+    path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
     read = ezdxf.readfile(path)
     audit = read.audit()
     assert not audit.errors and not audit.fixes

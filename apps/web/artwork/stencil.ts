@@ -14,7 +14,103 @@ import { combineArtwork, type ReplacementPreview } from './replacement';
 export type StencilEdit =
   | { readonly kind: 'offset'; readonly distanceMm: number }
   | { readonly kind: 'dimensions'; readonly widthPercent: number; readonly heightPercent: number }
-  | { readonly kind: 'area'; readonly reductionPercent: number };
+  | { readonly kind: 'area'; readonly reductionPercent: number }
+  | {
+      readonly kind: 'panes';
+      readonly rows: number;
+      readonly columns: number;
+      readonly webMm: number;
+      readonly insetMm: number;
+      readonly coveragePercent: number | null;
+    };
+
+// World-axis windows are clipped to inset material; holes and concavities never gain paste.
+function windowOpening(
+  input: GeometryDocument,
+  edit: Extract<StencilEdit, { kind: 'panes' }>,
+): GeometryDocument {
+  if (
+    ![edit.rows, edit.columns].every((n) => Number.isInteger(n) && n > 0 && n <= 100) ||
+    edit.rows * edit.columns > 1000
+  )
+    throw new Error('Use 1–100 rows/columns and at most 1000 windows per opening.');
+  if (
+    ![edit.webMm, edit.insetMm].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) ||
+    ((edit.rows > 1 || edit.columns > 1) && edit.webMm <= 0)
+  )
+    throw new Error(
+      'Use positive bridges for multiple windows and a non-negative inset, up to 1000 mm.',
+    );
+  if (
+    edit.coveragePercent !== null &&
+    (!Number.isFinite(edit.coveragePercent) ||
+      edit.coveragePercent <= 0 ||
+      edit.coveragePercent > 100)
+  )
+    throw new Error('Target coverage must be above 0% and at most 100%.');
+  const bounds = input.boundsMm;
+  if (!bounds) throw new Error('Opening has no bounds.');
+  const width =
+    (bounds.max.x - bounds.min.x - 2 * edit.insetMm - (edit.columns - 1) * edit.webMm) /
+    edit.columns;
+  const height =
+    (bounds.max.y - bounds.min.y - 2 * edit.insetMm - (edit.rows - 1) * edit.webMm) / edit.rows;
+  if (Math.min(width, height) <= 0.000001)
+    throw new Error('Insets and bridges leave no usable windows.');
+  const inset = offsetGeometry(input, -edit.insetMm);
+  const build = (scale: number) => {
+    const mask = resolveExposures(
+      Array.from({ length: edit.rows * edit.columns }, (_, index) => ({
+        polarity: 'dark' as const,
+        shape: {
+          kind: 'rectangle' as const,
+          width: width * scale,
+          height: height * scale,
+          centre: {
+            x:
+              bounds.min.x +
+              edit.insetMm +
+              width / 2 +
+              (index % edit.columns) * (width + edit.webMm),
+            y:
+              bounds.min.y +
+              edit.insetMm +
+              height / 2 +
+              Math.floor(index / edit.columns) * (height + edit.webMm),
+          },
+        },
+      })),
+    );
+    const outside = combineArtwork([
+      { geometry: mask, polarity: 'dark' },
+      { geometry: inset, polarity: 'clear' },
+    ]);
+    return combineArtwork([
+      { geometry: mask, polarity: 'dark' },
+      { geometry: outside, polarity: 'clear' },
+    ]);
+  };
+  let result = build(1);
+  if (edit.coveragePercent !== null) {
+    const target = (input.areaMm2 * edit.coveragePercent) / 100;
+    if (target > result.areaMm2 + 0.00001)
+      throw new Error(
+        `Target exceeds available coverage ${((100 * result.areaMm2) / input.areaMm2).toFixed(3)}%. Reduce bridges/inset or target.`,
+      );
+    // Centred rectangles grow monotonically even when clipped: solve actual area, not a bounds estimate.
+    let low = 0,
+      high = 1;
+    for (let i = 0; i < 28; i++) {
+      result = build((low + high) / 2);
+      if (Math.abs(result.areaMm2 - target) <= Math.max(0.000001, input.areaMm2 * 0.000001)) break;
+      if (result.areaMm2 < target) low = (low + high) / 2;
+      else high = (low + high) / 2;
+    }
+    if (Math.abs(result.areaMm2 - target) > Math.max(0.00001, input.areaMm2 * 0.00001))
+      throw new Error('Target coverage cannot be resolved within the geometry grid.');
+  }
+  return result;
+}
 
 // Each selected opening scales about its own world-axis bounds centre, including its owned hole contours.
 function scaleOpening(document: GeometryDocument, x: number, y: number): GeometryDocument {
@@ -77,10 +173,13 @@ export function previewStencil(
     throw new Error('Select 1–1000 distinct openings.');
   const selected = artworkSubset(document, ids);
   const warnings: string[] = [];
+  if (edit.kind === 'panes' && ids.length * edit.rows * edit.columns > 2000)
+    throw new Error('At most 2000 grid windows per edit.');
   const transformed = ids.map((id) => {
     const input = artworkSubset(document, [id]);
     let output: GeometryDocument;
     if (edit.kind === 'offset') output = offsetGeometry(input, edit.distanceMm);
+    else if (edit.kind === 'panes') output = windowOpening(input, edit);
     else {
       if (
         edit.kind === 'area' &&

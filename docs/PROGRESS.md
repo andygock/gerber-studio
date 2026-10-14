@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil window panes — 15 October 2026
+
+M16 adds bounded world-axis grids clipped to actual inset material/holes, optional actual-area target coverage and shared preview/acknowledgement/undo/export. PASS10 focused resize/window/component cases, root types and unrelated ezdxf production readback (six-window40 mm², units/closed boundaries/AUDIT). Reference hashes now use repository-required LF DXF bytes; independent geometry unchanged. Formatter pairs precede separate commit. Next: manufacturability then thickness/release, integrated native review.
+
 ## Stencil aperture resizing — 15 October 2026
 
 M16 implements selected-opening signed offsets, world-axis dimension percentages and isotropic target-area reduction with cancellable preview, stale-owner refusal, warning acknowledgement and one undoable baked-material edit. Independent mathematics/read-only review and six unrelated closed DXF references established before implementation; five actual resize exports pass independent ezdxf area/units/boundary/AUDIT checks. PASS21 focused cases, root types, package/production builds; formatter pairs/lint precede separate feature commit. Initial empty-offset/test-extension issues corrected. General curves expose approximation budgets; settings are session-local, saved canonical results remain durable. Next: window panes, manufacturability, thickness/release; integrated local native review follows. No approved Gerber golden or remote/tag action.

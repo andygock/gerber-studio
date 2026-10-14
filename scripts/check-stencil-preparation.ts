@@ -20,6 +20,11 @@ const ring = resolveExposures([
 ]);
 mkdirSync('artifacts/stencil-preparation', { recursive: true });
 const cases: readonly [string, typeof rectangle, StencilEdit][] = [
+  [
+    'panes',
+    resolveExposures([{ polarity: 'dark', shape: rect(12, 8) }]),
+    { kind: 'panes', rows: 2, columns: 3, webMm: 1, insetMm: 1, coveragePercent: null },
+  ],
   ['inset', rectangle, { kind: 'offset', distanceMm: -0.25 }],
   ['dimensions', rectangle, { kind: 'dimensions', widthPercent: 80, heightPercent: 50 }],
   ['area', rectangle, { kind: 'area', reductionPercent: 25 }],

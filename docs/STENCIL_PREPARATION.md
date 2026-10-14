@@ -11,3 +11,9 @@ Preview shows removed material in red and inserted material in green. Review are
 Limits:1–1000 selected openings; offset±1000 mm; retained dimensions above0% and up to1000%; area reduction0% to below100%; bounded geometry vertices and cancellable Worker execution. Unsupported/over-budget geometry fails explicitly.
 
 Independent reference mathematics and unrelated ezdxf evidence: `tests/fixtures/stencil-preparation/manifest.json`, `scripts/reference/stencil_preparation.py`, `docs/milestones/M16.md`. No existing approved Gerber golden is changed.
+
+## Window panes
+
+Choose **Window panes**, rows/columns, bridge width and edge inset. The world-axis grid is clipped to the actual inset opening, including concavities and holes. Inset applies to physical boundaries. Optional target coverage reduces centred window dimensions until measured clipped area reaches the target; unattainable targets fail explicitly. The percentage uses original selected opening area, not copper area. Clipping can change window counts, shown in preview.
+
+Limits:100 rows/columns,1000 windows per opening and2000 grid windows per edit; multiple windows require positive bridges. Coverage solving is bounded to28 iterations. Preview/apply/undo/save/export use the resize contracts.
