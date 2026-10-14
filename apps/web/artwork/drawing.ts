@@ -113,6 +113,11 @@ function region(points: readonly PointMm[]): Shape {
 // A rectangle's editable dimensions are local; only its resolved vertices enter world-mm geometry.
 export function primitiveVertices(p: DrawingPrimitive): readonly PointMm[] {
   if (p.kind === 'line' || p.kind === 'polyline') return p.points;
+  if (p.kind === 'polygon')
+    return Array.from({ length: p.sides }, (_, i) => {
+      const a = ((p.angle + (i * 360) / p.sides) * Math.PI) / 180;
+      return { x: p.centre.x + p.radius * Math.cos(a), y: p.centre.y + p.radius * Math.sin(a) };
+    });
   if (p.kind !== 'rectangle') return [];
   const a = (p.angle * Math.PI) / 180;
   return [
@@ -140,7 +145,7 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
           end,
           radius: p.width / 2,
         }));
-  else if (p.kind === 'rectangle') shapes = [region(primitiveVertices(p))];
+  else if (p.kind === 'rectangle' || p.kind === 'polygon') shapes = [region(primitiveVertices(p))];
   else if (p.kind === 'circle') shapes = [{ kind: 'circle', centre: p.centre, radius: p.radius }];
   else throw new Error('This drawing tool is not available yet.');
   return freezeGeometry(

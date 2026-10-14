@@ -11,3 +11,5 @@ Implementation and independent expectations: [M15](milestones/M15.md). Subsequen
 `RECTANGLE` / `RECTANG` / `REC`: pick two opposite corners. Sides follow the UCS captured at command start. Reversed corners are admitted without negative dimensions; zero width/height is refused. Drawing toolbar buttons start the same prompts.
 
 `CIRCLE` / `C`: specify centre, then a radius in mm or a circumference point. Analytic circle operands retain their exact radius; Boolean intersections inherit the existing documented clipping tolerance. `C` at a polyline prompt means Close.
+
+`POLYGON` / `POL`: enter 3–256 sides, centre, then circumradius in mm or a vertex point. Numeric radius places the first vertex along captured UCS X; picking a vertex sets its world angle. This is a regular polygon, inscribed in the specified circle.

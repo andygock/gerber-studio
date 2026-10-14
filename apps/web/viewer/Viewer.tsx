@@ -545,7 +545,7 @@ export function Viewer({
       kind,
       points: [],
       width: drawingWidth,
-      sides: 6,
+      sides: kind === 'polygon' ? 0 : 6,
       frame,
       layerId: activeLayerId,
       geometry: selectableGeometry,
@@ -1154,7 +1154,7 @@ export function Viewer({
       context.beginPath();
       let points = drawingInput.points;
       let closed = false;
-      if (drawingInput.kind === 'rectangle') {
+      if (drawingInput.kind === 'rectangle' || drawingInput.kind === 'polygon') {
         try {
           const primitive = drawingPoint(drawingInput, draftSnap?.point ?? cursor).primitive;
           if (primitive) {
@@ -2154,11 +2154,19 @@ export function Viewer({
               REC: 'rectangle',
               CIRCLE: 'circle',
               C: 'circle',
+              POLYGON: 'polygon',
+              POL: 'polygon',
             };
             const kind = drawingCommand[name ?? ''];
             if (kind && drawingTools.includes(kind)) {
               startDrawing(kind);
-              return drawingPrompt({ kind, points: [], width: drawingWidth, sides: 6, frame });
+              return drawingPrompt({
+                kind,
+                points: [],
+                width: drawingWidth,
+                sides: kind === 'polygon' ? 0 : 6,
+                frame,
+              });
             }
             if (drawingInput && !command.trim()) {
               commitDrawing(finishPolyline(drawingInput, false));
@@ -2244,8 +2252,15 @@ export function Viewer({
               startPlacement(operation);
               return 'Specify reference point on canvas or enter coordinates.';
             }
+            if (drawingInput?.kind === 'polygon' && !drawingInput.sides) {
+              const sides = Number(command);
+              if (!Number.isInteger(sides) || sides < 3 || sides > 256)
+                throw new Error('Polygon needs 3–256 sides.');
+              setDrawingInput({ ...drawingInput, sides });
+              return 'Specify polygon centre.';
+            }
             if (
-              drawingInput?.kind === 'circle' &&
+              (drawingInput?.kind === 'circle' || drawingInput?.kind === 'polygon') &&
               drawingInput.points.length &&
               !procedure &&
               !/[,<]/.test(command)

@@ -1,5 +1,9 @@
 # Project progress
 
+## Regular polygon drawing — 15 October 2026
+
+POLYGON/POL prompts for bounded side count, centre and numeric circumradius/vertex. UCS X sets numeric orientation; picked vertex sets world angle. Four-sided radius2 has independently expected area8 and ±2 bounds. Focused drawing tests/root types/formatter pairs precede separate checkpoint. Next: precision controls and durable dimension editing, then arrays.
+
 ## Circle drawing — 15 October 2026
 
 CIRCLE/C accepts centre and numeric radius/circumference through the existing prompt. Preview circle and exact analytic operand share the material pipeline; clear-circle regression independently checks area48−π/one hole. Rectangle's initial exact floating-point comparison was corrected to a numerical tolerance. Focused drawing tests/root types and formatter pairs precede separate circle checkpoint. Next: polygon, precision, saved definitions and arrays.

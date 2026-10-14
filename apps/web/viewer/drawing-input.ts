@@ -4,7 +4,13 @@ import { type CoordinateFrame, toLocal, toWorld } from './coordinates';
 
 export type DrawingKind = DrawingPrimitive['kind'];
 // Tools are enabled at separate verified checkpoints; the shared prompt contract also supports dimensions.
-export const drawingTools: readonly DrawingKind[] = ['line', 'polyline', 'rectangle', 'circle'];
+export const drawingTools: readonly DrawingKind[] = [
+  'line',
+  'polyline',
+  'rectangle',
+  'circle',
+  'polygon',
+];
 export interface DrawingInput {
   readonly kind: DrawingKind;
   readonly points: readonly PointMm[];
@@ -13,6 +19,8 @@ export interface DrawingInput {
   readonly frame: CoordinateFrame;
 }
 export function drawingPrompt(input: DrawingInput): string {
+  if (input.kind === 'polygon')
+    return `POLYGON: ${!input.sides ? 'number of sides (3–256)' : input.points.length ? 'circumradius (mm) or vertex point' : 'centre point'}`;
   if (input.kind === 'circle')
     return `CIRCLE: ${input.points.length ? 'radius (mm) or point on circumference' : 'centre point'}`;
   if (input.kind === 'rectangle')
@@ -25,6 +33,8 @@ export function drawingPoint(
   input: DrawingInput,
   point: PointMm,
 ): { input?: DrawingInput; primitive?: DrawingPrimitive } {
+  if (input.kind === 'polygon' && !input.sides)
+    throw new Error('Specify the polygon side count first.');
   if (input.points.length >= drawingPointLimit) throw new Error('Drawing point limit reached.');
   const points = [...input.points, point];
   const previous = input.points.at(-1);
@@ -38,6 +48,16 @@ export function drawingPoint(
         kind: 'circle',
         centre: previous,
         radius: Math.hypot(point.x - previous.x, point.y - previous.y),
+      },
+    };
+  if (input.kind === 'polygon' && previous)
+    return {
+      primitive: {
+        kind: 'polygon',
+        centre: previous,
+        radius: Math.hypot(point.x - previous.x, point.y - previous.y),
+        sides: input.sides,
+        angle: (Math.atan2(point.y - previous.y, point.x - previous.x) * 180) / Math.PI,
       },
     };
   if (input.kind === 'rectangle' && previous) {
@@ -68,7 +88,7 @@ export function drawingDimension(input: DrawingInput, text: string): DrawingPrim
   const centre = input.points[0],
     radius = Number(text);
   if (
-    input.kind !== 'circle' ||
+    (input.kind !== 'circle' && input.kind !== 'polygon') ||
     !centre ||
     !text.trim() ||
     !Number.isFinite(radius) ||
@@ -76,5 +96,7 @@ export function drawingDimension(input: DrawingInput, text: string): DrawingPrim
     radius > 1_000_000
   )
     throw new Error('Specify a positive radius in mm after the centre.');
-  return { kind: 'circle', centre, radius };
+  return input.kind === 'polygon'
+    ? { kind: 'polygon', centre, radius, sides: input.sides, angle: input.frame.angle }
+    : { kind: 'circle', centre, radius };
 }

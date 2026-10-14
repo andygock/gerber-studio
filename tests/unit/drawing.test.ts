@@ -25,6 +25,31 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('builds regular polygons from circumradius with independent area and vertex orientation', () => {
+    const input = {
+      kind: 'polygon' as const,
+      points: [{ x: 0, y: 0 }],
+      sides: 4,
+      width: 1,
+      frame: worldFrame,
+    };
+    const primitive = drawingDimension(input, '2');
+    const g = drawingGeometry({ ...line, primitive });
+    expect(g.areaMm2).toBeCloseTo(8, 8);
+    expect(g.components).toBe(1);
+    expect(g.boundsMm?.min.x).toBeCloseTo(-2, 8);
+    expect(drawingPoint(input, { x: 0, y: 2 }).primitive).toMatchObject({
+      angle: 90,
+      sides: 4,
+      radius: 2,
+    });
+    expect(() =>
+      drawingGeometry({
+        ...line,
+        primitive: { kind: 'polygon', centre: { x: 0, y: 0 }, radius: 2, sides: 2, angle: 0 },
+      }),
+    ).toThrow('3–256');
+  });
   it('retains analytic circles and subtracts them as holes in operation order', () => {
     const circle = {
       ...line,
