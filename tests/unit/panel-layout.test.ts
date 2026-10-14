@@ -4,8 +4,45 @@ import { createElement, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PaneBoundary } from '../../apps/web/viewer/PaneBoundary';
 import { PanelGroup, PanelSection } from '../../apps/web/viewer/PanelGroup';
+import { SplitPanels } from '../../apps/web/viewer/SplitPanels';
 
 afterEach(cleanup);
+
+it('keeps list and properties independently visible and resets only properties on selection', () => {
+  const update = vi.fn();
+  const view = render(
+    createElement(SplitPanels, {
+      primary: 'Rows',
+      secondary: 'Properties',
+      primaryLabel: 'List',
+      secondaryLabel: 'Properties',
+      resetKey: 'a',
+      ratio: 0.55,
+      onRatio: update,
+    }),
+  );
+  const list = screen.getByRole('region', { name: 'List' });
+  const properties = screen.getByRole('region', { name: 'Properties' });
+  list.scrollTop = 200;
+  properties.scrollTop = 150;
+  view.rerender(
+    createElement(SplitPanels, {
+      primary: 'Rows',
+      secondary: 'Properties B',
+      primaryLabel: 'List',
+      secondaryLabel: 'Properties',
+      resetKey: 'b',
+      ratio: 0.55,
+      onRatio: update,
+    }),
+  );
+  expect(properties.scrollTop).toBe(0);
+  expect(list.scrollTop).toBe(200);
+  fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize Properties' }), {
+    key: 'ArrowUp',
+  });
+  expect(update).toHaveBeenLastCalledWith(0.5);
+});
 
 it('resizes opposite boundaries with captured drags, clamps widths and stops on cancellation', () => {
   // jsdom lacks PointerEvent; MouseEvent supplies the CSS-pixel coordinates used by the grip.

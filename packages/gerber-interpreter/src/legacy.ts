@@ -10,6 +10,7 @@ import {
 } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
 import { type Aperture, type Transform, transformContours } from './apertures.js';
+import { defaultInterpretationLimits, type InterpretationOptions } from './options.js';
 
 export interface ArcMove {
   readonly centre: PointMm;
@@ -48,9 +49,12 @@ function arcSamples(arc: ArcMove, scale: CoordinateScale): PointMm[] {
 export function coordinateRegion(
   contours: readonly (readonly Vertex[])[],
   scale: CoordinateScale,
+  options: InterpretationOptions = {},
 ): Shape {
   if (scale.x === 1 && scale.y === 1) return { kind: 'region', contours };
   const similarity = Math.abs(scale.x) === Math.abs(scale.y);
+  // Transformed regions honour the same configured region/geometry policy as native regions.
+  const limits = { ...defaultInterpretationLimits, ...options };
   const result: Vertex[][] = [];
   for (const contour of contours) {
     const vertices: Vertex[] = [];
@@ -62,14 +66,18 @@ export function coordinateRegion(
         for (const p of arcSamples(arc, scale).slice(0, -1)) vertices.push([p.x, p.y, 0]);
       } else
         vertices.push([point.x, point.y, similarity ? v[2] * Math.sign(scale.x * scale.y) : 0]);
-      if (vertices.length > 20000) throw new Error('Transformed region exceeds 20000 vertices.');
+      if (vertices.length > limits.maxRegionVertices)
+        throw new Error(`Transformed region exceeds ${limits.maxRegionVertices} vertices.`);
     }
     result.push(vertices);
   }
   if (similarity) return { kind: 'region', contours: result };
-  const resolved = resolveExposures([
-    { shape: { kind: 'region', contours: result }, polarity: 'dark' },
-  ]);
+  const resolved = resolveExposures(
+    [{ shape: { kind: 'region', contours: result }, polarity: 'dark' }],
+    options.maxExpandedExposures,
+    undefined,
+    { maxVertices: limits.maxGeometryVertices },
+  );
   return { kind: 'compound', contours: resolved.contours, approximated: true };
 }
 
@@ -108,15 +116,15 @@ function rectangularSweep(corners: readonly Vertex[], start: PointMm, end: Point
     ],
   };
 }
-function fineBoundary(shape: Shape): Shape {
+function fineBoundary(shape: Shape, maxVertices: number): Shape {
   return {
     kind: 'compound',
     approximated: true,
-    contours: shapeContours(shape).map(
+    contours: shapeContours(shape, maxVertices).map(
       (c): Contour => ({
         kind: 'path',
         depth: c.depth,
-        vertices: tessellate(c, 0.001).map((p): Vertex => [p.x, p.y, 0]),
+        vertices: tessellate(c, 0.001, maxVertices).map((p): Vertex => [p.x, p.y, 0]),
       }),
     ),
   };
@@ -129,8 +137,10 @@ export function apertureSweep(
   end: PointMm,
   arc: ArcMove | null,
   scale: CoordinateScale,
+  options: InterpretationOptions = {},
 ): Shape | null {
   if (aperture.empty) return null;
+  const limits = { ...defaultInterpretationLimits, ...options };
   const a = mapCoordinate(start, scale),
     b = mapCoordinate(end, scale);
   const rectangle =
@@ -172,9 +182,14 @@ export function apertureSweep(
     if (!from || !to) throw new Error('Missing sampled curve endpoint.');
     const shape = corners
       ? rectangularSweep(corners, from, to)
-      : fineBoundary({ kind: 'capsule', start: from, end: to, radius: radius ?? 0 });
+      : fineBoundary(
+          { kind: 'capsule', start: from, end: to, radius: radius ?? 0 },
+          limits.maxGeometryVertices,
+        );
     exposures.push({ shape, polarity: 'dark' });
   }
-  const resolved = resolveExposures(exposures);
+  const resolved = resolveExposures(exposures, options.maxExpandedExposures, undefined, {
+    maxVertices: limits.maxGeometryVertices,
+  });
   return { kind: 'compound', contours: resolved.contours, approximated: true };
 }

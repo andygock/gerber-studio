@@ -1,0 +1,179 @@
+import { resolveExposures, tessellate } from '@gerber-studio/geometry';
+import { interpretGerber, validateInterpretationOptions } from '@gerber-studio/gerber-interpreter';
+import { strToU8, zipSync } from 'fflate';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { validateGerberConfiguration } from '../../apps/web/import/config';
+import configuration from '../../gerber.config';
+
+// These admission tests use elementary square/circle maths; no new geometry reference is generated.
+const square = '%FSLAX66Y66*%%MOMM*%%ADD10R,1X1*%D10*X0Y0D03*M02*';
+
+afterEach(() => {
+  vi.doUnmock('../../gerber.config');
+  vi.resetModules();
+});
+
+describe('resource configuration', () => {
+  it('validates every resource group and keeps transport policy out of interpreter options', () => {
+    const policy = validateGerberConfiguration(configuration);
+    expect(policy.importLimits).toEqual(configuration.imports);
+    expect(policy.zipLimits).toEqual(configuration.zip);
+    expect(policy.projectLimits).toEqual(configuration.project);
+    expect(policy.gerberOptions).not.toHaveProperty('imports');
+    expect(Object.isFrozen(policy.importLimits)).toBe(true);
+    for (const group of ['imports', 'zip', 'project']) {
+      expect(() => validateGerberConfiguration({ [group]: { typo: 1 } })).toThrow('Unknown');
+      expect(() => validateGerberConfiguration({ [group]: null })).toThrow('object');
+      const key = Object.keys(configuration[group as 'imports'])[0] ?? 'compressed';
+      for (const value of [0, -1, 1.5, Infinity, '100', null])
+        expect(() => validateGerberConfiguration({ [group]: { [key]: value } })).toThrow();
+    }
+    for (const key of [
+      'maxSourceLength',
+      'maxCommands',
+      'maxDiagnostics',
+      'maxRegionVertices',
+      'maxGeometryVertices',
+      'maxMacroPrimitives',
+      'maxMoireOperations',
+      'maxCoordinateMm',
+    ]) {
+      expect(() => validateInterpretationOptions({ [key]: 0 })).toThrow('positive safe integer');
+      expect(() => validateInterpretationOptions({ [key]: 1.5 })).toThrow('positive safe integer');
+    }
+    expect(() => validateInterpretationOptions({ maxCoordinateMm: 3_000_000_000 })).toThrow(
+      'clipping range',
+    );
+    expect(() =>
+      validateInterpretationOptions({
+        maxCoordinateMm: 10,
+        negativeImageBoundsMm: { min: { x: -11, y: -1 }, max: { x: 1, y: 1 } },
+      }),
+    ).toThrow('±10 mm');
+  });
+
+  it('allows source and command limits above the former hard caps, and reports exhaustion', () => {
+    const large = `G04 ${'x'.repeat(1_000_001)}*${square}`;
+    expect(interpretGerber(large).geometry).toBeNull();
+    expect(interpretGerber(large, { maxSourceLength: large.length }).geometry?.areaMm2).toBe(1);
+    const manyCommands = `${'G04 comment*'.repeat(20_001)}${square}`;
+    expect(interpretGerber(manyCommands).geometry).toBeNull();
+    expect(interpretGerber(manyCommands, { maxCommands: 20_100 }).geometry?.areaMm2).toBe(1);
+    const incomplete = interpretGerber('BAD*BAD*BAD*', { maxDiagnostics: 2 });
+    expect(incomplete.geometry).toBeNull();
+    expect(incomplete.parseResult.diagnostics).toHaveLength(2);
+    expect(incomplete.parseResult.diagnostics.some((d) => d.code === 'RESOURCE_LIMIT')).toBe(true);
+  });
+
+  it('applies physical, region and macro budgets per interpretation without leaking to later calls', () => {
+    const far = square.replace('X0Y0D03', 'X100001000000Y0D03');
+    expect(interpretGerber(far).geometry).toBeNull();
+    expect(interpretGerber(far, { maxCoordinateMm: 100_001 }).geometry?.areaMm2).toBe(1);
+    const region =
+      '%FSLAX66Y66*%%MOMM*%G36*X0Y0D02*X1000000Y0D01*X1000000Y1000000D01*X0Y1000000D01*X0Y0D01*G37*M02*';
+    expect(interpretGerber(region, { maxRegionVertices: 3 }).geometry).toBeNull();
+    expect(interpretGerber(region, { maxRegionVertices: 5 }).geometry?.areaMm2).toBe(1);
+    const macro = '%FSLAX66Y66*%%MOMM*%%AMTwo*1,1,1,0,0*1,1,1,2,0*%%ADD10Two*%D10*X0Y0D03*M02*';
+    expect(interpretGerber(macro, { maxMacroPrimitives: 1 }).geometry).toBeNull();
+    expect(interpretGerber(macro, { maxMacroPrimitives: 2 }).geometry?.components).toBe(2);
+    expect(interpretGerber(square, { maxGeometryVertices: 3 }).geometry).toBeNull();
+    expect(interpretGerber(square, { maxGeometryVertices: 4 }).geometry?.areaMm2).toBe(1);
+    expect(interpretGerber(square).geometry?.areaMm2).toBe(1);
+    const moire = '%FSLAX66Y66*%%MOMM*%%AMRings*6,0,0,8,1,1,2,0,0,0*%%ADD10Rings*%D10*X0Y0D03*M02*';
+    expect(interpretGerber(moire, { maxMoireOperations: 3 }).geometry).toBeNull();
+    expect(interpretGerber(moire, { maxMoireOperations: 4 }).geometry?.holes).toBe(2);
+  });
+
+  it('permits an explicit tessellation budget above 200000 without changing the default', () => {
+    const circle = {
+      kind: 'circle',
+      centre: { x: 0, y: 0 },
+      radius: 100_000_000,
+      depth: 0,
+    } as const;
+    expect(() => tessellate(circle)).toThrow('200000');
+    const points = tessellate(circle, 0.005, 400_000);
+    expect(points.length).toBeGreaterThan(200_000);
+    expect(points.length).toBeLessThanOrEqual(400_000);
+    expect(() => resolveExposures([], undefined, undefined, { maxVertices: 0 })).toThrow(
+      'positive safe integer',
+    );
+  });
+
+  it('uses the root config for actual importer, ZIP defaults and project schema limits', async () => {
+    // A fresh module graph models a rebuild with changed settings, rather than mutating live policy.
+    vi.resetModules();
+    vi.doMock('../../gerber.config', () => ({
+      default: {
+        ...configuration,
+        imports: { files: 40, bytes: 1_100_000, totalBytes: 9_000_000 },
+        zip: { ...configuration.zip, entry: 1_100_000, ratio: 2000 },
+        maxSourceLength: 1_100_000,
+      },
+    }));
+    const { importFiles, importLimits, withLayers } = await import('../../apps/web/import/board');
+    const { zipLimits, extractZip } = await import('../../apps/web/import/zip');
+    expect(importLimits.files).toBe(40);
+    expect(zipLimits.entry).toBe(1_100_000);
+    const source = `G04 ${'x'.repeat(1_000_001)}*${square}`;
+    const layers = await importFiles(
+      [{ name: 'large.gbr', size: source.length, text: async () => source }],
+      () => 'large',
+    );
+    expect(layers[0]?.state).toBe('ready');
+    expect(extractZip(zipSync({ 'large.gbr': strToU8(source) }))[0]?.bytes.length).toBe(
+      source.length,
+    );
+    const last = await importFiles(
+      [{ name: 'last.gbr', size: square.length, text: async () => square }],
+      () => 'last',
+      39,
+    );
+    expect(last[0]?.state).toBe('ready');
+    const { encodeProject, decodeProject } = await import('../../apps/web/project/codec');
+    const { gerberOptions } = await import('../../apps/web/import/config');
+    const reopened = await decodeProject(
+      await encodeProject({
+        board: withLayers(layers),
+        selected: 'large',
+        interpretationOptions: gerberOptions,
+        viewer: { camera: { centre: { x: 0, y: 0 }, pixelsPerMm: 10 }, pins: [] },
+        settings: {
+          svgMode: 'artwork',
+          svgUnits: 'mm',
+          dxfMode: 'outlines',
+          dxfUnits: 'mm',
+          batchFormat: 'svg',
+          arrangement: 'individual',
+          pdf: {
+            mode: 'outlines',
+            pageSize: 'artwork',
+            orientation: 'portrait',
+            scale: 'actual',
+            marginMm: 0,
+            strokeWidthMm: 0.05,
+          },
+        },
+      }),
+    );
+    expect(reopened.board.layers[0]?.source).toBe(source);
+    expect(reopened.board.layers[0]?.parseResult?.diagnostics).toEqual([]);
+    const saved = await encodeProject(reopened);
+    // Model rebuilding with lower parser policy: canonical artwork must not hide a truncated AST.
+    for (const budget of [{ maxSourceLength: source.length - 1 }, { maxCommands: 1 }]) {
+      vi.resetModules();
+      vi.doMock('../../gerber.config', () => ({
+        default: {
+          ...configuration,
+          imports: { ...configuration.imports, bytes: 1_100_000 },
+          maxSourceLength: 1_100_000,
+          ...budget,
+        },
+      }));
+      const codec = await import('../../apps/web/project/codec');
+      await expect(codec.decodeProject(saved)).rejects.toThrow('configured parser');
+      if ('maxSourceLength' in budget)
+        await expect(codec.encodeProject(reopened)).rejects.toThrow('source size');
+    }
+  });
+});

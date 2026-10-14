@@ -12,6 +12,10 @@ import type { BoardDocument, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
+import type { Preferences } from '../preferences/settings';
+import { type ProjectView, restorePins, serialisePins } from '../project/codec';
+import { CommandLine, type CommandLineHandle } from './CommandLine';
+import { type ComparisonOverlay, ComparisonPanel } from './ComparisonPanel';
 import { ContextMenu } from './ContextMenu';
 import {
   type Camera,
@@ -23,6 +27,8 @@ import {
   worldToScreen,
   zoomCamera,
 } from './camera';
+import { DCodesPanel } from './DCodesPanel';
+import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
 import {
   type InspectPick,
@@ -34,39 +40,114 @@ import {
 } from './inspection';
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { type MenuAction, MenuBar } from './MenuBar';
+import { MovePanel } from './MovePanel';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
+import {
+  defaultNavigation,
+  keyChord,
+  navigationMenuShortcut,
+  navigationProfiles,
+  pointerNavigation,
+  resolveNavigationKey,
+  wheelPixels,
+  wheelZoomFactor,
+} from './navigation';
+import { drawOrigin } from './origin';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
 import type { PinnedMeasurement } from './pinned-measurements';
-import { type SelectionOperation, selectionOperation, selectionRectangle } from './selection';
+import {
+  crossingItems,
+  type SelectionOperation,
+  selectionOperation,
+  selectionRectangle,
+} from './selection';
 import { drawSelectionCorners, highlightColours } from './selection-highlight';
 import { useClearance } from './useClearance';
 import { usePatternSelection } from './usePatternSelection';
+import { useViewCamera } from './useViewCamera';
 import styles from './Viewer.module.css';
 
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
   board,
+  preferences,
+  onPreferences,
+  onShowPreferences,
   onInspect,
   activeLayerId = null,
   menuHost,
   applicationMenus = [],
   editing,
+  initialProjectView,
+  onProjectView,
 }: {
   board: BoardDocument<GeometryDocument>;
+  preferences?: Preferences;
+  onPreferences?: (patch: Partial<Preferences>) => void;
+  onShowPreferences?: () => void;
   editing?: ArtworkEditing;
   onInspect: (id: string) => void;
   activeLayerId?: string | null;
   menuHost?: HTMLElement | null;
   applicationMenus?: readonly { label: string; actions: readonly MenuAction[] }[];
+  initialProjectView?: ProjectView | undefined;
+  onProjectView?: (view: ProjectView) => void;
 }) {
-  const [rightWidth, setRightWidth] = useState(280);
+  const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
+  const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
+  const [localOrigin, setLocalOrigin] = useState(true);
+  const showOrigin = preferences?.showOrigin ?? localOrigin;
+  const setShowOrigin = (value: boolean) => {
+    setLocalOrigin(value);
+    onPreferences?.({ showOrigin: value });
+  };
+  const originActions: readonly MenuAction[] = [
+    { label: 'Show origin', checked: showOrigin, run: () => setShowOrigin(!showOrigin) },
+    {
+      label: 'Go to origin',
+      run: () => setCamera((current) => ({ ...current, centre: { x: 0, y: 0 } })),
+    },
+  ];
+  const [localGrid, setLocalGrid] = useState(defaultGrid);
+  const grid = preferences?.grid ?? localGrid;
+  const setGrid = (value: typeof defaultGrid) => {
+    setLocalGrid(value);
+    onPreferences?.({ grid: value });
+  };
+  const gridActions: readonly MenuAction[] = [
+    {
+      label: 'Grid',
+      checked: grid.enabled,
+      run: () => setGrid(cycleGrid(grid)),
+    },
+    { label: 'Grid options…', disabled: !onShowPreferences, run: () => onShowPreferences?.() },
+  ];
+  const [localWidth, setLocalWidth] = useState(280);
+  const rightWidth = preferences?.rightWidth ?? localWidth;
+  const setRightWidth = (width: number) => {
+    setLocalWidth(width);
+    onPreferences?.({ rightWidth: width });
+  };
   const [dockTab, setDockTab] = useState('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
-  const [camera, setCamera] = useState(initialCamera);
-  const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('pan');
+  const {
+    camera,
+    setCamera,
+    previous: previousView,
+    canPrevious,
+    endGesture,
+  } = useViewCamera(initialProjectView?.camera ?? initialCamera);
+  const [zoomTool, setZoomTool] = useState<'window' | 'realtime' | null>(null);
+  const navigation = preferences?.navigation ?? defaultNavigation;
+  const profile = navigationProfiles[navigation.profile];
+  const pendingKey = useRef<{ chord: string; time: number } | null>(null);
+  const commandLine = useRef<CommandLineHandle>(null);
+  const lastMiddle = useRef<{ point: PointMm; time: number } | null>(null);
+  const suppressContext = useRef(false);
+  const [mode, setMode] = useState<'pan' | 'measure' | 'inspect' | 'select'>('select');
   // Tool changes reveal their controls; tab changes keep canvas interaction in the matching tool mode.
   useEffect(() => {
     setDockTab((previous) =>
@@ -74,14 +155,20 @@ export function Viewer({
         ? 'measure'
         : mode === 'inspect'
           ? 'inspect'
-          : previous === 'replacement'
+          : ['replacement', 'move', 'comparison', 'dcodes'].includes(previous)
             ? previous
             : 'matching',
     );
   }, [mode]);
   const [cursor, setCursor] = useState<PointMm>({ x: 0, y: 0 });
-  const [crosshair, setCrosshair] = useState(true);
+  const [localCrosshair, setLocalCrosshair] = useState(true);
+  const crosshair = preferences?.crosshair ?? localCrosshair;
+  const setCrosshair = (value: boolean) => {
+    setLocalCrosshair(value);
+    onPreferences?.({ crosshair: value });
+  };
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [navigationNotice, setNavigationNotice] = useState('');
   const closeContextMenu = (restoreFocus: boolean) => {
     setContextMenu(null);
     if (restoreFocus) canvas.current?.focus();
@@ -94,7 +181,12 @@ export function Viewer({
     () => (clearance.result ? [clearance.result.a, clearance.result.b] : points),
     [clearance.result, points],
   );
-  const [snapping, setSnapping] = useState(true);
+  const [localSnapping, setLocalSnapping] = useState(true);
+  const snapping = preferences?.snapping ?? localSnapping;
+  const setSnapping = (value: boolean) => {
+    setLocalSnapping(value);
+    onPreferences?.({ snapping: value });
+  };
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
@@ -106,8 +198,15 @@ export function Viewer({
     () => (handler: ((point: PointMm) => void) | null) => setReplacementPick(() => handler),
     [],
   );
-  const [pins, setPins] = useState<readonly PinnedMeasurement[]>([]);
-  const nextPin = useRef(1);
+  const [pins, setPins] = useState<readonly PinnedMeasurement[]>(() =>
+    initialProjectView ? restorePins(initialProjectView, board) : [],
+  );
+  const nextPin = useRef(Math.max(0, ...pins.map((pin) => pin.id)) + 1);
+  // Publish only durable viewer data. Project replacement remounts this viewer to clear transient tools,
+  // selections and pending searches while initialising the restored camera/measurement owners once.
+  useEffect(() => {
+    onProjectView?.({ ...initialProjectView, camera, pins: serialisePins(pins) });
+  }, [camera, pins, initialProjectView, onProjectView]);
   const inspection = useMemo(() => inspectionLayers(board), [board]);
   const measurementLayers = useMemo(
     () => (targetLayer ? inspection.filter(({ layer }) => layer.id === targetLayer) : inspection),
@@ -218,16 +317,27 @@ export function Viewer({
     setInspected(null);
     setRelatedQuery(null);
   };
-  const drag = useRef<{ start: PointMm; camera: Camera } | null>(null);
+  // Snapshot screen position/camera once; every move is relative to that immutable gesture baseline.
+  const drag = useRef<{
+    start: PointMm;
+    camera: Camera;
+    kind: 'pan' | 'zoom';
+    pointerId: number;
+    button: number;
+    moved: boolean;
+  } | null>(null);
   const selectionDrag = useRef<{
     start: PointMm;
     world: PointMm;
     operation: SelectionOperation;
   } | null>(null);
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
+  const zoomWindow = useRef<{ start: PointMm; world: PointMm; pointerId: number } | null>(null);
   const activateTool = (tool: typeof mode) => {
     selectionDrag.current = null;
     setMarquee(null);
+    setZoomTool(null);
+    zoomWindow.current = null;
     setMode(tool);
     canvas.current?.focus();
   };
@@ -252,7 +362,25 @@ export function Viewer({
       };
     }
   }, [selectableGeometry, activeLayerId]);
-  const selection = usePatternSelection(session);
+  const patternSelection = usePatternSelection(session);
+  const setPatternTolerance = patternSelection.setTolerance;
+  const defaultTolerance = preferences?.matchingTolerance;
+  const appliedTolerance = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (defaultTolerance !== undefined && appliedTolerance.current !== defaultTolerance) {
+      appliedTolerance.current = defaultTolerance;
+      setPatternTolerance(String(defaultTolerance));
+    }
+  }, [defaultTolerance, setPatternTolerance]);
+  const selection = {
+    ...patternSelection,
+    setTolerance: (value: string) => {
+      setPatternTolerance(value);
+      const number = Number(value);
+      if (value && Number.isFinite(number) && number >= 0.000003 && number <= 1)
+        onPreferences?.({ matchingTolerance: number });
+    },
+  };
   const artworkActions: readonly MenuAction[] = editing
     ? [
         {
@@ -299,6 +427,19 @@ export function Viewer({
         ...artworkActions,
         ...transferActions,
         {
+          label: 'Move artwork',
+          disabled: editing.disabled || !selection.ids.length || !editing.onMove,
+          run: () => setDockTab('move'),
+        },
+        {
+          label: 'Delete artwork',
+          disabled: editing.disabled || !selection.ids.length,
+          run: () => {
+            if (session.layerId && selectableGeometry)
+              editing.onAction('delete', session.layerId, selectableGeometry, selection.ids);
+          },
+        },
+        {
           label: 'Paste artwork',
           disabled: editing.disabled || !editing.canPaste,
           run: () => editing.onPaste?.(),
@@ -318,6 +459,21 @@ export function Viewer({
       ? replacementOverlay.preview.geometry.boundsMm
       : null,
   ]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: profile identity intentionally cancels the previous profile's gesture.
+  useEffect(() => {
+    // Profile changes cannot reinterpret a gesture already in flight; release capture and keep the camera.
+    const gesture = drag.current;
+    if (gesture && canvas.current?.hasPointerCapture(gesture.pointerId))
+      canvas.current.releasePointerCapture(gesture.pointerId);
+    drag.current = null;
+    selectionDrag.current = null;
+    lastMiddle.current = null;
+    pendingKey.current = null;
+    setMarquee(null);
+    setZoomTool(null);
+    zoomWindow.current = null;
+    endGesture();
+  }, [navigation.profile, endGesture]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -332,21 +488,31 @@ export function Viewer({
     if (!element) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (drag.current || zoomWindow.current) return;
       const rect = element.getBoundingClientRect();
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      setCamera((current) =>
-        zoomCamera(
-          current,
-          viewport,
-          anchor,
-          Math.exp(-Math.max(-1000, Math.min(1000, event.deltaY)) * 0.002),
-        ),
+      const delta = wheelPixels(event, viewport.height);
+      if (profile.wheel === 'scroll' && !event.ctrlKey && !event.metaKey) {
+        setCamera(
+          (current) =>
+            panCamera(
+              current,
+              event.shiftKey ? -(delta.y || delta.x) : -delta.x,
+              event.shiftKey ? 0 : -delta.y,
+            ),
+          'wheel',
+        );
+        return;
+      }
+      setCamera(
+        (current) => zoomCamera(current, viewport, anchor, wheelZoomFactor(navigation, delta.y)),
+        'wheel',
       );
     };
     // Wheel zoom needs a non-passive listener so the canvas can suppress document scrolling.
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [viewport]);
+  }, [viewport, navigation, profile.wheel, setCamera]);
   useEffect(() => {
     const element = canvas.current,
       context = element?.getContext('2d');
@@ -356,6 +522,8 @@ export function Viewer({
     element.width = Math.round(viewport.width * ratio);
     element.height = Math.round(viewport.height * ratio);
     context.clearRect(0, 0, element.width, element.height);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawGrid(context, camera, viewport, grid);
     context.setTransform(
       ratio * camera.pixelsPerMm,
       0,
@@ -364,10 +532,13 @@ export function Viewer({
       ratio * (viewport.width / 2 - camera.centre.x * camera.pixelsPerMm),
       ratio * (viewport.height / 2 + camera.centre.y * camera.pixelsPerMm),
     );
+    // Both styles trace the same canonical contours, including hole boundaries; no exporter state changes.
     const start = performance.now();
     for (const layer of board.layers)
       if (layer.visible && layer.geometry && layer.opacity > 0) {
+        const paintArtwork = layer.viewMode === 'outlines' ? strokeGeometry : drawGeometry;
         context.globalAlpha = layer.opacity;
+        context.lineWidth = 1 / camera.pixelsPerMm;
         // A preview belongs to one active geometry snapshot; never paint it over a newer or different layer.
         const replacement =
           replacementOverlay?.layerId === layer.id &&
@@ -377,17 +548,17 @@ export function Viewer({
             : null;
         if (replacement) {
           if (replacement.view === 'result')
-            drawGeometry(context, replacement.preview.geometry, layer.colour);
+            paintArtwork(context, replacement.preview.geometry, layer.colour);
           else {
-            drawGeometry(context, replacement.preview.unchanged, '#aab1bc');
-            drawGeometry(context, replacement.preview.removed, '#ff9b9b');
+            paintArtwork(context, replacement.preview.unchanged, '#aab1bc');
+            paintArtwork(context, replacement.preview.removed, '#ff9b9b');
             context.globalAlpha = 0.65 * layer.opacity;
-            drawGeometry(context, replacement.preview.inserted, '#8ee1bf');
+            paintArtwork(context, replacement.preview.inserted, '#8ee1bf');
             context.globalAlpha = layer.opacity;
             context.lineWidth = 1.5 / camera.pixelsPerMm;
             strokeGeometry(context, replacement.preview.inserted, '#8ee1bf');
           }
-        } else drawGeometry(context, layer.geometry, layer.colour);
+        } else paintArtwork(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
@@ -415,7 +586,7 @@ export function Viewer({
         context.lineWidth = (flash ? 7 : 5) / camera.pixelsPerMm;
         strokeGeometry(context, item.geometry, highlightColours.contrast);
       }
-      if (chosen || matches.has(item.id))
+      if (activeLayer?.viewMode !== 'outlines' && (chosen || matches.has(item.id)))
         drawGeometry(
           context,
           item.geometry,
@@ -445,6 +616,12 @@ export function Viewer({
       if (chosen) drawSelectionCorners(context, item.bounds, camera.pixelsPerMm);
     }
     context.setLineDash?.([]);
+    // Geometry ownership prevents historical highlights surviving an edit or layer switch.
+    for (const pick of dcodeHighlights)
+      if (pick.layer.id === activeLayerId && pick.layer.geometry === selectableGeometry) {
+        context.lineWidth = 2 / camera.pixelsPerMm;
+        strokeGeometry(context, pick.geometry, '#67e8f9');
+      }
     if (mode === 'inspect' && relatedPicks.length) {
       context.lineWidth = 2 / camera.pixelsPerMm;
       context.setLineDash?.([4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm]);
@@ -459,9 +636,24 @@ export function Viewer({
       strokeGeometry(context, inspectedPick.geometry, '#67e8f9');
       context.setLineDash?.([]);
     }
+    // Render comparison independently of visibility; hidden operand layers remain valid comparison inputs.
+    if (
+      comparison &&
+      board.layers.some((layer) => layer.geometry === comparison.a) &&
+      board.layers.some((layer) => layer.geometry === comparison.b)
+    ) {
+      context.globalAlpha = 0.9;
+      drawGeometry(context, comparison.onlyA, '#ff7070');
+      drawGeometry(context, comparison.onlyB, '#67e8f9');
+      context.globalAlpha = 1;
+      context.lineWidth = 2 / camera.pixelsPerMm;
+      strokeGeometry(context, comparison.onlyA, '#ff7070');
+      strokeGeometry(context, comparison.onlyB, '#67e8f9');
+    }
     context.lineWidth = 1;
     // Draw labels/crosshairs in CSS-pixel space after artwork so zoom does not scale the interaction markers.
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (showOrigin) drawOrigin(context, camera, viewport);
     context.globalAlpha = 1;
     for (const pin of pins) {
       const a = pin.clearance?.a ?? pin.targets[0]?.point,
@@ -469,7 +661,9 @@ export function Viewer({
       if (!a || !b) continue;
       const first = worldToScreen(a, camera, viewport),
         second = worldToScreen(b, camera, viewport);
-      context.strokeStyle = '#ffd166';
+      const crossing = !zoomTool && b.x < a.x;
+      context.strokeStyle = crossing ? '#6cdb99' : '#8ab6ed';
+      context.setLineDash(crossing ? [5, 3] : []);
       context.beginPath();
       context.moveTo(first.x, first.y);
       context.lineTo(second.x, second.y);
@@ -497,6 +691,7 @@ export function Viewer({
       context.stroke();
     }
     const position = worldToScreen(measurementTarget?.point ?? cursor, camera, viewport);
+    context.setLineDash([]);
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
     if (crosshair) {
@@ -530,6 +725,11 @@ export function Viewer({
       }
     }
   }, [
+    activeLayer?.viewMode,
+    showOrigin,
+    grid,
+    comparison,
+    dcodeHighlights,
     board,
     camera,
     viewport,
@@ -545,6 +745,7 @@ export function Viewer({
     selection.hovered,
     selection.flashing,
     marquee,
+    zoomTool,
     inspectedPick,
     relatedPicks,
     mode,
@@ -594,9 +795,52 @@ export function Viewer({
     setCamera((current) =>
       zoomCamera(current, viewport, { x: viewport.width / 2, y: viewport.height / 2 }, factor),
     );
+  const beginZoomTool = (tool: 'window' | 'realtime') => {
+    selectionDrag.current = null;
+    zoomWindow.current = null;
+    setMarquee(null);
+    setZoomTool(tool);
+    canvas.current?.focus();
+  };
+  const selectedBounds = unionBounds(
+    session.items.filter((item) => selection.ids.includes(item.id)).map((item) => item.bounds),
+  );
+  const zoomActions: readonly MenuAction[] = [
+    { label: 'Zoom window', run: () => beginZoomTool('window') },
+    {
+      label: 'Zoom selected',
+      disabled: !selectedBounds,
+      run: () => {
+        if (selectedBounds) setCamera(fitCamera(selectedBounds, viewport));
+      },
+    },
+    { label: 'Zoom previous', disabled: !canPrevious, run: previousView },
+    { label: 'Zoom realtime', run: () => beginZoomTool('realtime') },
+  ];
   const a = points[0],
     b = points[1],
     measure = a && b ? measurement(a, b) : null;
+  const measurementText = navigationNotice
+    ? navigationNotice
+    : zoomTool
+      ? `Zoom ${zoomTool}: drag ${zoomTool === 'window' ? 'an area' : 'up/down'}; Escape cancels`
+      : measurementKind === 'clearance' && targets.length === 2
+        ? clearance.busy
+          ? 'Calculating clearance…'
+          : (clearance.error ??
+            (clearance.result
+              ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
+              : 'No clearance result'))
+        : measure
+          ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
+          : points.length
+            ? 'Choose second point'
+            : 'No measurement';
+  const coordinateText = `X ${cursor.x.toFixed(3)} · Y ${cursor.y.toFixed(3)} mm`;
+  const renderText = `${camera.pixelsPerMm.toFixed(2)} px/mm · draw ${drawMs.toFixed(2)} ms`;
+  const gridSpacingText = grid.enabled
+    ? `${gridDisplaySpacing(gridPlan(camera, viewport, grid)?.stepMm ?? grid.spacingMm, grid.units)} ${grid.units}`
+    : '—';
   return (
     <div
       className={styles.viewer}
@@ -616,6 +860,15 @@ export function Viewer({
         }
       }}
       onKeyDownCapture={(event) => {
+        // Keep Delete native in text fields; artwork deletion uses the same menu/history transaction.
+        if (event.key === 'Delete' && !isEditingText(event.target)) {
+          const action = editActions.find((entry) => entry.label === 'Delete artwork');
+          if (action && !action.disabled) {
+            event.preventDefault();
+            action.run();
+          }
+          return;
+        }
         if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditingText(event.target))
           return;
         const key = event.key.toLowerCase();
@@ -627,6 +880,7 @@ export function Viewer({
       }}
     >
       <MenuBar
+        shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
         host={menuHost ?? null}
         menus={[
           ...applicationMenus,
@@ -634,14 +888,19 @@ export function Viewer({
           {
             label: 'View',
             actions: [
+              ...gridActions,
+              ...originActions,
               {
                 label: 'Fit all',
                 run: () => setCamera(fitCamera(bounds, viewport)),
                 disabled: !bounds,
               },
               { label: 'Pan', run: () => activateTool('pan') },
+              { label: 'Compare layers', run: () => setDockTab('comparison') },
+              { label: 'D-code definitions', run: () => setDockTab('dcodes') },
               { label: 'Zoom in', run: () => zoom(1.5) },
               { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+              ...zoomActions,
               { label: 'Crosshair', checked: crosshair, run: () => setCrosshair(!crosshair) },
             ],
           },
@@ -704,6 +963,7 @@ export function Viewer({
       />
       {contextMenu && (
         <ContextMenu
+          shortcutFor={(label) => navigationMenuShortcut(navigation, label)}
           position={contextMenu}
           onClose={closeContextMenu}
           actions={[
@@ -715,6 +975,7 @@ export function Viewer({
             },
             { label: 'Zoom in', run: () => zoom(1.5) },
             { label: 'Zoom out', run: () => zoom(1 / 1.5) },
+            ...zoomActions,
             ...(['pan', 'measure', 'inspect', 'select'] as const).map((tool) => ({
               label:
                 tool === 'pan'
@@ -739,7 +1000,10 @@ export function Viewer({
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Gerber canvas: right click or Shift+F10 opens actions; middle-button drag pans in every mode; arrows pan, plus/minus zoom, F fits, Escape clears; Measure, Inspect or Select uses arrows and Enter; Shift adds, Ctrl toggles"
+          aria-label={`Gerber canvas: ${profile.label} controls; ${profile.note} Right click or Shift+F10 opens actions; arrows navigate; plus/minus zoom; Escape cancels`}
+          title={profile.note}
+          data-navigation-profile={navigation.profile}
+          data-zoom-tool={zoomTool ?? ''}
           data-scale={camera.pixelsPerMm}
           data-centre-x={camera.centre.x}
           data-centre-y={camera.centre.y}
@@ -748,6 +1012,10 @@ export function Viewer({
           data-match-count={selection.result?.matches.length ?? 0}
           onContextMenu={(event) => {
             event.preventDefault();
+            if (suppressContext.current) {
+              suppressContext.current = false;
+              return;
+            }
             if (drag.current || selectionDrag.current) return;
             if (mode === 'select') {
               const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
@@ -756,32 +1024,71 @@ export function Viewer({
             setContextMenu({ x: event.clientX, y: event.clientY });
           }}
           onPointerDown={(event) => {
-            if ((event.button !== 0 && event.button !== 1) || drag.current) return;
+            if (drag.current || zoomWindow.current) return;
+            const gesture = pointerNavigation(navigation.profile, event);
+            if (event.button !== 0 && !gesture) return;
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (event.button === 1 || (mode === 'pan' && !activeReplacementPick)) {
+            endGesture();
+            setNavigationNotice('');
+            if (event.button === 0 && zoomTool === 'window') {
+              zoomWindow.current = {
+                start: screen(event),
+                world: screenToWorld(screen(event), camera, viewport),
+                pointerId: event.pointerId,
+              };
+            } else if (
+              gesture ||
+              (event.button === 0 && zoomTool === 'realtime') ||
+              (mode === 'pan' && !activeReplacementPick)
+            ) {
               event.preventDefault();
               selectionDrag.current = null;
               setMarquee(null);
-              drag.current = { start: screen(event), camera };
+              suppressContext.current = false;
+              drag.current = {
+                start: screen(event),
+                camera,
+                kind: gesture ?? (zoomTool === 'realtime' ? 'zoom' : 'pan'),
+                pointerId: event.pointerId,
+                button: event.button,
+                moved: false,
+              };
             } else if (!activeReplacementPick && mode === 'select' && selectableGeometry)
               selectionDrag.current = {
                 start: screen(event),
                 world: screenToWorld(screen(event), camera, viewport),
-                operation: selectionOperation(event),
+                operation: selectionOperation(event, navigation.profile),
               };
           }}
           onPointerMove={(event) => {
             const p = screen(event);
-            if (drag.current)
+            if (drag.current && drag.current.pointerId === event.pointerId) {
+              if (Math.hypot(p.x - drag.current.start.x, p.y - drag.current.start.y) >= 4)
+                drag.current.moved = true;
+              if (drag.current.button === 2 && drag.current.moved) suppressContext.current = true;
               setCamera(
-                panCamera(
-                  drag.current.camera,
-                  p.x - drag.current.start.x,
-                  p.y - drag.current.start.y,
-                ),
+                drag.current.kind === 'zoom'
+                  ? zoomCamera(
+                      drag.current.camera,
+                      viewport,
+                      drag.current.start,
+                      Math.exp((drag.current.start.y - p.y) * 0.01 * navigation.zoomSpeed),
+                    )
+                  : panCamera(
+                      drag.current.camera,
+                      p.x - drag.current.start.x,
+                      p.y - drag.current.start.y,
+                    ),
+                'gesture',
               );
+            }
             setCursor(screenToWorld(p, camera, viewport));
+            if (zoomWindow.current)
+              setMarquee({
+                start: zoomWindow.current.world,
+                end: screenToWorld(p, camera, viewport),
+              });
             if (
               selectionDrag.current &&
               Math.hypot(
@@ -795,9 +1102,46 @@ export function Viewer({
               });
           }}
           onPointerUp={(event) => {
+            if (
+              zoomWindow.current &&
+              event.pointerId === zoomWindow.current.pointerId &&
+              event.button === 0
+            ) {
+              const gesture = zoomWindow.current,
+                p = screen(event);
+              if (Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) >= 4)
+                setCamera(
+                  fitCamera(
+                    selectionRectangle(gesture.world, screenToWorld(p, camera, viewport)),
+                    viewport,
+                  ),
+                );
+              zoomWindow.current = null;
+              setMarquee(null);
+              setZoomTool(null);
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              return;
+            }
             if (drag.current) {
-              if (event.buttons !== 0) return;
+              // Pointer capture may outlive the initiating button when another button is held. Finish
+              // only when all buttons are up, regardless of which button produced the final release.
+              if (event.pointerId !== drag.current.pointerId || event.buttons !== 0) return;
+              if (event.button === 1 && profile.doubleMiddleFit && !drag.current.moved) {
+                const p = screen(event),
+                  now = performance.now(),
+                  previous = lastMiddle.current;
+                if (
+                  previous &&
+                  now - previous.time < 350 &&
+                  Math.hypot(p.x - previous.point.x, p.y - previous.point.y) < 4
+                ) {
+                  if (bounds) setCamera(fitCamera(bounds, viewport));
+                  lastMiddle.current = null;
+                } else lastMiddle.current = { point: p, time: now };
+              } else lastMiddle.current = null;
               drag.current = null;
+              endGesture();
               if (event.currentTarget.hasPointerCapture(event.pointerId))
                 event.currentTarget.releasePointerCapture(event.pointerId);
               return;
@@ -809,19 +1153,28 @@ export function Viewer({
               selectionDrag.current = null;
               setMarquee(null);
             } else if (mode === 'select') {
-              // The 4 CSS-pixel drag threshold separates picking from full-containment marquee selection.
+              // Direction is screen-relative: left-to-right contains; right-to-left intersects actual
+              // material. The 4 CSS-pixel threshold remains independent of zoom and physical units.
               const gesture = selectionDrag.current;
               if (gesture) {
                 const position = screen(event),
                   world = screenToWorld(position, camera, viewport);
-                const hits =
-                  Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
-                    ? marqueeItems(session.items, selectionRectangle(gesture.world, world))
-                    : (() => {
-                        const hit = selectionIndex.hit(world);
-                        return hit ? [hit.id] : [];
-                      })();
-                selection.select(hits, gesture.operation);
+                try {
+                  const hits =
+                    Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) >= 4
+                      ? (position.x < gesture.start.x ? crossingItems : marqueeItems)(
+                          session.items,
+                          selectionRectangle(gesture.world, world),
+                        )
+                      : (() => {
+                          const hit = selectionIndex.hit(world);
+                          return hit ? [hit.id] : [];
+                        })();
+                  selection.select(hits, gesture.operation);
+                } catch (error) {
+                  // Resource failure leaves the previous selection intact; never publish a partial hit set.
+                  setNavigationNotice(error instanceof Error ? error.message : 'Selection failed.');
+                }
               }
               selectionDrag.current = null;
               setMarquee(null);
@@ -834,6 +1187,23 @@ export function Viewer({
             drag.current = null;
             selectionDrag.current = null;
             setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+            selectionDrag.current = null;
+            setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
+          }}
+          onBlur={() => {
+            drag.current = null;
+            selectionDrag.current = null;
+            pendingKey.current = null;
+            setMarquee(null);
+            zoomWindow.current = null;
+            endGesture();
           }}
           onAuxClick={(event) => {
             if (event.button === 1) event.preventDefault();
@@ -845,6 +1215,50 @@ export function Viewer({
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
               return;
             }
+            // AutoCAD's Z Enter hands the option prompt to the command input; direct Z W/Z P
+            // sequences remain available as faster canvas shortcuts using the same menu actions.
+            if (
+              navigation.profile === 'autocad' &&
+              (event.key === 'Enter' || event.key === ' ') &&
+              pendingKey.current?.chord === 'Z' &&
+              performance.now() - pendingKey.current.time < 1200
+            ) {
+              event.preventDefault();
+              pendingKey.current = null;
+              commandLine.current?.zoomOptions();
+              return;
+            }
+            const resolved = resolveNavigationKey(
+              navigation,
+              keyChord(event),
+              pendingKey.current,
+              performance.now(),
+            );
+            pendingKey.current = resolved.pending;
+            if (resolved.handled) {
+              event.preventDefault();
+              if (resolved.action === 'fit' && bounds) setCamera(fitCamera(bounds, viewport));
+              else if (resolved.action === 'grid') setGrid({ ...grid, enabled: !grid.enabled });
+              else if (resolved.action === 'snap') setSnapping(!snapping);
+              else if (resolved.action === 'previous') previousView();
+              else if (resolved.action === 'window') beginZoomTool('window');
+              else if (resolved.action === 'selected' && selectedBounds)
+                setCamera(fitCamera(selectedBounds, viewport));
+              else if (resolved.action === 'zoomIn' || resolved.action === 'zoomOut')
+                setCamera((current) =>
+                  zoomCamera(
+                    current,
+                    viewport,
+                    navigation.profile === 'altium'
+                      ? worldToScreen(cursor, current, viewport)
+                      : { x: viewport.width / 2, y: viewport.height / 2 },
+                    resolved.action === 'zoomIn' ? 1.5 : 1 / 1.5,
+                  ),
+                );
+              return;
+            }
+            // Unassigned modified keys belong to the browser/application, not the canvas fallback.
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
             // Keyboard motion is screen-relative; Shift provides a one-pixel fine step without changing physical geometry.
             const delta = event.shiftKey ? 1 : 20;
             const x = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0,
@@ -857,13 +1271,28 @@ export function Viewer({
                   x: current.x + x / camera.pixelsPerMm,
                   y: current.y - y / camera.pixelsPerMm,
                 }));
-            } else if (['+', '=', '-', 'f', 'F', 'Escape', 'Enter'].includes(event.key)) {
+            } else if (['Escape', 'Enter'].includes(event.key)) {
               event.preventDefault();
-              if (event.key === '+' || event.key === '=') zoom(1.5);
-              else if (event.key === '-') zoom(1 / 1.5);
-              else if (event.key === 'f' || event.key === 'F')
-                setCamera(fitCamera(bounds, viewport));
-              else if (event.key === 'Escape') {
+              if (event.key === 'Escape') {
+                if (zoomTool || zoomWindow.current) {
+                  const id = drag.current?.pointerId ?? zoomWindow.current?.pointerId;
+                  drag.current = null;
+                  setZoomTool(null);
+                  zoomWindow.current = null;
+                  setMarquee(null);
+                  endGesture();
+                  if (id !== undefined && event.currentTarget.hasPointerCapture(id))
+                    event.currentTarget.releasePointerCapture(id);
+                  return;
+                }
+                if (drag.current) {
+                  const id = drag.current.pointerId;
+                  drag.current = null;
+                  endGesture();
+                  if (event.currentTarget.hasPointerCapture(id))
+                    event.currentTarget.releasePointerCapture(id);
+                  return;
+                }
                 if (activeReplacementPick) {
                   setReplacementPick(null);
                   return;
@@ -879,7 +1308,10 @@ export function Viewer({
               } else if (activeReplacementPick) activeReplacementPick(cursor);
               else if (mode === 'select') {
                 const hit = selectionIndex.hit(cursor);
-                selection.select(hit ? [hit.id] : [], selectionOperation(event));
+                selection.select(
+                  hit ? [hit.id] : [],
+                  selectionOperation(event, navigation.profile),
+                );
               } else commitPoint(cursor);
             }
           }}
@@ -898,6 +1330,43 @@ export function Viewer({
             setMode(tab === 'measure' ? 'measure' : tab === 'inspect' ? 'inspect' : 'select');
           }}
           tabs={[
+            {
+              id: 'move',
+              label: 'Move',
+              content: (
+                <MovePanel
+                  board={board}
+                  geometry={selectableGeometry}
+                  ids={selection.ids}
+                  disabled={!editing?.onMove || !!editing?.disabled}
+                  onMove={(offset) => {
+                    if (session.layerId && selectableGeometry)
+                      editing?.onMove?.(session.layerId, selectableGeometry, selection.ids, offset);
+                  }}
+                />
+              ),
+            },
+            {
+              id: 'comparison',
+              label: 'Compare',
+              content: <ComparisonPanel board={board} onOverlay={setComparison} />,
+            },
+            {
+              id: 'dcodes',
+              label: 'D-codes',
+              content: (
+                <DCodesPanel
+                  key={activeLayerId}
+                  layer={activeLayer}
+                  sources={
+                    inspection.find((entry) => entry.layer.id === activeLayerId)?.sources ?? []
+                  }
+                  onHighlight={setDcodeHighlights}
+                  ratio={preferences?.dcodeSplit}
+                  onRatio={(ratio) => onPreferences?.({ dcodeSplit: ratio })}
+                />
+              ),
+            },
             {
               id: 'matching',
               label: 'Matching',
@@ -997,28 +1466,73 @@ export function Viewer({
           ]}
         />
       </div>
-      <div className={styles.readout}>
-        <span>
-          X {cursor.x.toFixed(3)} · Y {cursor.y.toFixed(3)} mm
-        </span>
-        <output aria-label="Measured distance">
-          {measurementKind === 'clearance' && targets.length === 2
-            ? clearance.busy
-              ? 'Calculating clearance…'
-              : (clearance.error ??
-                (clearance.result
-                  ? `${clearance.result.distance.toFixed(3)} mm · ${clearance.result.relation === 'gap' ? 'edge clearance' : clearance.result.relation === 'overlap' ? 'overlapping' : 'contact / overlap within tolerance'}`
-                  : 'No clearance result'))
-            : measure
-              ? `${measure.distance.toFixed(3)} mm · ΔX ${measure.dx.toFixed(3)} · ΔY ${measure.dy.toFixed(3)}`
-              : points.length
-                ? 'Choose second point'
-                : 'No measurement'}
+      <CommandLine
+        handleRef={commandLine}
+        onZoomScale={zoom}
+        actions={[
+          ...applicationMenus.flatMap((menu) => menu.actions),
+          ...editActions,
+          ...gridActions,
+          ...originActions,
+          ...zoomActions,
+          { label: 'Compare layers', run: () => setDockTab('comparison') },
+          { label: 'D-code definitions', run: () => setDockTab('dcodes') },
+          {
+            label: 'Fit all',
+            disabled: !bounds,
+            run: () => setCamera(fitCamera(bounds, viewport)),
+          },
+          { label: 'Pan', run: () => activateTool('pan') },
+          { label: 'Select pattern', run: () => activateTool('select') },
+          { label: 'Inspect artwork', run: () => activateTool('inspect') },
+          { label: 'Point distance', run: () => changeMeasurement('point') },
+        ]}
+      />
+      <fieldset className={styles.readout} aria-label="Viewer status bar">
+        <button
+          type="button"
+          aria-label="Toggle world origin"
+          aria-pressed={showOrigin}
+          onClick={() => setShowOrigin(!showOrigin)}
+        >
+          Origin
+        </button>
+        <button
+          type="button"
+          aria-label="Toggle grid"
+          title="Cycle grid: Off → mm → in → Off"
+          aria-pressed={grid.enabled}
+          onClick={() => setGrid(cycleGrid(grid))}
+        >
+          Grid {grid.enabled ? grid.units : 'off'}
+        </button>
+        <output
+          className={styles.readoutField}
+          aria-label="Displayed grid spacing"
+          title={gridSpacingText}
+        >
+          {gridSpacingText}
         </output>
-        <span>
-          {camera.pixelsPerMm.toFixed(2)} px/mm · draw {drawMs.toFixed(2)} ms
+        <fieldset
+          className={styles.coordinates}
+          aria-label="Cursor coordinates"
+          title={coordinateText}
+        >
+          <span>X {cursor.x.toFixed(3)} · </span>
+          <span>Y {cursor.y.toFixed(3)} mm</span>
+        </fieldset>
+        <output
+          className={styles.readoutField}
+          aria-label="Measured distance"
+          title={measurementText}
+        >
+          {measurementText}
+        </output>
+        <span className={styles.renderStats} title={renderText}>
+          <span>{camera.pixelsPerMm.toFixed(2)} px/mm · </span>
+          <span>draw {drawMs.toFixed(2)} ms</span>
         </span>
-      </div>
+      </fieldset>
     </div>
   );
 }

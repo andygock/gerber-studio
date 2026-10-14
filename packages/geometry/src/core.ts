@@ -68,6 +68,12 @@ export interface Exposure {
   readonly shape: Shape;
   readonly polarity: 'dark' | 'clear';
 }
+// Standalone defaults; app interpretation passes maxGeometryVertices from gerber.config.ts.
+// Pass budgets per call so concurrent imports cannot change one another's policy.
+export interface GeometryLimits {
+  readonly maxVertices?: number | undefined;
+}
+export const DEFAULT_MAX_GEOMETRY_VERTICES = 200_000;
 export const DEFAULT_TOLERANCE_MM = 0.005;
 // The Boolean grid has 1 nm spacing; validate scaled coordinates before integer clipping.
 export const INTEGER_SCALE = 1_000_000;
@@ -147,14 +153,14 @@ export function contourArea(contour: Contour): number {
 export function tessellate(
   contour: Contour,
   tolerance = DEFAULT_TOLERANCE_MM,
-  maxVertices = 200_000,
+  maxVertices = DEFAULT_MAX_GEOMETRY_VERTICES,
 ): PointMm[] {
   if (!(tolerance > 0) || !Number.isFinite(tolerance))
     throw new Error('Invalid tessellation tolerance.');
-  if (!Number.isSafeInteger(maxVertices) || maxVertices < 1 || maxVertices > 200_000)
-    throw new Error('Input artwork exceeds the available 200000 vertex budget.');
+  if (!Number.isSafeInteger(maxVertices) || maxVertices < 1)
+    throw new Error(`Input artwork exceeds the available ${maxVertices} vertex budget.`);
   if (contour.kind === 'path' && contour.vertices.length > maxVertices)
-    throw new Error('Input artwork exceeds the available 200000 vertex budget.');
+    throw new Error(`Input artwork exceeds the available ${maxVertices} vertex budget.`);
   const points: PointMm[] = [];
   const arcPoints = (centre: PointMm, radius: number, start: number, sweep: number) => {
     if (!(radius > 0) || !Number.isFinite(radius)) throw new Error('Invalid curve radius.');
@@ -162,7 +168,7 @@ export function tessellate(
     const required = Math.max(1, Math.ceil(Math.abs(sweep) / step));
     const n = Math.abs(sweep) >= TAU - 1e-12 ? Math.max(4, Math.ceil(required / 4) * 4) : required;
     if (!Number.isFinite(n) || n > maxVertices || points.length + n > maxVertices)
-      throw new Error('Tessellation exceeds 200000 vertices.');
+      throw new Error(`Tessellation exceeds ${maxVertices} vertices.`);
     for (let i = 0; i < n; i++) {
       const angle = start + (sweep * i) / n;
       points.push({
@@ -179,7 +185,8 @@ export function tessellate(
         const arc = bulgeArc(a, b);
         arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep);
       } else {
-        if (points.length >= maxVertices) throw new Error('Tessellation exceeds 200000 vertices.');
+        if (points.length >= maxVertices)
+          throw new Error(`Tessellation exceeds ${maxVertices} vertices.`);
         points.push({ x: a[0], y: a[1] });
       }
     }
@@ -263,9 +270,13 @@ export function boundary(
     [shape.start.x - dy, shape.start.y + dx, 1],
   ];
 }
-export function shapeContours(shape: Shape): Contour[] {
+export function shapeContours(
+  shape: Shape,
+  maxContours = DEFAULT_MAX_GEOMETRY_VERTICES,
+): Contour[] {
   if (shape.kind === 'compound') {
-    if (shape.contours.length > 200_000) throw new Error('Input artwork exceeds 200000 contours.');
+    if (shape.contours.length > maxContours)
+      throw new Error(`Input artwork exceeds ${maxContours} contours.`);
     return [...shape.contours];
   }
   if (shape.kind === 'rectangle' && (!(shape.width > 0) || !(shape.height > 0)))
@@ -274,7 +285,8 @@ export function shapeContours(shape: Shape): Contour[] {
     throw new Error('Invalid aperture radius.');
   if (shape.kind === 'circle') return [{ ...shape, depth: 0 }];
   if (shape.kind === 'region') {
-    if (shape.contours.length > 200_000) throw new Error('Input artwork exceeds 200000 contours.');
+    if (shape.contours.length > maxContours)
+      throw new Error(`Input artwork exceeds ${maxContours} contours.`);
     return shape.contours.map((vertices) => ({ kind: 'path', vertices, depth: 0 }));
   }
   if (shape.kind === 'arcStroke' && Math.abs(Math.abs(shape.sweep) - TAU) < 1e-10) {
@@ -338,7 +350,7 @@ function integerArea2(path: Clipper.Path): number {
   }
   return Number(exact);
 }
-function integerPath(contour: Contour, maxVertices = 200_000): Clipper.Path {
+function integerPath(contour: Contour, maxVertices = DEFAULT_MAX_GEOMETRY_VERTICES): Clipper.Path {
   const path = tessellate(contour, DEFAULT_TOLERANCE_MM, maxVertices).map((p) => ({
     X: scaledCoordinate(p.x),
     Y: scaledCoordinate(p.y),
@@ -488,6 +500,7 @@ function resolveInteraction(
   prepared: ReadonlyMap<Shape, PreparedShape>,
   onProgress?: ProgressReporter,
   includeShapes = true,
+  maxVertices = DEFAULT_MAX_GEOMETRY_VERTICES,
 ): GeometryDocument {
   const only = exposures[0],
     single = only ? prepared.get(only.shape) : undefined;
@@ -541,8 +554,8 @@ function resolveInteraction(
       fill,
     );
     paths = Clipper.Clipper.ClosedPathsFromPolyTree(tree);
-    if (paths.reduce((n, p) => n + p.length, 0) > 200_000)
-      throw new Error('Resolved artwork exceeds 200000 vertices.');
+    if (paths.reduce((n, p) => n + p.length, 0) > maxVertices)
+      throw new Error(`Resolved artwork exceeds ${maxVertices} vertices.`);
   };
   const flush = () => {
     if (!pending.length) return;
@@ -619,7 +632,7 @@ function resolveInteraction(
     if (original) {
       if (original.kind === 'circle') contours.push({ ...original, depth });
       else {
-        const raw = tessellate(original).map((p) => ({
+        const raw = tessellate(original, DEFAULT_TOLERANCE_MM, maxVertices).map((p) => ({
           X: scaledCoordinate(p.x),
           Y: scaledCoordinate(p.y),
         }));
@@ -719,7 +732,11 @@ export function resolveExposures(
   exposures: readonly Exposure[],
   maxExposures = DEFAULT_MAX_EXPANDED_EXPOSURES,
   onProgress?: ProgressReporter,
+  limits: GeometryLimits = {},
 ): GeometryDocument {
+  const maxVertices = limits.maxVertices ?? DEFAULT_MAX_GEOMETRY_VERTICES;
+  if (!Number.isSafeInteger(maxVertices) || maxVertices < 1)
+    throw new Error('Geometry vertex limit must be a positive safe integer.');
   if (!Number.isSafeInteger(maxExposures) || maxExposures < 1)
     throw new Error('Exposure limit must be a positive safe integer.');
   if (exposures.length > maxExposures)
@@ -730,10 +747,10 @@ export function resolveExposures(
   for (const [index, exposure] of exposures.entries()) {
     let shape = prepared.get(exposure.shape);
     if (!shape) {
-      const contours = shapeContours(exposure.shape);
+      const contours = shapeContours(exposure.shape, maxVertices);
       const paths: Clipper.Paths = [];
       for (const contour of contours) {
-        const path = integerPath(contour, 200_000 - inputVertices);
+        const path = integerPath(contour, maxVertices - inputVertices);
         inputVertices += path.length;
         paths.push(path);
       }
@@ -744,8 +761,8 @@ export function resolveExposures(
     } else
       for (const path of shape.paths) {
         inputVertices += path.length;
-        if (inputVertices > 200_000)
-          throw new Error('Input artwork exceeds 200000 tessellated vertices.');
+        if (inputVertices > maxVertices)
+          throw new Error(`Input artwork exceeds ${maxVertices} tessellated vertices.`);
       }
     onProgress?.({
       stage: 'Checking geometry operations',
@@ -753,7 +770,8 @@ export function resolveExposures(
       total: exposures.length,
     });
   }
-  if (exposures.length < 2) return resolveInteraction(exposures, prepared, onProgress);
+  if (exposures.length < 2)
+    return resolveInteraction(exposures, prepared, onProgress, true, maxVertices);
   const bounds = exposures.map((exposure) => {
     const shape = prepared.get(exposure.shape);
     if (!shape) throw new Error('Missing prepared geometry.');
@@ -770,7 +788,8 @@ export function resolveExposures(
     group.push(exposure);
     groups.set(key, group);
   }
-  if (groups.size === 1) return resolveInteraction(exposures, prepared, onProgress);
+  if (groups.size === 1)
+    return resolveInteraction(exposures, prepared, onProgress, true, maxVertices);
   const resolved: GeometryDocument[] = [];
   let outputVertices = 0;
   onProgress?.({ stage: 'Resolving geometry groups', completed: 0, total: groups.size });
@@ -786,10 +805,12 @@ export function resolveExposures(
             })
         : undefined,
       false,
+      maxVertices,
     );
     for (const contour of geometry.contours) {
-      outputVertices += tessellate(contour).length;
-      if (outputVertices > 200_000) throw new Error('Resolved artwork exceeds 200000 vertices.');
+      outputVertices += tessellate(contour, DEFAULT_TOLERANCE_MM, maxVertices).length;
+      if (outputVertices > maxVertices)
+        throw new Error(`Resolved artwork exceeds ${maxVertices} vertices.`);
     }
     resolved.push(geometry);
     onProgress?.({

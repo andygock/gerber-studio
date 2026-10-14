@@ -61,7 +61,12 @@ export interface BoardLayer<Geometry> {
   readonly classificationSource?: 'attribute' | 'filename' | 'manual' | 'unknown';
   readonly displayName: string;
   readonly source: GerberSource;
+  // Missing in older projects means Gerber. SVG source is historical XML, never Gerber provenance.
+  readonly sourceFormat?: 'gerber' | 'svg';
   readonly sourceUnits: 'mm' | 'in' | null;
+  // Historical import settings travel with each source; mixed sessions may contain older project inputs
+  // and new imports made with a different application configuration. Core consumers never interpret them.
+  readonly interpretationOptions?: Readonly<Record<string, unknown>>;
   readonly attributes: Readonly<Record<string, readonly string[]>>;
   readonly diagnostics: readonly GerberDiagnostic[];
   readonly state: 'pending' | 'ready' | 'error';
@@ -69,6 +74,8 @@ export interface BoardLayer<Geometry> {
   readonly geometry: Geometry | null;
   readonly boundsMm: BoundsMm | null;
   readonly visible: boolean;
+  // Preview-only presentation; absent in older projects means filled artwork. Export modes remain explicit.
+  readonly viewMode?: 'filled' | 'outlines';
   readonly colour: string;
   readonly opacity: number;
   readonly processingMs?: number;

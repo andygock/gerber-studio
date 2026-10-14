@@ -11,7 +11,7 @@ export async function expandArchives(
   } = {},
 ): Promise<readonly ImportFile[]> {
   if (files.length > importLimits.files)
-    throw new Error('At most 32 input files are processed per batch.');
+    throw new Error(`At most ${importLimits.files} input files are processed per batch.`);
   const expanded: ImportFile[] = [];
   let inputBytes = 0,
     expandedBytes = 0;
@@ -19,11 +19,12 @@ export async function expandArchives(
     if (options.signal?.aborted) throw abortError();
     inputBytes += file.size;
     try {
-      if (inputBytes > importLimits.totalBytes) throw new Error('Batch input exceeds 8 MB.');
+      if (inputBytes > importLimits.totalBytes)
+        throw new Error(`Batch input exceeds ${importLimits.totalBytes} bytes.`);
       if (!/\.zip$/i.test(file.name)) {
         expandedBytes += file.size;
         if (expandedBytes > importLimits.totalBytes)
-          throw new Error('Expanded batch exceeds 8 MB.');
+          throw new Error(`Expanded batch exceeds ${importLimits.totalBytes} bytes.`);
         expanded.push(file);
         continue;
       }
@@ -38,7 +39,7 @@ export async function expandArchives(
       // Reserve the entire archive expansion before appending members; a failed archive contributes only its error row.
       const size = entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
       if (expandedBytes + size > importLimits.totalBytes)
-        throw new Error('Expanded batch exceeds 8 MB.');
+        throw new Error(`Expanded batch exceeds ${importLimits.totalBytes} bytes.`);
       expandedBytes += size;
       for (const entry of entries)
         expanded.push({

@@ -1,6 +1,8 @@
 import { type GeometryDocument, type PatternMatch, selectionItems } from '@gerber-studio/geometry';
+import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { gerberOptions } from '../import/config';
 import { PanelSection } from '../viewer/PanelGroup';
 import type { PatternSelection } from '../viewer/usePatternSelection';
 import type { DxfPattern } from './dxf';
@@ -16,6 +18,7 @@ import {
   referenceInstance,
 } from './replacement';
 import { replacementInWorker } from './replacement-worker';
+import { svgTree } from './svg';
 import type { ArtworkEditing } from './types';
 
 // Overlay ownership is the exact layer geometry snapshot, not just a reusable layer ID.
@@ -26,8 +29,12 @@ export interface ReplacementOverlay {
   readonly view: 'changes' | 'result';
 }
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
-// Session-owned edit settings, not a general project-file interchange format or an external trusted payload.
+// Local edit settings are preserved by the project codec, which validates recipes before opening them.
 interface Recipe {
+  // Absent in historical projects means DXF; source text remains editable after save/open.
+  readonly format?: 'dxf' | 'svg' | 'gbr';
+  // Keep Gerber compatibility/negative-image settings with the source for later adjustment.
+  readonly interpretationOptions?: InterpretationOptions;
   readonly text: string;
   readonly filename: string;
   readonly units: 'mm' | 'in';
@@ -70,6 +77,8 @@ export function ReplacementPanel({
   const [text, setText] = useState(''),
     [filename, setFilename] = useState(''),
     [cad, setCad] = useState<DxfPattern | null>(null);
+  const [format, setFormat] = useState<'dxf' | 'svg' | 'gbr'>('dxf');
+  const [sourceOptions, setSourceOptions] = useState<InterpretationOptions>(gerberOptions);
   const [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]),
     [confirmed, setConfirmed] = useState(false);
@@ -197,17 +206,37 @@ export function ReplacementPanel({
     setText('');
     await run(
       async (signal) => {
-        if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+        if (file.size > 1_000_000) throw new Error('Replacement source exceeds 1 MB.');
         const source = await file.text();
         if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-        const input = await replacementInWorker({ kind: 'read', text: source }, signal);
-        return { source, input };
+        const sourceFormat: 'dxf' | 'svg' | 'gbr' = file.name.toLowerCase().endsWith('.svg')
+          ? 'svg'
+          : file.name.toLowerCase().endsWith('.dxf')
+            ? 'dxf'
+            : 'gbr';
+        const input = await replacementInWorker(
+          {
+            kind: 'read',
+            text: source,
+            format: sourceFormat,
+            ...(sourceFormat === 'gbr' ? { options: gerberOptions } : {}),
+            ...(sourceFormat === 'svg' ? { svg: svgTree(source) } : {}),
+          },
+          signal,
+        );
+        return { source, input, sourceFormat };
       },
-      ({ source, input }) => {
+      ({ source, input, sourceFormat }) => {
+        setFormat(sourceFormat);
+        setSourceOptions(gerberOptions);
         setText(source);
         setCad(input);
         setUnits(input.units ?? 'mm');
         setLayers(input.layers);
+        if (input.geometry) {
+          setPattern(input.geometry);
+          setConfirmed(true);
+        }
       },
     );
   };
@@ -223,7 +252,8 @@ export function ReplacementPanel({
     );
   };
   const request = (): ReplacementRequest => {
-    if (!draft || !pattern) throw new Error('Confirm DXF units and layers first.');
+    if (!draft || !pattern)
+      throw new Error('Import artwork and confirm any DXF units/layers first.');
     const instances = draft.included.map((index) => {
       const raw = draft.matches[index];
       if (!raw) throw new Error('Match is unavailable.');
@@ -277,6 +307,8 @@ export function ReplacementPanel({
       return;
     const parameters = request();
     const recipe: Recipe = {
+      format,
+      ...(format === 'gbr' ? { interpretationOptions: sourceOptions } : {}),
       text,
       filename,
       units,
@@ -321,6 +353,8 @@ export function ReplacementPanel({
         adjustId: operation.id,
       });
       setText(recipe.text);
+      setFormat(recipe.format ?? 'dxf');
+      setSourceOptions(recipe.interpretationOptions ?? gerberOptions);
       setFilename(recipe.filename);
       setUnits(recipe.units);
       setLayers(recipe.layers);
@@ -331,8 +365,26 @@ export function ReplacementPanel({
       setConfirmed(false);
       setPattern(null);
       void run(
-        (signal) => replacementInWorker({ kind: 'read', text: recipe.text }, signal),
-        (input) => setCad(input),
+        (signal) =>
+          replacementInWorker(
+            {
+              kind: 'read',
+              text: recipe.text,
+              format: recipe.format ?? 'dxf',
+              ...(recipe.format === 'gbr'
+                ? { options: recipe.interpretationOptions ?? gerberOptions }
+                : {}),
+              ...(recipe.format === 'svg' ? { svg: svgTree(recipe.text) } : {}),
+            },
+            signal,
+          ),
+        (input) => {
+          setCad(input);
+          if (input.geometry) {
+            setPattern(input.geometry);
+            setConfirmed(true);
+          }
+        },
       );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Cannot restore operation settings.');
@@ -377,7 +429,7 @@ export function ReplacementPanel({
       <h3>Pattern replacement</h3>
       {!valid ? (
         <button type="button" disabled={editing.disabled || !referenceIds.length} onClick={start}>
-          Replace selected matches with DXF…
+          Replace selected matches…
         </button>
       ) : (
         <>
@@ -392,11 +444,11 @@ export function ReplacementPanel({
               />
             </label>
             <label>
-              DXF pattern
+              Replacement artwork
               <input
-                aria-label="Upload replacement DXF"
+                aria-label="Upload replacement artwork"
                 type="file"
-                accept=".dxf"
+                accept=".dxf,.svg,.gbr,.ger,.gerber,.gbx,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gko,.gml,.gm1,.pho,.art"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
@@ -405,7 +457,16 @@ export function ReplacementPanel({
               />
             </label>
             {filename && <p>{filename}</p>}
-            {cad && (
+            {[
+              ...new Set(
+                cad?.diagnostics?.map(
+                  (diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`,
+                ) ?? [],
+              ),
+            ].map((message) => (
+              <p key={message}>{message}</p>
+            ))}
+            {cad && !cad.geometry && (
               <>
                 <label>
                   Drawing units
@@ -506,7 +567,7 @@ export function ReplacementPanel({
                     }}
                   >
                     <option value="centre">Centre to centre</option>
-                    <option value="origin">DXF origin to target</option>
+                    <option value="origin">Artwork origin to target</option>
                     <option value="anchor">One anchor + angle</option>
                     <option value="twoPoint">Two corresponding points</option>
                   </select>
@@ -561,11 +622,11 @@ export function ReplacementPanel({
                 </label>
                 {alignment.mode !== 'centre' && (
                   <>
-                    {alignment.mode !== 'origin' && pointFields('sourceA', 'DXF A')}
+                    {alignment.mode !== 'origin' && pointFields('sourceA', 'Artwork A')}
                     {pointFields('targetA', 'Target A')}
                     {alignment.mode === 'twoPoint' && (
                       <>
-                        {pointFields('sourceB', 'DXF B')}
+                        {pointFields('sourceB', 'Artwork B')}
                         {pointFields('targetB', 'Target B')}
                       </>
                     )}
@@ -743,8 +804,8 @@ export function ReplacementPanel({
           )}
           {pointPick && (
             <p role="status">
-              Pick {pointPick.startsWith('source') ? 'in the DXF preview' : 'on the board'}; centres
-              and boundaries snap. Numeric coordinates are also available.
+              Pick {pointPick.startsWith('source') ? 'in the artwork preview' : 'on the board'}.
+              Centres and boundaries snap. Numeric coordinates are also available.
             </p>
           )}
           <div className={styles.row}>
