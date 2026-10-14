@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
 import { DrawingBooleanTools } from './DrawingBooleanTools';
+import { DrawingChamferTools } from './DrawingChamferTools';
 import { DrawingJoinTools } from './DrawingJoinTools';
 import { DrawingOffsetTools } from './DrawingOffsetTools';
 import styles from './DrawingPanel.module.css';
@@ -87,6 +88,20 @@ export function DrawingPanel({
           save={(values) =>
             editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
             Promise.resolve(false)
+          }
+        />
+      )}
+      {editing?.onDrawings && (
+        <DrawingChamferTools
+          key={`chamfer:${definition.id}`}
+          definition={definition}
+          disabled={editing.disabled}
+          save={(value) =>
+            editing.onDrawings?.(
+              layer.id,
+              layer.geometry as GeometryDocument,
+              definitions.map((d) => (d.id === value.id ? value : d)),
+            ) ?? Promise.resolve(false)
           }
         />
       )}

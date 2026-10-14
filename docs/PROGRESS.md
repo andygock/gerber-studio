@@ -2,6 +2,8 @@
 
 ## Drawing editing follow-up — 15 October 2026
 
+Chamfer checkpoint: corner selector, two numerical edge distances or distance/triangle-angle mode; closed primitives convert to editable filled vertices, stroke width preserved. Independent right-corner maths/refusal test/root types/formatter pairs pass. Next: compact controls and one focused integrated/build pass.
+
 Join/Break checkpoint: join matching open endpoints with orientation correction, or split at picked/projected point/numerical distance. Width/polarity and Boolean identity guards retained. Independent split/join/refusal tests/root types/formatter pairs pass. Next: chamfer and focused integration/build.
 
 Vertex checkpoint: drag grips with existing snaps, insert midpoints, Delete vertices and type world X/Y coordinates. Width/closure/minimum counts retained; drag captures owner callback against stale publication. Focused DOM/root types/formatter pairs pass. Next: join/break/chamfer.
