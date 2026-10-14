@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { drawingGeometry, replayDrawings } from '../../apps/web/artwork/drawing';
 import { worldFrame } from '../../apps/web/viewer/coordinates';
 import {
+  constrainDrawingPoint,
   drawingDimension,
+  drawingLengthPoint,
   drawingPoint,
   finishPolyline,
 } from '../../apps/web/viewer/drawing-input';
@@ -25,6 +27,37 @@ const line: DrawingDefinition = {
   },
 };
 describe('physical precision drawing', () => {
+  it('projects Ortho in rotated UCS, preserves polar distance and accepts exact dimensions', () => {
+    const frame = { origin: { x: 10, y: 20 }, angle: 90 };
+    const p = constrainDrawingPoint({ x: 8, y: 25 }, { x: 10, y: 20 }, frame, true, 45);
+    expect(p.x).toBeCloseTo(10, 10);
+    expect(p.y).toBeCloseTo(25, 10);
+    const polar = constrainDrawingPoint({ x: 4, y: 3 }, { x: 0, y: 0 }, worldFrame, false, 45);
+    expect(polar.x).toBeCloseTo(5 / Math.sqrt(2), 10);
+    expect(polar.y).toBeCloseTo(5 / Math.sqrt(2), 10);
+    const input = {
+      kind: 'rectangle' as const,
+      points: [{ x: 1, y: 2 }],
+      width: 1,
+      sides: 6,
+      frame,
+    };
+    expect(drawingDimension(input, '8,6')).toMatchObject({
+      kind: 'rectangle',
+      origin: { x: 1, y: 2 },
+      width: 8,
+      height: 6,
+      angle: 90,
+    });
+    expect(
+      drawingDimension({ ...input, kind: 'circle', dimensionMode: 'diameter' }, '4'),
+    ).toMatchObject({ radius: 2 });
+    expect(drawingLengthPoint({ ...input, kind: 'line' }, '10', { x: 4, y: 6 })).toEqual({
+      x: 7,
+      y: 10,
+    });
+    expect(() => drawingDimension(input, '8,0')).toThrow('positive');
+  });
   it('builds regular polygons from circumradius with independent area and vertex orientation', () => {
     const input = {
       kind: 'polygon' as const,

@@ -149,6 +149,53 @@ it('draws LINE and finishes POLYLINE through existing coordinate entry, with Esc
   submit('#4,0');
   expect(onDrawings).toHaveBeenCalledTimes(2);
 });
+it('accepts numeric rectangle/circle dimensions and keeps typed points exact with Ortho enabled', () => {
+  const onDrawings = vi.fn().mockResolvedValue(true);
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: () => {},
+      editing: { disabled: false, onAction: vi.fn(), onDrawings },
+    }),
+  );
+  const field = screen.getByLabelText('Command:');
+  const submit = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+  };
+  submit('ORTHO ON');
+  submit('LINE');
+  submit('#0,0');
+  submit('#4,3');
+  expect(onDrawings.mock.calls[0]?.[2][0].primitive.points[1]).toEqual({ x: 4, y: 3 });
+  submit('REC');
+  submit('#0,0');
+  submit('D');
+  submit('8,6');
+  expect(onDrawings.mock.calls[1]?.[2][0].primitive).toMatchObject({
+    kind: 'rectangle',
+    width: 8,
+    height: 6,
+  });
+  submit('CIRCLE');
+  submit('#0,0');
+  submit('D');
+  submit('4');
+  expect(onDrawings.mock.calls[2]?.[2][0].primitive).toMatchObject({ kind: 'circle', radius: 2 });
+  submit('POLYGON');
+  submit('4');
+  submit('#0,0');
+  submit('2');
+  expect(onDrawings.mock.calls[3]?.[2][0].primitive).toMatchObject({
+    kind: 'polygon',
+    radius: 2,
+    sides: 4,
+  });
+  fireEvent.keyDown(field, { key: 'F8' });
+  expect(screen.getByRole('button', { name: 'Ortho' }).getAttribute('aria-pressed')).toBe('false');
+});
+
 function board(): BoardDocument<GeometryDocument> {
   const geometry = interpretGerber(
     readFileSync('tests/fixtures/selection/f045.gbr', 'utf8'),

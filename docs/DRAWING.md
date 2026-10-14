@@ -13,3 +13,7 @@ Implementation and independent expectations: [M15](milestones/M15.md). Subsequen
 `CIRCLE` / `C`: specify centre, then a radius in mm or a circumference point. Analytic circle operands retain their exact radius; Boolean intersections inherit the existing documented clipping tolerance. `C` at a polyline prompt means Close.
 
 `POLYGON` / `POL`: enter 3–256 sides, centre, then circumradius in mm or a vertex point. Numeric radius places the first vertex along captured UCS X; picking a vertex sets its world angle. This is a regular polygon, inscribed in the specified circle.
+
+Ortho (F8 / `ORTHO ON/OFF`) constrains unsnapped line/polyline mouse points to the dominant captured-UCS axis. Polar (F10 / `POLAR 15/30/45/90/OFF`) rounds the mouse angle while retaining distance. Ortho takes priority if both are enabled. Real object snaps and explicit typed coordinates remain exact; rectangle corners and circle radii are not projected. These are direct angle constraints, without hover-acquired AutoCAD tracking paths.
+
+For LINE/POLYLINE, a distance-only answer follows the current cursor direction; use `@distance<angle` for an explicit direction. `WIDTH mm` sets the current path's physical width. RECTANGLE: first corner, `D`, then `width,height` (or `D width,height`). CIRCLE: centre, `D`, then diameter (or `D diameter`). All values are in mm; zero/negative/non-finite dimensions fail.

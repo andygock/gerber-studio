@@ -1,5 +1,9 @@
 # Project progress
 
+## Drawing precision — 15 October 2026
+
+Ortho/F8 and polar increments/F10 constrain unsnapped line/vertex picks in captured UCS; typed coordinates and geometric snaps retain exact points. Toolbar/commands share toggles. Numeric line length, WIDTH, rectangle D width,height and circle D diameter prompts implemented, with invalid-value refusal. Independent rotated-axis/distance/dimension and DOM primitive tests added. Focused tests/types/formatter pairs precede separate checkpoint. Next: durable editable definitions/editor and arrays.
+
 ## Regular polygon drawing — 15 October 2026
 
 POLYGON/POL prompts for bounded side count, centre and numeric circumradius/vertex. UCS X sets numeric orientation; picked vertex sets world angle. Four-sided radius2 has independently expected area8 and ±2 bounds. Focused drawing tests/root types/formatter pairs precede separate checkpoint. Next: precision controls and durable dimension editing, then arrays.

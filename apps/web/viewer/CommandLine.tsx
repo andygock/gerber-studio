@@ -78,9 +78,12 @@ export function CommandLine({
       );
     // UCS Z/World are options at the active prompt, not new repeatable commands.
     const ucsOption = prompt?.startsWith('UCS:') && /^(Z|W|WORLD|O|ORIGIN)$/i.test(entered);
+    const drawingOption =
+      !!prompt && /^(C|CLOSE|D|DIMENSIONS|DIAMETER|W|WIDTH)(?:\s|$)/i.test(entered);
     if (
       command &&
       !ucsOption &&
+      !drawingOption &&
       !modifier &&
       !/^[@#]?[+\-.\d]/.test(command) &&
       (!prompt || rootCommand) &&

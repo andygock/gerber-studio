@@ -38,9 +38,11 @@ import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './co
 import { DCodesPanel } from './DCodesPanel';
 import { DrawingToolbar } from './DrawingToolbar';
 import {
+  constrainDrawingPoint,
   type DrawingInput,
   type DrawingKind,
   drawingDimension,
+  drawingLengthPoint,
   drawingPoint,
   drawingPrompt,
   drawingTools,
@@ -94,6 +96,29 @@ export interface ViewerCommands {
   paste: (layerId?: string | null) => void;
 }
 
+// Real geometric snaps retain their exact world location. Constraints only modify unsnapped line/vertex picks.
+function constrainDraftTarget(
+  target: SnapTarget | null,
+  input: DrawingInput | null,
+  ortho: boolean,
+  increment: number,
+): SnapTarget | null {
+  const base = input?.points.at(-1);
+  if (
+    !target ||
+    !input ||
+    !base ||
+    input.kind === 'rectangle' ||
+    input.kind === 'circle' ||
+    target.mode
+  )
+    return target;
+  return {
+    ...target,
+    point: constrainDrawingPoint(target.point, base, input.frame, ortho, increment),
+  };
+}
+
 // Consumes canonical board geometry without modifying it; editing is delegated to the session owner.
 export function Viewer({
   board,
@@ -132,6 +157,13 @@ export function Viewer({
     | null
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
+  const [ortho, setOrtho] = useState(false);
+  const [polarIncrement, setPolarIncrement] = useState(0);
+  const lastPolarIncrement = useRef(45);
+  const setIncrement = (angle: number) => {
+    setPolarIncrement(angle);
+    if (angle > 0) lastPolarIncrement.current = angle;
+  };
   const [drawingPolarity, setDrawingPolarity] = useState<'dark' | 'clear'>('dark');
   const [comparison, setComparison] = useState<ComparisonOverlay | null>(null);
   const [dcodeHighlights, setDcodeHighlights] = useState<readonly InspectPick[]>([]);
@@ -687,39 +719,49 @@ export function Viewer({
     } else
       throw new Error('Start MOVE, COPY, COPYBASE, PASTE, UCS or DIST before specifying a point.');
   };
-  const pickSnap = (point: PointMm, layers = inspection): SnapTarget =>
-    snapping || snapOverride
-      ? snapPoint(layers, point, 8 / camera.pixelsPerMm, {
-          index: snapCycle,
-          modes: runningSnaps,
-          override: snapOverride,
-          base: placement?.base ?? lastPoint.current,
-          nodes: [
-            frame.origin,
-            ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
-          ],
-          insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
-        })
-      : { point, label: 'Free point', pick: null };
+  const pickSnap = (point: PointMm, layers = inspection): SnapTarget => {
+    const target: SnapTarget =
+      snapping || snapOverride
+        ? snapPoint(layers, point, 8 / camera.pixelsPerMm, {
+            index: snapCycle,
+            modes: runningSnaps,
+            override: snapOverride,
+            base: placement?.base ?? lastPoint.current,
+            nodes: [
+              frame.origin,
+              ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+            ],
+            insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+          })
+        : { point, label: 'Free point', pick: null };
+    return constrainDraftTarget(target, drawingInput, ortho, polarIncrement) ?? target;
+  };
   const draftSnap = useMemo(
     () =>
-      drawingInput || placement || coordinatePrompt || procedure || activeReplacementPick
-        ? snapping || snapOverride
-          ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
-              index: snapCycle,
-              modes: runningSnaps,
-              override: snapOverride,
-              base: placement?.base ?? lastPoint.current,
-              nodes: [
-                frame.origin,
-                ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
-              ],
-              insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
-            })
-          : { point: cursor, label: 'Free point', pick: null }
-        : null,
+      constrainDraftTarget(
+        drawingInput || placement || coordinatePrompt || procedure || activeReplacementPick
+          ? snapping || snapOverride
+            ? snapPoint(inspection, cursor, 8 / camera.pixelsPerMm, {
+                index: snapCycle,
+                modes: runningSnaps,
+                override: snapOverride,
+                base: placement?.base ?? lastPoint.current,
+                nodes: [
+                  frame.origin,
+                  ...pins.flatMap((pin) => pin.targets.map((target) => target.point)),
+                ],
+                insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
+              })
+            : { point: cursor, label: 'Free point', pick: null }
+          : null,
+        drawingInput,
+        ortho,
+        polarIncrement,
+      ),
     [
       drawingInput,
+      ortho,
+      polarIncrement,
       placement,
       coordinatePrompt,
       procedure,
@@ -1373,6 +1415,19 @@ export function Viewer({
         }
       }}
       onKeyDownCapture={(event) => {
+        if (
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !event.shiftKey &&
+          (event.key === 'F8' || event.key === 'F10')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === 'F8') setOrtho((value) => !value);
+          else setIncrement(polarIncrement ? 0 : lastPolarIncrement.current);
+          return;
+        }
         // Keep Delete native in text fields; artwork deletion uses the same menu/history transaction.
         if (event.key === 'Delete' && !isEditingText(event.target)) {
           const action = editActions.find((entry) => entry.label === 'Delete artwork');
@@ -1512,6 +1567,10 @@ export function Viewer({
         onWidth={setDrawingWidth}
         polarity={drawingPolarity}
         onPolarity={setDrawingPolarity}
+        ortho={ortho}
+        onOrtho={setOrtho}
+        increment={polarIncrement}
+        onIncrement={setIncrement}
       />
       {contextMenu && (
         <ContextMenu
@@ -2144,6 +2203,7 @@ export function Viewer({
               return 'Polyline closed.';
             }
             const drawingCommand: Record<string, DrawingKind> = {
+              // Aliases start complete tools; prompt options are handled before this command table.
               LINE: 'line',
               L: 'line',
               POLYLINE: 'polyline',
@@ -2168,6 +2228,49 @@ export function Viewer({
                 frame,
               });
             }
+            if (name === 'ORTHO') {
+              if (words.length > 2 || (words[1] && !/^(ON|OFF)$/i.test(words[1])))
+                throw new Error('Use ORTHO [ON/OFF].');
+              const value = words[1] ? words[1].toUpperCase() === 'ON' : !ortho;
+              setOrtho(value);
+              return `Ortho ${value ? 'on' : 'off'}.`;
+            }
+            if (name === 'POLAR') {
+              const value = /^OFF$/i.test(words[1] ?? '')
+                ? 0
+                : Number(words[1] ?? (polarIncrement ? 0 : lastPolarIncrement.current));
+              if (words.length > 2 || ![0, 15, 30, 45, 90].includes(value))
+                throw new Error('Use POLAR 15/30/45/90 or OFF.');
+              setIncrement(value);
+              return `Polar increment ${value} degrees.`;
+            }
+            if (drawingInput && /^(W|WIDTH)$/i.test(name ?? '')) {
+              const width = Number(words[1]);
+              if (words.length !== 2 || !Number.isFinite(width) || width <= 0 || width > 1_000_000)
+                throw new Error('Use WIDTH positive-mm.');
+              setDrawingInput({ ...drawingInput, width });
+              setDrawingWidth(width);
+              return `Drawing width ${width} mm.`;
+            }
+            if (
+              drawingInput?.points.length &&
+              (drawingInput.kind === 'rectangle' || drawingInput.kind === 'circle') &&
+              /^(D|DIMENSIONS|DIAMETER)$/i.test(name ?? '')
+            ) {
+              const input = {
+                ...drawingInput,
+                dimensionMode:
+                  drawingInput.kind === 'circle' ? ('diameter' as const) : ('rectangle' as const),
+              };
+              if (words.length === 1) {
+                setDrawingInput(input);
+                return drawingPrompt(input);
+              }
+              commitDrawing(drawingDimension(input, words.slice(1).join(' ')));
+              return 'Dimensions accepted.';
+            }
+            if (name === 'HELP')
+              return 'Drawing: LINE/L, PLINE/PL (Enter finishes, C closes), RECTANGLE/REC (D width,height), CIRCLE/C (radius or D diameter), POLYGON/POL (sides, centre, circumradius); WIDTH mm; ORTHO ON/OFF (F8), POLAR 15/30/45/90/OFF (F10). Typed points: #x,y, @dx,dy, @distance<angle; UCS/WCS, MOVE/COPY/COPYBASE/PASTECLIP/PASTEORIG and snap modifiers remain available.';
             if (drawingInput && !command.trim()) {
               commitDrawing(finishPolyline(drawingInput, false));
               return 'Polyline finished.';
@@ -2259,6 +2362,23 @@ export function Viewer({
               setDrawingInput({ ...drawingInput, sides });
               return 'Specify polygon centre.';
             }
+            if (drawingInput?.kind === 'rectangle' && drawingInput.dimensionMode === 'rectangle') {
+              commitDrawing(drawingDimension(drawingInput, command));
+              return 'Rectangle dimensions accepted.';
+            }
+            if (
+              drawingInput &&
+              (drawingInput.kind === 'line' || drawingInput.kind === 'polyline') &&
+              drawingInput.points.length &&
+              !procedure &&
+              !/[,<]/.test(command) &&
+              Number.isFinite(Number(command))
+            ) {
+              acceptInputPoint(
+                drawingLengthPoint(drawingInput, command, draftSnap?.point ?? cursor),
+              );
+              return 'Length accepted.';
+            }
             if (
               (drawingInput?.kind === 'circle' || drawingInput?.kind === 'polygon') &&
               drawingInput.points.length &&
@@ -2269,7 +2389,7 @@ export function Viewer({
               return 'Circle accepted.';
             }
             if (
-              drawingInput ||
+              (drawingInput && !/^(UCS|WCS)$/i.test(name ?? '')) ||
               placement ||
               procedure ||
               (activeReplacementPick && /[,<]/.test(command))
@@ -2278,6 +2398,7 @@ export function Viewer({
               return 'Point accepted.';
             }
             if (name === 'UCS' || name === 'WCS') {
+              setDrawingInput(null);
               if (name === 'WCS' || /^W(ORLD)?$/i.test(words[1] ?? '')) {
                 setFrame(worldFrame);
                 setCoordinatePrompt(null);

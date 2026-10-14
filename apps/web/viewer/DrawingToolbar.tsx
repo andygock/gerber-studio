@@ -12,6 +12,10 @@ export function DrawingToolbar({
   onWidth,
   polarity,
   onPolarity,
+  ortho,
+  onOrtho,
+  increment,
+  onIncrement,
 }: {
   disabled: boolean;
   active?: DrawingKind | undefined;
@@ -20,6 +24,10 @@ export function DrawingToolbar({
   onWidth: (value: number) => void;
   polarity: 'dark' | 'clear';
   onPolarity: (value: 'dark' | 'clear') => void;
+  ortho: boolean;
+  onOrtho: (value: boolean) => void;
+  increment: number;
+  onIncrement: (value: number) => void;
 }) {
   return (
     <fieldset className={styles.bar} aria-label="Drawing tools">
@@ -56,6 +64,24 @@ export function DrawingToolbar({
         >
           <option value="dark">Add material</option>
           <option value="clear">Cut hole</option>
+        </select>
+      </label>
+      <button type="button" aria-pressed={ortho} title="Ortho (F8)" onClick={() => onOrtho(!ortho)}>
+        Ortho
+      </button>
+      <label>
+        Angle{' '}
+        <select
+          aria-label="Drawing angle increment"
+          value={increment}
+          onChange={(event) => onIncrement(Number(event.target.value))}
+        >
+          <option value={0}>Off</option>
+          {[15, 30, 45, 90].map((angle) => (
+            <option key={angle} value={angle}>
+              {angle}°
+            </option>
+          ))}
         </select>
       </label>
     </fieldset>

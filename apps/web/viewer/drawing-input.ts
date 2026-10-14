@@ -17,16 +17,19 @@ export interface DrawingInput {
   readonly width: number;
   readonly sides: number;
   readonly frame: CoordinateFrame;
+  readonly dimensionMode?: 'diameter' | 'rectangle';
 }
 export function drawingPrompt(input: DrawingInput): string {
+  if (input.dimensionMode === 'rectangle') return 'RECTANGLE: width,height in mm';
+  if (input.dimensionMode === 'diameter') return 'CIRCLE: diameter in mm';
   if (input.kind === 'polygon')
     return `POLYGON: ${!input.sides ? 'number of sides (3–256)' : input.points.length ? 'circumradius (mm) or vertex point' : 'centre point'}`;
   if (input.kind === 'circle')
     return `CIRCLE: ${input.points.length ? 'radius (mm) or point on circumference' : 'centre point'}`;
   if (input.kind === 'rectangle')
-    return `RECTANGLE: ${input.points.length ? 'opposite corner' : 'first corner'}`;
+    return `RECTANGLE: ${input.points.length ? 'opposite corner / D Dimensions' : 'first corner'}`;
   if (!input.points.length) return `${input.kind.toUpperCase()}: first point`;
-  return `${input.kind.toUpperCase()}: next point${input.kind === 'polyline' ? ' / Close / Enter to finish' : ''}`;
+  return `${input.kind.toUpperCase()}: next point or length (mm)${input.kind === 'polyline' ? ' / Close / Enter to finish' : ''}`;
 }
 // Typed coordinates and mouse picks share this reducer; owners/cancellation remain with the viewer.
 export function drawingPoint(
@@ -85,6 +88,25 @@ export function finishPolyline(input: DrawingInput, closed: boolean): DrawingPri
 
 // Numeric radius is physical, irrespective of zoom/UCS. Reject bad input before discarding a live prompt.
 export function drawingDimension(input: DrawingInput, text: string): DrawingPrimitive {
+  if (input.kind === 'rectangle') {
+    const origin = input.points[0],
+      values = text
+        .trim()
+        .replace(/^D(?:IMENSIONS)?\s+/i, '')
+        .split(',')
+        .map(Number),
+      width = values[0],
+      height = values[1];
+    if (
+      !origin ||
+      values.length !== 2 ||
+      !width ||
+      !height ||
+      ![width, height].every((v) => Number.isFinite(v) && v > 0 && v <= 1_000_000)
+    )
+      throw new Error('Enter positive width,height in mm after the first corner.');
+    return { kind: 'rectangle', origin, width, height, angle: input.frame.angle };
+  }
   const centre = input.points[0],
     radius = Number(text);
   if (
@@ -96,7 +118,50 @@ export function drawingDimension(input: DrawingInput, text: string): DrawingPrim
     radius > 1_000_000
   )
     throw new Error('Specify a positive radius in mm after the centre.');
+  const physicalRadius = input.dimensionMode === 'diameter' ? radius / 2 : radius;
   return input.kind === 'polygon'
     ? { kind: 'polygon', centre, radius, sides: input.sides, angle: input.frame.angle }
-    : { kind: 'circle', centre, radius };
+    : { kind: 'circle', centre, radius: physicalRadius };
+}
+
+// Mouse constraints act in the captured UCS; exact typed coordinates and real object snaps take priority.
+// Ortho projects to the dominant local axis. Polar preserves distance and rounds the local angle.
+export function constrainDrawingPoint(
+  point: PointMm,
+  base: PointMm,
+  frame: CoordinateFrame,
+  ortho: boolean,
+  increment: number,
+): PointMm {
+  const local = toLocal(point, { ...frame, origin: base });
+  if (ortho)
+    return toWorld(
+      Math.abs(local.x) >= Math.abs(local.y) ? { x: local.x, y: 0 } : { x: 0, y: local.y },
+      { ...frame, origin: base },
+    );
+  if (!(increment > 0)) return point;
+  const distance = Math.hypot(local.x, local.y),
+    angle =
+      (Math.round((Math.atan2(local.y, local.x) * 180) / Math.PI / increment) *
+        increment *
+        Math.PI) /
+      180;
+  return toWorld(
+    { x: distance * Math.cos(angle), y: distance * Math.sin(angle) },
+    { ...frame, origin: base },
+  );
+}
+
+// A distance-only answer follows the constrained cursor direction; zero direction defaults to UCS X.
+export function drawingLengthPoint(input: DrawingInput, text: string, cursor: PointMm): PointMm {
+  const base = input.points.at(-1),
+    length = Number(text);
+  if (!base || !text.trim() || !Number.isFinite(length) || length <= 0 || length > 1_000_000)
+    throw new Error('Specify a positive length after the first point.');
+  const dx = cursor.x - base.x,
+    dy = cursor.y - base.y,
+    distance = Math.hypot(dx, dy);
+  return distance > 1e-12
+    ? { x: base.x + (length * dx) / distance, y: base.y + (length * dy) / distance }
+    : toWorld({ x: length, y: 0 }, { ...input.frame, origin: base });
 }
