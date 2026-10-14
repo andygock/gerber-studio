@@ -18,7 +18,7 @@ import type {
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { primitiveVertices, resolveDrawingDefinitions } from '../artwork/drawing';
 import { artworkSubset } from '../artwork/geometry';
-import { extendPath, trimPath } from '../artwork/path-editing';
+import { breakPath, extendPath, trimPath } from '../artwork/path-editing';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import type { Preferences } from '../preferences/settings';
@@ -166,7 +166,7 @@ export function Viewer({
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
   const [pathOperation, setPathOperation] = useState<{
-    kind: 'trim' | 'extend';
+    kind: 'trim' | 'extend' | 'break';
     selected: DrawingDefinition;
     boundary: DrawingDefinition;
     layerId: string;
@@ -707,9 +707,11 @@ export function Viewer({
       }
       const { selected, boundary, kind } = pathOperation;
       const primitives =
-        kind === 'trim'
-          ? trimPath(selected.primitive, boundary.primitive, point)
-          : [extendPath(selected.primitive, boundary.primitive, point)];
+        kind === 'break'
+          ? breakPath(selected.primitive, point)
+          : kind === 'trim'
+            ? trimPath(selected.primitive, boundary.primitive, point)
+            : [extendPath(selected.primitive, boundary.primitive, point)];
       // Splitting a referenced operand would invalidate Boolean identity; require dissolving its result first.
       if (
         primitives.length !== 1 &&
@@ -2373,9 +2375,11 @@ export function Viewer({
                     });
                     setDrawingInput(null);
                     setNavigationNotice(
-                      kind === 'trim'
-                        ? 'Pick the path portion to remove.'
-                        : 'Pick the endpoint to extend.',
+                      kind === 'break'
+                        ? 'Pick an interior break point.'
+                        : kind === 'trim'
+                          ? 'Pick the path portion to remove.'
+                          : 'Pick the endpoint to extend.',
                     );
                     canvas.current?.focus();
                   }}

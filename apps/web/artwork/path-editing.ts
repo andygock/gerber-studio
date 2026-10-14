@@ -115,3 +115,50 @@ export function extendPath(
   const point = along(endpoint, next, Math.min(...ts));
   return { ...p, points: p.points.map((value, i) => (i === index ? point : value)) };
 }
+
+// Break projects onto the nearest centreline segment; both retained ends share the exact split point.
+export function breakPath(primitive: DrawingPrimitive, pick: PointMm): readonly DrawingPrimitive[] {
+  const p = path(primitive),
+    position = nearest(p.points, pick);
+  if (position <= 1e-9 || position >= p.points.length - 1 - 1e-9)
+    throw new Error('Pick an interior break point.');
+  return [slice(p, 0, position), slice(p, position, p.points.length - 1)].filter(
+    (value): value is Path => value !== null,
+  );
+}
+export function breakPathDistance(
+  primitive: DrawingPrimitive,
+  distance: number,
+): readonly DrawingPrimitive[] {
+  const p = path(primitive);
+  if (!Number.isFinite(distance) || distance <= 0)
+    throw new Error('Enter an interior distance from the first vertex.');
+  let remaining = distance;
+  for (let i = 0; i < p.points.length - 1; i++) {
+    const a = at(p.points, i),
+      b = at(p.points, i + 1),
+      length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (remaining < length) return breakPath(p, along(a, b, remaining / length));
+    if (Math.abs(remaining - length) < 1e-9 && i < p.points.length - 2)
+      return [slice(p, 0, i + 1), slice(p, i + 1, p.points.length - 1)].filter(
+        (value): value is Path => value !== null,
+      );
+    remaining -= length;
+  }
+  throw new Error('Distance reaches or exceeds the path end.');
+}
+export function joinPaths(first: DrawingPrimitive, second: DrawingPrimitive): DrawingPrimitive {
+  const a = path(first),
+    b = path(second);
+  if (Math.abs(a.width - b.width) > 1e-9)
+    throw new Error('Joined paths must have the same physical width.');
+  for (const left of [a.points, [...a.points].reverse()])
+    for (const right of [b.points, [...b.points].reverse()]) {
+      const end = at(left, left.length - 1),
+        start = at(right, 0);
+      // One geometry-grid unit is the only joining tolerance; never bridge a visible gap silently.
+      if (Math.hypot(end.x - start.x, end.y - start.y) <= 0.000001)
+        return { ...a, kind: 'polyline', points: [...left, ...right.slice(1)] };
+    }
+  throw new Error('Path endpoints must coincide within 0.000001 mm.');
+}

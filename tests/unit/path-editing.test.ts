@@ -1,6 +1,11 @@
 import type { DrawingPrimitive } from '@gerber-studio/shared';
 import { expect, it } from 'vitest';
-import { extendPath, trimPath } from '../../apps/web/artwork/path-editing';
+import {
+  breakPathDistance,
+  extendPath,
+  joinPaths,
+  trimPath,
+} from '../../apps/web/artwork/path-editing';
 
 const line = (ax: number, ay: number, bx: number, by: number): DrawingPrimitive => ({
   kind: 'line',
@@ -29,4 +34,32 @@ it('splits a centreline at two analytic circle intersections', () => {
       { x: 5, y: 0 },
     ),
   ).toEqual([line(0, 0, 4, 0), line(6, 0, 10, 0)]);
+});
+it('joins reversed matching endpoints and breaks at numerical physical distance', () => {
+  const joined = joinPaths(line(0, 0, 4, 0), line(8, 0, 4, 0));
+  expect(joined).toEqual({
+    kind: 'polyline',
+    closed: false,
+    width: 1,
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 8, y: 0 },
+    ],
+  });
+  expect(breakPathDistance(joined, 5)).toEqual([
+    {
+      kind: 'polyline',
+      closed: false,
+      width: 1,
+      points: [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 5, y: 0 },
+      ],
+    },
+    line(5, 0, 8, 0),
+  ]);
+  expect(() => joinPaths(line(0, 0, 4, 0), line(5, 0, 8, 0))).toThrow();
+  expect(() => breakPathDistance(joined, 8)).toThrow();
 });

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
 import { DrawingBooleanTools } from './DrawingBooleanTools';
+import { DrawingJoinTools } from './DrawingJoinTools';
 import { DrawingOffsetTools } from './DrawingOffsetTools';
 import styles from './DrawingPanel.module.css';
 import { PathEditingTools, type PathOperation } from './PathEditingTools';
@@ -74,6 +75,18 @@ export function DrawingPanel({
                 ? [...definitions, value]
                 : definitions.map((d) => (d.id === value.id ? value : d)),
             ) ?? Promise.resolve(false)
+          }
+        />
+      )}
+      {editing?.onDrawings && (
+        <DrawingJoinTools
+          key={`join:${definition.id}`}
+          definitions={definitions}
+          selected={definition}
+          disabled={editing.disabled}
+          save={(values) =>
+            editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+            Promise.resolve(false)
           }
         />
       )}
