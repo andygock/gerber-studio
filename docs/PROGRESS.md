@@ -1,5 +1,9 @@
 # Project progress
 
+## UCS-aligned visual grid — 15 October 2026
+
+Grid lines/dots now follow UCS origin/rotation using inverse-transformed viewport bounds and existing adaptive spacing/integer/density guards. World-frame rendering stays on its original path; geometry, imported layers and exports never move. Recorded independent 90° axis and 45° dot expectations before implementation. PASS three grid tests/root types. Updated obsolete world-only grid comments to distinguish local planning from immutable world artwork. Next: repeated COPY, integrated scoped/native checks. Approved fixtures unchanged; formatter pairs and HEAD review precede checkpoint.
+
 ## Snap cycling and markers — 15 October 2026
 
 Added bounded, deduplicated candidate cycling with Tab/Shift+Tab, wrapped indices and reset ownership on cursor movement/prompt/geometry changes. Canvas/measurement acceptance uses the same displayed candidate. Feature-specific fixed-pixel markers replace the universal square; NONE/free points show no false geometric marker. PASS four analytic query tests plus focused cycling/marker DOM checks and root TypeScript. Corrected the independent endpoint test radius from 10 to 12 mm because the opposite (9,9) corner is sqrt(128) mm from (1,1), outside the original radius. Existing accurate comments preserved; candidate deduplication/budget contracts documented. Next: UCS grid and repeated COPY. Formatter pairs/HEAD review precede checkpoint.

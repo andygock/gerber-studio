@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import {
   cycleGrid,
   defaultGrid,
+  drawGrid,
   gridDisplaySpacing,
+  gridFramePlan,
   gridPlan,
   gridUnitPreset,
 } from '../../apps/web/viewer/grid';
@@ -49,4 +51,35 @@ test('decimal inches use ten 0.1-inch subdivisions per inch and cycle off/mm/in'
   expect(gridDisplaySpacing(2.54, 'in')).toBe(0.1);
   expect(gridDisplaySpacing(25.4, 'in')).toBe(1);
   expect(gridUnitPreset(inch, 'mm')).toMatchObject({ spacingMm: 1, majorEvery: 5 });
+});
+
+test('UCS grid axes and dots follow independently specified translated/rotated frames', () => {
+  const camera = { centre: { x: 0, y: 0 }, pixelsPerMm: 10 },
+    viewport = { width: 100, height: 100 },
+    grid = { ...defaultGrid, enabled: true };
+  const frame = { origin: { x: 2, y: -3 }, angle: 90 };
+  const plan = gridFramePlan(camera, viewport, grid, frame);
+  expect(plan?.x.some((line) => Math.abs(line.value) < 1e-12 && line.major)).toBe(true);
+  expect(plan?.y.some((line) => Math.abs(line.value) < 1e-12 && line.major)).toBe(true);
+  const points: number[][] = [];
+  const context = {
+    fillRect: (...p: number[]) => points.push(p),
+    globalAlpha: 1,
+  } as unknown as CanvasRenderingContext2D;
+  drawGrid(context, camera, viewport, { ...grid, style: 'dots' }, frame);
+  expect(
+    points.some(
+      ([x, y, size]) =>
+        Math.abs((x ?? 0) - 70) < 1e-10 && Math.abs((y ?? 0) - 80) < 1e-10 && size === 2,
+    ),
+  ).toBe(true);
+  points.length = 0;
+  drawGrid(context, camera, viewport, { ...grid, style: 'dots' }, { ...frame, angle: 45 });
+  expect(
+    points.some(
+      ([x, y]) =>
+        Math.abs((x ?? 0) - (70 + 5 * Math.SQRT2)) < 1e-10 &&
+        Math.abs((y ?? 0) - (80 - 5 * Math.SQRT2)) < 1e-10,
+    ),
+  ).toBe(true);
 });

@@ -826,7 +826,7 @@ export function Viewer({
     element.height = Math.round(viewport.height * ratio);
     context.clearRect(0, 0, element.width, element.height);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawGrid(context, camera, viewport, grid);
+    drawGrid(context, camera, viewport, grid, frame);
     context.setTransform(
       ratio * camera.pixelsPerMm,
       0,
