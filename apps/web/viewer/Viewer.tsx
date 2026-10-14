@@ -1537,6 +1537,16 @@ export function Viewer({
           {
             label: 'Snaps',
             actions: [
+              {
+                label: 'Object Snap Override',
+                run: () => {
+                  // Menu access avoids browsers reserving Shift-right-click for their own menu.
+                  const rect = canvas.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  setOverrideMenu(true);
+                  setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+                },
+              },
               { label: 'Snap to geometry', checked: snapping, run: () => setSnapping(!snapping) },
               ...snapModes.map((mode) => ({
                 label: snapLabels[mode],
@@ -1740,6 +1750,15 @@ export function Viewer({
           }}
           onPointerDown={(event) => {
             if (drag.current || zoomWindow.current) return;
+            // Firefox bypasses contextmenu for Shift-right-click. Acquire the override from
+            // the pointer event before navigation, without capturing a gesture or accepting a point.
+            if (event.button === 2 && event.shiftKey) {
+              event.preventDefault();
+              suppressContext.current = false;
+              setOverrideMenu(true);
+              setContextMenu({ x: event.clientX, y: event.clientY });
+              return;
+            }
             const gesture = pointerNavigation(navigation.profile, event);
             if (event.button !== 0 && !gesture) return;
             event.currentTarget.focus();
@@ -1970,8 +1989,9 @@ export function Viewer({
             }
             if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
               event.preventDefault();
-              // Keyboard context access is ordinary canvas actions, independent of the last pointer menu.
-              setOverrideMenu(false);
+              // Ctrl+Shift+F10 provides override access without the browser's reserved pointer chord.
+              // Ordinary keyboard context access still resets the last pointer menu mode.
+              setOverrideMenu(event.ctrlKey && event.shiftKey && event.key === 'F10');
               const rect = event.currentTarget.getBoundingClientRect();
               setContextMenu({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
               return;

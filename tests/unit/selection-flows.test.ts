@@ -1258,3 +1258,20 @@ it('does not resurrect a repeated COPY prompt after Escape while publication is 
   });
   expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
 });
+
+it('opens snap overrides from pointer input without contextmenu and provides keyboard access', () => {
+  render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));
+  const scale = canvas().dataset.scale;
+  fireEvent.pointerDown(canvas(), { button: 2, shiftKey: true, clientX: 400, clientY: 200 });
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+  fireEvent.pointerUp(canvas(), { button: 2, shiftKey: true, clientX: 400, clientY: 200 });
+  expect(canvas().dataset.scale).toBe(scale);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Midpoint' }));
+  expect((screen.getByLabelText('Command:') as HTMLInputElement).placeholder).toContain('Midpoint');
+  fireEvent.keyDown(canvas(), { key: 'F10', ctrlKey: true, shiftKey: true });
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('menu', { name: 'Object Snap Override' }), { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Snaps menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Object Snap Override' }));
+  expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
+});
