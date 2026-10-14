@@ -86,8 +86,9 @@ export function trimPath(
     hit = nearest(p.points, pick);
   const cuts = p.points.slice(0, -1).flatMap((a, i) =>
     intersections(a, at(p.points, i + 1), boundary)
-      .filter((t) => t > 1e-9 && t < 1 - 1e-9)
-      .map((t) => i + t),
+      .filter((t) => t >= -1e-9 && t <= 1 + 1e-9)
+      .map((t) => i + Math.max(0, Math.min(1, t)))
+      .filter((t) => t > 1e-9 && t < end - 1e-9),
   );
   if (!cuts.length) throw new Error('Boundary does not cross the path.');
   const lower = Math.max(0, ...cuts.filter((t) => t < hit)),
@@ -138,7 +139,13 @@ export function breakPathDistance(
     const a = at(p.points, i),
       b = at(p.points, i + 1),
       length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (remaining < length) return breakPath(p, along(a, b, remaining / length));
+    if (remaining < length) {
+      // Distance entry owns this ordered segment even when another segment crosses the same point.
+      const position = i + remaining / length;
+      return [slice(p, 0, position), slice(p, position, p.points.length - 1)].filter(
+        (value): value is Path => value !== null,
+      );
+    }
     if (Math.abs(remaining - length) < 1e-9 && i < p.points.length - 2)
       return [slice(p, 0, i + 1), slice(p, i + 1, p.points.length - 1)].filter(
         (value): value is Path => value !== null,

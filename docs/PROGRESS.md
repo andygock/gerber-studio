@@ -1,5 +1,9 @@
 # Project progress
 
+## Drawing editing completion — 15 October 2026
+
+Nine separate feature checkpoints: dynamic input1d82580, overlapabcae0d, annotationscdf105c, Booleans394080e, Trim/Extend3a730ea, offsetb7656ed, gripsbc080f4, Join/Break2332774, Chamfer68bda34. Final integration compacts applicable Draw groups, routes canvas typing/Tab/Escape, locks mouse/preview dimensions and cancels switched operations; interior-vertex trim and self-crossing distance-break cases corrected. PASS49 scoped geometry/project/Worker/component cases,7 viewer flows, then final lock/path regressions, root types, production build, lint/style/browser-API checks and formatter pairs. Build precedes the last small handler/path refinements; final types/focused tests cover those. No new browser/corpus/Firefox claim. Guide DRAWING.md records use and bounded restrictions: open-path Trim/Extend, finite primitive cutters, signed offsets with concave closed refusal, and dissolve before referenced identity splitting. All work on master, no remote action; next: user review.
+
 ## Drawing editing follow-up — 15 October 2026
 
 Chamfer checkpoint: corner selector, two numerical edge distances or distance/triangle-angle mode; closed primitives convert to editable filled vertices, stroke width preserved. Independent right-corner maths/refusal test/root types/formatter pairs pass. Next: compact controls and one focused integrated/build pass.

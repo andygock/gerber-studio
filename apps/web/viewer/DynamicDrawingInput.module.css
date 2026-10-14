@@ -3,6 +3,7 @@
   position: absolute;
   z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);

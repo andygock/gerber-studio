@@ -43,7 +43,7 @@ import { DrawingDimensions } from './DrawingDimensions';
 import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
 import { DrawingVertexGrips } from './DrawingVertexGrips';
-import { DynamicDrawingInput } from './DynamicDrawingInput';
+import { DynamicDrawingInput, type DynamicDrawingInputHandle } from './DynamicDrawingInput';
 import {
   constrainDrawingPoint,
   type DrawingInput,
@@ -54,6 +54,7 @@ import {
   drawingPrompt,
   drawingTools,
   finishPolyline,
+  lockedDrawingPoint,
 } from './drawing-input';
 import { cycleGrid, defaultGrid, drawGrid, gridDisplaySpacing, gridPlan } from './grid';
 import { InspectorPanel } from './InspectorPanel';
@@ -165,6 +166,12 @@ export function Viewer({
     | null
   >(null);
   const [drawingWidth, setDrawingWidth] = useState(1);
+  const dynamicInput = useRef<DynamicDrawingInputHandle>(null);
+  const [dynamicLock, setDynamicLock] = useState<{
+    points: readonly PointMm[];
+    values: readonly string[];
+    diameter: boolean;
+  } | null>(null);
   const [pathOperation, setPathOperation] = useState<{
     kind: 'trim' | 'extend' | 'break';
     selected: DrawingDefinition;
@@ -478,6 +485,7 @@ export function Viewer({
   const [marquee, setMarquee] = useState<{ start: PointMm; end: PointMm } | null>(null);
   const zoomWindow = useRef<{ start: PointMm; world: PointMm; pointerId: number } | null>(null);
   const activateTool = (tool: typeof mode) => {
+    setPathOperation(null);
     setDrawingInput(null);
     selectionDrag.current = null;
     setMarquee(null);
@@ -600,6 +608,7 @@ export function Viewer({
   ) => {
     setDrawingInput(null);
     const target = board.layers.find((layer) => layer.id === targetId);
+    setPathOperation(null);
     if (!editing || editing.disabled) throw new Error('Artwork editing is unavailable.');
     if (
       kind === 'paste'
@@ -637,6 +646,7 @@ export function Viewer({
     },
   }));
   const startDrawing = (kind: DrawingKind) => {
+    setPathOperation(null);
     if (!editing?.onDrawings || editing.disabled || !activeLayerId || !selectableGeometry)
       throw new Error('Choose a visible ready layer before drawing.');
     if (!(drawingWidth > 0) || !Number.isFinite(drawingWidth))
@@ -683,6 +693,7 @@ export function Viewer({
     setDrawingInput(null);
   };
   const startArray = (kind: DrawingArray['kind']) => {
+    setPathOperation(null);
     if (!availablePanels.includes('array') || editing?.disabled)
       throw new Error('Select material or an editable shape before applying an array.');
     setDrawingInput(null);
@@ -861,9 +872,19 @@ export function Viewer({
             insertions: editing?.clipboardBase ? [editing.clipboardBase] : [],
           })
         : { point, label: 'Free point', pick: null };
-    return (
-      constrainDraftTarget(target, procedure ? null : drawingInput, ortho, polarIncrement) ?? target
-    );
+    const constrained =
+      constrainDraftTarget(target, procedure ? null : drawingInput, ortho, polarIncrement) ??
+      target;
+    const locked =
+      drawingInput && dynamicLock?.points === drawingInput.points
+        ? lockedDrawingPoint(
+            drawingInput,
+            dynamicLock.values,
+            dynamicLock.diameter,
+            constrained.point,
+          )
+        : null;
+    return locked ? { ...constrained, point: locked, label: 'Locked dimensions' } : constrained;
   };
   const draftSnap = useMemo(
     () =>
@@ -1335,6 +1356,15 @@ export function Viewer({
       );
     }
     if (drawingInput?.points.length) {
+      const candidate =
+        dynamicLock?.points === drawingInput.points
+          ? lockedDrawingPoint(
+              drawingInput,
+              dynamicLock.values,
+              dynamicLock.diameter,
+              draftSnap?.point ?? cursor,
+            )
+          : null;
       // This transient centreline is not exportable material; physical width resolves in the Worker.
       context.strokeStyle = '#ffd166';
       context.beginPath();
@@ -1342,7 +1372,10 @@ export function Viewer({
       let closed = false;
       if (drawingInput.kind === 'rectangle' || drawingInput.kind === 'polygon') {
         try {
-          const primitive = drawingPoint(drawingInput, draftSnap?.point ?? cursor).primitive;
+          const primitive = drawingPoint(
+            drawingInput,
+            candidate ?? draftSnap?.point ?? cursor,
+          ).primitive;
           if (primitive) {
             points = primitiveVertices(primitive);
             closed = true;
@@ -1362,14 +1395,17 @@ export function Viewer({
           const p = worldToScreen(centre, camera, viewport);
           const radius =
             Math.hypot(
-              (draftSnap?.point ?? cursor).x - centre.x,
-              (draftSnap?.point ?? cursor).y - centre.y,
+              (candidate ?? draftSnap?.point ?? cursor).x - centre.x,
+              (candidate ?? draftSnap?.point ?? cursor).y - centre.y,
             ) * camera.pixelsPerMm;
           context.beginPath();
           context.arc(p.x, p.y, radius, 0, 2 * Math.PI);
         }
       } else if (closed) context.closePath();
-      else context.lineTo(position.x, position.y);
+      else {
+        const endpoint = candidate ? worldToScreen(candidate, camera, viewport) : position;
+        context.lineTo(endpoint.x, endpoint.y);
+      }
       context.stroke();
     }
     if (placement?.base) {
@@ -1433,6 +1469,7 @@ export function Viewer({
     placement?.base,
     replacementOverlay,
     drawingInput,
+    dynamicLock,
     selectableGeometry,
     activeLayerId,
     drawingPicks,
@@ -1851,6 +1888,14 @@ export function Viewer({
           <DynamicDrawingInput
             key={`${drawingInput.kind}:${drawingInput.points.length}`}
             input={drawingInput}
+            inputRef={dynamicInput}
+            onDraft={(values, diameter) =>
+              setDynamicLock({ points: drawingInput.points, values, diameter })
+            }
+            onCancel={() => {
+              setDrawingInput(null);
+              canvas.current?.focus();
+            }}
             cursor={draftSnap?.point ?? cursor}
             position={{
               x: Math.min(worldToScreen(cursor, camera, viewport).x, viewport.width - 240),
@@ -2155,6 +2200,17 @@ export function Viewer({
           }}
           onKeyDown={(event) => {
             if (
+              drawingInput?.points.length &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !event.metaKey &&
+              /^[\d.+-]$/.test(event.key)
+            ) {
+              event.preventDefault();
+              dynamicInput.current?.begin(event.key);
+              return;
+            }
+            if (
               event.key === 'Tab' &&
               mode === 'select' &&
               !drawingInput &&
@@ -2168,6 +2224,11 @@ export function Viewer({
             if (event.key === 'Tab' && (activeSnap?.candidateCount ?? 0) > 1) {
               event.preventDefault();
               setSnapCycle((current) => current + (event.shiftKey ? -1 : 1));
+              return;
+            }
+            if (event.key === 'Tab' && drawingInput?.points.length) {
+              event.preventDefault();
+              dynamicInput.current?.focus();
               return;
             }
             if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -2286,6 +2347,7 @@ export function Viewer({
                   setNavigationNotice(error instanceof Error ? error.message : String(error));
                 }
               } else if (
+                pathOperation ||
                 drawingInput ||
                 placement ||
                 coordinatePrompt ||
@@ -2327,6 +2389,7 @@ export function Viewer({
           active={dockTab}
           available={availablePanels}
           onActive={(tab) => {
+            setPathOperation(null);
             setDrawingInput(null);
             setPlacement(null);
             setCoordinatePrompt(null);
@@ -2525,21 +2588,23 @@ export function Viewer({
       <CommandLine
         handleRef={commandLine}
         prompt={
-          drawingInput && !procedure && !snapOverride
-            ? drawingPrompt(drawingInput)
-            : procedure
-              ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
-              : snapOverride
-                ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
-                : coordinatePrompt
-                  ? coordinatePrompt === 'angle'
-                    ? 'UCS: specify rotation angle in degrees'
-                    : 'UCS: specify origin (pick or #x,y), or Z / World'
-                  : placement
-                    ? placement.pending
-                      ? 'COPY: processing accepted destination…'
-                      : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
-                    : ''
+          pathOperation
+            ? `${pathOperation.kind.toUpperCase()}: pick path portion/endpoint or enter coordinates`
+            : drawingInput && !procedure && !snapOverride
+              ? drawingPrompt(drawingInput)
+              : procedure
+                ? `${procedure.kind === 'm2p' ? 'M2P' : 'FROM'}: ${!procedure.first ? 'pick reference point' : procedure.kind === 'm2p' ? 'pick second point' : 'enter @offset or pick destination'}`
+                : snapOverride
+                  ? `Object Snap Override: ${snapLabels[snapOverride]} — pick point`
+                  : coordinatePrompt
+                    ? coordinatePrompt === 'angle'
+                      ? 'UCS: specify rotation angle in degrees'
+                      : 'UCS: specify origin (pick or #x,y), or Z / World'
+                    : placement
+                      ? placement.pending
+                        ? 'COPY: processing accepted destination…'
+                        : `${placement.kind.toUpperCase()}: specify ${placement.kind === 'paste' || placement.base ? (placement.kind === 'copy' ? 'destination (Enter finishes)' : 'destination') : 'base point'} (pick, #x,y or @dx,dy)`
+                      : ''
         }
         onCancel={() => {
           setDrawingInput(null);

@@ -27,9 +27,11 @@ export function offsetDrawing(p: DrawingPrimitive, distance: number): DrawingPri
       if (!point) throw new Error('Missing offset vertex.');
       return point;
     };
+    // Translate the orientation sum so small outlines retain their handedness far from the datum.
+    const datum = vertex(0);
     const area = points.reduce((sum, a, i) => {
       const b = vertex(i + 1);
-      return sum + a.x * b.y - a.y * b.x;
+      return sum + (a.x - datum.x) * (b.y - datum.y) - (a.y - datum.y) * (b.x - datum.x);
     }, 0);
     const amount = p.closed ? (area > 0 ? -distance : distance) : distance;
     const edge = (i: number) => {

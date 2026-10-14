@@ -3,8 +3,21 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DynamicDrawingInput } from '../../apps/web/viewer/DynamicDrawingInput';
+import { lockedDrawingPoint } from '../../apps/web/viewer/drawing-input';
 
 afterEach(cleanup);
+it('keeps typed dimensions locked as the mouse direction changes', () => {
+  const input = {
+    kind: 'line' as const,
+    points: [{ x: 0, y: 0 }],
+    width: 1,
+    sides: 0,
+    frame: { origin: { x: 0, y: 0 }, angle: 0 },
+  };
+  expect(lockedDrawingPoint(input, ['10', ''], false, { x: 0, y: 4 })?.y).toBeCloseTo(10);
+  expect(lockedDrawingPoint(input, ['10', '0'], false, { x: 0, y: 4 })?.x).toBeCloseTo(10);
+  expect(lockedDrawingPoint(input, ['-', ''], false, { x: 0, y: 4 })).toBeNull();
+});
 // Independent 3-4-5 direction and rotated UCS expectations verify physical entry, not screen pixels.
 it('locks length while a blank angle follows the cursor, and accepts an explicit angle', () => {
   const onPoint = vi.fn();

@@ -165,3 +165,35 @@ export function drawingLengthPoint(input: DrawingInput, text: string, cursor: Po
     ? { x: base.x + (length * dx) / distance, y: base.y + (length * dy) / distance }
     : toWorld({ x: length, y: 0 }, { ...input.frame, origin: base });
 }
+
+// Partial/invalid drafts remain in the form; valid locks override mouse dimensions while blank axes follow it.
+export function lockedDrawingPoint(
+  input: DrawingInput,
+  values: readonly string[],
+  diameter: boolean,
+  cursor: PointMm,
+): PointMm | null {
+  const base = input.points.at(-1);
+  if (!base || !values.some((v) => v.trim())) return null;
+  const local = toLocal(cursor, { ...input.frame, origin: base });
+  const read = (index: number, live: number) =>
+    values[index]?.trim() ? Number(values[index]) : live;
+  let point: PointMm;
+  if (input.kind === 'rectangle') {
+    const x = read(0, Math.abs(local.x)),
+      y = read(1, Math.abs(local.y));
+    if (!(x > 0 && y > 0)) return null;
+    point = { x: x * (local.x < 0 ? -1 : 1), y: y * (local.y < 0 ? -1 : 1) };
+  } else {
+    let length = read(0, Math.hypot(local.x, local.y));
+    if (diameter && input.kind === 'circle') length /= 2;
+    const angle =
+      input.kind === 'line' || input.kind === 'polyline'
+        ? (read(1, (Math.atan2(local.y, local.x) * 180) / Math.PI) * Math.PI) / 180
+        : Math.atan2(local.y, local.x);
+    if (!(length > 0)) return null;
+    point = { x: length * Math.cos(angle), y: length * Math.sin(angle) };
+  }
+  if (![point.x, point.y].every(Number.isFinite)) return null;
+  return toWorld(point, { ...input.frame, origin: base });
+}

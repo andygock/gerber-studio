@@ -1,5 +1,20 @@
 # Precision drawing
 
+## Editing tools
+
+After the first drawing point, type on the canvas to enter cursor-local dimensions; Tab switches fields and Enter places the result. Blank fields follow the pointer, typed fields lock dimensions for mouse placement too. Line/polyline uses length and UCS angle; rectangle uses width/height; circle has radius/diameter toggle. Escape cancels. Existing `@10,5` and `@20<45` command syntax remains available for exact relative coordinates.
+
+Repeated clicks or Tab cycle enabled original drawing operands under the pointer; Shift+Tab reverses. The selected outline highlights even if material has merged. Its canvas dimension annotations accept a new value with Enter. Path grips drag with existing snapping, insert midpoint vertices, remove with Delete, or expose numerical world X/Y fields.
+
+The Draw dock exposes applicable editing groups as compact disclosures:
+
+- **Booleans:** choose operand B and Union/Subtract A−B/Intersect/XOR. Preview shows the resulting shape and area. Apply retains operand references; select the source shapes to change their dimensions later. Select the result to update or dissolve the operation. Sources contribute through the result, without being added twice. Saved projects require `drawing-booleans-v1`; cycles/missing references fail. Dissolve a result before deleting or splitting a referenced source identity.
+- **Trim / Extend / Break:** choose a finite primitive cutting boundary, then pick the unwanted path portion or endpoint. Straight and circular boundary intersections are analytic. Open centrelines are edited and their physical width regenerates. Break accepts a picked/typed interior point; **Join / Break** also accepts distance along the path. Join requires coincident endpoints, equal width and matching material polarity. Closed trimming and array/Boolean-result cutting boundaries are excluded.
+- **Offset:** enter signed mm distance and choose whether to create a copy. Positive means outward for closed shapes and left for open paths; negative reverses. Circles, rectangles, regular polygons and straight mitre paths remain editable. Collapsed/self-crossing offsets and concave closed paths fail explicitly.
+- **Chamfer:** choose a corner and enter two edge distances, or first distance plus the triangle angle at the first cut. Rectangles/polygons become editable filled vertex outlines; line/polyline width survives. Distances must fit the adjacent edges.
+
+All changes use the existing immutable-owner Worker/history path. Editing controls do not change Gerber interpretation or exporter contracts.
+
 Drawing definitions use physical millimetres in the immutable world frame. UCS controls entry/orientation; changing UCS never moves existing shapes. Preview and all exports use the resolved material, rather than screen pixels or original Gerber commands.
 
 LINE and POLYLINE have an explicit physical width and round joins/caps. A closed polyline becomes a filled polygon; Add material/Cut hole determines dark/clear polarity. Clear shapes subtract from their own layer only. Self-crossing or degenerate closed shapes fail explicitly.

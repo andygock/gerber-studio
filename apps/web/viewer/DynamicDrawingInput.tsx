@@ -1,26 +1,46 @@
 import type { PointMm } from '@gerber-studio/shared';
-import { useState } from 'react';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { toLocal, toWorld } from './coordinates';
 import styles from './DynamicDrawingInput.module.css';
 import { type DrawingInput, drawingDimension, type drawingPoint } from './drawing-input';
 
 // Draft strings preserve partial numeric entry; only Enter resolves a physical point/primitive.
 // Blank fields follow the cursor, while typed fields lock that dimension in the captured UCS.
+export interface DynamicDrawingInputHandle {
+  begin: (text: string) => void;
+  focus: () => void;
+}
 export function DynamicDrawingInput({
   input,
   cursor,
   position,
   onPoint,
   onPrimitive,
+  inputRef,
+  onCancel,
+  onDraft,
 }: {
   input: DrawingInput;
   cursor: PointMm;
   position: PointMm;
   onPoint: (point: PointMm) => void;
   onPrimitive: (primitive: NonNullable<ReturnType<typeof drawingPoint>['primitive']>) => void;
+  inputRef?: Ref<DynamicDrawingInputHandle>;
+  onCancel?: () => void;
+  onDraft?: (values: readonly string[], diameter: boolean) => void;
 }) {
   const [values, setValues] = useState(['', '']);
-  const [diameter, setDiameter] = useState(false);
+  const [diameter, setDiameter] = useState(input.dimensionMode === 'diameter');
+  const firstField = useRef<HTMLInputElement>(null);
+  // Canvas typing hands the initial character to the controlled draft, without synthetic DOM mutation.
+  useImperativeHandle(inputRef, () => ({
+    begin: (text) => {
+      setValues([text, '']);
+      onDraft?.([text, ''], diameter);
+      firstField.current?.focus();
+    },
+    focus: () => firstField.current?.focus(),
+  }));
   const [error, setError] = useState('');
   const base = input.points.at(-1);
   if (!base) return null;
@@ -42,6 +62,12 @@ export function DynamicDrawingInput({
       className={styles.input}
       style={{ left: Math.max(4, position.x + 18), top: Math.max(4, position.y + 18) }}
       aria-label="Dynamic dimensions"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onCancel?.();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         try {
@@ -57,9 +83,7 @@ export function DynamicDrawingInput({
               drawingDimension(
                 {
                   ...input,
-                  ...(diameter && input.kind === 'circle'
-                    ? { dimensionMode: 'diameter' as const }
-                    : {}),
+                  dimensionMode: diameter && input.kind === 'circle' ? 'diameter' : 'rectangle',
                 },
                 radial ? String(numbers[0]) : numbers.join(','),
               ),
@@ -89,11 +113,14 @@ export function DynamicDrawingInput({
           <input
             aria-label={`Dynamic ${label}`}
             inputMode="decimal"
+            ref={i === 0 ? firstField : undefined}
             value={values[i]}
             placeholder={live[i]?.toFixed(3)}
-            onChange={(event) =>
-              setValues(values.map((value, index) => (index === i ? event.target.value : value)))
-            }
+            onChange={(event) => {
+              const next = values.map((value, index) => (index === i ? event.target.value : value));
+              setValues(next);
+              onDraft?.(next, diameter);
+            }}
           />
         </label>
       ))}
@@ -104,6 +131,7 @@ export function DynamicDrawingInput({
           onClick={() => {
             setDiameter(!diameter);
             setValues(['', '']);
+            onDraft?.(['', ''], !diameter);
           }}
         >
           {diameter ? 'Ø' : 'R'}

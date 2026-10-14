@@ -14,6 +14,7 @@ import { DrawingChamferTools } from './DrawingChamferTools';
 import { DrawingJoinTools } from './DrawingJoinTools';
 import { DrawingOffsetTools } from './DrawingOffsetTools';
 import styles from './DrawingPanel.module.css';
+import { PanelSection } from './PanelGroup';
 import { PathEditingTools, type PathOperation } from './PathEditingTools';
 
 // Definition selection is independent of resolved item IDs, which Boolean operations may merge or split.
@@ -38,6 +39,17 @@ export function DrawingPanel({
     definitions.find((item) => item.id === (selectedId ?? chosen)) ?? definitions.at(-1);
   if (!layer?.geometry || !definition)
     return <p className={styles.empty}>Draw on a ready layer to edit shape dimensions.</p>;
+  const p = definition.primitive;
+  const openPath =
+    !definition.boolean &&
+    !definition.array &&
+    (p.kind === 'line' || p.kind === 'polyline') &&
+    !p.closed;
+  const hasCorners =
+    !definition.boolean &&
+    (p.kind === 'rectangle' ||
+      p.kind === 'polygon' ||
+      (p.kind === 'polyline' && p.points.length > 2));
   return (
     <section
       className={styles.panel}
@@ -63,67 +75,81 @@ export function DrawingPanel({
           ))}
         </select>
       </label>
-      {editing?.onDrawings && (
-        <DrawingOffsetTools
-          key={`offset:${definition.id}`}
-          definition={definition}
-          disabled={editing.disabled}
-          save={(value, copy) =>
-            editing.onDrawings?.(
-              layer.id,
-              layer.geometry as GeometryDocument,
-              copy
-                ? [...definitions, value]
-                : definitions.map((d) => (d.id === value.id ? value : d)),
-            ) ?? Promise.resolve(false)
-          }
-        />
+      {editing?.onDrawings && !definition.boolean && (
+        <PanelSection key={`offset-section:${definition.id}`} title="Offset">
+          <DrawingOffsetTools
+            key={`offset:${definition.id}`}
+            definition={definition}
+            disabled={editing.disabled}
+            save={(value, copy) =>
+              editing.onDrawings?.(
+                layer.id,
+                layer.geometry as GeometryDocument,
+                copy
+                  ? [...definitions, value]
+                  : definitions.map((d) => (d.id === value.id ? value : d)),
+              ) ?? Promise.resolve(false)
+            }
+          />
+        </PanelSection>
       )}
-      {editing?.onDrawings && (
-        <DrawingJoinTools
-          key={`join:${definition.id}`}
-          definitions={definitions}
-          selected={definition}
-          disabled={editing.disabled}
-          save={(values) =>
-            editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
-            Promise.resolve(false)
-          }
-        />
+      {editing?.onDrawings && openPath && (
+        <PanelSection key={`join-section:${definition.id}`} title="Join / Break">
+          <DrawingJoinTools
+            key={`join:${definition.id}`}
+            definitions={definitions}
+            selected={definition}
+            disabled={editing.disabled}
+            save={(values) =>
+              editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+              Promise.resolve(false)
+            }
+          />
+        </PanelSection>
       )}
-      {editing?.onDrawings && (
-        <DrawingChamferTools
-          key={`chamfer:${definition.id}`}
-          definition={definition}
-          disabled={editing.disabled}
-          save={(value) =>
-            editing.onDrawings?.(
-              layer.id,
-              layer.geometry as GeometryDocument,
-              definitions.map((d) => (d.id === value.id ? value : d)),
-            ) ?? Promise.resolve(false)
-          }
-        />
+      {editing?.onDrawings && hasCorners && (
+        <PanelSection key={`chamfer-section:${definition.id}`} title="Chamfer">
+          <DrawingChamferTools
+            key={`chamfer:${definition.id}`}
+            definition={definition}
+            disabled={editing.disabled}
+            save={(value) =>
+              editing.onDrawings?.(
+                layer.id,
+                layer.geometry as GeometryDocument,
+                definitions.map((d) => (d.id === value.id ? value : d)),
+              ) ?? Promise.resolve(false)
+            }
+          />
+        </PanelSection>
       )}
-      {onPathOperation && (
-        <PathEditingTools
-          definitions={definitions}
-          selected={definition}
-          disabled={!!editing?.disabled}
-          start={onPathOperation}
-        />
+      {onPathOperation && openPath && (
+        <PanelSection key={`path-section:${definition.id}`} title="Trim / Extend / Break">
+          <PathEditingTools
+            definitions={definitions}
+            selected={definition}
+            disabled={!!editing?.disabled}
+            start={onPathOperation}
+          />
+        </PanelSection>
       )}
-      {editing?.onDrawings && (
-        <DrawingBooleanTools
-          key={definition.id}
-          definitions={definitions}
-          selected={definition}
-          disabled={editing.disabled}
-          save={(values) =>
-            editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
-            Promise.resolve(false)
-          }
-        />
+      {editing?.onDrawings && definitions.length > 1 && (
+        <PanelSection
+          key={`boolean-section:${definition.id}`}
+          title="Booleans"
+          defaultOpen={!!definition.boolean}
+        >
+          <DrawingBooleanTools
+            key={definition.id}
+            definitions={definitions}
+            selected={definition}
+            disabled={editing.disabled}
+            save={(values) =>
+              editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+              Promise.resolve(false)
+            }
+          />
+        </PanelSection>
       )}
       {!definition.boolean && (
         <DrawingEditor

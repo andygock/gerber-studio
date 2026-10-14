@@ -47,7 +47,7 @@ export function DrawingDimensions({
   return (
     <section
       className={styles.input}
-      style={{ left: Math.max(4, position.x), top: Math.max(4, position.y), flexWrap: 'wrap' }}
+      style={{ left: Math.max(4, position.x), top: Math.max(4, position.y) }}
       aria-label="Drawing dimensions"
     >
       {fields.map((field) => (
