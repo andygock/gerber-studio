@@ -1,5 +1,9 @@
 # Project progress
 
+## Drawing editing follow-up — 15 October 2026
+
+Authorised dynamic dimensions, overlap selection, editable annotations, booleans, trim/extend, offset, vertex grips, join/break and chamfer with separate commits. First checkpoint: cursor-local dimension fields (length/angle, rectangle width/height, radius/diameter), native Tab navigation, Enter placement, partial draft preservation and blank-field cursor direction. Existing @relative/polar syntax retained. PASS focused DOM mathematical entry regression and root types; formatter pairs before commit. Remaining editing features follow; no full-suite/browser rerun.
+
 ## Contextual tool dock — 15 October 2026
 
 Tool tabs follow actionable context: material/definition selection enables arrays, selected material enables Move/Inspect/replacement, comparisons require two ready layers, and D-codes require aperture declarations. Draw retains access to saved dimensions; measuring and saved measurements retain their panel. Empty docks release canvas space. Dormant forms stay mounted and keyboard navigation skips unavailable tabs. Array source follows the current selection rather than stale form choices. PASS: 45 existing selection-flow tests, one focused selection/clear regression, three context/pictogram DOM tests, root TypeScript and production build. Required formatter pairs pass before checkpoint. No additional native browser/corpus validation: user requested fast turnaround and these UI changes have focused DOM coverage. The previously proposed additional visual check is deferred; existing drawing screenshot predates these UI refinements. Next: user review; no implementation blocker.

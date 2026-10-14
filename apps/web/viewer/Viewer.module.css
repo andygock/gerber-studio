@@ -17,6 +17,7 @@
   touch-action: none;
 }
 .workspace {
+  position: relative;
   display: grid;
   /* User-sized docks retain a flexible canvas between the two boundary grips. */
   grid-template-columns: minmax(0, 1fr) 6px 280px;

@@ -40,6 +40,7 @@ import { type CoordinateFrame, parseCoordinate, toLocal, worldFrame } from './co
 import { DCodesPanel } from './DCodesPanel';
 import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
+import { DynamicDrawingInput } from './DynamicDrawingInput';
 import {
   constrainDrawingPoint,
   type DrawingInput,
@@ -1710,6 +1711,19 @@ export function Viewer({
         }}
         data-selecting={mode === 'select'}
       >
+        {drawingInput?.points.length && !procedure ? (
+          <DynamicDrawingInput
+            key={`${drawingInput.kind}:${drawingInput.points.length}`}
+            input={drawingInput}
+            cursor={draftSnap?.point ?? cursor}
+            position={{
+              x: Math.min(worldToScreen(cursor, camera, viewport).x, viewport.width - 240),
+              y: Math.min(worldToScreen(cursor, camera, viewport).y, viewport.height - 90),
+            }}
+            onPoint={acceptInputPoint}
+            onPrimitive={commitDrawing}
+          />
+        ) : null}
         <canvas
           ref={canvas}
           tabIndex={0}
