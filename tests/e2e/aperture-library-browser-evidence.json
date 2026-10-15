@@ -1,0 +1,66 @@
+{
+  "date": "2026-10-15",
+  "reviewer": "Codex",
+  "browser": "Codex in-app browser",
+  "nativeApplicationCheckpoint": "ed598ec",
+  "finalApplicationCheckpoint": "f411214555bda15153ec673400249f687304e5ee",
+  "nativeChecks": [
+    "Gerber ring imported/named/noted/tagged; search and reload persisted it",
+    "Gerber/DXF/SVG shape imports; explicit DXF units/layers",
+    "Full backup restored into empty localhost/127.0.0.1 origin storage",
+    "Selected backup included shape revisions and pinned geometry rule",
+    "D-code replacement changed 4x2 rectangle to2x4 at same aperture origin; area8",
+    "D-code disable/enable and adjustment restored expected bounds",
+    "Inline D-code rule name/notes saved and rebound by definition fingerprint",
+    "Inline saved geometry rule found source, reviewed ambiguity and replaced area8 with48/one hole",
+    "Undo restored8; redo restored48",
+    "Project reopened and adjusted in an origin with an empty library",
+    "Actual DXF downloaded and independently read/audited"
+  ],
+  "verification": {
+    "focusedUniqueTests": 62,
+    "integratedRun": 61,
+    "finalCancellationRun": "8 storage/import tests plus1 D-code UI test; one newly added distinct cancellation case",
+    "types": "PASS",
+    "productionBuild": "PASS after final cancellation refinement",
+    "lintStylesBrowserApis": "PASS",
+    "formatters": "whole-project pnpm/Biome and Python ruff format/check PASS"
+  },
+  "limits": [
+    "Viewport capability ignored requested1200x640; actual DOM/screenshot1280x720. Exact minimum native check unavailable.",
+    "Firefox not separately exercised; ordinary file inputs/Blob downloads and browser API policy verified.",
+    "Native functional checks predate isolated synchronous-quota/cancellation refinements; these have final focused tests/types/build.",
+    "Historical prompt-not-supported browser errors triggered the inline-form correction; no recurrence in final rule flows.",
+    "No full historical corpus/milestone/parser-package gate, remote execution, push or tag claim.",
+    "Agent-created QA library records retained in test origins; downloaded backups retained."
+  ],
+  "independentDownloadEvidence": {
+    "independent": "Python zipfile/json/hashlib and ezdxf",
+    "checks": "full and selected backup hashes/dependencies; ring48/hole/anchor; project snapshot/capability; DXF8/bounds/closure/mm/AUDIT",
+    "files": {
+      "aperture-library (1).gsaplib": "9b50559592bd5aa8386af30ef959bca17371a4757961db9bd0ddc5372f401a03",
+      "aperture-shape.gsaplib": "b77a8d252f9b09bed1f22cab8cffa0512e3f4e24df7f38c9a05e8f6070a10386",
+      "library-native-verification.gerberstudio": "8b31b5aa4048f96ba5beb9b822a40da703441d011ccad7c4f6a5b33a2fe64fff",
+      "board-outlines (4).dxf": "789139deeafed42eb717c208a695f556a133d7ca43c0de2bc8c21720f7959faa"
+    }
+  },
+  "screenshot": {
+    "path": "artifacts/ui/aperture-library.jpg",
+    "sha256": "1bb393f208044249a68e480101fed918c9959fd1903f579f06f753c3a70a5a64",
+    "actualCssPixels": [1280, 720]
+  },
+  "finalSourceHashes": {
+    "apps/web/library/model.ts": "2a2e706845f16d71eced53d3610487397c2cc8f636153a50611e5c54fb78d0a6",
+    "apps/web/library/repository.ts": "1c3a7535fbbd31d702f255258e7b09a9b55179f77d80745ac1ca1f70df48bcec",
+    "apps/web/library/LibraryPanel.tsx": "0928169582d8acce436bbe093d9c3fd7012d775995dbe19f390c97820f1f82ab",
+    "apps/web/library/DcodeReplacementPanel.tsx": "b04d13faeacf4fce7c924adf73f1b1900bb677e07a4bc6a9264cdab8e2ada9cc",
+    "apps/web/library/worker.ts": "a448ebda4439e9ac3bc6da86917b4c2f53cce35186db1fb311b2b18f70d94d06",
+    "apps/web/workers/library.ts": "9b8477efd10b2795b9c99eb48c847ecd8c0645b0a04fe6b68c163d1637d2963c",
+    "apps/web/library/dcodes.ts": "f2c431135ab98b617aeb0d211f549411b30e2de7d4ff6d5195c48c620b13e4f1",
+    "apps/web/library/matching.ts": "3fa6a9e3490171cf790b504f18265909d91928bd7c501e67b026e17d3cb4539c",
+    "apps/web/artwork/operations.ts": "03ce9bec47bc2e076a1462ba86816b45c8a93fd5005ee9aae3f8302d125ca077",
+    "apps/web/artwork/ReplacementPanel.tsx": "d8bf7f7261ad4fc17dde321fa25c26d28060bdbdbe2a8943618ad3fd87d5ca40",
+    "packages/gerber-interpreter/src/index.ts": "313c5d4af430c9ef02d2e26903120ab9926c27c8e25a71c5b4ae23c4c1ca91e1",
+    "packages/shared/src/index.ts": "da68540711b0fbc39be581441985aeeb6fe629ac72aa9fac16e19e9767ff8c1e"
+  }
+}

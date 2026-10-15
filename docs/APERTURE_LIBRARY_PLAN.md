@@ -1,6 +1,6 @@
 # Browser-local aperture library — implementation plan
 
-**State:** IMPLEMENTING — authorised by Andy, 15 October 2026, with separate feature commits. Gerber, DXF and SVG shape imports, names, notes, search and efficient operation are explicit requirements.
+**State:** IMPLEMENTED with scoped verification — authorised by Andy, 15 October 2026, with separate feature commits. Gerber/DXF/SVG imports, names/notes/search, browser storage, backup/restore, selection/matching/D-code replacement and self-contained projects are implemented. Exact1200×640 native verification was unavailable because the host ignored its viewport override; actual1280×720 reviewed. No separate Firefox or full historical milestone gate claim.
 
 ## Purpose and observable outcome
 
@@ -136,15 +136,20 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Acceptance criteria
 
-- [ ] User-created entries persist locally across reloads; no server or bundled library storage.
-- [ ] Complete and selected backups restore shapes, anchors, revisions, rules and dependencies in a fresh browser profile.
-- [ ] Old-format migrations are tested; incompatible files and failed imports leave existing data unchanged.
-- [ ] Selected-artwork, saved geometry matching and explicit layer/definition-scoped D-code flash replacement work with reviewed previews and undo.
-- [ ] D-code overlap/polarity/transforms are independently evidenced; unsupported sweep/block/provenance cases fail clearly.
-- [ ] Library edits/deletion do not change saved projects; projects reopen and adjust admitted operations without library access.
-- [ ] Quota failures, blocked upgrades, concurrent edits, cancellation and stale previews preserve current data/artwork.
-- [ ] Shared preview and exports retain physical units, hole topology and approximation budgets.
-- [ ] Focused checks and actual backup/browser/export evidence are recorded honestly.
+- [x] User-created entries persist locally across reloads; no server or bundled library storage.
+- [x] Complete and selected backups preserve shapes, anchors, revisions, rules and dependencies; actual restore into empty origin storage verified.
+- [x] Version/capability refusal and independent frozen v1 archive verified; no earlier released format exists to migrate yet.
+- [x] Selected-artwork, saved geometry matching and explicit layer/definition-scoped D-code flash replacement work with reviewed previews and undo.
+- [x] D-code overlap/polarity/transforms are independently evidenced; unsupported sweep/block/provenance cases fail clearly.
+- [x] Projects retain their own snapshots and reopen/adjust without library access; no live library dependency.
+- [x] Quota/cancellation rollback and stale concurrent edits verified; blocked-upgrade diagnostics implemented, with no prior-version upgrade to exercise yet.
+- [x] Shared preview and exports retain physical units, hole topology and approximation budgets within documented scope.
+- [x] Focused checks and actual backup/browser/export evidence recorded in tests/e2e/aperture-library-browser-evidence.json.
+- [ ] Exact1200×640 native check: host capability ineffective; actual1280×720 inspected. No separate Firefox run.
+
+## Final handover — 15 October 2026
+
+Nine separate master feature checkpoints through f411214. PASS62 distinct focused tests across scoped runs (61 integrated, then final storage/import/D-code UI checks adding cancellation), final root types/production build, lint/style/browser-API policy and both whole-project formatter/check pairs. Native evidence covers all three format readers, metadata/search/reload, full and selected backups, empty-origin restore, D-code apply/toggle/adjust/rule rebind, geometry-rule8→48/undo8/redo48 and project adjustment with no library. Python independently inspects real downloaded ZIP/JSON/checksums/project snapshots and ezdxf units/closed-loop/area/bounds/AUDIT. Source-bound receipt distinguishes final failure-path refinements from native-tested application checkpoint. Screenshot: artifacts/ui/aperture-library.jpg. Guide: APERTURE_LIBRARY.md; format/schema: APERTURE_LIBRARY_FORMAT.md. Numerical creation stores geometry snapshots; sweep/block/negative/source-replay restrictions remain explicit. No mandatory unrun check is claimed. Next: user use/review, with exact-minimum/Firefox checks available as a follow-up when the host permits.
 
 ## Planning handover — 15 October 2026
 

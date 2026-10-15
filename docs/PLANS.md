@@ -2,7 +2,7 @@
 
 ## Browser-local aperture library
 
-[Aperture library plan](APERTURE_LIBRARY_PLAN.md) is the active authorised follow-up: user-defined browser-local entries, Gerber/DXF/SVG imports, names/notes/search, versioned backup/restore, selected-artwork replacement, saved geometry rules and layer/definition-scoped D-code flash replacement. Separate feature commits; compact and efficient operation is a priority.
+[Aperture library plan](APERTURE_LIBRARY_PLAN.md) is implemented in separate feature commits: browser-local Gerber/DXF/SVG entries, names/notes/search, backup/restore, selection replacement, geometry rules and D-code flash overrides/rules. [User guide](APERTURE_LIBRARY.md) records workflows and limits; the plan/progress/receipt distinguish passing scoped verification from the unavailable exact-minimum viewport and unrun Firefox checks. Next: user use/review.
 
 ## Stencil preparation
 
