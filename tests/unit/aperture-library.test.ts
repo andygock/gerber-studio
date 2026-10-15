@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolveShapes } from '@gerber-studio/geometry';
+import Ajv from 'ajv';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { decodeLibrary, encodeLibrary } from '../../apps/web/library/codec';
@@ -34,6 +37,22 @@ const sample = () => {
   };
 };
 describe('portable aperture library', () => {
+  it('reads the independently authored frozen v1 backup and the published structural schema', async () => {
+    const bytes = readFileSync('tests/fixtures/aperture-library/v1-library.gsaplib');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      '3f3ee86f642d8303ac27113a2e612f21d75246d97b738f1f3cd8289625ce05ce',
+    );
+    const library = await decodeLibrary(bytes),
+      entry = first(library.entries);
+    expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(Math.PI, 12);
+    const validate = new Ajv({ strict: false }).compile(
+      JSON.parse(readFileSync('docs/aperture-library.schema.json', 'utf8')),
+    );
+    expect(validate(library), JSON.stringify(validate.errors)).toBe(true);
+    expect((await decodeLibrary(await encodeLibrary(library))).extensions).toEqual({
+      reference: { retain: true },
+    });
+  });
   it('round trips analytic geometry, anchors, notes and optional extensions', async () => {
     const state = { ...sample(), extensions: { future: { value: 'retained' } } };
     const restored = await decodeLibrary(await encodeLibrary(state));

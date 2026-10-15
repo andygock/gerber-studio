@@ -40,6 +40,24 @@ it('fingerprints the definition rather than a file-local number', async () => {
   if (!a || !b) throw new Error('Missing target');
   expect(await dcodeFingerprint(a, 'source A')).toBe(await dcodeFingerprint(b, 'source B'));
 });
+it('carries whole-image offset and rotation into the flash placement datum', () => {
+  const base = geometry('%OFA1B2*%\n%IR90*%\n%ADD10R,4X2*%\nD10*\nX3000000Y4000000D03*');
+  const target = dcodeTargets(base)[0];
+  if (!target) throw new Error('Missing target');
+  const origin = base.sourceOperations?.[0]?.metadata.flash?.origin;
+  expect(origin?.x).toBeCloseTo(-6, 10);
+  expect(origin?.y).toBeCloseTo(4, 10);
+  const result = previewDcode(base, rectangle(2, 1), {
+    key: target.key,
+    indices: target.indices,
+    anchor: { x: 0, y: 0 },
+    flashesOnly: false,
+  });
+  expect(result.geometry.boundsMm?.min.x).toBeCloseTo(-6.5, 10);
+  expect(result.geometry.boundsMm?.min.y).toBeCloseTo(3, 10);
+  expect(result.geometry.boundsMm?.max.x).toBeCloseTo(-5.5, 10);
+  expect(result.geometry.boundsMm?.max.y).toBeCloseTo(5, 10);
+});
 function geometry(body: string): GeometryDocument {
   const result = interpretGerber(source(body));
   if (!result.geometry) throw new Error(JSON.stringify(result.diagnostics));

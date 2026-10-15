@@ -2,6 +2,8 @@
 
 The `.gsaplib` file is a bounded ZIP with exactly `manifest.json` and `records.json`, both UTF-8 JSON. It is independent of IndexedDB and application versions. Implementations must reject unknown required capabilities or incompatible major versions before changing local data. There is no older released library format to migrate yet.
 
+[Published records JSON Schema](aperture-library.schema.json) documents structural admission. Regenerate it with `pnpm exec tsx scripts/export-library-schema.ts` and run the project formatter. Numerical topology, aggregate limits, hashes and pinned-reference integrity additionally require the runtime validator. Independently authored `tests/fixtures/aperture-library/v1-library.gsaplib` is frozen by SHA-256 in the portable-format test and must remain readable by future migrations; its generator has no production imports.
+
 The manifest identifies `gerber-studio-aperture-library`, major 1/minor 0, units `mm`, axis `Y-up`, required capabilities `local-mm-contours-v1` and `geometry-rules-v1` (plus `dcode-rules-v1` when present), and `members.records.json` (the SHA-256 of the exact uncompressed records bytes). Hashes detect corruption, not authenticity.
 
 Records conform to the documented TypeScript interfaces in `apps/web/library/model.ts`, with runtime admission in `validateLibrary`. Root fields: library `id`, non-negative integer `generation`, `exportedGeneration` (-1 if never exported), `entries`, `rules`, and optional data in `extensions`. Unknown compatible extension data survives resaving. UUIDs identify entries, immutable revisions and rules. Each entry lists revisions and a `current` revision ID. Rules reference an entry and exact revision ID; all references must resolve.

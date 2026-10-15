@@ -72,8 +72,9 @@ export interface DrawingDefinition {
 // Capture definition, attributes and transform at command execution; later modal changes must not mutate
 // provenance.
 export interface ObjectAttributeSnapshot {
-  // Exact D03 placement datum for source-operation replay. Absent for sweeps, regions and aperture blocks.
-  // Origin is final world mm (including repeat/image placement); aperture transform remains local to it.
+  // D03 placement datum; absent for sweeps, regions and aperture blocks. Replay uses only resolved
+  // sourceOperations snapshots, whose origins include repeat/image placement in final world mm.
+  // Historical object snapshots may precede that placement; aperture transforms remain local to the origin.
   readonly flash?: {
     readonly origin: PointMm;
     readonly mirror: 'N' | 'X' | 'Y' | 'XY';

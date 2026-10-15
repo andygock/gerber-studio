@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 
@@ -7,6 +7,19 @@ beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
 describe('transactional browser library', () => {
+  it('rolls back a synchronous storage failure and retains the last successful generation', async () => {
+    const empty = await loadLibrary(),
+      saved = await saveLibrary(empty, { ...empty, extensions: { marker: 'durable' } });
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    });
+    await expect(saveLibrary(saved, { ...saved, extensions: { marker: 'lost' } })).rejects.toThrow(
+      'Storage quota exceeded',
+    );
+    put.mockRestore();
+    expect((await loadLibrary()).extensions).toEqual({ marker: 'durable' });
+    expect((await loadLibrary()).generation).toBe(saved.generation);
+  });
   it('persists a revision and rejects stale tabs atomically', async () => {
     const empty = await loadLibrary();
     const saved = await saveLibrary(empty, { ...empty, extensions: { marker: 'first' } });

@@ -70,6 +70,7 @@ export async function saveLibrary(
   return new Promise((resolve, reject) => {
     const tx = db.transaction(['metadata', 'entries', 'rules'], 'readwrite');
     let conflict = false;
+    let writeFailure: string | null = null;
     const request = tx.objectStore('metadata').get('library');
     request.onsuccess = () => {
       const actual = request.result as Metadata | undefined;
@@ -82,18 +83,25 @@ export async function saveLibrary(
         tx.abort();
         return;
       }
-      const { entries, rules, ...metadata } = saved;
-      for (const [name, before, after] of [
-        ['entries', expected.entries, entries],
-        ['rules', expected.rules, rules],
-      ] as const) {
-        const store = tx.objectStore(name),
-          old = new Map(before.map((record) => [record.id, record]));
-        for (const record of after) if (old.get(record.id) !== record) store.put(record);
-        const ids = new Set(after.map((record) => record.id));
-        for (const record of before) if (!ids.has(record.id)) store.delete(record.id);
+      try {
+        const { entries, rules, ...metadata } = saved;
+        for (const [name, before, after] of [
+          ['entries', expected.entries, entries],
+          ['rules', expected.rules, rules],
+        ] as const) {
+          const store = tx.objectStore(name),
+            old = new Map(before.map((record) => [record.id, record]));
+          for (const record of after) if (old.get(record.id) !== record) store.put(record);
+          const ids = new Set(after.map((record) => record.id));
+          for (const record of before) if (!ids.has(record.id)) store.delete(record.id);
+        }
+        tx.objectStore('metadata').put(metadata, 'library');
+      } catch (error) {
+        // Synchronous quota/clone failures in an IDB event handler must become a rejected save, not an
+        // uncaught browser error. Explicit abort also rolls back any earlier writes in this transaction.
+        writeFailure = error instanceof Error ? error.message : String(error);
+        tx.abort();
       }
-      tx.objectStore('metadata').put(metadata, 'library');
     };
     tx.onabort = () => {
       db.close();
@@ -101,7 +109,9 @@ export async function saveLibrary(
         new Error(
           conflict
             ? 'Library changed in another tab. Reload the library before saving; your draft is retained.'
-            : (tx.error?.message ?? 'Library save failed. Check available browser storage.'),
+            : (writeFailure ??
+                tx.error?.message ??
+                'Library save failed. Check available browser storage.'),
         ),
       );
     };

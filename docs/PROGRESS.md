@@ -1,5 +1,9 @@
 # Project progress
 
+## Library schema and recovery contract — 15 October 2026
+
+Published structural JSON Schema and deterministic schema-export script; independently authored frozen v1 backup protects future migration/read compatibility without relying on the production encoder. Independent native-download verifier checks full/selected library hashes and dependencies, project snapshot/capability and unrelated ezdxf geometry/AUDIT. Added whole-image placement and simulated quota rollback regressions; synchronous IDB write errors now reject recoverably after atomic abort. Focused checks/types/production build and formatter/lint pairs precede this separate feature checkpoint. Guide: docs/APERTURE_LIBRARY.md. Native core workflows pass; exact1200×640 override unavailable (actual1280×720), no fresh Firefox/full historical gate claim. Final source/receipt review follows.
+
 ## Library workflow and Worker refinement — 15 October 2026
 
 Native checks exposed suppressed JavaScript prompts in the in-app browser. Rule naming/notes and deletion/import confirmations now use inline forms/controls; idle library views refresh after rule saves while active drafts remain intact. Same-tab save notifications no longer masquerade as foreign edits. Selected-shape exports include pinned rule dependencies; captured material drops redundant provenance shapes. Split archive Worker entry from adapter after production bundling stalled on the self-referencing entry; stopped only that build process and rebuilt successfully. Five rule/import/D-code DOM cases, root types and production build pass; prior integrated57 cases/lint/style/browser-API policy pass. Required formatter pairs precede commit. Final native review will use the rebuilt production server.
