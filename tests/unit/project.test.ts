@@ -362,7 +362,7 @@ describe('versioned compressed project persistence', () => {
     const reopened = await decodeProject(bytes);
     expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
   });
-  it.each(['dxf', 'svg', 'gbr'] as const)(
+  it.each(['dxf', 'svg', 'gbr', 'library'] as const)(
     'keeps %s replacement bases, masks and adjustment recipes independently of undo',
     async (format) => {
       const original = await snapshot();
@@ -383,7 +383,8 @@ describe('versioned compressed project persistence', () => {
       };
       const preview = prepareReplacement(request);
       const recipe = JSON.stringify({
-        format,
+        format: format === 'library' ? 'dxf' : format,
+        ...(format === 'library' ? { libraryPattern: pattern } : {}),
         text:
           format === 'svg'
             ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'

@@ -22,6 +22,7 @@ import { breakPath, extendPath, trimPath } from '../artwork/path-editing';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { LibraryPanel } from '../library/LibraryPanel';
+import type { LibraryRevision } from '../library/model';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { ArrayPanel } from './ArrayPanel';
@@ -321,6 +322,7 @@ export function Viewer({
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
+  const [librarySource, setLibrarySource] = useState<LibraryRevision | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
   // A hidden replacement tab may retain its anchor picker, but cannot consume another tool's gestures.
   const activeReplacementPick = dockTab === 'replacement' ? replacementPick : null;
@@ -1556,7 +1558,7 @@ export function Viewer({
     ),
     canReplace: !!editing?.onReplacement,
     replacements: !!activeLayer?.artworkReplacements?.length,
-    replacementPending: !!activeReplacementPick || !!replacementOverlay,
+    replacementPending: !!activeReplacementPick || !!replacementOverlay || !!librarySource,
     inspected: mode === 'inspect' && !!inspectedPick,
     measuring: mode === 'measure',
     measurements: !!targets.length || !!pins.length,
@@ -2542,7 +2544,16 @@ export function Viewer({
             {
               id: 'library',
               label: 'Library',
-              content: <LibraryPanel layer={activeLayer ?? null} ids={selection.ids} />,
+              content: (
+                <LibraryPanel
+                  layer={activeLayer ?? null}
+                  ids={selection.ids}
+                  onUse={(revision) => {
+                    setLibrarySource(revision);
+                    setDockTab('replacement');
+                  }}
+                />
+              ),
             },
             {
               id: 'replacement',
@@ -2553,6 +2564,7 @@ export function Viewer({
                     key={activeLayer.id}
                     layer={activeLayer}
                     selection={selection}
+                    librarySource={librarySource}
                     editing={editing}
                     onOverlay={setReplacementOverlay}
                     onPick={setBoardPick}

@@ -148,6 +148,8 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Planning handover — 15 October 2026
 
+Implementation checkpoint 4: selected shape snapshots feed existing replacement preview/apply, saved anchors and each-item/whole-selection placement. Project recipes admit/validate embedded canonical snapshots under a required capability and Adjust uses those snapshots without source reimport. Per-item DOM and project persistence cases cover the new contract. Next: saved source matching rules.
+
 Implementation checkpoint 3: Library dock, actual Gerber/DXF/SVG readers, unit confirmation, names/notes/tags/search, capture/numerical creation, anchors, revision metadata, backup/merge controls implemented. Three format-specific DOM cases verify independently specified area and persisted notes/search; tool-context tests/types pass. Geometry-only snapshots are authoritative; numerical definitions are currently creation controls rather than retained parametric editors. Native checks remain for final integration.
 
 Implementation checkpoint 2: IndexedDB repository and cancellable archive Worker implemented. Transactional stale-tab and failure tests use fake-indexeddb; native browser integration remains for the management workflow. Next: import/editor panel.

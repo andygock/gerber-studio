@@ -3,6 +3,7 @@ import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gerberOptions } from '../import/config';
+import type { LibraryRevision } from '../library/model';
 import { PanelSection } from '../viewer/PanelGroup';
 import type { PatternSelection } from '../viewer/usePatternSelection';
 import type { DxfPattern } from './dxf';
@@ -31,6 +32,8 @@ export interface ReplacementOverlay {
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
 // Local edit settings are preserved by the project codec, which validates recipes before opening them.
 interface Recipe {
+  // Canonical snapshot keeps adjustment independent of browser library availability or later revisions.
+  readonly libraryPattern?: GeometryDocument;
   // Absent in historical projects means DXF; source text remains editable after save/open.
   readonly format?: 'dxf' | 'svg' | 'gbr';
   // Keep Gerber compatibility/negative-image settings with the source for later adjustment.
@@ -64,6 +67,7 @@ export function ReplacementPanel({
   onOverlay,
   onPick,
   onFit,
+  librarySource,
 }: {
   layer: BoardLayer<GeometryDocument>;
   selection: PatternSelection;
@@ -71,6 +75,7 @@ export function ReplacementPanel({
   onOverlay: (overlay: ReplacementOverlay | null) => void;
   onPick: (handler: ((point: PointMm) => void) | null) => void;
   onFit?: (geometry: GeometryDocument) => void;
+  librarySource?: LibraryRevision | null;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null),
     [name, setName] = useState('Pattern replacement');
@@ -93,6 +98,8 @@ export function ReplacementPanel({
     [working, setWorking] = useState(false);
   const [pointPick, setPointPick] = useState<PointKey | null>(null);
   const [setPage, setSetPage] = useState(0);
+  const [libraryPattern, setLibraryPattern] = useState<GeometryDocument | null>(null);
+  const [placement, setPlacement] = useState<'whole' | 'each'>('whole');
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0);
   const valid = draft && layer.geometry === draft.owner;
@@ -115,6 +122,20 @@ export function ReplacementPanel({
     setPointPick(null);
     onPick(null);
   };
+  // Picking a library row preloads its immutable snapshot; only placement and reviewed Apply affect artwork.
+  useEffect(() => {
+    if (!librarySource) return;
+    invalidate();
+    setCad(null);
+    setLibraryPattern(librarySource.geometry);
+    setPattern(librarySource.geometry);
+    setFormat('dxf');
+    setText('');
+    setFilename(librarySource.name);
+    setUnits('mm');
+    setLayers([]);
+    setConfirmed(true);
+  }, [librarySource, invalidate]);
   useEffect(
     () => () => {
       generation.current++;
@@ -181,10 +202,39 @@ export function ReplacementPanel({
     setName('Pattern replacement');
     setStatus('');
     setSetPage(0);
-    const referenceIds = selection.result ? selection.sourceIds : selection.ids;
-    const matches = selection.result?.matches.length
-      ? selection.result.matches
-      : [referenceInstance(referenceIds)];
+    const selectedIds = selection.result ? selection.sourceIds : selection.ids;
+    const individual = !selection.result && placement === 'each';
+    const referenceIds = individual ? selectedIds.slice(0, 1) : selectedIds;
+    if (librarySource && referenceIds.length) {
+      setName(`Replace with ${librarySource.name}`);
+      setAlignment({
+        ...defaultAlignment,
+        mode: 'anchor',
+        sourceA: librarySource.anchor,
+        targetA: geometryCentre(artworkSubset(layer.geometry, referenceIds)),
+      });
+    }
+    const items = selectionItems(layer.geometry),
+      first = items.find((item) => item.id === referenceIds[0]);
+    const matches =
+      individual && first
+        ? selectedIds.map((id) => {
+            const item = items.find((item) => item.id === id);
+            if (!item) throw new Error('Selected item is unavailable.');
+            return {
+              ...referenceInstance([id]),
+              transform: {
+                angle: 0,
+                translation: {
+                  x: item.centre.x - first.centre.x,
+                  y: item.centre.y - first.centre.y,
+                },
+              },
+            };
+          })
+        : selection.result?.matches.length
+          ? selection.result.matches
+          : [referenceInstance(referenceIds)];
     const included = selection.matchIndices.length
       ? selection.matchIndices
       : matches.map((_, i) => i);
@@ -198,6 +248,7 @@ export function ReplacementPanel({
     });
   };
   const read = async (file: File) => {
+    setLibraryPattern(null);
     invalidate();
     setPattern(null);
     setCad(null);
@@ -307,6 +358,7 @@ export function ReplacementPanel({
       return;
     const parameters = request();
     const recipe: Recipe = {
+      ...(libraryPattern ? { libraryPattern } : {}),
       format,
       ...(format === 'gbr' ? { interpretationOptions: sourceOptions } : {}),
       text,
@@ -362,6 +414,13 @@ export function ReplacementPanel({
       setBoundary(recipe.boundary);
       setMinimumWeb(String(recipe.minimumWebMm));
       setName(operation.name);
+      setLibraryPattern(recipe.libraryPattern ?? null);
+      if (recipe.libraryPattern) {
+        setCad(null);
+        setPattern(recipe.libraryPattern);
+        setConfirmed(true);
+        return;
+      }
       setConfirmed(false);
       setPattern(null);
       void run(
@@ -428,12 +487,54 @@ export function ReplacementPanel({
     <section className={styles.panel} aria-label="Pattern replacement">
       <h3>Pattern replacement</h3>
       {!valid ? (
-        <button type="button" disabled={editing.disabled || !referenceIds.length} onClick={start}>
-          Replace selected matches…
-        </button>
+        <>
+          {!selection.result && (
+            <label>
+              Replace selection as
+              <select
+                value={placement}
+                onChange={(e) => setPlacement(e.target.value as 'whole' | 'each')}
+              >
+                <option value="whole">One pattern</option>
+                <option value="each">Each item (same orientation)</option>
+              </select>
+            </label>
+          )}
+          <button type="button" disabled={editing.disabled || !referenceIds.length} onClick={start}>
+            Replace selected matches…
+          </button>
+        </>
       ) : (
         <>
           <fieldset disabled={disabled} className={styles.fields}>
+            {librarySource && (
+              <button
+                type="button"
+                onClick={() => {
+                  invalidate();
+                  setPointPick(null);
+                  setCad(null);
+                  setLibraryPattern(librarySource.geometry);
+                  setPattern(librarySource.geometry);
+                  setFormat('dxf');
+                  setText('');
+                  setFilename(librarySource.name);
+                  setName(`Replace with ${librarySource.name}`);
+                  setUnits('mm');
+                  setLayers([]);
+                  setConfirmed(true);
+                  // Use the saved physical anchor, with explicit centre placement as the target default.
+                  setAlignment({
+                    ...defaultAlignment,
+                    mode: 'anchor',
+                    sourceA: librarySource.anchor,
+                    targetA: geometryCentre(artworkSubset(draft.input, draft.referenceIds)),
+                  });
+                }}
+              >
+                Use library shape: {librarySource.name}
+              </button>
+            )}
             <label>
               Name
               <input

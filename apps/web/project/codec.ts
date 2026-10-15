@@ -40,6 +40,7 @@ const features = [
   'rectangular-arrays-v1',
   'polar-arrays-v1',
   'drawing-booleans-v1',
+  'library-pattern-snapshots-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -229,6 +230,7 @@ export function restorePins(
 // parser ASTs, timings, history, selection/search indexes and preview caches are intentionally excluded.
 export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Array> {
   let vectorRecipes = false;
+  let libraryRecipes = false;
   const vectorLayers = snapshot.board.layers.some((layer) => layer.sourceFormat === 'svg');
   const files: Record<string, Uint8Array> = {};
   let total = 0;
@@ -303,6 +305,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if (recipe.libraryPattern) {
+        validateDocument(recipe.libraryPattern);
+        libraryRecipes = true;
+      }
       if (recipe.interpretationOptions !== undefined)
         validateInterpretationOptions(recipe.interpretationOptions);
       // Different placements commonly reuse the same vector text. Hash it independently of alignment so
@@ -352,6 +358,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         (snapshot.board.layers.some((layer) => layer.drawings?.some((d) => d.boolean)) ||
           feature !== 'drawing-booleans-v1') &&
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
+        (libraryRecipes || feature !== 'library-pattern-snapshots-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
           feature !== 'editable-drawings-v1') &&
@@ -470,6 +477,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if ('libraryPattern' in recipe) {
+        if (!manifest.requiredFeatures.includes('library-pattern-snapshots-v1'))
+          fail('Library replacement snapshot requires its capability flag.');
+        validateDocument(recipe.libraryPattern);
+      }
       if ('interpretationOptions' in recipe)
         validateInterpretationOptions(recipe.interpretationOptions);
       return {

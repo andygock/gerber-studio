@@ -1,5 +1,9 @@
 # Project progress
 
+## Library selection replacement — 15 October 2026
+
+Library shape selection preloads immutable geometry into Replace, with saved anchor placement and whole-selection/each-item modes. Existing preview/warning/history/operation adjustment remains authoritative. Project recipes embed geometry and require library-pattern-snapshots-v1; no live library dependency. Focused per-item DOM check verifies two square inserts total2 mm² and embedded snapshot; existing project round trips plus new library case verify self-contained persistence. Types/formatter/lint checks precede commit. Next: saved source matching rules.
+
 ## Aperture library management and vector imports — 15 October 2026
 
 Dedicated always-available Library dock adds Gerber/DXF/SVG imports through existing Workers, explicit DXF unit/layer confirmation, selection capture, numerical basic shapes, editable names/notes/tags/anchors, word search, bounded rows, duplicate/delete, storage status and reviewed backup merge. Three actual-reader DOM import/save/search cases and two tool-context cases pass; root types pass. Required formatter pairs/focused lint precede commit. Native archive/reload/UI review follows integration. Next: use library snapshots in existing replacement/project recipes.

@@ -317,6 +317,7 @@ const recipe = object({
 // Format is optional for existing DXF recipes, but unknown formats must fail before project publication.
 (recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg', 'gbr');
 (recipe.properties as Record<string, Schema>).interpretationOptions = { type: 'object' };
+(recipe.properties as Record<string, Schema>).libraryPattern = geometry;
 const ajv = new Ajv({ strict: false, allErrors: false });
 const compile = (schema: Schema) => ajv.compile({ ...schema, $defs: { metadata } });
 export const validGeometry = compile(geometry);
