@@ -151,7 +151,8 @@ function validateHeader(value: unknown): asserts value is Manifest {
     fail('Project requires features this application does not support.');
   validateInterpretationOptions(header.interpretationOptions);
 }
-function validateDocument(value: unknown): GeometryDocument {
+// Shared structural admission for durable project and library geometry; this does not repair topology.
+export function validateDocument(value: unknown): GeometryDocument {
   if (!validGeometry(value))
     fail(
       `Invalid saved geometry: ${validGeometry.errors?.[0]?.instancePath || '/'} ${validGeometry.errors?.[0]?.message}.`,

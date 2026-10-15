@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## Browser-local aperture library
+
+[Aperture library plan](APERTURE_LIBRARY_PLAN.md) is the active authorised follow-up: user-defined browser-local entries, Gerber/DXF/SVG imports, names/notes/search, versioned backup/restore, selected-artwork replacement, saved geometry rules and layer/definition-scoped D-code flash replacement. Separate feature commits; compact and efficient operation is a priority.
+
 ## Stencil preparation
 
 [M16](milestones/M16.md) is the active authorised plan: aperture resizing, window panes, manufacturability and thickness/release analysis, four separate master commits. [Stencil guide](STENCIL_PREPARATION.md) records physical contracts and limits.

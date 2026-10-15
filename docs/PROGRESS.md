@@ -1,5 +1,13 @@
 # Project progress
 
+## Aperture library portable format — 15 October 2026
+
+Implementation authorised: Gerber/DXF/SVG imports, names/notes/search and separate feature commits, with efficiency prioritised. First checkpoint adds versioned immutable records, bounded/checksummed ZIP backup codec, conflict merge/dependency handling, shared durable-geometry admission and format documentation. Four focused codec/search/conflict/corruption tests and root types pass; initial ZIP callback argument corrected. Whole-project formatter pairs and focused lint precede commit. Next: transactional IndexedDB repository, then compact management/import workflow. No new geometry algorithm or coverage claim.
+
+## Aperture library implementation plan — 15 October 2026
+
+Planning only: docs/APERTURE_LIBRARY_PLAN.md specifies IndexedDB working storage, portable versioned backup/restore, immutable entry revisions, self-contained projects, selection/geometry-rule/D-code replacement and seven feature checkpoints. D-code targets are layer/definition-scoped; initial flash replacement requires ordered source replay, with explicit sweep/block/edited-provenance limitations. No implementation or coverage change. Documentation reviewed; tests and browser checks skipped for this documentation-only change. Next after implementation authorisation: portable schema/codec checkpoint and D-code replay feasibility. Existing active M16 work unchanged.
+
 ## Stencil thickness/release and integrated verification — 15 October 2026
 
 M16 adds saved foil thickness/ratio limits, exact area/perimeter (including hole walls), nominal volume/area ratio, bounded paged selectable results, grid uncertainty and approximate-unverified status. PASS24 unique integrated stencil cases,7 final release/component checks, root types, final production build, lint/styles/API policy and whole-project formatter pairs. Native resize/undo, six-pane40 mm²/41.667% preview, web finding selection, thickness0.1→0.2 volume4→8/ratio halving, local profile save/reload and project save/reopen pass. Actual downloaded DXF independently verifies six closed loops/area40/bounds(0,2)–(10,8)/units/AUDIT; Python separately reads native project hash/material. Final1200×640 screenshot reviewed: artifacts/ui/stencil-preparation.jpg; hashed receipt distinguishes final fresh-tab presentation/interval changes from earlier functional observations. No manufacturing certification, approximate-perimeter certainty, full historical/Firefox gate or remote action claim. Next: fourth feature checkpoint then user use/review; no implementation blocker.
