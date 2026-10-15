@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## Aperture library replacement references — 15 October 2026
+
+Before D-code replay/placement implementation: independent rectangle algebra gives overlapping4×2 flashes union12 mm²; replacing the first by2×2 retains the second and yields10 mm². An8×8 plate, clear4×2 and later dark2×2 yields60 mm². Local rectangle centre(2,0), width2/height1, X mirror then90° rotation and scale2 about anchor(0,0), placed at(10,20), gives centre(10,16), bounds(9,14)–(11,18), area8 mm². scripts/reference/library_apertures.py independently checks arithmetic and builds/re-reads/audits unrelated DXF references; review and hashes are in tests/fixtures/aperture-library/manifest.json. These approve mathematical output representations, not new Gerber-source golden fixtures. Existing approved fixtures remain unchanged.
+
 ## Stencil preparation references — 15 October 2026
 
 M16 mathematical resize/window-pane expectations were established before implementation and cross-checked by a read-only GPT-6 Luna reviewer using twelve Python arithmetic assertions. Parent independently constructed six closed DXF examples and re-read them using ezdxf1.4.3, verifying units, areas, boundary counts and zero-error/fix AUDITs. Frozen SHA-256 values and approval are in tests/fixtures/stencil-preparation/manifest.json; scripts/reference/stencil_preparation.py has no production imports. Scope is analytical stencil operations, not new Gerber-source goldens. Existing approved references remain unchanged.

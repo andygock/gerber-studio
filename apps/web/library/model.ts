@@ -20,6 +20,8 @@ export interface LibraryEntry {
   readonly revisions: readonly LibraryRevision[];
 }
 export interface LibraryRule {
+  // Exact definition identity for D-code rebinding; absent means resolved-geometry matching.
+  readonly dcode?: { readonly fingerprint: string };
   readonly id: string;
   readonly name: string;
   readonly notes: string;
@@ -147,6 +149,7 @@ export function validateLibrary(value: unknown): ApertureLibrary {
   }
   const ruleIds = new Set<string>();
   for (const rule of state.rules) {
+    if (rule?.dcode && !/^[a-f0-9]{64}$/.test(rule.dcode.fingerprint)) fail();
     if (
       !rule ||
       !id(rule.id) ||

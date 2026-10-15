@@ -23,9 +23,22 @@ import {
 } from '../artwork/stencil-release';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
+import { type DcodeSettings, previewDcode } from '../library/dcodes';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export type ReplacementJob =
+  | {
+      readonly kind: 'dcode';
+      readonly base: GeometryDocument;
+      readonly pattern: GeometryDocument;
+      readonly settings: DcodeSettings;
+      readonly operationContext?: {
+        readonly current: GeometryDocument;
+        readonly baseline: GeometryDocument;
+        readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+        readonly adjustId: string | null;
+      };
+    }
   | {
       readonly kind: 'stencilRelease';
       readonly geometry: GeometryDocument;
@@ -100,7 +113,7 @@ export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'rea
     ? StencilReleaseReport
     : T extends { kind: 'stencilCheck' }
       ? StencilReport
-      : T extends { kind: 'preview' | 'stencil' }
+      : T extends { kind: 'preview' | 'stencil' | 'dcode' }
         ? ReplacementPreview
         : GeometryDocument;
 export type ReplacementResponse =
@@ -119,6 +132,38 @@ export type ReplacementResponse =
 export function executeReplacementJob(
   job: ReplacementJob,
 ): DxfPattern | GeometryDocument | ReplacementPreview | StencilReport | StencilReleaseReport {
+  if (job.kind === 'dcode') {
+    const preview = previewDcode(job.base, job.pattern, job.settings);
+    if (!job.operationContext) return preview;
+    const context = job.operationContext;
+    const candidate = {
+      id: context.adjustId ?? 'preview-dcode',
+      name: 'D-code preview',
+      enabled: true,
+      inputGeometry: job.base,
+      removalMask: job.base,
+      inserted: preview.geometry,
+      recipe: JSON.stringify({ libraryDcode: job.settings, libraryPattern: job.pattern }),
+    };
+    const operations = context.adjustId
+      ? context.operations.map((op) => (op.id === context.adjustId ? candidate : op))
+      : [...context.operations, candidate];
+    const geometry = replayReplacements(context.baseline, operations);
+    const difference = (a: GeometryDocument, b: GeometryDocument) =>
+      combineArtwork([
+        { geometry: a, polarity: 'dark' },
+        { geometry: b, polarity: 'clear' },
+      ]);
+    const removed = difference(context.current, geometry),
+      inserted = difference(geometry, context.current);
+    return {
+      ...preview,
+      geometry,
+      removed,
+      inserted,
+      unchanged: difference(context.current, removed),
+    };
+  }
   if (job.kind === 'stencilRelease') return analyseStencilRelease(job.geometry, job.settings);
   if (job.kind === 'stencilCheck') return checkStencil(job.geometry, job.profile);
   if (job.kind === 'stencil') return previewStencil(job.geometry, job.ids, job.edit);

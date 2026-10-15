@@ -148,6 +148,8 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Planning handover — 15 October 2026
 
+Implementation checkpoint 6: D03 placement provenance, definition-scoped occurrence selection, ordered source replay, multiple override chains and saved fingerprint rules implemented. Project recipes retain original source baseline, pinned replacement geometry and exact occurrence settings; capability guards/ref validation precede open. Subsequent ordinary material edits prevent D-code adjustment when source-only replay is no longer valid. D01 sweeps, blocks, zero-exposure flashes and negative images are explicit limitations. Independent analytical/DXF references precede geometry changes. Next: final native backup/reload/replacement/project verification and guide.
+
 Implementation checkpoint 5: named saved source/replacement rules, pinned revisions, tolerances, active-layer Worker search and existing occurrence-review handoff implemented. Synthetic source IDs are filtered and target-relative transforms preserve physical placement. Incomplete/uncertain results and orientation ambiguity remain visible. Matching allows existing rigid translation/rotation only; no reflection/scaling. Next: D-code flash replay.
 
 Implementation checkpoint 4: selected shape snapshots feed existing replacement preview/apply, saved anchors and each-item/whole-selection placement. Project recipes admit/validate embedded canonical snapshots under a required capability and Adjust uses those snapshots without source reimport. Per-item DOM and project persistence cases cover the new contract. Next: saved source matching rules.

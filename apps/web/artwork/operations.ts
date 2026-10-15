@@ -1,5 +1,6 @@
 import { freezeGeometry, type GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
+import { type DcodeSettings, previewDcode } from '../library/dcodes';
 import { combineArtwork } from './replacement';
 
 // Absolute physical masks remain meaningful even when earlier operations are disabled and item IDs change.
@@ -9,13 +10,34 @@ export function replayReplacements(
 ): GeometryDocument {
   if (operations.length > 32) throw new Error('At most 32 replacement operations per layer.');
   let result = base;
+  let dcodeReplay = false;
   for (const operation of operations)
-    if (operation.enabled)
+    if (operation.enabled) {
+      // D-code overrides replace ordered source operands before material edits. Recompute the chain so
+      // disabling an earlier override does not leave its geometry baked into a later whole-layer snapshot.
+      const recipe = operation.recipe
+        ? (JSON.parse(operation.recipe) as {
+            libraryDcode?: DcodeSettings;
+            libraryPattern?: GeometryDocument;
+          })
+        : null;
+      if (recipe?.libraryDcode) {
+        if (!recipe.libraryPattern)
+          throw new Error('D-code override is missing its saved pattern.');
+        result = previewDcode(result, recipe.libraryPattern, recipe.libraryDcode, true).geometry;
+        dcodeReplay = true;
+        continue;
+      }
       result = combineArtwork([
         { geometry: result, polarity: 'dark' },
         { geometry: operation.removalMask, polarity: 'clear' },
         { geometry: operation.inserted, polarity: 'dark' },
       ]);
+    }
+  if (dcodeReplay) {
+    const { sourceOperations: _effectiveSource, ...material } = result;
+    result = freezeGeometry(material);
+  }
   return freezeGeometry(result);
 }
 // Keep the first unmodified baseline; later applications/adjustments must replay from that same source.

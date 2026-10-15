@@ -788,7 +788,7 @@ export function LibraryPanel({
                         if (replacement) onRule?.(rule, replacement);
                       }}
                     >
-                      Find source matches
+                      {rule.dcode ? 'Use D-code rule' : 'Find source matches'}
                     </button>
                     <button
                       type="button"

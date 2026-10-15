@@ -8,6 +8,8 @@ import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gerberOptions } from '../import/config';
+import { DcodeReplacementPanel } from '../library/DcodeReplacementPanel';
+import type { DcodeSettings } from '../library/dcodes';
 import { relativeLibraryMatches } from '../library/matching';
 import type { LibraryRevision, LibraryRule } from '../library/model';
 import { libraryInWorker } from '../library/worker';
@@ -41,6 +43,7 @@ type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
 interface Recipe {
   // Canonical snapshot keeps adjustment independent of browser library availability or later revisions.
   readonly libraryPattern?: GeometryDocument;
+  readonly libraryDcode?: DcodeSettings;
   // Absent in historical projects means DXF; source text remains editable after save/open.
   readonly format?: 'dxf' | 'svg' | 'gbr';
   // Keep Gerber compatibility/negative-image settings with the source for later adjustment.
@@ -109,6 +112,9 @@ export function ReplacementPanel({
   const [setPage, setSetPage] = useState(0);
   const [libraryPattern, setLibraryPattern] = useState<GeometryDocument | null>(null);
   const [placement, setPlacement] = useState<'whole' | 'each'>('whole');
+  const [dcodeOperation, setDcodeOperation] = useState<ArtworkReplacement<GeometryDocument> | null>(
+    null,
+  );
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0);
   const valid = draft && layer.geometry === draft.owner;
@@ -397,6 +403,11 @@ export function ReplacementPanel({
     if (!layer.geometry) return;
     try {
       const recipe = JSON.parse(operation.recipe) as Recipe;
+      if (recipe.libraryDcode) {
+        close();
+        setDcodeOperation(operation);
+        return;
+      }
       invalidate();
       setSetPage(0);
       setPointPick(null);
@@ -495,7 +506,22 @@ export function ReplacementPanel({
   return (
     <section className={styles.panel} aria-label="Pattern replacement">
       <h3>Pattern replacement</h3>
-      {libraryRule && librarySource && (
+      {(librarySource || dcodeOperation) && (
+        <DcodeReplacementPanel
+          key={`${dcodeOperation?.id ?? librarySource?.id}:${layer.geometry === dcodeOperation?.inputGeometry}`}
+          layer={layer}
+          revision={librarySource ?? null}
+          operation={dcodeOperation}
+          rule={libraryRule ?? null}
+          editing={editing}
+          onOverlay={onOverlay}
+          onClose={() => {
+            setDcodeOperation(null);
+            close();
+          }}
+        />
+      )}
+      {libraryRule && !libraryRule.dcode && librarySource && (
         <button
           type="button"
           disabled={disabled}

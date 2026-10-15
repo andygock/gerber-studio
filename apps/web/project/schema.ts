@@ -46,6 +46,12 @@ const span = object(
 const attributes = { type: 'object', additionalProperties: array(text, 1000) };
 const metadata = object(
   {
+    flash: object({
+      origin: point,
+      mirror: choices('N', 'X', 'Y', 'XY'),
+      rotation: number,
+      scale: positive,
+    }),
     span,
     polarity: choices('dark', 'clear'),
     aperture: nullable({ type: 'integer', minimum: 10, maximum: 2_147_483_647 }),
@@ -318,6 +324,12 @@ const recipe = object({
 (recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg', 'gbr');
 (recipe.properties as Record<string, Schema>).interpretationOptions = { type: 'object' };
 (recipe.properties as Record<string, Schema>).libraryPattern = geometry;
+(recipe.properties as Record<string, Schema>).libraryDcode = object({
+  key: text,
+  indices: array(integer, 1000, 1),
+  anchor: point,
+  flashesOnly: boolean,
+});
 const ajv = new Ajv({ strict: false, allErrors: false });
 const compile = (schema: Schema) => ajv.compile({ ...schema, $defs: { metadata } });
 export const validGeometry = compile(geometry);

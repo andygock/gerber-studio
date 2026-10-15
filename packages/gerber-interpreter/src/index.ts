@@ -331,7 +331,20 @@ export function interpretGerber(
             ),
           })),
           frame.objects,
-          frame.sources,
+          frame.sources.map((record) =>
+            record.flash
+              ? Object.freeze({
+                  ...record,
+                  flash: Object.freeze({
+                    ...record.flash,
+                    origin: Object.freeze({
+                      x: record.flash.origin.x + x * repeat.xStep,
+                      y: record.flash.origin.y + y * repeat.yStep,
+                    }),
+                  }),
+                })
+              : record,
+          ),
         );
     point = null;
     exactPoint = null;
@@ -1017,7 +1030,19 @@ export function interpretGerber(
                 polarity,
                 limits,
               ),
-              [metadata(selected)],
+              [
+                Object.freeze({
+                  ...metadata(selected),
+                  ...(!aperture.block
+                    ? {
+                        flash: Object.freeze({
+                          origin: Object.freeze(mapCoordinate(next, coordinateScale())),
+                          ...transform,
+                        }),
+                      }
+                    : {}),
+                }),
+              ],
             );
           } catch (cause) {
             error(
@@ -1180,7 +1205,28 @@ export function interpretGerber(
               if (!metadata) throw new Error('Missing resolved source provenance.');
               return Object.freeze({
                 shape: exposure.shape,
-                metadata,
+                metadata: metadata.flash
+                  ? Object.freeze({
+                      ...metadata,
+                      flash: Object.freeze({
+                        ...metadata.flash,
+                        // Whole-image offset precedes rotation, just as it does for the authoritative exposure.
+                        origin: Object.freeze({
+                          x:
+                            (metadata.flash.origin.x + imageOffset.x) *
+                              Math.cos((imageRotation * Math.PI) / 180) -
+                            (metadata.flash.origin.y + imageOffset.y) *
+                              Math.sin((imageRotation * Math.PI) / 180),
+                          y:
+                            (metadata.flash.origin.x + imageOffset.x) *
+                              Math.sin((imageRotation * Math.PI) / 180) +
+                            (metadata.flash.origin.y + imageOffset.y) *
+                              Math.cos((imageRotation * Math.PI) / 180),
+                        }),
+                        rotation: metadata.flash.rotation + imageRotation,
+                      }),
+                    })
+                  : metadata,
                 polarity: exposure.polarity,
               });
             }),

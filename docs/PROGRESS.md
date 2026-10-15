@@ -1,5 +1,9 @@
 # Project progress
 
+## Aperture library D-code flash replacement — 15 October 2026
+
+Interpreter now records actual D03 aperture origins/transforms through repeat and image placement. Library D-code mode chooses layer-local definition snapshots and individual flashes, replays complete ordered source operands, and retains explicit draw/block/negative/edited-provenance refusals. Multiple overrides recompute from original source; toggle/adjust/undo and self-contained project capabilities preserve settings and geometry. Saved D-code rules fingerprint standard definitions independently of D-code numbers; macro dependencies are source-bound digests. Independent rectangle algebra and unrelated ezdxf readback/AUDIT established overlap10/polarity60/transformed8 mm² before implementation. Focused source/chain/UI/project/provenance tests, types/lint/formatter pairs precede feature commit. Native integration and downloaded backup/export review remain next.
+
 ## Saved library matching rules — 15 October 2026
 
 Save current source selection against an exact replacement revision, name/rename/delete/search rules, and search the active layer in a cancellable Worker. External-template matching reuses complete boundary/hole verification; transforms are rebased to actual target IDs for existing occurrence review/preview/apply. Incomplete/uncertain searches and ambiguous orientations remain explicit; overlapping accepted sets retain existing refusal. Focused coordinate-adapter test and relevant library/project cases, types/lint/formatter pairs precede commit. Next: D-code flash provenance and ordered replay.

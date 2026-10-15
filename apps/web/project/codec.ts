@@ -19,6 +19,7 @@ import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
 import { extractZip } from '../import/zip';
+import { type DcodeSettings, dcodeTargets } from '../library/dcodes';
 import type { Camera } from '../viewer/camera';
 import type { ClearanceResult } from '../viewer/clearance';
 import { inspectionLayers } from '../viewer/inspection';
@@ -41,6 +42,7 @@ const features = [
   'polar-arrays-v1',
   'drawing-booleans-v1',
   'library-pattern-snapshots-v1',
+  'dcode-flash-replay-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -194,6 +196,19 @@ export function validateDocument(value: unknown): GeometryDocument {
     fail('Saved geometry area or topology is inconsistent.');
   return freezeGeometry(document);
 }
+// Saved override indices are meaningful only against their embedded original source-operation baseline.
+function validateDcodeRecipe(value: unknown, base: GeometryDocument): void {
+  const settings = value as DcodeSettings;
+  const target = dcodeTargets(base).find((t) => t.key === settings.key);
+  if (
+    base.negativeImage ||
+    !target ||
+    settings.indices.some((i) => !target.indices.includes(i)) ||
+    new Set(settings.indices).size !== settings.indices.length ||
+    (target.unsupported && !settings.flashesOnly)
+  )
+    fail('Invalid saved D-code occurrence references.');
+}
 export function serialisePins(pins: readonly PinnedMeasurement[]): readonly ProjectPin[] {
   return pins.map((pin) => ({
     ...pin,
@@ -231,6 +246,7 @@ export function restorePins(
 export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Array> {
   let vectorRecipes = false;
   let libraryRecipes = false;
+  let dcodeRecipes = false;
   const vectorLayers = snapshot.board.layers.some((layer) => layer.sourceFormat === 'svg');
   const files: Record<string, Uint8Array> = {};
   let total = 0;
@@ -309,6 +325,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         validateDocument(recipe.libraryPattern);
         libraryRecipes = true;
       }
+      if (recipe.libraryDcode) {
+        if (!recipe.libraryPattern) fail('D-code replacement needs its embedded pattern.');
+        dcodeRecipes = true;
+        validateDcodeRecipe(recipe.libraryDcode, operation.inputGeometry);
+      }
       if (recipe.interpretationOptions !== undefined)
         validateInterpretationOptions(recipe.interpretationOptions);
       // Different placements commonly reuse the same vector text. Hash it independently of alignment so
@@ -359,6 +380,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           feature !== 'drawing-booleans-v1') &&
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (libraryRecipes || feature !== 'library-pattern-snapshots-v1') &&
+        (dcodeRecipes || feature !== 'dcode-flash-replay-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
           feature !== 'editable-drawings-v1') &&
@@ -482,8 +504,19 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
           fail('Library replacement snapshot requires its capability flag.');
         validateDocument(recipe.libraryPattern);
       }
+      if (
+        'libraryDcode' in recipe &&
+        (!('libraryPattern' in recipe) ||
+          !manifest.requiredFeatures.includes('dcode-flash-replay-v1'))
+      )
+        fail('D-code replacement requires its snapshot and capability flag.');
       if ('interpretationOptions' in recipe)
         validateInterpretationOptions(recipe.interpretationOptions);
+      if ('libraryDcode' in recipe)
+        validateDcodeRecipe(
+          recipe.libraryDcode,
+          geometry(operation.inputGeometry) as GeometryDocument,
+        );
       return {
         ...operation,
         recipe: JSON.stringify(recipe),
