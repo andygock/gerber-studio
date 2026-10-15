@@ -1,0 +1,735 @@
+import { type GeometryDocument, resolveShapes } from '@gerber-studio/geometry';
+import type { BoardLayer, PointMm } from '@gerber-studio/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DxfPattern } from '../artwork/dxf';
+import { artworkSubset } from '../artwork/geometry';
+import { PatternPreview } from '../artwork/PatternPreview';
+import { geometryCentre } from '../artwork/replacement';
+import { replacementInWorker } from '../artwork/replacement-worker';
+import { svgTree } from '../artwork/svg';
+import { gerberOptions } from '../import/config';
+import styles from './LibraryPanel.module.css';
+import {
+  type ApertureLibrary,
+  currentRevision,
+  type ImportPolicy,
+  type LibraryRevision,
+  libraryGeometry,
+  libraryLimits,
+  mergeLibrary,
+  searchLibrary,
+} from './model';
+import { libraryPersistence, loadLibrary, saveLibrary, subscribeLibrary } from './repository';
+import { libraryInWorker } from './worker';
+
+interface Editor {
+  readonly entryId?: string;
+  readonly geometry: GeometryDocument;
+  readonly source?: LibraryRevision['source'];
+  readonly anchor: PointMm;
+  readonly name: string;
+  readonly notes: string;
+  readonly tags: string;
+}
+// Library management owns no board history. Geometry snapshots cross into replacement only on explicit use.
+export function LibraryPanel({
+  layer,
+  ids,
+  onUse,
+}: {
+  layer: BoardLayer<GeometryDocument> | null;
+  ids: readonly string[];
+  onUse?: (revision: LibraryRevision) => void;
+}) {
+  const [library, setLibrary] = useState<ApertureLibrary | null>(null),
+    [status, setStatus] = useState('Loading library…');
+  const [persistence, setPersistence] = useState(''),
+    [changed, setChanged] = useState(false),
+    [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState(''),
+    [selected, setSelected] = useState(''),
+    [page, setPage] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
+    [units, setUnits] = useState<'mm' | 'in'>('mm'),
+    [layers, setLayers] = useState<readonly string[]>([]);
+  const [incoming, setIncoming] = useState<ApertureLibrary | null>(null),
+    [policy, setPolicy] = useState<ImportPolicy>('skip');
+  const [kind, setKind] = useState('circle'),
+    [width, setWidth] = useState('1'),
+    [height, setHeight] = useState('1'),
+    [sides, setSides] = useState('6');
+  const shapeInput = useRef<HTMLInputElement>(null),
+    backupInput = useRef<HTMLInputElement>(null),
+    controller = useRef<AbortController | null>(null),
+    generation = useRef(0);
+  const refresh = async () => {
+    try {
+      const result = await loadLibrary();
+      setLibrary(result);
+      setChanged(false);
+      setStatus('');
+      setPersistence(await libraryPersistence());
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    }
+  };
+  useEffect(() => {
+    let alive = true;
+    void loadLibrary()
+      .then((result) => {
+        if (alive) {
+          setLibrary(result);
+          setStatus('');
+        }
+      })
+      .catch((error) => {
+        if (alive) setStatus(String(error));
+      });
+    void libraryPersistence().then((result) => {
+      if (alive) setPersistence(result);
+    });
+    const unsubscribe = subscribeLibrary(() => setChanged(true));
+    return () => {
+      alive = false;
+      unsubscribe();
+      generation.current++;
+      controller.current?.abort();
+    };
+  }, []);
+  const run = async (job: (signal: AbortSignal) => Promise<void>) => {
+    controller.current?.abort();
+    const abort = new AbortController(),
+      token = ++generation.current;
+    controller.current = abort;
+    setBusy(true);
+    setStatus('');
+    try {
+      await job(abort.signal);
+    } catch (error) {
+      if (token === generation.current)
+        setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (token === generation.current) {
+        setBusy(false);
+        controller.current = null;
+      }
+    }
+  };
+  const persist = async (next: ApertureLibrary) => {
+    if (!library) throw new Error('Reload the library first.');
+    const saved = await saveLibrary(library, next);
+    setLibrary(saved);
+    setChanged(false);
+    return saved;
+  };
+  const editGeometry = (
+    geometry: GeometryDocument,
+    name: string,
+    source?: LibraryRevision['source'],
+  ) => {
+    const material = libraryGeometry(geometry);
+    setEditor({
+      geometry: material,
+      name,
+      notes: '',
+      tags: '',
+      anchor: geometryCentre(material),
+      ...(source ? { source } : {}),
+    });
+    setCad(null);
+  };
+  const importShape = (file: File) =>
+    run(async (signal) => {
+      if (file.size > 1_000_000) throw new Error('Shape source exceeds 1 MB.');
+      const text = await file.text();
+      // Content takes precedence over an extension; Gerber extensions vary between CAM systems.
+      const format = /<svg[\s>]/i.test(text)
+        ? 'svg'
+        : /^\s*0\s*\r?\n\s*SECTION\b/i.test(text) || file.name.toLowerCase().endsWith('.dxf')
+          ? 'dxf'
+          : 'gbr';
+      const input = await replacementInWorker(
+        {
+          kind: 'read',
+          text,
+          format,
+          ...(format === 'svg' ? { svg: svgTree(text) } : {}),
+          ...(format === 'gbr' ? { options: gerberOptions } : {}),
+        },
+        signal,
+      );
+      if (signal.aborted) return;
+      setStatus(input.diagnostics?.map((d) => `${d.severity}: ${d.message}`).join('\n') ?? '');
+      if (input.geometry)
+        editGeometry(input.geometry, file.name.replace(/\.[^.]+$/, ''), {
+          format,
+          filename: file.name,
+        });
+      else {
+        setCad({ pattern: input, filename: file.name });
+        setUnits(input.units ?? 'mm');
+        setLayers(input.layers);
+      }
+    });
+  const rows = useMemo(
+    () => searchLibrary(library?.entries ?? [], query),
+    [library?.entries, query],
+  );
+  const visiblePage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
+  const entry = library?.entries.find((e) => e.id === selected),
+    revision = entry ? currentRevision(entry) : null;
+  return (
+    <section className={styles.panel} aria-label="Aperture library">
+      <h3>Aperture library</h3>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          disabled={!library || busy}
+          onClick={() => shapeInput.current?.click()}
+        >
+          Import shape…
+        </button>
+        <button
+          type="button"
+          disabled={!layer?.geometry || !ids.length || busy}
+          onClick={() => {
+            try {
+              if (layer?.geometry)
+                editGeometry(artworkSubset(layer.geometry, ids), 'Selected shape');
+            } catch (error) {
+              setStatus(String(error));
+            }
+          }}
+        >
+          Save selection…
+        </button>
+        <button type="button" disabled={busy} onClick={() => void refresh()}>
+          Reload library
+        </button>
+      </div>
+      <input
+        ref={shapeInput}
+        type="file"
+        hidden
+        aria-label="Import library shape"
+        accept=".dxf,.svg,.gbr,.ger,.gerber,.gbx,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gko,.gml,.gm1,.pho,.art"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void importShape(file);
+        }}
+      />
+      <details>
+        <summary>New numerical shape</summary>
+        <div className={styles.fields}>
+          <label>
+            Shape
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="circle">Circle</option>
+              <option value="rectangle">Rectangle</option>
+              <option value="obround">Obround</option>
+              <option value="polygon">Regular polygon</option>
+            </select>
+          </label>
+          <label>
+            {kind === 'circle' || kind === 'polygon' ? 'Diameter (mm)' : 'Width (mm)'}
+            <input
+              type="number"
+              min="0.000001"
+              step="0.01"
+              value={width}
+              onChange={(e) => setWidth(e.target.value)}
+            />
+          </label>
+          {(kind === 'rectangle' || kind === 'obround') && (
+            <label>
+              Height (mm)
+              <input
+                type="number"
+                min="0.000001"
+                step="0.01"
+                value={height}
+                onChange={(e) => setHeight(e.target.value)}
+              />
+            </label>
+          )}
+          {kind === 'polygon' && (
+            <label>
+              Sides
+              <input
+                type="number"
+                min="3"
+                max="128"
+                value={sides}
+                onChange={(e) => setSides(e.target.value)}
+              />
+            </label>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              try {
+                const w = Number(width),
+                  h = Number(height),
+                  n = Number(sides);
+                if (
+                  !Number.isFinite(w) ||
+                  w <= 0 ||
+                  w > 1000000 ||
+                  !Number.isFinite(h) ||
+                  h <= 0 ||
+                  h > 1000000 ||
+                  !Number.isInteger(n) ||
+                  n < 3 ||
+                  n > 128
+                )
+                  throw new Error(
+                    'Enter positive dimensions (at most 1000000 mm) and 3–128 sides.',
+                  );
+                const geometry = resolveShapes(
+                  kind === 'circle'
+                    ? [{ kind: 'circle', centre: { x: 0, y: 0 }, radius: w / 2 }]
+                    : kind === 'rectangle'
+                      ? [{ kind: 'rectangle', centre: { x: 0, y: 0 }, width: w, height: h }]
+                      : kind === 'obround'
+                        ? [
+                            {
+                              kind: 'capsule',
+                              start: { x: -Math.max(0, w - h) / 2, y: -Math.max(0, h - w) / 2 },
+                              end: { x: Math.max(0, w - h) / 2, y: Math.max(0, h - w) / 2 },
+                              radius: Math.min(w, h) / 2,
+                            },
+                          ]
+                        : [
+                            {
+                              kind: 'region',
+                              contours: [
+                                Array.from(
+                                  { length: n },
+                                  (_, i) =>
+                                    [
+                                      (w / 2) * Math.cos((i * 2 * Math.PI) / n),
+                                      (w / 2) * Math.sin((i * 2 * Math.PI) / n),
+                                      0,
+                                    ] as const,
+                                ),
+                              ],
+                            },
+                          ],
+                );
+                editGeometry(
+                  geometry,
+                  kind === 'polygon'
+                    ? `${n}-sided polygon`
+                    : kind[0]?.toUpperCase() + kind.slice(1),
+                );
+              } catch (error) {
+                setStatus(String(error));
+              }
+            }}
+          >
+            Create shape
+          </button>
+        </div>
+      </details>
+      {cad && (
+        <fieldset disabled={busy} className={styles.fields}>
+          <legend>Confirm DXF units and layers</legend>
+          <label>
+            Drawing units
+            <select value={units} onChange={(e) => setUnits(e.target.value as 'mm' | 'in')}>
+              <option value="mm">Millimetres</option>
+              <option value="in">Inches</option>
+            </select>
+          </label>
+          <div className={styles.layerList}>
+            {cad.pattern.layers.map((name) => (
+              <label key={name}>
+                <input
+                  type="checkbox"
+                  checked={layers.includes(name)}
+                  onChange={() =>
+                    setLayers(
+                      layers.includes(name) ? layers.filter((v) => v !== name) : [...layers, name],
+                    )
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={!layers.length}
+            onClick={() =>
+              void run(async (signal) => {
+                const geometry = await replacementInWorker(
+                  { kind: 'import', pattern: cad.pattern, units, layers },
+                  signal,
+                );
+                if (!signal.aborted)
+                  editGeometry(geometry, cad.filename.replace(/\.[^.]+$/, ''), {
+                    format: 'dxf',
+                    filename: cad.filename,
+                  });
+              })
+            }
+          >
+            Confirm shape import
+          </button>
+        </fieldset>
+      )}
+      <label className={styles.search}>
+        Search
+        <input
+          type="search"
+          placeholder="Name, notes or tags"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
+        />
+      </label>
+      <output>
+        {rows.length} / {library?.entries.length ?? 0} shapes
+      </output>
+      <div className={styles.list}>
+        {rows.slice(visiblePage * 50, visiblePage * 50 + 50).map((row) => {
+          const r = currentRevision(row),
+            b = r.geometry.boundsMm;
+          return (
+            <button
+              type="button"
+              key={row.id}
+              aria-pressed={selected === row.id}
+              onClick={() => setSelected(row.id)}
+            >
+              <strong>{r.name}</strong>
+              <span>
+                {b
+                  ? `${(b.max.x - b.min.x).toFixed(3)} × ${(b.max.y - b.min.y).toFixed(3)} mm`
+                  : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {rows.length > 50 && (
+        <div className={styles.actions}>
+          <button type="button" disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>
+            Previous shapes
+          </button>
+          <span>
+            {visiblePage + 1} / {Math.ceil(rows.length / 50)}
+          </span>
+          <button
+            type="button"
+            disabled={(visiblePage + 1) * 50 >= rows.length}
+            onClick={() => setPage(visiblePage + 1)}
+          >
+            Next shapes
+          </button>
+        </div>
+      )}
+      {revision && (
+        <>
+          <PatternPreview
+            geometry={revision.geometry}
+            anchors={[revision.anchor]}
+            onPoint={() => {}}
+          />
+          <p className={styles.notes}>{revision.notes}</p>
+          <p>{revision.tags.join(', ')}</p>
+          <div className={styles.actions}>
+            {onUse && (
+              <button type="button" disabled={busy} onClick={() => onUse(revision)}>
+                Use for replacement
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                setEditor({
+                  entryId: selected,
+                  geometry: revision.geometry,
+                  anchor: revision.anchor,
+                  name: revision.name,
+                  notes: revision.notes,
+                  tags: revision.tags.join(', '),
+                  ...(revision.source ? { source: revision.source } : {}),
+                })
+              }
+            >
+              Edit details
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                setEditor({
+                  geometry: revision.geometry,
+                  anchor: revision.anchor,
+                  name: `${revision.name} copy`,
+                  notes: revision.notes,
+                  tags: revision.tags.join(', '),
+                  ...(revision.source ? { source: revision.source } : {}),
+                })
+              }
+            >
+              Duplicate
+            </button>
+            <button
+              type="button"
+              disabled={busy || !!library?.rules.some((r) => r.entryId === selected)}
+              onClick={() => {
+                if (
+                  library &&
+                  window.confirm(`Delete “${revision.name}” from this browser library?`)
+                )
+                  void run(async () => {
+                    await persist({
+                      ...library,
+                      entries: library.entries.filter((e) => e.id !== selected),
+                    });
+                    setSelected('');
+                  });
+              }}
+            >
+              Delete shape
+            </button>
+          </div>
+        </>
+      )}
+      {editor && (
+        <form
+          className={styles.fields}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              if (!library) return;
+              const rev: LibraryRevision = {
+                id: crypto.randomUUID(),
+                name: editor.name.trim(),
+                notes: editor.notes,
+                tags: editor.tags
+                  .split(',')
+                  .map((t) => t.trim())
+                  .filter(Boolean),
+                created: new Date().toISOString(),
+                geometry: editor.geometry,
+                anchor: editor.anchor,
+                ...(editor.source ? { source: editor.source } : {}),
+              };
+              const old = library.entries.find((e) => e.id === editor.entryId),
+                next = {
+                  id: old?.id ?? crypto.randomUUID(),
+                  current: rev.id,
+                  revisions: [...(old?.revisions ?? []), rev],
+                };
+              await persist({
+                ...library,
+                entries: old
+                  ? library.entries.map((e) => (e.id === old.id ? next : e))
+                  : [...library.entries, next],
+              });
+              setSelected(next.id);
+              setEditor(null);
+              setStatus('Shape saved locally.');
+              setPersistence(await libraryPersistence(true));
+            });
+          }}
+        >
+          <fieldset disabled={busy || !library}>
+            <legend>{editor.entryId ? 'Edit shape details' : 'Save library shape'}</legend>
+            <label>
+              Name
+              <input
+                required
+                maxLength={160}
+                value={editor.name}
+                onChange={(e) => setEditor({ ...editor, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                rows={3}
+                maxLength={10000}
+                value={editor.notes}
+                onChange={(e) => setEditor({ ...editor, notes: e.target.value })}
+              />
+            </label>
+            <label>
+              Tags
+              <input
+                maxLength={2400}
+                value={editor.tags}
+                placeholder="Comma separated"
+                onChange={(e) => setEditor({ ...editor, tags: e.target.value })}
+              />
+            </label>
+            <PatternPreview
+              geometry={editor.geometry}
+              anchors={[editor.anchor]}
+              onPoint={(anchor) => setEditor({ ...editor, anchor })}
+            />
+            <p>Pick the placement anchor in the preview, or enter millimetres.</p>
+            {(['x', 'y'] as const).map((axis) => (
+              <label key={axis}>
+                Anchor {axis.toUpperCase()} (mm)
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  value={Number.isFinite(editor.anchor[axis]) ? editor.anchor[axis] : ''}
+                  onChange={(e) =>
+                    setEditor({
+                      ...editor,
+                      anchor: {
+                        ...editor.anchor,
+                        [axis]: e.target.value === '' ? NaN : Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <div className={styles.actions}>
+              <button type="submit">Save shape</button>
+              <button type="button" onClick={() => setEditor(null)}>
+                Cancel details
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      <details>
+        <summary>Backup and restore</summary>
+        <p>{persistence}. Browser profile and site only; exported files are your backup.</p>
+        <p>
+          {library && library.exportedGeneration >= library.generation
+            ? 'No changes since last export.'
+            : 'Changes have not been exported.'}
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            disabled={!library || busy}
+            onClick={() =>
+              void run(async (signal) => {
+                if (!library) return;
+                const exported = { ...library, exportedGeneration: library.generation },
+                  bytes = await libraryInWorker({ kind: 'encode', library: exported }, signal);
+                if (signal.aborted) return;
+                const url = URL.createObjectURL(
+                    new Blob([Uint8Array.from(bytes)], { type: 'application/zip' }),
+                  ),
+                  link = document.createElement('a');
+                link.href = url;
+                link.download = 'aperture-library.gsaplib';
+                link.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+                // Export bookkeeping is itself a database transaction but does not count as an unexported content edit.
+                await persist({ ...exported, exportedGeneration: library.generation + 1 });
+                setStatus('Backup download started. Keep the downloaded file.');
+              })
+            }
+          >
+            Export library
+          </button>
+          <button
+            type="button"
+            disabled={busy || !library}
+            onClick={() => backupInput.current?.click()}
+          >
+            Import library…
+          </button>
+        </div>
+        <input
+          ref={backupInput}
+          type="file"
+          hidden
+          accept=".gsaplib"
+          aria-label="Restore aperture library"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file)
+              void run(async (signal) => {
+                if (file.size > libraryLimits.compressed) throw new Error('Backup exceeds 32 MB.');
+                const imported = await libraryInWorker(
+                  { kind: 'decode', bytes: new Uint8Array(await file.arrayBuffer()) },
+                  signal,
+                );
+                if (!signal.aborted) setIncoming(imported);
+              });
+          }}
+        />
+        {incoming && (
+          <div className={styles.fields}>
+            <p>
+              {incoming.entries.length} shapes; {incoming.rules.length} rules;{' '}
+              {
+                incoming.entries.filter((e) => library?.entries.some((local) => local.id === e.id))
+                  .length
+              }{' '}
+              existing identities.
+            </p>
+            <label>
+              Conflicting entries
+              <select value={policy} onChange={(e) => setPolicy(e.target.value as ImportPolicy)}>
+                <option value="skip">Keep existing</option>
+                <option value="copy">Import as copies</option>
+                <option value="replace">Replace existing</option>
+              </select>
+            </label>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    library &&
+                    (policy !== 'replace' ||
+                      window.confirm(
+                        'Replace conflicting library entries? Existing pinned rules must remain valid.',
+                      ))
+                  )
+                    void run(async () => {
+                      await persist(mergeLibrary(library, incoming, policy));
+                      setIncoming(null);
+                      setStatus('Library imported.');
+                    });
+                }}
+              >
+                Confirm library import
+              </button>
+              <button type="button" onClick={() => setIncoming(null)}>
+                Cancel import
+              </button>
+            </div>
+          </div>
+        )}
+      </details>
+      {changed && (
+        <p role="status">
+          Library changed in another tab. Reload before saving; your draft is retained.
+        </p>
+      )}
+      {busy && (
+        <button type="button" onClick={() => controller.current?.abort()}>
+          Cancel library operation
+        </button>
+      )}
+      {status && (
+        <p role="status" className={styles.notes}>
+          {status}
+        </p>
+      )}
+    </section>
+  );
+}

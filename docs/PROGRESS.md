@@ -1,5 +1,9 @@
 # Project progress
 
+## Aperture library management and vector imports — 15 October 2026
+
+Dedicated always-available Library dock adds Gerber/DXF/SVG imports through existing Workers, explicit DXF unit/layer confirmation, selection capture, numerical basic shapes, editable names/notes/tags/anchors, word search, bounded rows, duplicate/delete, storage status and reviewed backup merge. Three actual-reader DOM import/save/search cases and two tool-context cases pass; root types pass. Required formatter pairs/focused lint precede commit. Native archive/reload/UI review follows integration. Next: use library snapshots in existing replacement/project recipes.
+
 ## Aperture library browser storage — 15 October 2026
 
 Dedicated IndexedDB repository adds transactional compare-and-swap saves, changed-record writes, blocked-upgrade handling, cross-tab notifications and persistence status. Archive compression/validation has a cancellable Worker adapter. fake-indexeddb6.2.4 installed through pnpm with supply-chain/minimum-age policy intact. Focused transaction/stale-tab/invalid-state tests, types, lint and required formatter pairs precede feature commit. Actual browser reload/backup checks follow with the management UI. Next: compact named/noted searchable Gerber/DXF/SVG import workflow.

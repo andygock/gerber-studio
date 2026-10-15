@@ -1,6 +1,7 @@
 // Dock visibility follows actionable selection/operation state, not the existence of a menu command.
 // Matching remains the material selection entry point; saved measurements/replacements retain management access.
 export interface ToolContext {
+  readonly library?: boolean;
   readonly material: boolean;
   readonly selected: boolean;
   readonly drawing: boolean;
@@ -19,6 +20,7 @@ export interface ToolContext {
 }
 export function availableToolTabs(context: ToolContext): readonly string[] {
   return [
+    ...(context.library ? ['library'] : []),
     ...(context.canStencil && context.selected ? ['stencil'] : []),
     ...(context.canArray && (context.selected || context.selectedDrawing) ? ['array'] : []),
     ...(context.drawing ? ['drawing'] : []),

@@ -21,6 +21,7 @@ import { artworkSubset } from '../artwork/geometry';
 import { breakPath, extendPath, trimPath } from '../artwork/path-editing';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
+import { LibraryPanel } from '../library/LibraryPanel';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { ArrayPanel } from './ArrayPanel';
@@ -1542,6 +1543,7 @@ export function Viewer({
     canvas.current?.focus();
   };
   const availablePanels = availableToolTabs({
+    library: true,
     material: session.items.length > 0,
     selected: !!selectedInspectPick,
     drawing: !!activeLayer?.drawings?.length || !!drawingInput,
@@ -2536,6 +2538,11 @@ export function Viewer({
                   }}
                 />
               ),
+            },
+            {
+              id: 'library',
+              label: 'Library',
+              content: <LibraryPanel layer={activeLayer ?? null} ids={selection.ids} />,
             },
             {
               id: 'replacement',

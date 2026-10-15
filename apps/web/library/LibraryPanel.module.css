@@ -1,0 +1,93 @@
+.panel {
+  padding: var(--spacing-2);
+}
+.panel h3 {
+  margin: 0 0 var(--spacing-2);
+  font-size: 1rem;
+}
+.panel p {
+  margin: var(--spacing-1) 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: var(--spacing-1) 0;
+  align-items: center;
+}
+.fields {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+.fields fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1);
+}
+.fields input,
+.fields select,
+.fields textarea {
+  max-width: 150px;
+  min-width: 0;
+}
+.fields textarea {
+  resize: vertical;
+}
+.search {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+.search input {
+  min-width: 0;
+  width: 100%;
+}
+.list {
+  display: grid;
+  max-height: 260px;
+  overflow: auto;
+  gap: 1px;
+  margin: var(--spacing-1) 0;
+}
+/* Rows show physical size without a thumbnail grid; only the selected geometry needs a canvas. */
+.list button {
+  display: grid;
+  text-align: left;
+  padding: var(--spacing-1);
+  min-width: 0;
+}
+.list strong,
+.list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  background: var(--colour-surface);
+}
+.list span {
+  font-variant-numeric: tabular-nums;
+}
+.layerList {
+  max-height: 130px;
+  overflow: auto;
+}
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.panel details {
+  margin: var(--spacing-2) 0;
+}
+.panel summary {
+  cursor: pointer;
+}
