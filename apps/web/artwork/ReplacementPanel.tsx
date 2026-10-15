@@ -1,9 +1,16 @@
-import { type GeometryDocument, type PatternMatch, selectionItems } from '@gerber-studio/geometry';
+import {
+  type GeometryDocument,
+  type PatternMatch,
+  selectionItems,
+  transformPoint,
+} from '@gerber-studio/geometry';
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gerberOptions } from '../import/config';
-import type { LibraryRevision } from '../library/model';
+import { relativeLibraryMatches } from '../library/matching';
+import type { LibraryRevision, LibraryRule } from '../library/model';
+import { libraryInWorker } from '../library/worker';
 import { PanelSection } from '../viewer/PanelGroup';
 import type { PatternSelection } from '../viewer/usePatternSelection';
 import type { DxfPattern } from './dxf';
@@ -68,6 +75,7 @@ export function ReplacementPanel({
   onPick,
   onFit,
   librarySource,
+  libraryRule,
 }: {
   layer: BoardLayer<GeometryDocument>;
   selection: PatternSelection;
@@ -76,6 +84,7 @@ export function ReplacementPanel({
   onPick: (handler: ((point: PointMm) => void) | null) => void;
   onFit?: (geometry: GeometryDocument) => void;
   librarySource?: LibraryRevision | null;
+  libraryRule?: LibraryRule | null;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null),
     [name, setName] = useState('Pattern replacement');
@@ -179,8 +188,8 @@ export function ReplacementPanel({
     try {
       const result = await job(abort.signal);
       if (token === generation.current && !abort.signal.aborted) {
-        done(result);
         setStatus('');
+        done(result);
       }
     } catch (error) {
       if (token === generation.current)
@@ -486,6 +495,77 @@ export function ReplacementPanel({
   return (
     <section className={styles.panel} aria-label="Pattern replacement">
       <h3>Pattern replacement</h3>
+      {libraryRule && librarySource && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            if (!layer.geometry) return;
+            invalidate();
+            const owner = layer.geometry;
+            // A placeholder draft captures ownership while the external-template Worker searches.
+            setDraft({
+              owner,
+              input: owner,
+              referenceIds: [],
+              matches: [],
+              included: [],
+              orientations: {},
+            });
+            void run(
+              (signal) =>
+                libraryInWorker(
+                  {
+                    kind: 'match',
+                    source: libraryRule.source,
+                    target: owner,
+                    toleranceMm: libraryRule.toleranceMm,
+                  },
+                  signal,
+                ),
+              (result) => {
+                const first = result.matches[0];
+                if (!first) {
+                  setDraft(null);
+                  setStatus(
+                    result.status === 'incomplete'
+                      ? `Incomplete search: ${result.reason}`
+                      : 'No source matches.',
+                  );
+                  return;
+                }
+                const relative = relativeLibraryMatches(result);
+                setDraft({
+                  owner,
+                  input: owner,
+                  referenceIds: first.correspondence,
+                  matches: relative.matches,
+                  included: relative.matches.map((_, i) => i),
+                  orientations: {},
+                });
+                setPattern(librarySource.geometry);
+                setLibraryPattern(librarySource.geometry);
+                setConfirmed(true);
+                setName(libraryRule.name);
+                setBoundary(null);
+                setSetPage(0);
+                setAlignment({
+                  ...defaultAlignment,
+                  mode: 'anchor',
+                  sourceA: librarySource.anchor,
+                  targetA: transformPoint(geometryCentre(libraryRule.source), first.transform),
+                  angleDegrees: (first.transform.angle * 180) / Math.PI,
+                });
+                setStatus(
+                  `${result.matches.length} matches${result.status === 'incomplete' ? `; INCOMPLETE: ${result.reason}` : ''}${result.uncertain ? `; ${result.uncertain} unverified` : ''}. Review occurrences and ambiguous orientations.`,
+                );
+              },
+            );
+          }}
+        >
+          Find saved source: {libraryRule.name}
+        </button>
+      )}
       {!valid ? (
         <>
           {!selection.result && (

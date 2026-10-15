@@ -1,5 +1,9 @@
 # Project progress
 
+## Saved library matching rules — 15 October 2026
+
+Save current source selection against an exact replacement revision, name/rename/delete/search rules, and search the active layer in a cancellable Worker. External-template matching reuses complete boundary/hole verification; transforms are rebased to actual target IDs for existing occurrence review/preview/apply. Incomplete/uncertain searches and ambiguous orientations remain explicit; overlapping accepted sets retain existing refusal. Focused coordinate-adapter test and relevant library/project cases, types/lint/formatter pairs precede commit. Next: D-code flash provenance and ordered replay.
+
 ## Library selection replacement — 15 October 2026
 
 Library shape selection preloads immutable geometry into Replace, with saved anchor placement and whole-selection/each-item modes. Existing preview/warning/history/operation adjustment remains authoritative. Project recipes embed geometry and require library-pattern-snapshots-v1; no live library dependency. Focused per-item DOM check verifies two square inserts total2 mm² and embedded snapshot; existing project round trips plus new library case verify self-contained persistence. Types/formatter/lint checks precede commit. Next: saved source matching rules.

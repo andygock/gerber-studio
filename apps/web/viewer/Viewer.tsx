@@ -22,7 +22,7 @@ import { breakPath, extendPath, trimPath } from '../artwork/path-editing';
 import { type ReplacementOverlay, ReplacementPanel } from '../artwork/ReplacementPanel';
 import { type ArtworkEditing, isEditingText } from '../artwork/types';
 import { LibraryPanel } from '../library/LibraryPanel';
-import type { LibraryRevision } from '../library/model';
+import type { LibraryRevision, LibraryRule } from '../library/model';
 import type { Preferences } from '../preferences/settings';
 import { type ProjectView, restorePins, serialisePins } from '../project/codec';
 import { ArrayPanel } from './ArrayPanel';
@@ -323,6 +323,7 @@ export function Viewer({
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
   const [librarySource, setLibrarySource] = useState<LibraryRevision | null>(null);
+  const [libraryRule, setLibraryRule] = useState<LibraryRule | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
   // A hidden replacement tab may retain its anchor picker, but cannot consume another tool's gestures.
   const activeReplacementPick = dockTab === 'replacement' ? replacementPick : null;
@@ -2549,6 +2550,12 @@ export function Viewer({
                   layer={activeLayer ?? null}
                   ids={selection.ids}
                   onUse={(revision) => {
+                    setLibraryRule(null);
+                    setLibrarySource(revision);
+                    setDockTab('replacement');
+                  }}
+                  onRule={(rule, revision) => {
+                    setLibraryRule(rule);
                     setLibrarySource(revision);
                     setDockTab('replacement');
                   }}
@@ -2565,6 +2572,7 @@ export function Viewer({
                     layer={activeLayer}
                     selection={selection}
                     librarySource={librarySource}
+                    libraryRule={libraryRule}
                     editing={editing}
                     onOverlay={setReplacementOverlay}
                     onPick={setBoardPick}

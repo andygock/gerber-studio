@@ -148,6 +148,8 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Planning handover — 15 October 2026
 
+Implementation checkpoint 5: named saved source/replacement rules, pinned revisions, tolerances, active-layer Worker search and existing occurrence-review handoff implemented. Synthetic source IDs are filtered and target-relative transforms preserve physical placement. Incomplete/uncertain results and orientation ambiguity remain visible. Matching allows existing rigid translation/rotation only; no reflection/scaling. Next: D-code flash replay.
+
 Implementation checkpoint 4: selected shape snapshots feed existing replacement preview/apply, saved anchors and each-item/whole-selection placement. Project recipes admit/validate embedded canonical snapshots under a required capability and Adjust uses those snapshots without source reimport. Per-item DOM and project persistence cases cover the new contract. Next: saved source matching rules.
 
 Implementation checkpoint 3: Library dock, actual Gerber/DXF/SVG readers, unit confirmation, names/notes/tags/search, capture/numerical creation, anchors, revision metadata, backup/merge controls implemented. Three format-specific DOM cases verify independently specified area and persisted notes/search; tool-context tests/types pass. Geometry-only snapshots are authoritative; numerical definitions are currently creation controls rather than retained parametric editors. Native checks remain for final integration.

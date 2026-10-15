@@ -14,6 +14,7 @@ import {
   currentRevision,
   type ImportPolicy,
   type LibraryRevision,
+  type LibraryRule,
   libraryGeometry,
   libraryLimits,
   mergeLibrary,
@@ -36,10 +37,12 @@ export function LibraryPanel({
   layer,
   ids,
   onUse,
+  onRule,
 }: {
   layer: BoardLayer<GeometryDocument> | null;
   ids: readonly string[];
   onUse?: (revision: LibraryRevision) => void;
+  onRule?: (rule: LibraryRule, replacement: LibraryRevision) => void;
 }) {
   const [library, setLibrary] = useState<ApertureLibrary | null>(null),
     [status, setStatus] = useState('Loading library…');
@@ -50,6 +53,7 @@ export function LibraryPanel({
     [selected, setSelected] = useState(''),
     [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [ruleTolerance, setRuleTolerance] = useState('0.005');
   const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
     [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]);
@@ -443,6 +447,48 @@ export function LibraryPanel({
           />
           <p className={styles.notes}>{revision.notes}</p>
           <p>{revision.tags.join(', ')}</p>
+          <details>
+            <summary>Save source matching rule</summary>
+            <div className={styles.fields}>
+              <p>Current artwork selection becomes the source; this shape is its replacement.</p>
+              <label>
+                Rule tolerance (mm)
+                <input
+                  type="number"
+                  min="0.000003"
+                  max="1"
+                  step="0.001"
+                  value={ruleTolerance}
+                  onChange={(e) => setRuleTolerance(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={busy || !ids.length || ids.length > 64 || !layer?.geometry}
+                onClick={() => {
+                  const name = window.prompt('Rule name', `Replace with ${revision.name}`);
+                  if (!name?.trim() || !library || !layer?.geometry) return;
+                  void run(async () => {
+                    const rule: LibraryRule = {
+                      id: crypto.randomUUID(),
+                      name: name.trim(),
+                      notes: '',
+                      entryId: selected,
+                      revisionId: revision.id,
+                      source: libraryGeometry(
+                        artworkSubset(layer.geometry as GeometryDocument, ids),
+                      ),
+                      toleranceMm: Number(ruleTolerance),
+                    };
+                    await persist({ ...library, rules: [...library.rules, rule] });
+                    setStatus('Matching rule saved.');
+                  });
+                }}
+              >
+                Save matching rule
+              </button>
+            </div>
+          </details>
           <div className={styles.actions}>
             {onUse && (
               <button type="button" disabled={busy} onClick={() => onUse(revision)}>
@@ -715,6 +761,74 @@ export function LibraryPanel({
           </div>
         )}
       </details>
+      {!!library?.rules.length && (
+        <details open>
+          <summary>Saved matching rules ({library.rules.length})</summary>
+          <div className={styles.fields}>
+            {library.rules
+              .filter((rule) =>
+                query
+                  .toLocaleLowerCase()
+                  .trim()
+                  .split(/\s+/)
+                  .every((word) => `${rule.name} ${rule.notes}`.toLocaleLowerCase().includes(word)),
+              )
+              .map((rule) => (
+                <div key={rule.id}>
+                  <strong>{rule.name}</strong>
+                  <span> · {rule.toleranceMm} mm</span>
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      disabled={busy || !layer?.geometry || !onRule}
+                      onClick={() => {
+                        const replacement = library.entries
+                          .find((e) => e.id === rule.entryId)
+                          ?.revisions.find((r) => r.id === rule.revisionId);
+                        if (replacement) onRule?.(rule, replacement);
+                      }}
+                    >
+                      Find source matches
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        const name = window.prompt('Rule name', rule.name);
+                        if (name?.trim())
+                          void run(async () => {
+                            await persist({
+                              ...library,
+                              rules: library.rules.map((r) =>
+                                r.id === rule.id ? { ...r, name: name.trim() } : r,
+                              ),
+                            });
+                          });
+                      }}
+                    >
+                      Rename rule
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Delete rule “${rule.name}”?`))
+                          void run(async () => {
+                            await persist({
+                              ...library,
+                              rules: library.rules.filter((r) => r.id !== rule.id),
+                            });
+                          });
+                      }}
+                    >
+                      Delete rule
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </details>
+      )}
       {changed && (
         <p role="status">
           Library changed in another tab. Reload before saving; your draft is retained.
