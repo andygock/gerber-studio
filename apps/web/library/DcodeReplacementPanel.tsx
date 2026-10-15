@@ -55,6 +55,7 @@ export function DcodeReplacementPanel({
     [resultView, setResultView] = useState(false);
   const [busy, setBusy] = useState(false),
     [status, setStatus] = useState('');
+  const [applying, setApplying] = useState(false);
   const [ruleDraft, setRuleDraft] = useState<{ name: string; notes: string } | null>(null);
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0);
@@ -139,7 +140,7 @@ export function DcodeReplacementPanel({
     );
     return () => onOverlay(null);
   }, [owner, preview, layer.id, resultView, onOverlay]);
-  const disabled = editing.disabled || busy;
+  const disabled = editing.disabled || busy || applying;
   const settings = (): DcodeSettings => {
     if (!anchor) throw new Error('Library anchor unavailable.');
     return { key, indices, anchor, flashesOnly };
@@ -225,6 +226,10 @@ export function DcodeReplacementPanel({
               onCancel={() => setRuleDraft(null)}
               onSave={() => {
                 if (!base || !revision || !target) return;
+                const abort = new AbortController(),
+                  token = ++generation.current;
+                controller.current?.abort();
+                controller.current = abort;
                 setBusy(true);
                 void (async () => {
                   const library = await loadLibrary(),
@@ -249,14 +254,22 @@ export function DcodeReplacementPanel({
                     toleranceMm: 0.005,
                     dcode: { fingerprint: await dcodeFingerprint(target, layer.source) },
                   };
-                  await saveLibrary(library, { ...library, rules: [...library.rules, savedRule] });
+                  await saveLibrary(
+                    library,
+                    { ...library, rules: [...library.rules, savedRule] },
+                    abort.signal,
+                  );
                   setRuleDraft(null);
                   setStatus(
                     'D-code rule saved. Review the target layer/definition each time it is used.',
                   );
                 })()
-                  .catch((error) => setStatus(String(error)))
-                  .finally(() => setBusy(false));
+                  .catch((error) => {
+                    if (token === generation.current) setStatus(String(error));
+                  })
+                  .finally(() => {
+                    if (token === generation.current) setBusy(false);
+                  });
               }}
             />
           )}
@@ -418,7 +431,7 @@ export function DcodeReplacementPanel({
                       libraryDcode: settings(),
                     }),
                   };
-                  setBusy(true);
+                  setApplying(true);
                   void editing
                     .onReplacement(layer.id, owner, edit, operation?.id)
                     .then((applied) => {
@@ -428,7 +441,7 @@ export function DcodeReplacementPanel({
                       } else setStatus('Layer changed; preview again before applying.');
                     })
                     .catch((error) => setStatus(String(error)))
-                    .finally(() => setBusy(false));
+                    .finally(() => setApplying(false));
                 }}
               >
                 {operation ? 'Apply D-code adjustment' : 'Apply D-code replacement'}

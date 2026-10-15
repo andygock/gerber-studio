@@ -64,13 +64,25 @@ export async function loadLibrary(): Promise<ApertureLibrary> {
 export async function saveLibrary(
   expected: ApertureLibrary,
   next: ApertureLibrary,
+  signal?: AbortSignal,
 ): Promise<ApertureLibrary> {
+  if (signal?.aborted) throw new DOMException('Library save cancelled.', 'AbortError');
   const saved = validateLibrary({ ...next, id: expected.id, generation: expected.generation + 1 });
   const db = await openDatabase();
+  if (signal?.aborted) {
+    db.close();
+    throw new DOMException('Library save cancelled.', 'AbortError');
+  }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(['metadata', 'entries', 'rules'], 'readwrite');
     let conflict = false;
     let writeFailure: string | null = null;
+    let cancelled = false;
+    const abort = () => {
+      cancelled = true;
+      tx.abort();
+    };
+    signal?.addEventListener('abort', abort, { once: true });
     const request = tx.objectStore('metadata').get('library');
     request.onsuccess = () => {
       const actual = request.result as Metadata | undefined;
@@ -104,7 +116,12 @@ export async function saveLibrary(
       }
     };
     tx.onabort = () => {
+      signal?.removeEventListener('abort', abort);
       db.close();
+      if (cancelled) {
+        reject(new DOMException('Library save cancelled before publication.', 'AbortError'));
+        return;
+      }
       reject(
         new Error(
           conflict
@@ -116,6 +133,7 @@ export async function saveLibrary(
       );
     };
     tx.oncomplete = () => {
+      signal?.removeEventListener('abort', abort);
       db.close();
       window.dispatchEvent(new CustomEvent(changedEvent, { detail: saved.generation }));
       if (typeof BroadcastChannel !== 'undefined') {

@@ -7,6 +7,20 @@ beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
 describe('transactional browser library', () => {
+  it('cancels before publication without changing the saved generation', async () => {
+    const empty = await loadLibrary(),
+      saved = await saveLibrary(empty, empty),
+      controller = new AbortController();
+    const pending = saveLibrary(
+      saved,
+      { ...saved, extensions: { marker: 'cancelled' } },
+      controller.signal,
+    );
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect((await loadLibrary()).generation).toBe(saved.generation);
+    expect((await loadLibrary()).extensions).toEqual({});
+  });
   it('rolls back a synchronous storage failure and retains the last successful generation', async () => {
     const empty = await loadLibrary(),
       saved = await saveLibrary(empty, { ...empty, extensions: { marker: 'durable' } });

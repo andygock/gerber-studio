@@ -148,6 +148,8 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Planning handover — 15 October 2026
 
+Final cancellation review: library saves accept AbortSignal and abort their transaction before publication; D-code rule save shares this contract. Artwork application has a separate busy flag instead of pretending preview cancellation can undo an already requested history edit. Focused storage/import/rule tests protect rollback and retained generations. Native evidence predates this isolated failure-path refinement.
+
 Recovery-contract checkpoint: published records JSON Schema, deterministic independent v1 archive fixture, actual-download Python/ezdxf verifier, recoverable synchronous quota abort and whole-image placement regression. Native final-build rule save/rebinding, geometry-rule8→48/undo8/redo48, D-code toggle/adjust, backup dependency closure and restore to empty origin pass. Exact1200×640 viewport capability did not take effect; actual screenshot/DOM are1280×720. No unsupported minimum-viewport or Firefox claim. Final receipt and scoped verification details follow.
 
 Integration refinement: replace browser prompt/confirm APIs with inline rule name/notes forms and explicit confirmations, refresh idle library views automatically, ignore duplicate own-save notifications, add selected-shape dependency-closed export and separate the archive Worker entry. The original worker-global comment was obsolete after splitting browser transport from dispatch; the new boundary comment explains the recursive bundling constraint. Focused UI cases/types/production build pass; native final review follows.

@@ -1,5 +1,9 @@
 # Project progress
 
+## Library save cancellation — 15 October 2026
+
+Final failure-path review connected library cancellation to the IndexedDB publication transaction, including D-code rule saves. Abort before publication now rejects without changing the saved generation; artwork application has separate busy state so it does not misleadingly offer a preview-cancel button during publication. Focused storage/import/rule checks and root types pass; final D-code UI/build/format checks precede separate checkpoint. Prior native workflows remain valid; quota/cancellation branches have focused simulated evidence rather than a native-storage-pressure claim.
+
 ## Library schema and recovery contract — 15 October 2026
 
 Published structural JSON Schema and deterministic schema-export script; independently authored frozen v1 backup protects future migration/read compatibility without relying on the production encoder. Independent native-download verifier checks full/selected library hashes and dependencies, project snapshot/capability and unrelated ezdxf geometry/AUDIT. Added whole-image placement and simulated quota rollback regressions; synchronous IDB write errors now reject recoverably after atomic abort. Focused checks/types/production build and formatter/lint pairs precede this separate feature checkpoint. Guide: docs/APERTURE_LIBRARY.md. Native core workflows pass; exact1200×640 override unavailable (actual1280×720), no fresh Firefox/full historical gate claim. Final source/receipt review follows.

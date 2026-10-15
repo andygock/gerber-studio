@@ -161,7 +161,7 @@ export function LibraryPanel({
   };
   const persist = async (next: ApertureLibrary) => {
     if (!library) throw new Error('Reload the library first.');
-    const saved = await saveLibrary(library, next);
+    const saved = await saveLibrary(library, next, controller.current?.signal);
     setLibrary(saved);
     savedGeneration.current = saved.generation;
     setChanged(false);
