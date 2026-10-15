@@ -148,6 +148,8 @@ For final acceptance, use the in-app browser under standing authorisation to ver
 
 ## Planning handover — 15 October 2026
 
+Implementation checkpoint 2: IndexedDB repository and cancellable archive Worker implemented. Transactional stale-tab and failure tests use fake-indexeddb; native browser integration remains for the management workflow. Next: import/editor panel.
+
 Implementation checkpoint 1: portable records, validation, backup codec, search and dependency-aware merge implemented. Four focused tests and root types pass; required formatters and focused lint pass before commit. Format contract: [APERTURE_LIBRARY_FORMAT.md](APERTURE_LIBRARY_FORMAT.md). Next: browser-local repository. The initial planning handover below remains historical.
 
 Documentation only. Reviewed current progress/plans, M12 replacement and M14 project contracts, M16 active milestone, reference-fixture, layer and styling requirements, and current replacement interfaces. No implementation, browser checks, package changes, geometry references or coverage claims made. Next action after implementation authorisation: checkpoint 1, with D-code replay feasibility investigated before fixing its detailed schema. Existing M16 work remains unchanged.

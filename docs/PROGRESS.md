@@ -1,5 +1,9 @@
 # Project progress
 
+## Aperture library browser storage — 15 October 2026
+
+Dedicated IndexedDB repository adds transactional compare-and-swap saves, changed-record writes, blocked-upgrade handling, cross-tab notifications and persistence status. Archive compression/validation has a cancellable Worker adapter. fake-indexeddb6.2.4 installed through pnpm with supply-chain/minimum-age policy intact. Focused transaction/stale-tab/invalid-state tests, types, lint and required formatter pairs precede feature commit. Actual browser reload/backup checks follow with the management UI. Next: compact named/noted searchable Gerber/DXF/SVG import workflow.
+
 ## Aperture library portable format — 15 October 2026
 
 Implementation authorised: Gerber/DXF/SVG imports, names/notes/search and separate feature commits, with efficiency prioritised. First checkpoint adds versioned immutable records, bounded/checksummed ZIP backup codec, conflict merge/dependency handling, shared durable-geometry admission and format documentation. Four focused codec/search/conflict/corruption tests and root types pass; initial ZIP callback argument corrected. Whole-project formatter pairs and focused lint precede commit. Next: transactional IndexedDB repository, then compact management/import workflow. No new geometry algorithm or coverage claim.

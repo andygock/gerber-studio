@@ -60,6 +60,7 @@
     "@types/react-dom": "19.3.0",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.4",
     "fast-check": "4.10.2",
     "fflate": "0.8.3",
     "gerber-parser": "4.2.7",
