@@ -1,5 +1,9 @@
 # Project progress
 
+## Library workflow and Worker refinement — 15 October 2026
+
+Native checks exposed suppressed JavaScript prompts in the in-app browser. Rule naming/notes and deletion/import confirmations now use inline forms/controls; idle library views refresh after rule saves while active drafts remain intact. Same-tab save notifications no longer masquerade as foreign edits. Selected-shape exports include pinned rule dependencies; captured material drops redundant provenance shapes. Split archive Worker entry from adapter after production bundling stalled on the self-referencing entry; stopped only that build process and rebuilt successfully. Five rule/import/D-code DOM cases, root types and production build pass; prior integrated57 cases/lint/style/browser-API policy pass. Required formatter pairs precede commit. Final native review will use the rebuilt production server.
+
 ## Aperture library D-code flash replacement — 15 October 2026
 
 Interpreter now records actual D03 aperture origins/transforms through repeat and image placement. Library D-code mode chooses layer-local definition snapshots and individual flashes, replays complete ordered source operands, and retains explicit draw/block/negative/edited-provenance refusals. Multiple overrides recompute from original source; toggle/adjust/undo and self-contained project capabilities preserve settings and geometry. Saved D-code rules fingerprint standard definitions independently of D-code numbers; macro dependencies are source-bound digests. Independent rectangle algebra and unrelated ezdxf readback/AUDIT established overlap10/polarity60/transformed8 mm² before implementation. Focused source/chain/UI/project/provenance tests, types/lint/formatter pairs precede feature commit. Native integration and downloaded backup/export review remain next.

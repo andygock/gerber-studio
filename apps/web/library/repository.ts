@@ -107,7 +107,7 @@ export async function saveLibrary(
     };
     tx.oncomplete = () => {
       db.close();
-      window.dispatchEvent(new Event(changedEvent));
+      window.dispatchEvent(new CustomEvent(changedEvent, { detail: saved.generation }));
       if (typeof BroadcastChannel !== 'undefined') {
         const channel = new BroadcastChannel(changedEvent);
         channel.postMessage(saved.generation);
@@ -117,13 +117,14 @@ export async function saveLibrary(
     };
   });
 }
-export function subscribeLibrary(onChange: () => void): () => void {
-  window.addEventListener(changedEvent, onChange);
+export function subscribeLibrary(onChange: (generation: number) => void): () => void {
+  const local = (event: Event) => onChange((event as CustomEvent<number>).detail);
+  window.addEventListener(changedEvent, local);
   const channel =
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(changedEvent);
-  if (channel) channel.onmessage = onChange;
+  if (channel) channel.onmessage = (event) => onChange(event.data as number);
   return () => {
-    window.removeEventListener(changedEvent, onChange);
+    window.removeEventListener(changedEvent, local);
     channel?.close();
   };
 }

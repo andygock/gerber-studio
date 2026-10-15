@@ -8,6 +8,7 @@ import type { ArtworkEditing } from '../artwork/types';
 import { type DcodeSettings, dcodeFingerprint, dcodeTargets } from './dcodes';
 import styles from './LibraryPanel.module.css';
 import { type LibraryRevision, type LibraryRule, libraryGeometry } from './model';
+import { RuleFields } from './RuleFields';
 import { loadLibrary, saveLibrary } from './repository';
 
 // D-code recipes replay from the shared original source baseline. Material edits end source-only replay;
@@ -54,6 +55,7 @@ export function DcodeReplacementPanel({
     [resultView, setResultView] = useState(false);
   const [busy, setBusy] = useState(false),
     [status, setStatus] = useState('');
+  const [ruleDraft, setRuleDraft] = useState<{ name: string; notes: string } | null>(null);
   const controller = useRef<AbortController | null>(null),
     generation = useRef(0);
   const owner = layer.geometry;
@@ -205,11 +207,24 @@ export function DcodeReplacementPanel({
               type="button"
               disabled={disabled || !target.indices.length}
               onClick={() => {
-                const name = window.prompt(
-                  'D-code rule name',
-                  `D${target.aperture} → ${revision.name}`,
-                );
-                if (!name?.trim() || !base) return;
+                setRuleDraft({
+                  name: `D${target.aperture} → ${revision.name}`,
+                  notes: revision.notes,
+                });
+              }}
+            >
+              Save D-code rule
+            </button>
+          )}
+          {ruleDraft && (
+            <RuleFields
+              name={ruleDraft.name}
+              notes={ruleDraft.notes}
+              busy={busy}
+              onChange={setRuleDraft}
+              onCancel={() => setRuleDraft(null)}
+              onSave={() => {
+                if (!base || !revision || !target) return;
                 setBusy(true);
                 void (async () => {
                   const library = await loadLibrary(),
@@ -224,8 +239,8 @@ export function DcodeReplacementPanel({
                   if (!original) throw new Error('Source flash unavailable.');
                   const savedRule: LibraryRule = {
                     id: crypto.randomUUID(),
-                    name: name.trim(),
-                    notes: revision.notes,
+                    name: ruleDraft.name.trim(),
+                    notes: ruleDraft.notes,
                     entryId: entry.id,
                     revisionId: revision.id,
                     source: libraryGeometry(
@@ -235,16 +250,15 @@ export function DcodeReplacementPanel({
                     dcode: { fingerprint: await dcodeFingerprint(target, layer.source) },
                   };
                   await saveLibrary(library, { ...library, rules: [...library.rules, savedRule] });
+                  setRuleDraft(null);
                   setStatus(
-                    'D-code rule saved. Rebinding always requires layer/definition review.',
+                    'D-code rule saved. Review the target layer/definition each time it is used.',
                   );
                 })()
                   .catch((error) => setStatus(String(error)))
                   .finally(() => setBusy(false));
               }}
-            >
-              Save D-code rule
-            </button>
+            />
           )}
           <div className={styles.actions}>
             <button

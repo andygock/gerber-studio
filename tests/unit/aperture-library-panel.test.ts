@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { createElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LibraryPanel } from '../../apps/web/library/LibraryPanel';
-import { currentRevision } from '../../apps/web/library/model';
-import { loadLibrary } from '../../apps/web/library/repository';
+import { currentRevision, emptyLibrary, libraryGeometry } from '../../apps/web/library/model';
+import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 import { executeReplacementJob } from '../../apps/web/workers/replacement';
 
 vi.mock('../../apps/web/artwork/PatternPreview', () => ({ PatternPreview: () => null }));
@@ -17,6 +18,43 @@ beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
 afterEach(cleanup);
+it('saves named and annotated matching rules using an inline form without browser prompts', async () => {
+  const material = libraryGeometry(
+    resolveShapes([{ kind: 'rectangle', centre: { x: 0, y: 0 }, width: 2, height: 1 }]),
+  );
+  const revision = {
+    id: 'revision',
+    name: 'Replacement',
+    notes: '',
+    tags: [],
+    created: new Date().toISOString(),
+    geometry: material,
+    anchor: { x: 0, y: 0 },
+  };
+  const state = await loadLibrary();
+  await saveLibrary(state, {
+    ...emptyLibrary(),
+    entries: [{ id: 'entry', current: revision.id, revisions: [revision] }],
+  });
+  render(
+    createElement(LibraryPanel, {
+      layer: { geometry: material } as never,
+      ids: selectionItems(material).map((i) => i.id),
+    }),
+  );
+  await waitFor(() => expect(screen.getByRole('button', { name: /Replacement/ })).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: /Replacement/ }));
+  fireEvent.click(screen.getByText('Save source matching rule'));
+  fireEvent.click(screen.getByText('Save matching rule'));
+  fireEvent.change(screen.getByLabelText('Rule name'), {
+    target: { value: 'Connector conversion' },
+  });
+  fireEvent.change(screen.getByLabelText('Rule notes'), { target: { value: 'Fine pitch only' } });
+  fireEvent.click(screen.getByText('Save rule', { exact: true }));
+  await waitFor(() => expect(screen.getByText('Rule saved locally.')).toBeTruthy());
+  expect((await loadLibrary()).rules[0]?.notes).toBe('Fine pitch only');
+  expect(screen.queryByText(/Library changed elsewhere/)).toBeNull();
+});
 
 // Import through the panel and actual format readers, then reload the repository rather than trusting UI text.
 it.each([

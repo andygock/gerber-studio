@@ -193,7 +193,7 @@ export function searchLibrary(
 // Geometry snapshots deliberately exclude board-source provenance: an aperture is reusable local material.
 export function libraryGeometry(geometry: GeometryDocument): GeometryDocument {
   const { sourceOperations: _source, ...material } = geometry;
-  return validateDocument(structuredClone(material));
+  return validateDocument(structuredClone({ ...material, shapes: [] }));
 }
 export type ImportPolicy = 'skip' | 'copy' | 'replace';
 export function mergeLibrary(

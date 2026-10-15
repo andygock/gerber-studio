@@ -1,26 +1,29 @@
 import type { GeometryDocument, MatchingResult } from '@gerber-studio/geometry';
-import { decodeLibrary, encodeLibrary } from './codec';
-import { findLibraryMatches } from './matching';
 import type { ApertureLibrary } from './model';
 
-type Job =
+export type LibraryJob =
   | { kind: 'encode'; library: ApertureLibrary }
   | { kind: 'decode'; bytes: Uint8Array }
   | { kind: 'match'; source: GeometryDocument; target: GeometryDocument; toleranceMm: number };
-type Result<T extends Job> = T extends { kind: 'encode' }
+type Result<T extends LibraryJob> = T extends { kind: 'encode' }
   ? Uint8Array
   : T extends { kind: 'match' }
     ? MatchingResult
     : ApertureLibrary;
 type Response = { result: ApertureLibrary | Uint8Array | MatchingResult } | { error: string };
 // Compression, hashing and untrusted archive validation stay off the UI thread. Termination is cancellation.
-export function libraryInWorker<T extends Job>(job: T, signal: AbortSignal): Promise<Result<T>> {
+export function libraryInWorker<T extends LibraryJob>(
+  job: T,
+  signal: AbortSignal,
+): Promise<Result<T>> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new DOMException('Cancelled', 'AbortError'));
       return;
     }
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('../workers/library.ts', import.meta.url), {
+      type: 'module',
+    });
     let settled = false;
     const cleanup = () => {
       settled = true;
@@ -53,20 +56,4 @@ export function libraryInWorker<T extends Job>(job: T, signal: AbortSignal): Pro
       reject(error);
     }
   });
-}
-// Window imports expose only the adapter; a worker global installs the actual archive dispatcher.
-if (typeof self !== 'undefined' && typeof document === 'undefined') {
-  self.onmessage = async (event: MessageEvent<Job>) => {
-    try {
-      const result =
-        event.data.kind === 'encode'
-          ? await encodeLibrary(event.data.library)
-          : event.data.kind === 'decode'
-            ? await decodeLibrary(event.data.bytes)
-            : findLibraryMatches(event.data.source, event.data.target, event.data.toleranceMm);
-      self.postMessage({ result });
-    } catch (error) {
-      self.postMessage({ error: error instanceof Error ? error.message : String(error) });
-    }
-  };
 }

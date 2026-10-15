@@ -20,6 +20,7 @@ import {
   mergeLibrary,
   searchLibrary,
 } from './model';
+import { RuleFields } from './RuleFields';
 import { libraryPersistence, loadLibrary, saveLibrary, subscribeLibrary } from './repository';
 import { libraryInWorker } from './worker';
 
@@ -31,6 +32,14 @@ interface Editor {
   readonly name: string;
   readonly notes: string;
   readonly tags: string;
+}
+function downloadBackup(bytes: Uint8Array, filename: string): void {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type: 'application/zip' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 // Library management owns no board history. Geometry snapshots cross into replacement only on explicit use.
 export function LibraryPanel({
@@ -46,6 +55,8 @@ export function LibraryPanel({
 }) {
   const [library, setLibrary] = useState<ApertureLibrary | null>(null),
     [status, setStatus] = useState('Loading library…');
+  const savedGeneration = useRef(-1);
+  const draftActive = useRef(false);
   const [persistence, setPersistence] = useState(''),
     [changed, setChanged] = useState(false),
     [busy, setBusy] = useState(false);
@@ -54,6 +65,14 @@ export function LibraryPanel({
     [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [ruleTolerance, setRuleTolerance] = useState('0.005');
+  const [ruleEditor, setRuleEditor] = useState<LibraryRule | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: 'shape' | 'rule';
+    id: string;
+    name: string;
+  } | null>(null);
+  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
+  draftActive.current = !!editor || !!ruleEditor || !!pendingDelete || busy;
   const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
     [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]);
@@ -71,6 +90,7 @@ export function LibraryPanel({
     try {
       const result = await loadLibrary();
       setLibrary(result);
+      savedGeneration.current = result.generation;
       setChanged(false);
       setStatus('');
       setPersistence(await libraryPersistence());
@@ -84,6 +104,7 @@ export function LibraryPanel({
       .then((result) => {
         if (alive) {
           setLibrary(result);
+          savedGeneration.current = result.generation;
           setStatus('');
         }
       })
@@ -93,7 +114,25 @@ export function LibraryPanel({
     void libraryPersistence().then((result) => {
       if (alive) setPersistence(result);
     });
-    const unsubscribe = subscribeLibrary(() => setChanged(true));
+    const unsubscribe = subscribeLibrary((version) => {
+      if (version <= savedGeneration.current) return;
+      if (draftActive.current) {
+        setChanged(true);
+        return;
+      }
+      // Idle views refresh automatically, including rules saved by the D-code panel in this same tab.
+      void loadLibrary()
+        .then((result) => {
+          if (alive && result.generation >= savedGeneration.current) {
+            savedGeneration.current = result.generation;
+            setLibrary(result);
+            setChanged(false);
+          }
+        })
+        .catch((error) => {
+          if (alive) setStatus(String(error));
+        });
+    });
     return () => {
       alive = false;
       unsubscribe();
@@ -124,6 +163,7 @@ export function LibraryPanel({
     if (!library) throw new Error('Reload the library first.');
     const saved = await saveLibrary(library, next);
     setLibrary(saved);
+    savedGeneration.current = saved.generation;
     setChanged(false);
     return saved;
   };
@@ -466,12 +506,11 @@ export function LibraryPanel({
                 type="button"
                 disabled={busy || !ids.length || ids.length > 64 || !layer?.geometry}
                 onClick={() => {
-                  const name = window.prompt('Rule name', `Replace with ${revision.name}`);
-                  if (!name?.trim() || !library || !layer?.geometry) return;
-                  void run(async () => {
+                  if (!library || !layer?.geometry) return;
+                  try {
                     const rule: LibraryRule = {
                       id: crypto.randomUUID(),
-                      name: name.trim(),
+                      name: `Replace with ${revision.name}`,
                       notes: '',
                       entryId: selected,
                       revisionId: revision.id,
@@ -480,9 +519,10 @@ export function LibraryPanel({
                       ),
                       toleranceMm: Number(ruleTolerance),
                     };
-                    await persist({ ...library, rules: [...library.rules, rule] });
-                    setStatus('Matching rule saved.');
-                  });
+                    setRuleEditor(rule);
+                  } catch (error) {
+                    setStatus(String(error));
+                  }
                 }}
               >
                 Save matching rule
@@ -532,17 +572,7 @@ export function LibraryPanel({
               type="button"
               disabled={busy || !!library?.rules.some((r) => r.entryId === selected)}
               onClick={() => {
-                if (
-                  library &&
-                  window.confirm(`Delete “${revision.name}” from this browser library?`)
-                )
-                  void run(async () => {
-                    await persist({
-                      ...library,
-                      entries: library.entries.filter((e) => e.id !== selected),
-                    });
-                    setSelected('');
-                  });
+                setPendingDelete({ kind: 'shape', id: selected, name: revision.name });
               }}
             >
               Delete shape
@@ -671,14 +701,7 @@ export function LibraryPanel({
                 const exported = { ...library, exportedGeneration: library.generation },
                   bytes = await libraryInWorker({ kind: 'encode', library: exported }, signal);
                 if (signal.aborted) return;
-                const url = URL.createObjectURL(
-                    new Blob([Uint8Array.from(bytes)], { type: 'application/zip' }),
-                  ),
-                  link = document.createElement('a');
-                link.href = url;
-                link.download = 'aperture-library.gsaplib';
-                link.click();
-                window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+                downloadBackup(bytes, 'aperture-library.gsaplib');
                 // Export bookkeeping is itself a database transaction but does not count as an unexported content edit.
                 await persist({ ...exported, exportedGeneration: library.generation + 1 });
                 setStatus('Backup download started. Keep the downloaded file.');
@@ -686,6 +709,28 @@ export function LibraryPanel({
             }
           >
             Export library
+          </button>
+          <button
+            type="button"
+            disabled={!entry || !library || busy}
+            onClick={() =>
+              void run(async (signal) => {
+                if (!entry || !library) return;
+                // Selected exports retain this entry's historical revisions and pinned rule dependencies.
+                const subset = {
+                  ...library,
+                  entries: [entry],
+                  rules: library.rules.filter((r) => r.entryId === entry.id),
+                };
+                const bytes = await libraryInWorker({ kind: 'encode', library: subset }, signal);
+                if (!signal.aborted) {
+                  downloadBackup(bytes, 'aperture-shape.gsaplib');
+                  setStatus('Selected shape backup download started.');
+                }
+              })
+            }
+          >
+            Export selected shape
           </button>
           <button
             type="button"
@@ -727,24 +772,34 @@ export function LibraryPanel({
             </p>
             <label>
               Conflicting entries
-              <select value={policy} onChange={(e) => setPolicy(e.target.value as ImportPolicy)}>
+              <select
+                value={policy}
+                onChange={(e) => {
+                  setPolicy(e.target.value as ImportPolicy);
+                  setReplaceConfirmed(false);
+                }}
+              >
                 <option value="skip">Keep existing</option>
                 <option value="copy">Import as copies</option>
                 <option value="replace">Replace existing</option>
               </select>
             </label>
+            {policy === 'replace' && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={replaceConfirmed}
+                  onChange={(e) => setReplaceConfirmed(e.target.checked)}
+                />
+                Replace existing conflicting entries; keep pinned dependencies valid
+              </label>
+            )}
             <div className={styles.actions}>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || (policy === 'replace' && !replaceConfirmed)}
                 onClick={() => {
-                  if (
-                    library &&
-                    (policy !== 'replace' ||
-                      window.confirm(
-                        'Replace conflicting library entries? Existing pinned rules must remain valid.',
-                      ))
-                  )
+                  if (library)
                     void run(async () => {
                       await persist(mergeLibrary(library, incoming, policy));
                       setIncoming(null);
@@ -794,31 +849,16 @@ export function LibraryPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => {
-                        const name = window.prompt('Rule name', rule.name);
-                        if (name?.trim())
-                          void run(async () => {
-                            await persist({
-                              ...library,
-                              rules: library.rules.map((r) =>
-                                r.id === rule.id ? { ...r, name: name.trim() } : r,
-                              ),
-                            });
-                          });
+                        setRuleEditor(rule);
                       }}
                     >
-                      Rename rule
+                      Edit rule
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => {
-                        if (window.confirm(`Delete rule “${rule.name}”?`))
-                          void run(async () => {
-                            await persist({
-                              ...library,
-                              rules: library.rules.filter((r) => r.id !== rule.id),
-                            });
-                          });
+                        setPendingDelete({ kind: 'rule', id: rule.id, name: rule.name });
                       }}
                     >
                       Delete rule
@@ -829,9 +869,69 @@ export function LibraryPanel({
           </div>
         </details>
       )}
+      {ruleEditor && (
+        <RuleFields
+          name={ruleEditor.name}
+          notes={ruleEditor.notes}
+          busy={busy}
+          onChange={(value) => setRuleEditor({ ...ruleEditor, ...value })}
+          onCancel={() => setRuleEditor(null)}
+          onSave={() =>
+            void run(async () => {
+              if (!library) return;
+              const saved = { ...ruleEditor, name: ruleEditor.name.trim() };
+              await persist({
+                ...library,
+                rules: library.rules.some((r) => r.id === saved.id)
+                  ? library.rules.map((r) => (r.id === saved.id ? saved : r))
+                  : [...library.rules, saved],
+              });
+              setRuleEditor(null);
+              setStatus('Rule saved locally.');
+            })
+          }
+        />
+      )}
+      {pendingDelete && (
+        <fieldset className={styles.fields}>
+          <legend>Delete {pendingDelete.kind}</legend>
+          <p>
+            Delete “{pendingDelete.name}” from this browser library? Export a backup first if
+            needed.
+          </p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  if (!library) return;
+                  await persist({
+                    ...library,
+                    entries:
+                      pendingDelete.kind === 'shape'
+                        ? library.entries.filter((e) => e.id !== pendingDelete.id)
+                        : library.entries,
+                    rules:
+                      pendingDelete.kind === 'rule'
+                        ? library.rules.filter((r) => r.id !== pendingDelete.id)
+                        : library.rules,
+                  });
+                  setPendingDelete(null);
+                })
+              }
+            >
+              Confirm delete {pendingDelete.kind}
+            </button>
+            <button type="button" onClick={() => setPendingDelete(null)}>
+              Cancel deletion
+            </button>
+          </div>
+        </fieldset>
+      )}
       {changed && (
         <p role="status">
-          Library changed in another tab. Reload before saving; your draft is retained.
+          Library changed elsewhere. Reload before saving; your draft is retained.
         </p>
       )}
       {busy && (
