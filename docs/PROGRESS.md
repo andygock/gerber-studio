@@ -1,5 +1,9 @@
 # Project progress
 
+## DXF simplification workflow — 16 October 2026
+
+File-menu dialog opens DXF through cancellable Workers, expands stored blocks, confirms units/layers/entity selections, previews static linework and downloads simplified output. Explicit exact-edge cleanup and positive-opening/nested new-layer material import preserve distinct semantics. Ten focused cases, root types, styles and browser-API policy pass. Native production review follows replacement/library integration.
+
 ## Static DXF linework — 16 October 2026
 
 Added independent CAD primitive output with shared R2013 document/layer/ownership scaffolding, confirmed units and explicit exact duplicate-edge cleanup. Default output retains separate closed shapes; cleanup splits paths without snapping or cross-layer deduplication. Five focused cases, root types and four unrelated ezdxf units/counts/bounds/closure/AUDIT combinations pass. Next: cancellable simplification dialog.

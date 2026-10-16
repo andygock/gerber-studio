@@ -19,10 +19,13 @@ import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
 import { type DxfBlock, expandDxf } from './dxf/expand';
+import { combineArtwork } from './replacement';
 
 // Retain code/value pairs without eager geometry conversion so layer/unit confirmation precedes admission.
 type Tag = readonly [number, string];
 export interface DxfEntity {
+  // Expanded instance identity is deterministic for a source, including repeated references.
+  readonly sourceId?: string;
   readonly layer: string;
   readonly type: string;
   readonly tags: readonly Tag[];
@@ -36,6 +39,12 @@ export interface DxfPattern {
   readonly layers: readonly string[];
   // Header units are a hint; the editor still requires an explicit unit confirmation.
   readonly units: 'mm' | 'in' | null;
+}
+// Absence retains historical strict nesting. Explicit choices must survive saved replacement adjustment.
+export interface DxfImportSettings {
+  readonly mode: 'nested' | 'openings';
+  readonly types: readonly string[];
+  readonly indices?: readonly number[];
 }
 // Analytic admission epsilon, independent of clipping tolerance; it never repairs or closes a path.
 const EPS = 1e-8;
@@ -206,7 +215,30 @@ export function resolveDxf(
   pattern: DxfPattern,
   units: 'mm' | 'in',
   layers: readonly string[],
+  settings?: DxfImportSettings,
 ): GeometryDocument {
+  if (settings) {
+    if (!['nested', 'openings'].includes(settings.mode) || !settings.types.length)
+      throw new Error('Choose DXF boundary types and interpretation.');
+    const entities = pattern.entities.filter(
+      (e, index) =>
+        settings.types.includes(e.type) &&
+        (!settings.indices || settings.indices.includes(index)) &&
+        layers.includes(e.layer),
+    );
+    if (!entities.length || entities.length > 10000)
+      throw new Error('No DXF boundaries selected or selection exceeds 10000 entities.');
+    const selected = { ...pattern, entities };
+    // Openings are independent positive operands. Nesting is meaningful only within the legacy strict mode.
+    if (settings.mode === 'openings')
+      return combineArtwork(
+        entities.map((entity) => ({
+          geometry: resolveDxf({ ...selected, entities: [entity] }, units, layers),
+          polarity: 'dark' as const,
+        })),
+      );
+    return resolveDxf(selected, units, layers);
+  }
   const factor = units === 'in' ? 25.4 : 1;
   if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
     throw new Error('Choose available DXF layers.');

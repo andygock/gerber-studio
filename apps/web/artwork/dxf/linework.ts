@@ -9,7 +9,11 @@ import type { DxfPattern } from '../dxf';
 import { dxfNumber } from './expand';
 
 export interface DxfLinework {
-  readonly entities: readonly { readonly layer: string; readonly primitive: DxfPrimitive }[];
+  readonly entities: readonly {
+    readonly id: string;
+    readonly layer: string;
+    readonly primitive: DxfPrimitive;
+  }[];
   readonly bounds: ReturnType<typeof unionBounds>;
 }
 // Conversion happens once after unit confirmation, always into world millimetres with Y up.
@@ -95,7 +99,11 @@ export function dxfLinework(
           throw new Error('Invalid DXF polyline flags or vertex count.');
         primitive = { type: 'LWPOLYLINE', vertices: points, closed: !!(flags & 1) };
       }
-      return { layer: e.layer, primitive };
+      return {
+        id: e.sourceId ?? `entity:${pattern.entities.indexOf(e)}`,
+        layer: e.layer,
+        primitive,
+      };
     });
   if (!entities.length || entities.length > 10000)
     throw new Error('Choose supported DXF entities (maximum 10000).');
@@ -192,7 +200,7 @@ export function uniqueDxfEdges(drawing: DxfLinework): { drawing: DxfLinework; re
       if (seen.has(key)) removed++;
       else {
         seen.add(key);
-        entities.push({ layer: e.layer, primitive });
+        entities.push({ id: `${e.id}:edge:${work}`, layer: e.layer, primitive });
       }
     }
   }

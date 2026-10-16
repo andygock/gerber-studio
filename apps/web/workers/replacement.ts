@@ -3,7 +3,13 @@ import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerb
 import type { ArtworkReplacement, DrawingArray, DrawingDefinition } from '@gerber-studio/shared';
 import { arrayGeometry } from '../artwork/arrays';
 import { replayDrawings } from '../artwork/drawing';
-import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import { type DxfImportSettings, type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import {
+  type DxfLinework,
+  dxfLinework,
+  uniqueDxfEdges,
+  writeDxfLinework,
+} from '../artwork/dxf/linework';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { copyArtwork, moveArtwork } from '../artwork/move';
 import { replayReplacements } from '../artwork/operations';
@@ -26,7 +32,21 @@ import { gerberOptions } from '../import/config';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
+export interface DxfSimplification {
+  readonly drawing: DxfLinework;
+  readonly text: string;
+  readonly duplicates: number;
+}
 export type ReplacementJob =
+  | {
+      readonly kind: 'simplifyDxf';
+      readonly pattern: DxfPattern;
+      readonly units: 'mm' | 'in';
+      readonly layers: readonly string[];
+      readonly types: readonly string[];
+      readonly indices?: readonly number[];
+      readonly unique: boolean;
+    }
   | {
       readonly kind: 'dcode';
       readonly base: GeometryDocument;
@@ -88,6 +108,7 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'import';
+      readonly dxfSettings?: DxfImportSettings;
       readonly pattern: DxfPattern;
       readonly units: 'mm' | 'in';
       readonly layers: readonly string[];
@@ -109,13 +130,15 @@ export type ReplacementJob =
     };
 export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
   ? DxfPattern
-  : T extends { kind: 'stencilRelease' }
-    ? StencilReleaseReport
-    : T extends { kind: 'stencilCheck' }
-      ? StencilReport
-      : T extends { kind: 'preview' | 'stencil' | 'dcode' }
-        ? ReplacementPreview
-        : GeometryDocument;
+  : T extends { kind: 'simplifyDxf' }
+    ? DxfSimplification
+    : T extends { kind: 'stencilRelease' }
+      ? StencilReleaseReport
+      : T extends { kind: 'stencilCheck' }
+        ? StencilReport
+        : T extends { kind: 'preview' | 'stencil' | 'dcode' }
+          ? ReplacementPreview
+          : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
@@ -123,6 +146,7 @@ export type ReplacementResponse =
       readonly kind: 'result';
       readonly result:
         | DxfPattern
+        | DxfSimplification
         | GeometryDocument
         | ReplacementPreview
         | StencilReport
@@ -131,7 +155,28 @@ export type ReplacementResponse =
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
-): DxfPattern | GeometryDocument | ReplacementPreview | StencilReport | StencilReleaseReport {
+):
+  | DxfPattern
+  | DxfSimplification
+  | GeometryDocument
+  | ReplacementPreview
+  | StencilReport
+  | StencilReleaseReport {
+  if (job.kind === 'simplifyDxf') {
+    const pattern = job.indices
+      ? {
+          ...job.pattern,
+          entities: job.pattern.entities.filter((_, i) => job.indices?.includes(i)),
+        }
+      : job.pattern;
+    const drawing = dxfLinework(pattern, job.units, job.layers, job.types);
+    const result = job.unique ? uniqueDxfEdges(drawing) : { drawing, removed: 0 };
+    return {
+      drawing: result.drawing,
+      text: writeDxfLinework(result.drawing, job.units),
+      duplicates: result.removed,
+    };
+  }
   if (job.kind === 'dcode') {
     const preview = previewDcode(job.base, job.pattern, job.settings);
     if (!job.operationContext) return preview;
@@ -215,7 +260,7 @@ export function executeReplacementJob(
         throw new Error('Vector artwork uses declared physical units and its complete image.');
       return job.pattern.geometry;
     }
-    return resolveDxf(job.pattern, job.units, job.layers);
+    return resolveDxf(job.pattern, job.units, job.layers, job.dxfSettings);
   }
   if (job.kind === 'preview') {
     const prepared = prepareReplacement(job.request),

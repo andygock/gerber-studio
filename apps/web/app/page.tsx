@@ -11,6 +11,7 @@ import {
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DxfSimplifyDialog } from '../artwork/DxfSimplifyDialog';
 import { freezeDrawings } from '../artwork/drawing';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
@@ -75,6 +76,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [dxfOpen, setDxfOpen] = useState(false);
   const leftWidth = preferences.leftWidth;
   const setLeftWidth = (width: number) => updatePreferences({ leftWidth: width });
   const [board, setBoard] = useState(emptyBoard);
@@ -1333,6 +1335,27 @@ export default function Home() {
       {projectQuestion && (
         <ProjectDialog question={projectQuestion} onAnswer={answerProjectQuestion} />
       )}
+      {dxfOpen && (
+        <DxfSimplifyDialog
+          onClose={() => setDxfOpen(false)}
+          onImport={(geometry, name) => {
+            if (
+              busy ||
+              exporting ||
+              replacementApplying ||
+              layerCount.current >= importLimits.files
+            ) {
+              setStatus('Cannot add a layer while busy or at the layer limit.');
+              return false;
+            }
+            const base = newArtworkLayer(crypto.randomUUID(), name);
+            const layer = { ...base, geometry, boundsMm: geometry.boundsMm, artworkEdited: true };
+            publishArtworkEdit('Import DXF material', [...board.layers, layer], layer.id);
+            setStatus('Imported DXF material.');
+            return true;
+          }}
+        />
+      )}
       {preferencesOpen && (
         <PreferencesDialog
           preferences={preferences}
@@ -1588,6 +1611,11 @@ export default function Home() {
                   label: 'Import Gerber/SVG files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
+                },
+                {
+                  label: 'Import / simplify DXF…',
+                  run: () => setDxfOpen(true),
+                  disabled: busy || exporting || replacementApplying,
                 },
                 {
                   label: 'Preferences…',

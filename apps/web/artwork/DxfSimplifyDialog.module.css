@@ -1,0 +1,74 @@
+/* The drawing is session-local; a bounded native modal preserves the desktop workspace beneath it. */
+.dialog {
+  width: min(960px, calc(100vw - 48px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--spacing-3);
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+.dialog h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-2);
+}
+.controls {
+  display: grid;
+  gap: var(--spacing-2);
+  align-content: start;
+}
+.controls fieldset {
+  margin: 0;
+  padding: var(--spacing-2);
+  min-width: 0;
+}
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.controls select {
+  min-width: 0;
+  max-width: 100%;
+}
+.preview {
+  width: 100%;
+  height: 260px;
+  border: 1px solid var(--colour-border);
+  background: var(--colour-background);
+}
+.preview path,
+.preview circle {
+  fill: none;
+  stroke: var(--colour-foreground);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.entities {
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--colour-border);
+}
+.entities label {
+  display: flex;
+  gap: var(--spacing-2);
+  font-family: monospace;
+}
+.dialog p {
+  margin: var(--spacing-2) 0;
+}
+.dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}

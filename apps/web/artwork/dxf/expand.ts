@@ -114,7 +114,10 @@ export function expandDxf(
       if (output.length >= 10_000) throw new Error('DXF exceeds 10000 expanded entities.');
       vertices += entity.tags.filter(([code]) => code === 10).length;
       if (vertices > 50_000) throw new Error('DXF exceeds 50000 expanded vertices.');
-      output.push(path.length ? transform(entity, m, layer) : entity);
+      output.push({
+        ...(path.length ? transform(entity, m, layer) : entity),
+        sourceId: `entity:${output.length}`,
+      });
       return;
     }
     planar(entity.tags);
