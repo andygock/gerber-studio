@@ -397,7 +397,9 @@ export function LayersPanel({
               }}
             >
               {!layers.length && (
-                <p className={styles.empty}>Choose or drop Gerber/SVG files, or open a project.</p>
+                <p className={styles.empty}>
+                  Choose or drop Gerber/SVG/DXF files, or open a project.
+                </p>
               )}
               {display.map((layer) => {
                 const index = layers.indexOf(layer);

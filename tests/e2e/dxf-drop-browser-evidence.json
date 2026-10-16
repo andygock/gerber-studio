@@ -1,0 +1,38 @@
+{
+  "date": "2026-10-16",
+  "reviewer": "Codex",
+  "scope": "DXF workflow follow-up; native common-picker verification and DOM drop-handler tests, not OS-native dragging",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "viewportLimit": "Requested1200x640 override was ineffective; screenshot and native observations use the actual viewport.",
+  "sourceHashes": {
+    "apps/web/app/page.tsx": "03778af9dface3bff4ee756e5214b73f1616c612aff75b156ab088f10e3e3a4b",
+    "apps/web/layers/LayersPanel.tsx": "9deb2134ab81ceb87f3a3158edb8151af2168497fd3c353eb55a262f08578880",
+    "apps/web/artwork/DxfSimplifyDialog.tsx": "19460c0b80a6db4d6b2a071e6ed7296b729bf68dc4a4aed6042461c45aee0d47",
+    "apps/web/artwork/DxfSimplifyDialog.module.css": "6a30bfdce5101519d0851e9e85d4c5e30c1afc7f718e1db2718cd6e8ee198d3e",
+    "tests/unit/browser-flows.test.ts": "259757c7840fcc676a54fd30074fb485a30a1d840fc95758bfa90529072eaed1",
+    "tests/unit/dxf-simplify-dialog.test.ts": "3da7d405bb148a97d9e3643173169abe77b8ec7230e6bde382444bc90067ac93"
+  },
+  "screenshots": {
+    "artifacts/ui/dxf-drop-review.png": "2e9de92596e7fc43b36dd47323fdd9a49ce7aee9a5be718259e065838ae0b14f"
+  },
+  "checks": {
+    "commonPickerRoutesDxfToReview": true,
+    "knownUnitPreviewImmediatelyAvailable": true,
+    "circleOpeningQuickImport": true,
+    "nativeSyntheticAreaMm2": "pi",
+    "nativeSyntheticComponents": 4,
+    "nativeSyntheticHoles": 0,
+    "nativeSyntheticBoundsMm": [[0.5, 0.5], [4.5, 5.5]],
+    "nativeDownloadIndependentAudit": "ezdxf1.4.3 zero errors/fixes, mm, four circles/four closed polylines, bounds6x8",
+    "domWorkspaceCanvasLayersAndDialogDrops": true,
+    "mixedDropAtomicRefusal": true,
+    "missingUnitsRequireManualPreview": true
+  },
+  "automated": "42 integrated browser-flow/dialog cases plus one additional missing-units regression; types, production build, focused lint/styles/browser-API and format checks pass",
+  "errors": [],
+  "warnings": [],
+  "limits": "No Firefox/full historical milestone gate claim; approved geometry references unchanged."
+}

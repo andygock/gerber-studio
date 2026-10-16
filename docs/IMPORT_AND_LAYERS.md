@@ -1,5 +1,7 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
+16 October DXF follow-up: a single `.dxf` selected/dropped through the workspace, canvas or layers opens the cancellable simplification review rather than the Gerber importer. Review does not append a rejected layer or mutate existing artwork. Mixed DXF/other-file batches fail before any publication. The dialog also accepts one dropped DXF. Existing multiple-Gerber/SVG/ZIP and atomic project routes remain separate. Scope: [DXF_SIMPLIFICATION.md](DXF_SIMPLIFICATION.md).
+
 **Status:** M04 implements aligned multi-file drop/picker paths, editable ordered layers, visibility/colour/opacity, physical measurement, grouped SVG and per-layer SVG/DXF. Workers report progress and terminate on cancellation. Authorised in-app browser and DOM handler evidence are recorded; ZIP remains unsupported until M07.
 
 ## User-visible behaviour

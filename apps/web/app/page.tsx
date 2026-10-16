@@ -77,6 +77,7 @@ export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [dxfOpen, setDxfOpen] = useState(false);
+  const [dxfFile, setDxfFile] = useState<ImportFile | null>(null);
   const leftWidth = preferences.leftWidth;
   const setLeftWidth = (width: number) => updatePreferences({ leftWidth: width });
   const [board, setBoard] = useState(emptyBoard);
@@ -129,7 +130,7 @@ export default function Home() {
   const [replacementApplying, setReplacementApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
-  const [status, setStatus] = useState('Choose or drop Gerber/SVG files, or open a project.');
+  const [status, setStatus] = useState('Choose or drop Gerber/SVG/DXF files, or open a project.');
   const {
     svgMode,
     svgUnits,
@@ -1083,7 +1084,7 @@ export default function Home() {
       viewer: projectStateKey(view),
       selected: null,
     });
-    setStatus('New project. Choose or drop Gerber/SVG files, or open a project.');
+    setStatus('New project. Choose or drop Gerber/SVG/DXF files, or open a project.');
   };
   const saveProject = async (saveAs = false) => {
     if (
@@ -1231,8 +1232,29 @@ export default function Home() {
     }
   };
   // Picker, layer drop and canvas drop share this routing. Projects replace a whole session, whereas
-  // Gerber/SVG/ZIP imports append layers; mixing these in one drop would have ambiguous replacement order.
+  // Gerber/SVG/ZIP imports append layers. DXF opens a separate review without publishing artwork.
+  // Mixing session replacement or DXF review with other files would make publication order ambiguous.
   const receiveFiles = (files: readonly ImportFile[]) => {
+    const dxfs = files.filter((file) => /\.dxf$/i.test(file.name));
+    if (dxfs.length) {
+      if (files.length !== 1) {
+        setStatus('Open one DXF at a time, separately from other files.');
+        return;
+      }
+      if (
+        busy ||
+        exporting ||
+        replacementApplying ||
+        projectController.current ||
+        questionAnswer.current
+      ) {
+        setStatus('Wait for the current operation before opening a DXF.');
+        return;
+      }
+      setDxfFile(dxfs[0] ?? null);
+      setDxfOpen(true);
+      return;
+    }
     const projects = files.filter((file) => /\.gerberstudio$/i.test(file.name));
     if (projects.length) {
       if (files.length !== 1) {
@@ -1258,9 +1280,22 @@ export default function Home() {
         ),
     ).entries(),
   ];
+  // Nested drop zones prevent default; the workspace handles only unclaimed drops to avoid duplicate jobs.
   return (
     <main
       className={styles.workspace}
+      onDragOver={(event) => {
+        if (!event.defaultPrevented && Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(event) => {
+        if (!event.defaultPrevented && event.dataTransfer.files.length) {
+          event.preventDefault();
+          receiveFiles(selectedFiles(event.dataTransfer.files));
+        }
+      }}
       style={{ gridTemplateColumns: `${leftWidth}px 6px minmax(0, 1fr)` }}
       onPasteCapture={(event) => {
         if (!isEditingText(event.target) && canPaste) {
@@ -1323,7 +1358,7 @@ export default function Home() {
         <input
           ref={input}
           className={styles.fileInput}
-          aria-label="Choose Gerber or SVG files"
+          aria-label="Choose Gerber, SVG or DXF files"
           type="file"
           multiple
           onChange={(event) => {
@@ -1337,7 +1372,11 @@ export default function Home() {
       )}
       {dxfOpen && (
         <DxfSimplifyDialog
-          onClose={() => setDxfOpen(false)}
+          initialFile={dxfFile ?? undefined}
+          onClose={() => {
+            setDxfOpen(false);
+            setDxfFile(null);
+          }}
           onImport={(geometry, name) => {
             if (
               busy ||
@@ -1609,13 +1648,16 @@ export default function Home() {
                   disabled: busy || exporting || replacementApplying,
                 },
                 {
-                  label: 'Import Gerber/SVG files…',
+                  label: 'Import Gerber/SVG/DXF files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
                 },
                 {
                   label: 'Import / simplify DXF…',
-                  run: () => setDxfOpen(true),
+                  run: () => {
+                    setDxfFile(null);
+                    setDxfOpen(true);
+                  },
                   disabled: busy || exporting || replacementApplying,
                 },
                 {
@@ -1693,8 +1735,8 @@ export default function Home() {
             onClick={() => input.current?.click()}
           >
             {dragActive
-              ? 'Drop Gerber/SVG files to append layers, or a project to open'
-              : 'Drop Gerber, SVG or project files here, or choose files'}
+              ? 'Drop DXF to simplify, Gerber/SVG to append layers, or a project to open'
+              : 'Drop Gerber, SVG, DXF or project files here, or choose files'}
           </button>
         )}
       </section>

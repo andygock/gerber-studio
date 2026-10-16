@@ -19,8 +19,12 @@ vi.mock('../../apps/web/artwork/replacement-worker', () => ({
 }));
 
 beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn();
-  HTMLDialogElement.prototype.close = vi.fn();
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  });
 });
 afterEach(() => {
   cleanup();
@@ -33,6 +37,9 @@ async function load() {
   Object.defineProperty(file, 'text', { value: async () => text });
   fireEvent.change(screen.getByLabelText('Open DXF'), { target: { files: [file] } });
   await screen.findByText('Preview simplified DXF');
+  await waitFor(() =>
+    expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(false),
+  );
 }
 it('previews independent linework and invalidates downloads on changed settings', async () => {
   render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: vi.fn(() => true) }));
@@ -83,4 +90,50 @@ it('discards a late Worker preview after units change', async () => {
   await act(async () => delayed.release?.());
   expect(screen.queryByText(/8 entities ·/)).toBeNull();
   expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('opens a routed DXF with an immediate preview and an explicit circle-only import', async () => {
+  const text = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
+  const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'grid.dxf', size: text.length, text: async () => text },
+      onClose: vi.fn(),
+      onImport: imported,
+    }),
+  );
+  await screen.findByText(/8 entities · 6.000 × 8.000/);
+  fireEvent.click(screen.getByText('Add circles as openings'));
+  await waitFor(() => expect(imported).toHaveBeenCalledTimes(1));
+  expect(imported.mock.calls[0]?.[0].areaMm2).toBeCloseTo(Math.PI, 8);
+  expect(imported.mock.calls[0]?.[0].components).toBe(4);
+});
+it('accepts a DXF dropped inside the dialog and rejects mixed drops without discarding the preview', async () => {
+  render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: vi.fn(() => true) }));
+  const text = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
+  const file = new File([text], 'grid.dxf');
+  Object.defineProperty(file, 'text', { value: async () => text });
+  fireEvent.drop(screen.getByRole('dialog'), { dataTransfer: { files: [file], types: ['Files'] } });
+  await screen.findByText(/8 entities · 6.000 × 8.000/);
+  fireEvent.drop(screen.getByRole('dialog'), {
+    dataTransfer: { files: [file, file], types: ['Files'] },
+  });
+  await screen.findByText('Drop one DXF file at a time.');
+  expect(screen.getByText(/8 entities · 6.000 × 8.000/)).toBeTruthy();
+});
+
+it('requires an explicit preview when the source has no physical units', async () => {
+  // Unitless input must not be automatically interpreted as millimetres by the provisional preview.
+  const text = '0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n0\n40\n1\n0\nENDSEC\n0\nEOF\n';
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'unitless.dxf', size: text.length, text: async () => text },
+      onClose: vi.fn(),
+      onImport: vi.fn(() => true),
+    }),
+  );
+  await screen.findByText('Choose drawing units, then preview.');
+  expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/1 entities · 2.000 × 2.000/);
 });

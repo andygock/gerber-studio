@@ -175,7 +175,7 @@ const file = (name: string, fixture: string) => {
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
 const picker = (files: readonly ImportFile[]) =>
-  fireEvent.change(screen.getByLabelText('Choose Gerber or SVG files'), { target: { files } });
+  fireEvent.change(screen.getByLabelText('Choose Gerber, SVG or DXF files'), { target: { files } });
 
 function openLayerMenu(index: number) {
   fireEvent.contextMenu(screen.getByRole('region', { name: `Layer ${index}` }), {
@@ -393,6 +393,48 @@ describe('project menus, drops and atomic session replacement', () => {
     );
     await screen.findByRole('heading', { name: 'Layers (0)' });
     expect(screen.getByLabelText('Project filename').textContent).toBe('Untitled.gerberstudio');
+  });
+});
+
+describe('DXF review drop routing', () => {
+  it.each(['canvas', 'layers', 'workspace'] as const)(
+    'routes a DXF from the %s into review without a rejected Gerber layer',
+    async (surface) => {
+      render(createElement(Home));
+      const target =
+        surface === 'canvas'
+          ? screen.getByLabelText('Aligned Gerber preview')
+          : surface === 'layers'
+            ? screen.getByRole('region', { name: 'Layers' })
+            : screen.getByRole('main');
+      fireEvent.drop(target, {
+        dataTransfer: {
+          files: [file('grid.dxf', 'tests/fixtures/dxf-simplification/grid.dxf')],
+          types: ['Files'],
+        },
+      });
+      const dialog = await screen.findByRole('dialog', { name: 'Import / simplify DXF' });
+      await within(dialog).findByText(/8 entities · 6.000 × 8.000/);
+      expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+      fireEvent.click(within(dialog).getByText('Add circles as openings'));
+      await screen.findByRole('heading', { name: 'Layers (1)' });
+      expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
+      expect(screen.getByRole('region', { name: 'Layer inspector' }).textContent).toContain(
+        '3.141593',
+      );
+    },
+  );
+  it('rejects a mixed DXF/artwork drop before either input is published', async () => {
+    render(createElement(Home));
+    fireEvent.drop(screen.getByRole('main'), {
+      dataTransfer: {
+        files: [file('grid.dxf', 'tests/fixtures/dxf-simplification/grid.dxf'), mm()],
+        types: ['Files'],
+      },
+    });
+    await screen.findByText('Open one DXF at a time, separately from other files.');
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
   });
 });
 
@@ -729,10 +771,10 @@ describe('DOM picker/drop and desktop controls', () => {
         .map((button) => button.textContent),
     ).toEqual(['File', 'Export', 'Snaps', 'Edit', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
-    const input = screen.getByLabelText('Choose Gerber or SVG files');
+    const input = screen.getByLabelText('Choose Gerber, SVG or DXF files');
     const open = vi.spyOn(input, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG files…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG/DXF files…' }));
     expect(open).toHaveBeenCalledOnce();
     const exportMenu = screen.getByRole('button', { name: 'Export menu' });
     fireEvent.click(exportMenu);

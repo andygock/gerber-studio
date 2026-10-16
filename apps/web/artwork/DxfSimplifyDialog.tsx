@@ -2,7 +2,8 @@
 
 import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
 import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { ImportFile } from '../import/board';
 import type { DxfSimplification } from '../workers/replacement';
 import { DxfImportFields } from './DxfImportFields';
 import styles from './DxfSimplifyDialog.module.css';
@@ -36,13 +37,16 @@ export function dxfPath(p: DxfPrimitive): string {
 export function DxfSimplifyDialog({
   onClose,
   onImport,
+  initialFile,
 }: {
+  initialFile?: ImportFile | undefined;
   onClose: () => void;
   onImport: (geometry: GeometryDocument, name: string) => boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null),
     title = useId();
+  const [dragging, setDragging] = useState(false);
   const [pattern, setPattern] = useState<DxfPattern | null>(null),
     [name, setName] = useState('drawing');
   const [units, setUnits] = useState<'mm' | 'in'>('mm'),
@@ -65,15 +69,15 @@ export function DxfSimplifyDialog({
       opener?.focus();
     };
   }, []);
-  const invalidate = () => {
+  const invalidate = useCallback(() => {
     controller.current?.abort();
     controller.current = null;
     setBusy(false);
     setResult(null);
     setStatus('');
-  };
+  }, []);
   // Every new job owns its publication; cancellation/changed controls cannot publish a stale preview.
-  const run = async (action: (signal: AbortSignal) => Promise<void>) => {
+  const run = useCallback(async (action: (signal: AbortSignal) => Promise<void>) => {
     controller.current?.abort();
     const owner = new AbortController();
     controller.current = owner;
@@ -89,26 +93,52 @@ export function DxfSimplifyDialog({
         setBusy(false);
       }
     }
-  };
-  const load = (file: File) => {
-    invalidate();
-    setPattern(null);
-    void run(async (signal) => {
-      if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
-      const text = await file.text();
-      if (signal.aborted) return;
-      const next = await replacementInWorker({ kind: 'read', text }, signal);
-      if (signal.aborted) return;
-      setPattern(next);
-      setPage(0);
-      setName(file.name.replace(/\.dxf$/i, ''));
-      setUnits(next.units ?? 'mm');
-      setLayers(next.layers);
-      setSettings({ mode: 'nested', types: [...new Set(next.entities.map((e) => e.type))] });
-      setIndices(next.entities.map((_, i) => i));
-      setStatus('Confirm units and selection, then preview.');
-    });
-  };
+  }, []);
+  const load = useCallback(
+    (file: ImportFile) => {
+      invalidate();
+      setPattern(null);
+      void run(async (signal) => {
+        if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+        const text = await file.text();
+        if (signal.aborted) return;
+        const next = await replacementInWorker({ kind: 'read', text }, signal);
+        if (signal.aborted) return;
+        setPattern(next);
+        setPage(0);
+        setName(file.name.replace(/\.dxf$/i, ''));
+        setUnits(next.units ?? 'mm');
+        setLayers(next.layers);
+        const types = [...new Set(next.entities.map((e) => e.type))];
+        setSettings({ mode: 'nested', types });
+        setIndices(next.entities.map((_, i) => i));
+        setUnique(false);
+        setOutside(false);
+        // Known header units can show a provisional linework preview without guessing material polarity.
+        // Missing units still require an explicit choice; every later setting change invalidates this result.
+        if (next.units) {
+          const result = await replacementInWorker(
+            {
+              kind: 'simplifyDxf',
+              pattern: next,
+              units: next.units,
+              layers: next.layers,
+              types,
+              unique: false,
+            },
+            signal,
+          );
+          if (signal.aborted) return;
+          setResult(result);
+          setStatus('Preview uses header units. Confirm units before importing or downloading.');
+        } else setStatus('Choose drawing units, then preview.');
+      });
+    },
+    [invalidate, run],
+  );
+  useEffect(() => {
+    if (initialFile) load(initialFile);
+  }, [initialFile, load]);
   const preview = () => {
     if (pattern)
       void run(async (signal) => {
@@ -128,13 +158,23 @@ export function DxfSimplifyDialog({
         if (!signal.aborted) setResult(next);
       });
   };
-  const importMaterial = () => {
+  const importMaterial = (selection: DxfImportSettings = settings) => {
     if (pattern)
       void run(async (signal) => {
-        const geometry = await replacementInWorker(
-          { kind: 'import', pattern, units, layers, dxfSettings: { ...settings, indices } },
-          signal,
-        );
+        let geometry: GeometryDocument;
+        try {
+          geometry = await replacementInWorker(
+            { kind: 'import', pattern, units, layers, dxfSettings: { ...selection, indices } },
+            signal,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (message.includes('DXF boundaries cross or touch'))
+            throw new Error(
+              `${message} Choose openings to union filled shapes, or Add circles as openings to omit enclosing outlines. Linework can still be downloaded.`,
+            );
+          throw error;
+        }
         if (!signal.aborted) {
           if (onImport(geometry, name)) onClose();
           else setStatus('Cannot add a layer while the workspace is busy or at its layer limit.');
@@ -159,16 +199,40 @@ export function DxfSimplifyDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby={title}
+      data-dragging={dragging}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = 'copy';
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragging(false);
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length !== 1 || !files[0]?.name.toLowerCase().endsWith('.dxf')) {
+          setStatus('Drop one DXF file at a time.');
+          return;
+        }
+        load(files[0]);
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
     >
       <h2 id={title}>Import / simplify DXF</h2>
+      <p role="status">{status}</p>
       <div className={styles.layout}>
         <div className={styles.controls}>
           <label>
-            Open DXF
+            Open or drop one DXF
             <input
               aria-label="Open DXF"
               type="file"
@@ -363,7 +427,6 @@ export function DxfSimplifyDialog({
             Material import uses the boundary interpretation above. Linework export preserves
             independent entities.
           </p>
-          <p role="status">{status}</p>
         </div>
       </div>
       <footer>
@@ -381,9 +444,21 @@ export function DxfSimplifyDialog({
         <button
           type="button"
           disabled={busy || !pattern || !indices.length || !layers.length || !settings.types.length}
-          onClick={importMaterial}
+          onClick={() => importMaterial()}
         >
           Add material as new layer
+        </button>
+        <button
+          type="button"
+          disabled={
+            busy ||
+            !pattern?.entities.some(
+              (e, i) => e.type === 'CIRCLE' && layers.includes(e.layer) && indices.includes(i),
+            )
+          }
+          onClick={() => importMaterial({ mode: 'openings', types: ['CIRCLE'] })}
+        >
+          Add circles as openings
         </button>
         <button type="button" disabled={busy || !result} onClick={save}>
           Download simplified DXF

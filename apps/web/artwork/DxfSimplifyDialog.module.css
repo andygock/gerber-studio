@@ -13,6 +13,10 @@
   display: flex;
   flex-direction: column;
 }
+/* External file drops stay inside this modal and never replace the underlying board implicitly. */
+.dialog[data-dragging="true"] {
+  outline: 2px solid var(--colour-accent);
+}
 .dialog::backdrop {
   background: rgb(0 0 0 / 50%);
 }
