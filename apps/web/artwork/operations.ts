@@ -2,6 +2,7 @@ import { freezeGeometry, type GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
 import { combineArtwork } from './replacement';
+import { replayStencil, type StencilModification } from './stencil-modifications';
 
 // Absolute physical masks remain meaningful even when earlier operations are disabled and item IDs change.
 export function replayReplacements(
@@ -19,8 +20,14 @@ export function replayReplacements(
         ? (JSON.parse(operation.recipe) as {
             libraryDcode?: DcodeSettings;
             libraryPattern?: GeometryDocument;
+            stencil?: StencilModification;
           })
         : null;
+      if (recipe?.stencil?.mode === 'flashes') {
+        result = replayStencil(result, operation.inputGeometry, recipe.stencil);
+        dcodeReplay = true;
+        continue;
+      }
       if (recipe?.libraryDcode) {
         if (!recipe.libraryPattern)
           throw new Error('D-code override is missing its saved pattern.');

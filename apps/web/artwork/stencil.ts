@@ -163,6 +163,29 @@ function scaleOpening(document: GeometryDocument, x: number, y: number): Geometr
   });
 }
 
+// Modify one complete target, including disconnected aperture pieces, about one shared datum.
+export function modifyStencilOpening(input: GeometryDocument, edit: StencilEdit): GeometryDocument {
+  let output: GeometryDocument;
+  if (edit.kind === 'offset') output = offsetGeometry(input, edit.distanceMm);
+  else if (edit.kind === 'panes') output = windowOpening(input, edit);
+  else {
+    if (
+      edit.kind === 'area' &&
+      (!Number.isFinite(edit.reductionPercent) ||
+        edit.reductionPercent < 0 ||
+        edit.reductionPercent >= 100)
+    )
+      throw new Error('Area reduction must be from 0% to below 100%.');
+    const scale = edit.kind === 'area' ? Math.sqrt(1 - edit.reductionPercent / 100) : 1;
+    output = scaleOpening(
+      input,
+      edit.kind === 'dimensions' ? edit.widthPercent / 100 : scale,
+      edit.kind === 'dimensions' ? edit.heightPercent / 100 : scale,
+    );
+  }
+  return output;
+}
+
 // Preview contains actual material loss/gain, not just a bounding-box replacement mask.
 export function previewStencil(
   document: GeometryDocument,
@@ -177,24 +200,7 @@ export function previewStencil(
     throw new Error('At most 2000 grid windows per edit.');
   const transformed = ids.map((id) => {
     const input = artworkSubset(document, [id]);
-    let output: GeometryDocument;
-    if (edit.kind === 'offset') output = offsetGeometry(input, edit.distanceMm);
-    else if (edit.kind === 'panes') output = windowOpening(input, edit);
-    else {
-      if (
-        edit.kind === 'area' &&
-        (!Number.isFinite(edit.reductionPercent) ||
-          edit.reductionPercent < 0 ||
-          edit.reductionPercent >= 100)
-      )
-        throw new Error('Area reduction must be from 0% to below 100%.');
-      const scale = edit.kind === 'area' ? Math.sqrt(1 - edit.reductionPercent / 100) : 1;
-      output = scaleOpening(
-        input,
-        edit.kind === 'dimensions' ? edit.widthPercent / 100 : scale,
-        edit.kind === 'dimensions' ? edit.heightPercent / 100 : scale,
-      );
-    }
+    const output = modifyStencilOpening(input, edit);
     if (!output.contours.length) warnings.push(`${id}: opening disappears.`);
     else if (output.components !== input.components || output.holes !== input.holes)
       warnings.push(

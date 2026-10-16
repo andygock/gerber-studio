@@ -15,6 +15,7 @@ import { parseGerber } from '@gerber-studio/gerber-parser';
 import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
 import { freezeDrawings } from '../artwork/drawing';
+import { validateStencilModification } from '../artwork/stencil-modifications';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
@@ -44,6 +45,7 @@ const features = [
   'library-pattern-snapshots-v1',
   'dcode-flash-replay-v1',
   'dxf-boundary-selection-v1',
+  'stencil-modifications-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -323,6 +325,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if (recipe.stencil) validateStencilModification(recipe.stencil, operation.inputGeometry);
       if ('dxfSettings' in recipe) {
         if (recipe.format !== 'dxf') fail('DXF settings require a DXF source.');
         dxfRecipes = true;
@@ -387,6 +390,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (libraryRecipes || feature !== 'library-pattern-snapshots-v1') &&
         (dcodeRecipes || feature !== 'dcode-flash-replay-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencil),
+        ) ||
+          feature !== 'stencil-modifications-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -506,6 +513,14 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if ('stencil' in recipe) {
+        if (!manifest.requiredFeatures.includes('stencil-modifications-v1'))
+          fail('Stencil recipe requires its capability flag.');
+        validateStencilModification(
+          recipe.stencil,
+          geometry(operation.inputGeometry) as GeometryDocument,
+        );
+      }
       if (
         'dxfSettings' in recipe &&
         ((recipe as Record<string, unknown>).format !== 'dxf' ||

@@ -2440,6 +2440,7 @@ export function Viewer({
               content: (
                 <StencilPanel
                   layer={activeLayer}
+                  selection={selection}
                   ids={selection.ids}
                   editing={editing}
                   onOverlay={setReplacementOverlay}

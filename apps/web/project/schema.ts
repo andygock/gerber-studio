@@ -333,6 +333,8 @@ const recipe = object({
 (recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg', 'gbr');
 (recipe.properties as Record<string, Schema>).interpretationOptions = { type: 'object' };
 (recipe.properties as Record<string, Schema>).libraryPattern = geometry;
+// The semantic validator checks target ownership and supported edit parameters before publication.
+(recipe.properties as Record<string, Schema>).stencil = { type: 'object' };
 (recipe.properties as Record<string, Schema>).libraryDcode = object({
   key: text,
   indices: array(integer, 1000, 1),

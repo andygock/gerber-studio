@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import type { BoardLayer } from '@gerber-studio/shared';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { replacementInWorker } from '../../apps/web/artwork/replacement-worker';
+import { StencilModificationPanel } from '../../apps/web/viewer/StencilModificationPanel';
+import { executeReplacementJob } from '../../apps/web/workers/replacement';
+
+vi.mock('../../apps/web/artwork/replacement-worker', () => ({
+  replacementInWorker: vi.fn((job) => Promise.resolve(executeReplacementJob(job))),
+}));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+const geometry = interpretGerber(
+  '%FSLAX26Y26*%\n%MOMM*%\n%ADD10R,4X2*%\nD10*\nX0Y0D03*\nX2000000Y0D03*\nM02*',
+).geometry;
+if (!geometry) throw new Error('Missing geometry');
+const layer = { id: 'layer', geometry } as BoardLayer<typeof geometry>;
+it('reviews individual source occurrences, applies one immutable recipe, and invalidates settings', async () => {
+  const apply = vi.fn(
+      async (
+        ..._args: Parameters<
+          NonNullable<import('../../apps/web/artwork/types').ArtworkEditing['onReplacement']>
+        >
+      ) => true,
+    ),
+    overlay = vi.fn();
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
+      onOverlay: overlay,
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.click(screen.getByLabelText('Include stencil target 1'));
+  fireEvent.change(screen.getByLabelText('Aperture modification'), {
+    target: { value: 'dimensions' },
+  });
+  fireEvent.change(screen.getByLabelText('Modification retained width (%)'), {
+    target: { value: '50' },
+  });
+  fireEvent.change(screen.getByLabelText('Modification retained height (%)'), {
+    target: { value: '100' },
+  });
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  expect(overlay.mock.calls.at(-1)?.[0].preview.geometry.areaMm2).toBe(10);
+  fireEvent.click(screen.getByText('Apply aperture modification'));
+  await waitFor(() => expect(apply).toHaveBeenCalledOnce());
+  expect(JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.targets).toEqual(['0']);
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('Modification retained width (%)'), {
+    target: { value: '60' },
+  });
+  expect(screen.queryByText('Apply aperture modification')).toBeNull();
+});
+it('rejects late preview publication after cancellation', async () => {
+  let finish: (value: unknown) => void = () => {};
+  vi.mocked(replacementInWorker).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+  );
+  const overlay = vi.fn();
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+      onOverlay: overlay,
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  fireEvent.click(screen.getByText('Cancel aperture preview'));
+  finish({});
+  await waitFor(() => expect(screen.queryByText('Apply aperture modification')).toBeNull());
+  expect(overlay.mock.calls.some(([value]) => value !== null)).toBe(false);
+});

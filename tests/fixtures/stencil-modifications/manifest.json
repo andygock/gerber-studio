@@ -1,0 +1,165 @@
+{
+  "status": "approved",
+  "date": "2026-10-17",
+  "reviewer": "Codex; independent read-only GPT-6 Luna arithmetic review",
+  "scope": "Synthetic output geometry, not source Gerber goldens",
+  "tool": "ezdxf 1.4.3",
+  "cases": {
+    "home": {
+      "vertices": [
+        [
+          -2,
+          -1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          2,
+          -0.5
+        ],
+        [
+          2,
+          0.5
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          -2,
+          1
+        ]
+      ],
+      "areaMm2": 7.5,
+      "perimeterMm": 11.23606797749979,
+      "splitGapMm": 0.2,
+      "splitAreaMm2": 7.1,
+      "splitPerimeterMm": 14.83606797749979,
+      "sha256": "ffb50d5e988617e8a294bb29e1e671c5c8ef094b78eb6b77444eec7e784f5825"
+    },
+    "crown": {
+      "vertices": [
+        [
+          -2,
+          -1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          -2,
+          1
+        ]
+      ],
+      "areaMm2": 7.0,
+      "perimeterMm": 12.82842712474619,
+      "splitGapMm": 0.2,
+      "splitAreaMm2": 6.6,
+      "splitPerimeterMm": 16.42842712474619,
+      "sha256": "7aba5996cad6d569064553723e2cba2e0b151a094a9e45f39f99c9375ed3f221"
+    },
+    "v": {
+      "vertices": [
+        [
+          -2,
+          -1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          2,
+          -0.5
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0.5
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          -2,
+          1
+        ]
+      ],
+      "areaMm2": 7.5,
+      "perimeterMm": 13.23606797749979,
+      "splitGapMm": 0.2,
+      "splitAreaMm2": 7.1,
+      "splitPerimeterMm": 16.83606797749979,
+      "sha256": "1a603a5247e4eeb07f25a2cc51197bc04d4c9cc678923eb63aa1e6dcab6d00d8"
+    },
+    "u": {
+      "vertices": [
+        [
+          -2,
+          -1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          2,
+          -0.5
+        ],
+        [
+          1,
+          -0.5
+        ],
+        [
+          1,
+          0.5
+        ],
+        [
+          2,
+          0.5
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          -2,
+          1
+        ]
+      ],
+      "areaMm2": 7.0,
+      "perimeterMm": 14.0,
+      "splitGapMm": 0.2,
+      "splitAreaMm2": 6.6,
+      "splitPerimeterMm": 17.6,
+      "sha256": "14cb7561fa61930e438c505645f902ddbfd3a70f1bcdd59f155cd6a9229c7798"
+    },
+    "rounded": {
+      "areaMm2": 7.946349540849362,
+      "perimeterMm": 11.570796326794897,
+      "sha256": "f691564f33c0fbc508cadab354556ec3e06bbb1d38e5ff04ea5e666706d003cc"
+    }
+  },
+  "sizing": {
+    "insetAreaMm2": 5.25,
+    "linear90AreaMm2": 6.48,
+    "area10AreaMm2": 7.2,
+    "overlapSingleResizeAreaMm2": 10,
+    "orderedClearAreaMm2": 60
+  }
+}

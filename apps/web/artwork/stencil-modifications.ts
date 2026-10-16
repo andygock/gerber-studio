@@ -1,0 +1,216 @@
+import {
+  freezeGeometry,
+  type GeometryDocument,
+  resolveExposures,
+  selectionItems,
+} from '@gerber-studio/geometry';
+import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
+import { dcodeTargets } from '../library/dcodes';
+import { artworkSubset } from './geometry';
+import { combineArtwork, defaultAlignment, type ReplacementPreview } from './replacement';
+import { modifyStencilOpening, type StencilEdit } from './stencil';
+
+// Targets are immutable source-operation indices or complete resolved-item IDs against inputGeometry.
+// They deliberately never infer flash ownership from a connected material boundary.
+export interface StencilModification {
+  readonly version: 1;
+  readonly mode: 'flashes' | 'resolved';
+  readonly targets: readonly string[];
+  readonly edit: StencilEdit;
+  readonly flashesOnly: boolean;
+}
+export interface StencilModificationPreview extends ReplacementPreview {
+  readonly operation: ArtworkReplacement<GeometryDocument>;
+}
+export function stencilRecipe(
+  operation: ArtworkReplacement<GeometryDocument>,
+): StencilModification | null {
+  return (JSON.parse(operation.recipe) as { stencil?: StencilModification }).stencil ?? null;
+}
+// Source overrides can compose only while every preceding operation retains operand replay semantics.
+export function flashEligibility(layer: BoardLayer<GeometryDocument>): string | null {
+  const base = layer.artworkReplacementBase ?? layer.geometry;
+  if (!base?.sourceOperations?.length || base.negativeImage)
+    return 'Source flashes require intact positive-image Gerber provenance.';
+  if (layer.drawings?.length || (layer.artworkEdited && !layer.artworkReplacements?.length))
+    return 'Material edits have baked source provenance; use resolved openings or reimport.';
+  if (
+    layer.artworkReplacements?.some((op) => {
+      const r = JSON.parse(op.recipe);
+      return !r.libraryDcode && r.stencil?.mode !== 'flashes';
+    })
+  )
+    return 'A resolved material operation ends source replay; adjust an earlier operation instead.';
+  return null;
+}
+export function validateStencilModification(
+  value: unknown,
+  base: GeometryDocument,
+): asserts value is StencilModification {
+  const r = value as StencilModification;
+  if (
+    r?.version !== 1 ||
+    !['flashes', 'resolved'].includes(r.mode) ||
+    typeof r.flashesOnly !== 'boolean' ||
+    !Array.isArray(r.targets) ||
+    !r.targets.length ||
+    r.targets.length > 1000 ||
+    new Set(r.targets).size !== r.targets.length ||
+    r.targets.some((t) => typeof t !== 'string')
+  )
+    throw new Error('Invalid stencil target recipe.');
+  const edit = r.edit;
+  if (!edit || !['offset', 'dimensions', 'area', 'panes'].includes(edit.kind))
+    throw new Error('Unsupported stencil modification.');
+  const range = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
+  if (
+    (edit.kind === 'offset' && !range(edit.distanceMm, -1000, 1000)) ||
+    (edit.kind === 'dimensions' &&
+      ![edit.widthPercent, edit.heightPercent].every((v) => range(v, Number.MIN_VALUE, 1000))) ||
+    (edit.kind === 'area' && !range(edit.reductionPercent, 0, 100 - Number.EPSILON * 100)) ||
+    (edit.kind === 'panes' &&
+      (!Number.isInteger(edit.rows) ||
+        !Number.isInteger(edit.columns) ||
+        !range(edit.rows, 1, 100) ||
+        !range(edit.columns, 1, 100) ||
+        edit.rows * edit.columns > 1000 ||
+        !range(edit.webMm, 0, 1000) ||
+        !range(edit.insetMm, 0, 1000) ||
+        (edit.coveragePercent !== null && !range(edit.coveragePercent, Number.MIN_VALUE, 100))))
+  )
+    throw new Error('Invalid stencil dimensions.');
+  const allowed =
+    r.mode === 'resolved'
+      ? selectionItems(base).map((i) => i.id)
+      : dcodeTargets(base).flatMap((t) => t.indices.map(String));
+  if (r.targets.some((t) => !allowed.includes(t)) || (r.mode === 'flashes' && base.negativeImage))
+    throw new Error('Stencil target references are unavailable.');
+}
+// Individual source operands resolve as positive material for sizing, regardless of their layer polarity.
+// World-mm sizing at this stage avoids applying flash scale twice; local sizing is added separately.
+export function stencilOperands(
+  base: GeometryDocument,
+  recipe: StencilModification,
+): readonly {
+  id: string;
+  input: GeometryDocument;
+  output: GeometryDocument;
+}[] {
+  validateStencilModification(recipe, base);
+  return recipe.targets.map((id) => {
+    const source = base.sourceOperations?.[Number(id)];
+    const input =
+      recipe.mode === 'resolved'
+        ? artworkSubset(base, [id])
+        : source?.metadata.flash
+          ? resolveExposures([{ ...source, polarity: 'dark' }])
+          : (() => {
+              throw new Error('Missing flash placement provenance.');
+            })();
+    const output = modifyStencilOpening(input, recipe.edit);
+    if (!output.contours.length)
+      throw new Error('Modification removes an entire target; use Delete explicitly.');
+    return { id, input, output };
+  });
+}
+// Resolve the complete ordered source sequence once. Generated boundaries are already in world mm;
+// retaining original metadata permits later overrides without applying LM/LR/LS a second time.
+export function replayStencil(
+  base: GeometryDocument,
+  input: GeometryDocument,
+  recipe: StencilModification,
+): GeometryDocument {
+  if (recipe.mode !== 'flashes' || !base.sourceOperations?.length || base.negativeImage)
+    throw new Error('A preceding material edit prevents positive source flash replay.');
+  const outputs = new Map(stencilOperands(input, recipe).map((o) => [Number(o.id), o.output]));
+  for (const target of dcodeTargets(base))
+    if (target.indices.some((i) => outputs.has(i)) && target.unsupported && !recipe.flashesOnly)
+      throw new Error('This definition also has draw/block uses; explicitly choose flashes only.');
+  const exposures = base.sourceOperations.map((operation, index) => {
+    const output = outputs.get(index);
+    if (!output) return operation;
+    if (!operation.metadata.flash) throw new Error('Missing flash placement provenance.');
+    return {
+      ...operation,
+      shape: {
+        kind: 'compound' as const,
+        contours: output.contours,
+        approximated: output.approximated,
+      },
+    };
+  });
+  const resolved = resolveExposures(exposures);
+  return freezeGeometry({
+    ...resolved,
+    shapes: [],
+    sourceOperations: exposures,
+    approximated:
+      resolved.approximated ||
+      base.approximated ||
+      [...outputs.values()].some((o) => o.approximated),
+    toleranceMm:
+      Math.max(base.toleranceMm, ...[...outputs.values()].map((o) => o.toleranceMm)) +
+      (resolved.approximated ? resolved.toleranceMm : 0),
+  });
+}
+export function makeStencilOperation(
+  input: GeometryDocument,
+  recipe: StencilModification,
+  name: string,
+  id: string,
+): ArtworkReplacement<GeometryDocument> {
+  const operands = stencilOperands(input, recipe);
+  const union = (key: 'input' | 'output') =>
+    combineArtwork(operands.map((o) => ({ geometry: o[key], polarity: 'dark' as const })));
+  return {
+    id,
+    name,
+    enabled: true,
+    inputGeometry: input,
+    removalMask: union('input'),
+    inserted: union('output'),
+    recipe: JSON.stringify({
+      text: '',
+      filename: name,
+      units: 'mm',
+      layers: [],
+      referenceIds: [],
+      instances: [],
+      alignment: defaultAlignment,
+      boundary: null,
+      minimumWebMm: 0,
+      stencil: recipe,
+    }),
+  };
+}
+// Overlay changes are measured against the visible layer, including adjustments to earlier operations.
+export function stencilChanges(
+  current: GeometryDocument,
+  geometry: GeometryDocument,
+  operation: ArtworkReplacement<GeometryDocument>,
+): ReplacementPreview {
+  const difference = (a: GeometryDocument, b: GeometryDocument) =>
+    combineArtwork([
+      { geometry: a, polarity: 'dark' },
+      { geometry: b, polarity: 'clear' },
+    ]);
+  const removed = difference(current, geometry);
+  const warnings = [];
+  if (
+    operation.removalMask.holes !== operation.inserted.holes ||
+    operation.removalMask.components !== operation.inserted.components
+  )
+    warnings.push('Target topology changes; review the opening and hole counts.');
+  if (geometry.approximated)
+    warnings.push(`Approximate boundaries; recorded tolerance ${geometry.toleranceMm} mm.`);
+  return {
+    geometry,
+    removed,
+    inserted: operation.inserted,
+    unchanged: difference(current, removed),
+    removalMask: operation.removalMask,
+    sets: 1,
+    minimumGapMm: null,
+    warnings,
+  };
+}

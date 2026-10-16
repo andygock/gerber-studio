@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## Stencil modification references — 17 October 2026
+
+Approved synthetic home/crown/V/U polygons and rounded-rectangle DXF references: tests/fixtures/stencil-modifications/manifest.json. Independent read-only arithmetic review plus parent shoelace/edge sums and unrelated ezdxf readback/AUDIT precede shape implementation. Two initial reviewer perimeter expressions were corrected before approval; details in docs/STENCIL_MODIFICATIONS_REFERENCE.md. Existing approved source goldens remain frozen.
+
 Merged nested DXF material reference (16 October): independently audited synthetic grid plates tile a 6×8 exterior of area48; four strictly internal radius0.5 circles subtract π, giving48−π mm², one component/four holes. Existing source bytes remain frozen. New mathematical approval: tests/fixtures/dxf-simplification/material-expectations.json. Only touching exterior shapes may merge; contacting nested boundaries and ambiguous parent ownership remain failures.
 
 ## DXF simplification references — 16 October 2026

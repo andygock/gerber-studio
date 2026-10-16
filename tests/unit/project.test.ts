@@ -620,3 +620,38 @@ describe('versioned compressed project persistence', () => {
     await expect(encodeProject(original)).rejects.toThrow('imports to finish');
   });
 });
+
+it('round-trips editable stencil targets and refuses a missing capability before opening', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const original = await snapshot();
+  const layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing layer');
+  const operation = makeStencilOperation(
+    layer.geometry,
+    {
+      version: 1,
+      mode: 'flashes',
+      targets: ['0'],
+      flashesOnly: false,
+      edit: { kind: 'dimensions', widthPercent: 50, heightPercent: 100 },
+    },
+    'Stencil',
+    'stencil',
+  );
+  const geometry = replayReplacements(layer.geometry, [operation]);
+  original.board = withLayers([replacementLayer(layer, [operation], geometry)]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  const reopened = await decodeProject(bytes);
+  const result = reopened.board.layers[0];
+  if (!result?.artworkReplacementBase) throw new Error('Missing replay base');
+  expect(
+    replayReplacements(result.artworkReplacementBase, result.artworkReplacements ?? []).areaMm2,
+  ).toBe(12);
+  const invalid = await modifyManifest(bytes, (manifest) => {
+    manifest.requiredFeatures = (manifest.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-modifications-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});

@@ -68,7 +68,8 @@ export function DcodeReplacementPanel({
       (!!layer.artworkReplacements?.length &&
         layer.artworkReplacements.every((op) => {
           try {
-            return !!JSON.parse(op.recipe).libraryDcode;
+            const saved = JSON.parse(op.recipe);
+            return !!saved.libraryDcode || saved.stencil?.mode === 'flashes';
           } catch {
             return false;
           }

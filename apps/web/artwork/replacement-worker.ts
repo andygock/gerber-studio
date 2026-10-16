@@ -68,6 +68,12 @@ export function replacementInWorker<T extends ReplacementJob>(
       else if ('removed' in result)
         for (const key of ['geometry', 'removed', 'inserted', 'unchanged', 'removalMask'] as const)
           freezeGeometry(result[key]);
+      if ('operation' in result) {
+        const operation =
+          result.operation as import('@gerber-studio/shared').ArtworkReplacement<GeometryDocument>;
+        for (const key of ['inputGeometry', 'inserted', 'removalMask'] as const)
+          freezeGeometry(operation[key]);
+      }
       resolve(result as ReplacementResult<T>);
     };
     try {

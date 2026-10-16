@@ -1124,30 +1124,32 @@ export function ReplacementPanel({
       {status && <p role="status">{status}</p>}
       {!!layer.artworkReplacements?.length && (
         <PanelSection defaultOpen title={<>Replacement operations</>}>
-          {layer.artworkReplacements.map((operation) => (
-            <div key={operation.id} className={styles.row}>
-              <label>
-                <input
-                  type="checkbox"
-                  aria-label={`Enable ${operation.name}`}
+          {layer.artworkReplacements
+            .filter((operation) => !JSON.parse(operation.recipe).stencil)
+            .map((operation) => (
+              <div key={operation.id} className={styles.row}>
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-label={`Enable ${operation.name}`}
+                    disabled={editing.disabled || working}
+                    checked={operation.enabled}
+                    onChange={() => {
+                      close();
+                      editing.onReplacementToggle?.(layer.id, operation.id);
+                    }}
+                  />
+                  {operation.name}
+                </label>
+                <button
+                  type="button"
                   disabled={editing.disabled || working}
-                  checked={operation.enabled}
-                  onChange={() => {
-                    close();
-                    editing.onReplacementToggle?.(layer.id, operation.id);
-                  }}
-                />
-                {operation.name}
-              </label>
-              <button
-                type="button"
-                disabled={editing.disabled || working}
-                onClick={() => adjust(operation)}
-              >
-                Adjust
-              </button>
-            </div>
-          ))}
+                  onClick={() => adjust(operation)}
+                >
+                  Adjust
+                </button>
+              </div>
+            ))}
         </PanelSection>
       )}
     </section>

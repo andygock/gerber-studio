@@ -1,5 +1,7 @@
 # Gerber Studio: implementation plan (Codex edition)
 
+Planning extension, 17 October 2026: [stencil aperture modifications](STENCIL_MODIFICATIONS_PLAN.md) stages the remaining commercial-style flash/shape/recipe/package-rule/report workflows on top of existing M16 and library capabilities. Stages 1–3 are authorised on 17 October 2026 and existing milestone status is unchanged.
+
 Status: **PLANNED**. Version 1.2, 11 October 2026. This is a specification, not a claim of implemented functionality.
 
 Authorised extension, 15 October 2026: [M15](milestones/M15.md) adds native precision drawing, editable saved dimensions and rectangular/polar arrays, with separate feature commits. [Drawing guide](DRAWING.md) records physical material contracts and limitations. Gerber interpretation and original-source fidelity are unchanged.

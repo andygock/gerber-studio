@@ -30,6 +30,12 @@ import {
 import { previewStencil, type StencilEdit } from '../artwork/stencil';
 import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
 import {
+  makeStencilOperation,
+  type StencilModification,
+  type StencilModificationPreview,
+  stencilChanges,
+} from '../artwork/stencil-modifications';
+import {
   analyseStencilRelease,
   type StencilReleaseReport,
   type StencilReleaseSettings,
@@ -45,6 +51,15 @@ export interface DxfSimplification {
   readonly duplicates: number;
 }
 export type ReplacementJob =
+  | {
+      readonly kind: 'stencilModification';
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly baseline: GeometryDocument;
+      readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+      readonly recipe: StencilModification;
+      readonly adjustId: string | null;
+    }
   | {
       readonly kind: 'simplifyDxf';
       readonly outside?: boolean;
@@ -140,15 +155,17 @@ export type ReplacementJob =
     };
 export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
   ? DxfPattern
-  : T extends { kind: 'simplifyDxf' }
-    ? DxfSimplification
-    : T extends { kind: 'stencilRelease' }
-      ? StencilReleaseReport
-      : T extends { kind: 'stencilCheck' }
-        ? StencilReport
-        : T extends { kind: 'preview' | 'stencil' | 'dcode' }
-          ? ReplacementPreview
-          : GeometryDocument;
+  : T extends { kind: 'stencilModification' }
+    ? StencilModificationPreview
+    : T extends { kind: 'simplifyDxf' }
+      ? DxfSimplification
+      : T extends { kind: 'stencilRelease' }
+        ? StencilReleaseReport
+        : T extends { kind: 'stencilCheck' }
+          ? StencilReport
+          : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
+            ? ReplacementPreview
+            : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
@@ -172,6 +189,21 @@ export function executeReplacementJob(
   | ReplacementPreview
   | StencilReport
   | StencilReleaseReport {
+  if (job.kind === 'stencilModification') {
+    const operation = makeStencilOperation(
+      job.input,
+      job.recipe,
+      'Stencil modification',
+      job.adjustId ?? 'stencil-preview',
+    );
+    const operations = job.adjustId
+      ? job.operations.map((op) => (op.id === job.adjustId ? operation : op))
+      : [...job.operations, operation];
+    return {
+      ...stencilChanges(job.current, replayReplacements(job.baseline, operations), operation),
+      operation,
+    } as StencilModificationPreview;
+  }
   if (job.kind === 'simplifyDxf') {
     const pattern = job.indices
       ? {
