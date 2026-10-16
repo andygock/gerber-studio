@@ -18,7 +18,7 @@
 }
 .panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   min-width: 1200px;
   min-height: 640px;
   height: 100%;
@@ -180,4 +180,141 @@
 }
 .panel summary {
   cursor: pointer;
+}
+
+/* Hidden tab bodies remain mounted to retain draft fields, list scroll and preview navigation. */
+.body[hidden],
+.management[hidden] {
+  display: none;
+}
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: 0 var(--spacing-2);
+  border-bottom: 1px solid var(--colour-border);
+}
+.navigation .search {
+  width: 300px;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.navigation [aria-selected="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+.backupStatus {
+  margin-left: auto;
+  color: var(--colour-muted);
+}
+.management {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-3);
+}
+.management > .fields,
+.management > p {
+  max-width: 700px;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+.filters label {
+  display: grid;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+.filters select {
+  width: 100%;
+  min-width: 0;
+}
+.rowTags {
+  color: var(--colour-muted);
+}
+.ruleWorkspace {
+  max-width: 900px;
+}
+.fields input[type="checkbox"] {
+  width: auto;
+}
+
+/* Save/cancel and errors stay outside independently scrolling panes. Bound long diagnostics on short desktops. */
+.footer {
+  flex-wrap: wrap;
+  max-height: 180px;
+  overflow: auto;
+}
+.footer > .notes {
+  flex: 1;
+  min-width: 180px;
+}
+.discard {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  width: 100%;
+}
+.discard button:first-of-type {
+  margin-left: auto;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--spacing-1) var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+}
+.facts dt {
+  color: var(--colour-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ruleFilter {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+.ruleRow {
+  border-bottom: 1px solid var(--colour-border);
+  padding-block: var(--spacing-2);
+}
+.ruleWorkspace form {
+  max-width: 420px;
+}
+.restoreList {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--colour-border);
+  padding: var(--spacing-2);
+}
+
+/* The portal sits outside the application shell, so its controls need their own token-based skin. */
+.workspace button,
+.workspace select,
+.workspace input:not([type="checkbox"]),
+.workspace textarea {
+  font: inherit;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-1) var(--spacing-2);
+}
+.workspace button {
+  cursor: pointer;
+}
+.workspace button:hover:not(:disabled) {
+  border-color: var(--colour-accent);
+}
+.workspace button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.previewCanvas:focus-visible {
+  outline-offset: -2px;
 }

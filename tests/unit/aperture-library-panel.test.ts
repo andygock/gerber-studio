@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { createElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -173,4 +173,88 @@ it('opens a modal workspace and retains search and selection when returning to a
   expect(screen.getByRole('button', { name: /Retained pad/ }).getAttribute('aria-pressed')).toBe(
     'true',
   );
+});
+
+async function catalogue() {
+  const initial = await loadLibrary();
+  const entries = [
+    ['Alpha', 10, 'stencil'],
+    ['Beta', 2, 'connector'],
+    ['Gamma', 3, 'stencil'],
+  ].map(([name, width, tag], index) => {
+    const geometry = resolveShapes([
+      { kind: 'rectangle', centre: { x: 0, y: 0 }, width: Number(width), height: 1 },
+    ]);
+    const revision = {
+      id: `rev-${index}`,
+      name: String(name),
+      notes: '',
+      tags: [String(tag)],
+      created: '2026-10-17',
+      geometry,
+      anchor: { x: 0, y: 0 },
+    };
+    return { id: `entry-${index}`, current: revision.id, revisions: [revision] };
+  });
+  await saveLibrary(initial, { ...initial, entries });
+}
+it('filters tags, sorts physical sizes numerically and separates backup from shape browsing', async () => {
+  await catalogue();
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  await screen.findByRole('button', { name: /Alpha/ });
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'width' } });
+  const browser = within(screen.getByRole('navigation', { name: 'Library shapes' }));
+  expect(
+    browser.getAllByRole('button').map((button) => button.querySelector('strong')?.textContent),
+  ).toEqual(['Beta', 'Gamma', 'Alpha']);
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'stencil' } });
+  expect(screen.getByText('2 / 3 shapes')).toBeTruthy();
+  expect(browser.queryByRole('button', { name: /Beta/ })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Backup' }));
+  expect(screen.getByRole('button', { name: 'Export library' })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Library shapes' })).toBeNull();
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'Backup' }), { key: 'Home' });
+  expect(screen.getByRole('tab', { name: 'Shapes' }).getAttribute('aria-selected')).toBe('true');
+  expect((screen.getByLabelText('Tag') as HTMLSelectElement).value).toBe('stencil');
+});
+it('protects edited drafts on selection changes and keeps them when returning to artwork', async () => {
+  await catalogue();
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  fireEvent.click(await screen.findByRole('button', { name: /Alpha/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Unsaved name' } });
+  const beforeUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(beforeUnload);
+  expect(beforeUnload.defaultPrevented).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /Beta/ }));
+  expect(screen.getByRole('alert').textContent).toContain('Discard the unsaved draft');
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Unsaved name');
+  fireEvent.click(screen.getByRole('button', { name: 'Return to artwork' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open library manager' }));
+  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Unsaved name');
+  fireEvent.click(screen.getByRole('button', { name: /Beta/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft and continue' }));
+  expect(screen.queryByLabelText('Name')).toBeNull();
+  expect(screen.getByRole('button', { name: /Beta/ }).getAttribute('aria-pressed')).toBe('true');
+  const persisted = (await loadLibrary()).entries[0];
+  if (!persisted) throw new Error('Missing saved entry');
+  expect(currentRevision(persisted).name).toBe('Alpha');
+});
+it('saves from the fixed footer and reveals a newly saved shape hidden by the previous filters', async () => {
+  await catalogue();
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  await screen.findByRole('button', { name: /Alpha/ });
+  fireEvent.change(screen.getByPlaceholderText('Name, notes or tags'), {
+    target: { value: 'missing' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'New shape' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create shape' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New circle' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save shape' }));
+  await screen.findByText('Shape saved locally.');
+  expect(screen.getByRole('button', { name: /New circle/ }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
+  expect((await loadLibrary()).entries).toHaveLength(4);
 });

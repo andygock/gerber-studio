@@ -79,6 +79,11 @@ export function LibraryPanel({
     };
   }, [active, mounted, dismissed]);
   const returnToArtwork = () => {
+    if (busy) {
+      setStatus('Finish or cancel the library operation before returning to artwork.');
+      return;
+    }
+    // Returning preserves drafts; only actions that would replace them ask for discard confirmation.
     setDismissed(true);
     onReturn?.();
   };
@@ -93,6 +98,11 @@ export function LibraryPanel({
     [selected, setSelected] = useState(''),
     [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [view, setView] = useState<'shapes' | 'rules' | 'backup'>('shapes');
+  const [creating, setCreating] = useState(false);
+  const [ruleType, setRuleType] = useState('all');
+  const [tag, setTag] = useState('');
+  const [sort, setSort] = useState('name');
   const [ruleTolerance, setRuleTolerance] = useState('0.005');
   const [ruleEditor, setRuleEditor] = useState<LibraryRule | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -108,10 +118,60 @@ export function LibraryPanel({
   const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [incoming, setIncoming] = useState<ApertureLibrary | null>(null),
     [policy, setPolicy] = useState<ImportPolicy>('skip');
+  draftActive.current = draftActive.current || !!cad || !!incoming;
   const [kind, setKind] = useState('circle'),
     [width, setWidth] = useState('1'),
     [height, setHeight] = useState('1'),
     [sides, setSides] = useState('6');
+  // Existing immutable revisions are the baseline; newly captured/imported shapes are always unsaved.
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  const draftOpener = useRef<HTMLElement | null>(null);
+  const pendingAction = useRef<(() => void) | null>(null);
+  const [discardRequested, setDiscardRequested] = useState(false);
+  useEffect(() => {
+    if (discardRequested) keepEditing.current?.focus();
+  }, [discardRequested]);
+  const [reveal, setReveal] = useState<string | null>(null);
+  const originalEntry = library?.entries.find((entry) => entry.id === editor?.entryId);
+  const original = originalEntry ? currentRevision(originalEntry) : null;
+  const originalRule = library?.rules.find((rule) => rule.id === ruleEditor?.id);
+  const dirty =
+    (!!editor &&
+      (!original ||
+        editor.name !== original.name ||
+        editor.notes !== original.notes ||
+        editor.tags !== original.tags.join(', ') ||
+        editor.anchor.x !== original.anchor.x ||
+        editor.anchor.y !== original.anchor.y)) ||
+    (!!ruleEditor &&
+      (!originalRule ||
+        ruleEditor.name !== originalRule.name ||
+        ruleEditor.notes !== originalRule.notes));
+  useEffect(() => {
+    if (!dirty && !cad && !incoming) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, cad, incoming]);
+  const changeContext = (action: () => void) => {
+    if (busy) return;
+    const proceed = () => {
+      setEditor(null);
+      setRuleEditor(null);
+      setCad(null);
+      setIncoming(null);
+      setPendingDelete(null);
+      setCreating(false);
+      action();
+    };
+    // Confirmation stays inside the modal: embedded hosts may suppress native confirm/prompt dialogues.
+    if (dirty || cad || incoming) {
+      pendingAction.current = proceed;
+      draftOpener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDiscardRequested(true);
+    } else proceed();
+  };
   const shapeInput = useRef<HTMLInputElement>(null),
     backupInput = useRef<HTMLInputElement>(null),
     controller = useRef<AbortController | null>(null),
@@ -212,6 +272,8 @@ export function LibraryPanel({
       ...(source ? { source } : {}),
     });
     setCad(null);
+    setCreating(false);
+    setView('shapes');
   };
   const importShape = (file: File) =>
     run(async (signal) => {
@@ -247,10 +309,40 @@ export function LibraryPanel({
         setDxfSettings({ mode: 'nested', types: [...new Set(input.entities.map((e) => e.type))] });
       }
     });
-  const rows = useMemo(
-    () => searchLibrary(library?.entries ?? [], query),
-    [library?.entries, query],
+  const tags = useMemo(
+    () =>
+      [...new Set((library?.entries ?? []).flatMap((entry) => currentRevision(entry).tags))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    [library?.entries],
   );
+  const rows = useMemo(() => {
+    const found = searchLibrary(library?.entries ?? [], query).filter(
+      (entry) => !tag || currentRevision(entry).tags.includes(tag),
+    );
+    // Sorting uses physical mm, not formatted display strings; stable IDs break equal-value ties.
+    return [...found].sort((a, b) => {
+      const left = currentRevision(a),
+        right = currentRevision(b);
+      const size = (r: LibraryRevision, axis: 'x' | 'y') =>
+        r.geometry.boundsMm ? r.geometry.boundsMm.max[axis] - r.geometry.boundsMm.min[axis] : 0;
+      const result =
+        sort === 'width'
+          ? size(left, 'x') - size(right, 'x')
+          : sort === 'height'
+            ? size(left, 'y') - size(right, 'y')
+            : sort === 'newest'
+              ? right.created.localeCompare(left.created)
+              : left.name.localeCompare(right.name);
+      return result || a.id.localeCompare(b.id);
+    });
+  }, [library?.entries, query, tag, sort]);
+  useEffect(() => {
+    if (!reveal) return;
+    const index = rows.findIndex((entry) => entry.id === reveal);
+    if (index >= 0) setPage(Math.floor(index / 50));
+    setReveal(null);
+  }, [reveal, rows]);
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
   const entry = library?.entries.find((e) => e.id === selected),
     revision = entry ? currentRevision(entry) : null;
@@ -287,7 +379,7 @@ export function LibraryPanel({
                   <button
                     type="button"
                     disabled={!library || busy}
-                    onClick={() => shapeInput.current?.click()}
+                    onClick={() => changeContext(() => shapeInput.current?.click())}
                   >
                     Import shape…
                   </button>
@@ -297,7 +389,12 @@ export function LibraryPanel({
                     onClick={() => {
                       try {
                         if (layer?.geometry)
-                          editGeometry(artworkSubset(layer.geometry, ids), 'Selected shape');
+                          changeContext(() =>
+                            editGeometry(
+                              artworkSubset(layer.geometry as GeometryDocument, ids),
+                              'Selected shape',
+                            ),
+                          );
                       } catch (error) {
                         setStatus(String(error));
                       }
@@ -305,7 +402,23 @@ export function LibraryPanel({
                   >
                     Save selection…
                   </button>
-                  <button type="button" disabled={busy} onClick={() => void refresh()}>
+                  <button
+                    type="button"
+                    disabled={!library || busy}
+                    onClick={() => {
+                      changeContext(() => {
+                        setView('shapes');
+                        setCreating(true);
+                      });
+                    }}
+                  >
+                    New shape
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => changeContext(() => void refresh())}
+                  >
                     Reload library
                   </button>
                 </div>
@@ -321,24 +434,106 @@ export function LibraryPanel({
                     if (file) void importShape(file);
                   }}
                 />
-                <button type="button" onClick={returnToArtwork}>
+                <button type="button" disabled={busy} onClick={returnToArtwork}>
                   Return to artwork
                 </button>
               </header>
-              <div className={styles.body}>
-                <nav className={styles.browser} aria-label="Library shapes">
-                  <label className={styles.search}>
-                    Search
-                    <input
-                      type="search"
-                      placeholder="Name, notes or tags"
-                      value={query}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setPage(0);
+              <div className={styles.navigation}>
+                <div role="tablist" aria-label="Library views" className={styles.actions}>
+                  {(['shapes', 'rules', 'backup'] as const).map((tab, index, tabs) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      id={`${title}-tab-${tab}`}
+                      aria-controls={`${title}-${tab}`}
+                      aria-selected={view === tab}
+                      tabIndex={view === tab ? 0 : -1}
+                      onClick={() => setView(tab)}
+                      onKeyDown={(event) => {
+                        const next =
+                          event.key === 'ArrowRight'
+                            ? (index + 1) % tabs.length
+                            : event.key === 'ArrowLeft'
+                              ? (index + tabs.length - 1) % tabs.length
+                              : event.key === 'Home'
+                                ? 0
+                                : event.key === 'End'
+                                  ? tabs.length - 1
+                                  : null;
+                        if (next === null) return;
+                        event.preventDefault();
+                        const target = tabs[next];
+                        if (target) {
+                          setView(target);
+                          document.getElementById(`${title}-tab-${target}`)?.focus();
+                        }
                       }}
-                    />
-                  </label>
+                    >
+                      {tab === 'shapes' ? 'Shapes' : tab === 'rules' ? 'Rules' : 'Backup'}
+                    </button>
+                  ))}
+                </div>
+                <label className={styles.search}>
+                  Search
+                  <input
+                    type="search"
+                    placeholder="Name, notes or tags"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </label>
+                <span className={styles.backupStatus}>
+                  {library && library.exportedGeneration >= library.generation
+                    ? 'No changes since last export.'
+                    : 'Changes have not been exported.'}
+                </span>
+              </div>
+              <div
+                className={styles.body}
+                hidden={view !== 'shapes'}
+                role="tabpanel"
+                id={`${title}-shapes`}
+                aria-labelledby={`${title}-tab-shapes`}
+              >
+                <nav className={styles.browser} aria-label="Library shapes">
+                  <div className={styles.filters}>
+                    <label>
+                      Tag
+                      <select
+                        value={tag}
+                        onChange={(event) => {
+                          setTag(event.target.value);
+                          setPage(0);
+                        }}
+                      >
+                        <option value="">All tags</option>
+                        {tags.map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Sort by
+                      <select
+                        value={sort}
+                        onChange={(event) => {
+                          setSort(event.target.value);
+                          setPage(0);
+                        }}
+                      >
+                        <option value="name">Name</option>
+                        <option value="width">Width (mm)</option>
+                        <option value="height">Height (mm)</option>
+                        <option value="newest">Newest revision</option>
+                      </select>
+                    </label>
+                  </div>
                   <output>
                     {rows.length} / {library?.entries.length ?? 0} shapes
                   </output>
@@ -351,7 +546,11 @@ export function LibraryPanel({
                           type="button"
                           key={row.id}
                           aria-pressed={selected === row.id}
-                          onClick={() => setSelected(row.id)}
+                          disabled={busy}
+                          onClick={() => {
+                            if (selected !== row.id || editor)
+                              changeContext(() => setSelected(row.id));
+                          }}
                         >
                           <strong>{r.name}</strong>
                           <span>
@@ -359,10 +558,30 @@ export function LibraryPanel({
                               ? `${(b.max.x - b.min.x).toFixed(3)} × ${(b.max.y - b.min.y).toFixed(3)} mm`
                               : ''}
                           </span>
+                          <span className={styles.rowTags}>{r.tags.join(', ')}</span>
                         </button>
                       );
                     })}
                   </div>
+                  {!rows.length && (
+                    <p>
+                      {library?.entries.length
+                        ? 'No shapes match these filters.'
+                        : 'No saved shapes. Import or create a shape to start.'}
+                    </p>
+                  )}
+                  {(query || tag) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery('');
+                        setTag('');
+                        setPage(0);
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  )}
                   {rows.length > 50 && (
                     <div className={styles.actions}>
                       <button
@@ -402,6 +621,16 @@ export function LibraryPanel({
                   <h3>{editor ? 'Edit shape' : (revision?.name ?? 'Shape details')}</h3>
                   {revision && !editor && (
                     <>
+                      <dl className={styles.facts}>
+                        <dt>Area</dt>
+                        <dd>{revision.geometry.areaMm2.toFixed(6)} mm²</dd>
+                        <dt>Material items</dt>
+                        <dd>{revision.geometry.components}</dd>
+                        <dt>Holes</dt>
+                        <dd>{revision.geometry.holes}</dd>
+                        <dt>Source</dt>
+                        <dd>{revision.source?.filename ?? 'Captured or numerical shape'}</dd>
+                      </dl>
                       <p className={styles.notes}>{revision.notes}</p>
                       <p>{revision.tags.join(', ')}</p>
                       <details>
@@ -439,7 +668,10 @@ export function LibraryPanel({
                                   ),
                                   toleranceMm: Number(ruleTolerance),
                                 };
-                                setRuleEditor(rule);
+                                changeContext(() => {
+                                  setRuleEditor(rule);
+                                  setView('rules');
+                                });
                               } catch (error) {
                                 setStatus(String(error));
                               }
@@ -450,24 +682,21 @@ export function LibraryPanel({
                         </div>
                       </details>
                       <div className={styles.actions}>
-                        {onUse && (
-                          <button type="button" disabled={busy} onClick={() => onUse(revision)}>
-                            Use for replacement
-                          </button>
-                        )}
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            setEditor({
-                              entryId: selected,
-                              geometry: revision.geometry,
-                              anchor: revision.anchor,
-                              name: revision.name,
-                              notes: revision.notes,
-                              tags: revision.tags.join(', '),
-                              ...(revision.source ? { source: revision.source } : {}),
-                            })
+                            changeContext(() =>
+                              setEditor({
+                                entryId: selected,
+                                geometry: revision.geometry,
+                                anchor: revision.anchor,
+                                name: revision.name,
+                                notes: revision.notes,
+                                tags: revision.tags.join(', '),
+                                ...(revision.source ? { source: revision.source } : {}),
+                              }),
+                            )
                           }
                         >
                           Edit details
@@ -476,14 +705,16 @@ export function LibraryPanel({
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            setEditor({
-                              geometry: revision.geometry,
-                              anchor: revision.anchor,
-                              name: `${revision.name} copy`,
-                              notes: revision.notes,
-                              tags: revision.tags.join(', '),
-                              ...(revision.source ? { source: revision.source } : {}),
-                            })
+                            changeContext(() =>
+                              setEditor({
+                                geometry: revision.geometry,
+                                anchor: revision.anchor,
+                                name: `${revision.name} copy`,
+                                notes: revision.notes,
+                                tags: revision.tags.join(', '),
+                                ...(revision.source ? { source: revision.source } : {}),
+                              }),
+                            )
                           }
                         >
                           Duplicate
@@ -492,21 +723,38 @@ export function LibraryPanel({
                           type="button"
                           disabled={busy || !!library?.rules.some((r) => r.entryId === selected)}
                           onClick={() => {
-                            setPendingDelete({ kind: 'shape', id: selected, name: revision.name });
+                            changeContext(() =>
+                              setPendingDelete({
+                                kind: 'shape',
+                                id: selected,
+                                name: revision.name,
+                              }),
+                            );
                           }}
                         >
                           Delete shape
                         </button>
+                        {!!library?.rules.some((rule) => rule.entryId === selected) && (
+                          <p className={styles.notes}>
+                            Used by rules:{' '}
+                            {library.rules
+                              .filter((rule) => rule.entryId === selected)
+                              .map((rule) => rule.name)
+                              .join(', ')}
+                            . Remove these rules before deleting this shape.
+                          </p>
+                        )}
                       </div>
                     </>
                   )}
                   {editor && (
                     <form
+                      id={`${title}-shape-form`}
                       className={styles.fields}
                       onSubmit={(e) => {
                         e.preventDefault();
                         void run(async () => {
-                          if (!library) return;
+                          if (!library || !editor.name.trim()) return;
                           const rev: LibraryRevision = {
                             id: crypto.randomUUID(),
                             name: editor.name.trim(),
@@ -533,6 +781,9 @@ export function LibraryPanel({
                               : [...library.entries, next],
                           });
                           setSelected(next.id);
+                          setQuery('');
+                          setTag('');
+                          setReveal(next.id);
                           setEditor(null);
                           setStatus('Shape saved locally.');
                           setPersistence(await libraryPersistence(true));
@@ -609,16 +860,13 @@ export function LibraryPanel({
                             />
                           </label>
                         ))}
-                        <div className={styles.actions}>
-                          <button type="submit">Save shape</button>
-                          <button type="button" onClick={() => setEditor(null)}>
-                            Cancel details
-                          </button>
-                        </div>
                       </fieldset>
                     </form>
                   )}
-                  <details>
+                  <details
+                    open={creating}
+                    onToggle={(event) => setCreating(event.currentTarget.open)}
+                  >
                     <summary>New numerical shape</summary>
                     <div className={styles.fields}>
                       <label>
@@ -730,11 +978,13 @@ export function LibraryPanel({
                                         },
                                       ],
                             );
-                            editGeometry(
-                              geometry,
-                              kind === 'polygon'
-                                ? `${n}-sided polygon`
-                                : kind[0]?.toUpperCase() + kind.slice(1),
+                            changeContext(() =>
+                              editGeometry(
+                                geometry,
+                                kind === 'polygon'
+                                  ? `${n}-sided polygon`
+                                  : kind[0]?.toUpperCase() + kind.slice(1),
+                              ),
                             );
                           } catch (error) {
                             setStatus(String(error));
@@ -802,157 +1052,34 @@ export function LibraryPanel({
                       </button>
                     </fieldset>
                   )}
-                  <details>
-                    <summary>Backup and restore</summary>
-                    <p>
-                      {persistence}. Browser profile and site only; exported files are your backup.
-                    </p>
-                    <p>
-                      {library && library.exportedGeneration >= library.generation
-                        ? 'No changes since last export.'
-                        : 'Changes have not been exported.'}
-                    </p>
-                    <div className={styles.actions}>
-                      <button
-                        type="button"
-                        disabled={!library || busy}
-                        onClick={() =>
-                          void run(async (signal) => {
-                            if (!library) return;
-                            const exported = { ...library, exportedGeneration: library.generation },
-                              bytes = await libraryInWorker(
-                                { kind: 'encode', library: exported },
-                                signal,
-                              );
-                            if (signal.aborted) return;
-                            downloadBackup(bytes, 'aperture-library.gsaplib');
-                            // Export bookkeeping is itself a database transaction but does not count as an unexported content edit.
-                            await persist({
-                              ...exported,
-                              exportedGeneration: library.generation + 1,
-                            });
-                            setStatus('Backup download started. Keep the downloaded file.');
-                          })
-                        }
-                      >
-                        Export library
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!entry || !library || busy}
-                        onClick={() =>
-                          void run(async (signal) => {
-                            if (!entry || !library) return;
-                            // Selected exports retain this entry's historical revisions and pinned rule dependencies.
-                            const subset = {
-                              ...library,
-                              entries: [entry],
-                              rules: library.rules.filter((r) => r.entryId === entry.id),
-                            };
-                            const bytes = await libraryInWorker(
-                              { kind: 'encode', library: subset },
-                              signal,
-                            );
-                            if (!signal.aborted) {
-                              downloadBackup(bytes, 'aperture-shape.gsaplib');
-                              setStatus('Selected shape backup download started.');
-                            }
-                          })
-                        }
-                      >
-                        Export selected shape
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy || !library}
-                        onClick={() => backupInput.current?.click()}
-                      >
-                        Import library…
-                      </button>
-                    </div>
-                    <input
-                      ref={backupInput}
-                      type="file"
-                      hidden
-                      accept=".gsaplib"
-                      aria-label="Restore aperture library"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (file)
-                          void run(async (signal) => {
-                            if (file.size > libraryLimits.compressed)
-                              throw new Error('Backup exceeds 32 MB.');
-                            const imported = await libraryInWorker(
-                              { kind: 'decode', bytes: new Uint8Array(await file.arrayBuffer()) },
-                              signal,
-                            );
-                            if (!signal.aborted) setIncoming(imported);
-                          });
-                      }}
-                    />
-                    {incoming && (
-                      <div className={styles.fields}>
-                        <p>
-                          {incoming.entries.length} shapes; {incoming.rules.length} rules;{' '}
-                          {
-                            incoming.entries.filter((e) =>
-                              library?.entries.some((local) => local.id === e.id),
-                            ).length
-                          }{' '}
-                          existing identities.
-                        </p>
-                        <label>
-                          Conflicting entries
-                          <select
-                            value={policy}
-                            onChange={(e) => {
-                              setPolicy(e.target.value as ImportPolicy);
-                              setReplaceConfirmed(false);
-                            }}
-                          >
-                            <option value="skip">Keep existing</option>
-                            <option value="copy">Import as copies</option>
-                            <option value="replace">Replace existing</option>
-                          </select>
-                        </label>
-                        {policy === 'replace' && (
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={replaceConfirmed}
-                              onChange={(e) => setReplaceConfirmed(e.target.checked)}
-                            />
-                            Replace existing conflicting entries; keep pinned dependencies valid
-                          </label>
-                        )}
-                        <div className={styles.actions}>
-                          <button
-                            type="button"
-                            disabled={busy || (policy === 'replace' && !replaceConfirmed)}
-                            onClick={() => {
-                              if (library)
-                                void run(async () => {
-                                  await persist(mergeLibrary(library, incoming, policy));
-                                  setIncoming(null);
-                                  setStatus('Library imported.');
-                                });
-                            }}
-                          >
-                            Confirm library import
-                          </button>
-                          <button type="button" onClick={() => setIncoming(null)}>
-                            Cancel import
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </details>
+                </aside>
+              </div>
+              <section
+                className={styles.management}
+                hidden={view !== 'rules'}
+                role="tabpanel"
+                id={`${title}-rules`}
+                aria-labelledby={`${title}-tab-rules`}
+              >
+                <div className={styles.ruleWorkspace}>
+                  <label className={styles.ruleFilter}>
+                    Rule type
+                    <select value={ruleType} onChange={(event) => setRuleType(event.target.value)}>
+                      <option value="all">All rules</option>
+                      <option value="geometry">Geometry matching</option>
+                      <option value="dcode">D-code definitions</option>
+                    </select>
+                  </label>
                   {!!library?.rules.length && (
-                    <details open>
-                      <summary>Saved matching rules ({library.rules.length})</summary>
+                    <>
+                      <h3>Saved matching rules ({library.rules.length})</h3>
                       <div className={styles.fields}>
                         {library.rules
+                          .filter(
+                            (rule) =>
+                              ruleType === 'all' ||
+                              (ruleType === 'dcode' ? !!rule.dcode : !rule.dcode),
+                          )
                           .filter((rule) =>
                             query
                               .toLocaleLowerCase()
@@ -963,9 +1090,25 @@ export function LibraryPanel({
                               ),
                           )
                           .map((rule) => (
-                            <div key={rule.id}>
+                            <div key={rule.id} className={styles.ruleRow}>
                               <strong>{rule.name}</strong>
-                              <span> · {rule.toleranceMm} mm</span>
+                              <span>
+                                {' '}
+                                ·{' '}
+                                {rule.dcode
+                                  ? 'D-code definition'
+                                  : `Geometry matching · ${rule.toleranceMm} mm`}
+                              </span>
+                              <p>
+                                Replacement:{' '}
+                                {
+                                  library.entries
+                                    .find((entry) => entry.id === rule.entryId)
+                                    ?.revisions.find((revision) => revision.id === rule.revisionId)
+                                    ?.name
+                                }
+                              </p>
+                              <p className={styles.notes}>{rule.notes}</p>
                               <div className={styles.actions}>
                                 <button
                                   type="button"
@@ -974,7 +1117,8 @@ export function LibraryPanel({
                                     const replacement = library.entries
                                       .find((e) => e.id === rule.entryId)
                                       ?.revisions.find((r) => r.id === rule.revisionId);
-                                    if (replacement) onRule?.(rule, replacement);
+                                    if (replacement)
+                                      changeContext(() => onRule?.(rule, replacement));
                                   }}
                                 >
                                   {rule.dcode ? 'Use D-code rule' : 'Find source matches'}
@@ -983,7 +1127,7 @@ export function LibraryPanel({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => {
-                                    setRuleEditor(rule);
+                                    changeContext(() => setRuleEditor(rule));
                                   }}
                                 >
                                   Edit rule
@@ -992,11 +1136,13 @@ export function LibraryPanel({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => {
-                                    setPendingDelete({
-                                      kind: 'rule',
-                                      id: rule.id,
-                                      name: rule.name,
-                                    });
+                                    changeContext(() =>
+                                      setPendingDelete({
+                                        kind: 'rule',
+                                        id: rule.id,
+                                        name: rule.name,
+                                      }),
+                                    );
                                   }}
                                 >
                                   Delete rule
@@ -1005,7 +1151,7 @@ export function LibraryPanel({
                             </div>
                           ))}
                       </div>
-                    </details>
+                    </>
                   )}
                   {ruleEditor && (
                     <RuleFields
@@ -1013,7 +1159,7 @@ export function LibraryPanel({
                       notes={ruleEditor.notes}
                       busy={busy}
                       onChange={(value) => setRuleEditor({ ...ruleEditor, ...value })}
-                      onCancel={() => setRuleEditor(null)}
+                      onCancel={() => changeContext(() => {})}
                       onSave={() =>
                         void run(async () => {
                           if (!library) return;
@@ -1030,46 +1176,290 @@ export function LibraryPanel({
                       }
                     />
                   )}
-                  {pendingDelete && (
-                    <fieldset className={styles.fields}>
-                      <legend>Delete {pendingDelete.kind}</legend>
-                      <p>
-                        Delete “{pendingDelete.name}” from this browser library? Export a backup
-                        first if needed.
-                      </p>
-                      <div className={styles.actions}>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(async () => {
-                              if (!library) return;
-                              await persist({
-                                ...library,
-                                entries:
-                                  pendingDelete.kind === 'shape'
-                                    ? library.entries.filter((e) => e.id !== pendingDelete.id)
-                                    : library.entries,
-                                rules:
-                                  pendingDelete.kind === 'rule'
-                                    ? library.rules.filter((r) => r.id !== pendingDelete.id)
-                                    : library.rules,
-                              });
-                              setPendingDelete(null);
-                            })
-                          }
-                        >
-                          Confirm delete {pendingDelete.kind}
-                        </button>
-                        <button type="button" onClick={() => setPendingDelete(null)}>
-                          Cancel deletion
-                        </button>
-                      </div>
-                    </fieldset>
+                  {!library?.rules.length && !ruleEditor && (
+                    <p>
+                      No saved rules. Select artwork and a library shape to save a source matching
+                      rule.
+                    </p>
                   )}
-                </aside>
-              </div>
+                </div>
+              </section>
+              <section
+                className={styles.management}
+                hidden={view !== 'backup'}
+                role="tabpanel"
+                id={`${title}-backup`}
+                aria-labelledby={`${title}-tab-backup`}
+              >
+                <h3>Backup and restore</h3>
+                <p>{persistence}. Browser profile and site only; exported files are your backup.</p>
+
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    disabled={!library || busy}
+                    onClick={() =>
+                      void run(async (signal) => {
+                        if (!library) return;
+                        const exported = { ...library, exportedGeneration: library.generation },
+                          bytes = await libraryInWorker(
+                            { kind: 'encode', library: exported },
+                            signal,
+                          );
+                        if (signal.aborted) return;
+                        downloadBackup(bytes, 'aperture-library.gsaplib');
+                        // Export bookkeeping is itself a database transaction but does not count as an unexported content edit.
+                        await persist({
+                          ...exported,
+                          exportedGeneration: library.generation + 1,
+                        });
+                        setStatus('Backup download started. Keep the downloaded file.');
+                      })
+                    }
+                  >
+                    Export library
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!entry || !library || busy}
+                    onClick={() =>
+                      void run(async (signal) => {
+                        if (!entry || !library) return;
+                        // Selected exports retain this entry's historical revisions and pinned rule dependencies.
+                        const subset = {
+                          ...library,
+                          entries: [entry],
+                          rules: library.rules.filter((r) => r.entryId === entry.id),
+                        };
+                        const bytes = await libraryInWorker(
+                          { kind: 'encode', library: subset },
+                          signal,
+                        );
+                        if (!signal.aborted) {
+                          downloadBackup(bytes, 'aperture-shape.gsaplib');
+                          setStatus('Selected shape backup download started.');
+                        }
+                      })
+                    }
+                  >
+                    Export selected shape
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !library}
+                    onClick={() => changeContext(() => backupInput.current?.click())}
+                  >
+                    Import library…
+                  </button>
+                </div>
+                <input
+                  ref={backupInput}
+                  type="file"
+                  hidden
+                  accept=".gsaplib"
+                  aria-label="Restore aperture library"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file)
+                      void run(async (signal) => {
+                        if (file.size > libraryLimits.compressed)
+                          throw new Error('Backup exceeds 32 MB.');
+                        const imported = await libraryInWorker(
+                          { kind: 'decode', bytes: new Uint8Array(await file.arrayBuffer()) },
+                          signal,
+                        );
+                        if (!signal.aborted) {
+                          setIncoming(imported);
+                          setPolicy('skip');
+                          setReplaceConfirmed(false);
+                          setView('backup');
+                        }
+                      });
+                  }}
+                />
+                {incoming && (
+                  <div className={styles.fields}>
+                    <p>
+                      {incoming.entries.length} shapes; {incoming.rules.length} rules;{' '}
+                      {
+                        incoming.entries.filter((e) =>
+                          library?.entries.some((local) => local.id === e.id),
+                        ).length
+                      }{' '}
+                      existing identities.
+                    </p>
+                    <section className={styles.restoreList} aria-label="Incoming library shapes">
+                      {incoming.entries.slice(0, 100).map((entry) => (
+                        <p key={entry.id}>
+                          {currentRevision(entry).name} · {entry.revisions.length} revision(s)
+                          {library?.entries.some((local) => local.id === entry.id)
+                            ? ' · Existing identity'
+                            : ' · New'}
+                        </p>
+                      ))}
+                      {incoming.entries.length > 100 && (
+                        <p>{incoming.entries.length - 100} more shapes in this archive.</p>
+                      )}
+                    </section>
+                    <label>
+                      Conflicting entries
+                      <select
+                        value={policy}
+                        onChange={(e) => {
+                          setPolicy(e.target.value as ImportPolicy);
+                          setReplaceConfirmed(false);
+                        }}
+                      >
+                        <option value="skip">Keep existing</option>
+                        <option value="copy">Import as copies</option>
+                        <option value="replace">Replace existing</option>
+                      </select>
+                    </label>
+                    {policy === 'replace' && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={replaceConfirmed}
+                          onChange={(e) => setReplaceConfirmed(e.target.checked)}
+                        />
+                        Replace existing conflicting entries; keep pinned dependencies valid
+                      </label>
+                    )}
+                    <div className={styles.actions}>
+                      <button
+                        type="button"
+                        disabled={busy || (policy === 'replace' && !replaceConfirmed)}
+                        onClick={() => {
+                          if (library)
+                            void run(async () => {
+                              await persist(mergeLibrary(library, incoming, policy));
+                              setIncoming(null);
+                              setStatus('Library imported.');
+                            });
+                        }}
+                      >
+                        Confirm library import
+                      </button>
+                      <button type="button" onClick={() => setIncoming(null)}>
+                        Cancel import
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
               <footer className={styles.footer}>
+                {discardRequested ? (
+                  <div className={styles.discard} role="alert">
+                    <span>Discard the unsaved draft and continue?</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        const action = pendingAction.current;
+                        pendingAction.current = null;
+                        setDiscardRequested(false);
+                        action?.();
+                      }}
+                    >
+                      Discard draft and continue
+                    </button>
+                    <button
+                      type="button"
+                      ref={keepEditing}
+                      onClick={() => {
+                        pendingAction.current = null;
+                        setDiscardRequested(false);
+                        draftOpener.current?.focus();
+                      }}
+                    >
+                      Keep editing
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {editor &&
+                      (view === 'shapes' ? (
+                        <div className={styles.actions}>
+                          <button
+                            type="submit"
+                            form={`${title}-shape-form`}
+                            disabled={
+                              busy ||
+                              changed ||
+                              !editor.name.trim() ||
+                              !Number.isFinite(editor.anchor.x) ||
+                              !Number.isFinite(editor.anchor.y)
+                            }
+                          >
+                            Save shape
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => changeContext(() => {})}
+                          >
+                            Cancel details
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => setView('shapes')}>
+                          Return to shape draft
+                        </button>
+                      ))}
+                    {revision && !editor && view === 'shapes' && onUse && (
+                      <button
+                        type="button"
+                        disabled={busy || !layer?.geometry}
+                        onClick={() => changeContext(() => onUse(revision))}
+                      >
+                        Use for replacement
+                      </button>
+                    )}
+                    {!editor && !layer?.geometry && view === 'shapes' && (
+                      <span>Open artwork to use a library replacement.</span>
+                    )}
+                  </>
+                )}
+
+                {pendingDelete && (
+                  <fieldset className={styles.fields}>
+                    <legend>Delete {pendingDelete.kind}</legend>
+                    <p>
+                      Delete “{pendingDelete.name}” from this browser library? Export a backup first
+                      if needed.
+                    </p>
+                    <div className={styles.actions}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            if (!library) return;
+                            await persist({
+                              ...library,
+                              entries:
+                                pendingDelete.kind === 'shape'
+                                  ? library.entries.filter((e) => e.id !== pendingDelete.id)
+                                  : library.entries,
+                              rules:
+                                pendingDelete.kind === 'rule'
+                                  ? library.rules.filter((r) => r.id !== pendingDelete.id)
+                                  : library.rules,
+                            });
+                            setPendingDelete(null);
+                          })
+                        }
+                      >
+                        Confirm delete {pendingDelete.kind}
+                      </button>
+                      <button type="button" onClick={() => setPendingDelete(null)}>
+                        Cancel deletion
+                      </button>
+                    </div>
+                  </fieldset>
+                )}
+
                 {changed && (
                   <p role="status">
                     Library changed elsewhere. Reload before saving; your draft is retained.

@@ -1,5 +1,9 @@
 # Project progress
 
+## Library workflow organisation and draft safety — 17 October 2026
+
+Third requested UX feature separates mounted Shapes/Rules/Backup tabs, adds tag filters/physical sorting/rule-type filters, compact metadata and backup status. Save/cancel and replacement actions stay in the fixed footer. Context-changing actions require inline discard review for edited/new drafts; Return retains drafts and beforeunload warns. Referenced-shape deletion explains rule dependencies. Restore defaults reset for every archive and show bounded incoming-entry review. Native1200×640 shape/preview/details and dirty-draft/Backup retention pass; PASS13 integrated preview/panel/replacement/D-code cases, root types, production build, scoped Biome and policy checks plus required whole-project formatter pairs before commit. A test-only stale expected label was corrected after changing the assertion to inspect shape names; rerun passes. Next: focused DXF import review and final integrated verification. M16 unchanged.
+
 ## Library precision preview — 17 October 2026
 
 Second requested feature: zoom/fit, middle-button pan, keyboard navigation, source axes, physical dimensions and visible anchor. Bounds-centre/source-origin presets and analytic feature snapping preserve Y-up mm coordinates; fit can include offset anchors. Geometry/export algorithms and references unchanged. PASS8 focused camera-algebra/entry-switch/panel cases, root types and scoped Biome. Native zoom/fit/edit/source-origin anchor0,0 verified in the in-app browser; draft cancelled without saving. Required whole-project formatter pairs pass before commit. Next: Shapes/Rules/Backup views and draft/import workflow protection.
