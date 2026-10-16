@@ -24,6 +24,7 @@ import { StencilCopperFields } from './StencilCopperFields';
 import { StencilGridFields } from './StencilGridFields';
 import { StencilProfileFields } from './StencilProfileFields';
 import { StencilRecipeLibrary } from './StencilRecipeLibrary';
+import { StencilRulesPanel } from './StencilRulesPanel';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -930,6 +931,18 @@ export function StencilModificationPanel({
             </div>
           ))}
         </details>
+      )}
+      {layer && (
+        <StencilRulesPanel
+          layer={layer}
+          mode={mode}
+          template={recipe}
+          targets={included}
+          selection={selection}
+          editing={editing}
+          onOverlay={onOverlay}
+          onFit={onFit}
+        />
       )}
       <p role="status">{status}</p>
     </section>

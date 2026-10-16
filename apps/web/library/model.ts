@@ -1,7 +1,7 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
 import { type StencilTemplate, validateStencilTemplate } from '../artwork/stencil-templates';
-import { validateDocument } from '../project/codec';
+import { validateDocument } from '../project/geometry-admission';
 
 // The portable model is independent of IndexedDB versions and React state. Revisions are immutable;
 // rules pin their replacement revision so metadata edits never change an existing replacement.

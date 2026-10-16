@@ -72,7 +72,9 @@ export function flashEligibility(layer: BoardLayer<GeometryDocument>): string | 
   if (
     layer.artworkReplacements?.some((op) => {
       const r = JSON.parse(op.recipe);
-      return !r.libraryDcode && r.stencil?.mode !== 'flashes';
+      return (
+        !r.libraryDcode && r.stencil?.mode !== 'flashes' && r.stencilBatch?.setup.mode !== 'flashes'
+      );
     })
   )
     return 'A resolved material operation ends source replay; adjust an earlier operation instead.';

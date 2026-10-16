@@ -1,0 +1,519 @@
+import type { GeometryDocument } from '@gerber-studio/geometry';
+import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
+import { replacementInWorker } from '../artwork/replacement-worker';
+import { defaultProfileSnapshot } from '../artwork/stencil-analysis';
+import type {
+  StencilModification,
+  StencilModificationPreview,
+} from '../artwork/stencil-modifications';
+import {
+  type AssignmentRow,
+  assignStencil,
+  attributeAssignments,
+  type StencilRule,
+  type StencilSetup,
+} from '../artwork/stencil-rules';
+import type { ArtworkEditing } from '../artwork/types';
+import styles from './StencilAnalysisPanel.module.css';
+import type { PatternSelection } from './usePatternSelection';
+
+// Parameter drafts stay separate from the immutable accepted operation. Changes invalidate the dry-run;
+// application uses the ordinary history/stale-owner transaction rather than publishing targets one by one.
+export function StencilRulesPanel({
+  layer,
+  mode,
+  template,
+  targets,
+  selection,
+  editing,
+  onOverlay,
+  onFit,
+}: {
+  layer: BoardLayer<GeometryDocument>;
+  mode: 'flashes' | 'resolved';
+  template: StencilModification;
+  targets: readonly string[];
+  selection: PatternSelection | undefined;
+  editing: ArtworkEditing | undefined;
+  onOverlay: (value: ReplacementOverlay | null) => void;
+  onFit: ((g: GeometryDocument) => void) | undefined;
+}) {
+  const owner = layer.geometry,
+    base = mode === 'flashes' ? (layer.artworkReplacementBase ?? owner) : owner;
+  const [setup, setSetup] = useState<StencilSetup>({
+      version: 1,
+      mode,
+      assignments: [],
+      rules: [],
+    }),
+    [adjust, setAdjust] = useState<ArtworkReplacement<GeometryDocument> | null>(null);
+  const input = adjust?.inputGeometry ?? base;
+  const [component, setComponent] = useState(''),
+    [family, setFamily] = useState(''),
+    [axis, setAxis] = useState(0),
+    [direction, setDirection] = useState(0),
+    [reviewed, setReviewed] = useState(false);
+  const [kind, setKind] = useState<StencilRule['kind']>('package'),
+    [value, setValue] = useState(''),
+    [name, setName] = useState('Rule');
+  const [rows, setRows] = useState<readonly AssignmentRow[]>([]),
+    [accepted, setAccepted] = useState<readonly string[]>([]),
+    [preview, setPreview] = useState<StencilModificationPreview | null>(null),
+    [status, setStatus] = useState(''),
+    [busy, setBusy] = useState(false),
+    [ack, setAck] = useState(false),
+    [page, setPage] = useState(0);
+  const controller = useRef<AbortController | null>(null),
+    draftOwner = useRef(input);
+  const key = JSON.stringify([setup, accepted, adjust?.id]);
+  // An owner change cancels work; old IDs may only be reused through an explicit saved-batch adjustment.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key and owner describe the complete preview contract.
+  useEffect(() => {
+    controller.current?.abort();
+    setBusy(false);
+    setPreview(null);
+    setAck(false);
+    onOverlay(null);
+    return () => {
+      controller.current?.abort();
+      onOverlay(null);
+    };
+  }, [key, owner, onOverlay]);
+  const stale = draftOwner.current !== input || setup.mode !== mode;
+  const changed = (next: StencilSetup) => {
+    setSetup(next);
+    setRows([]);
+    setAccepted([]);
+    setPage(0);
+  };
+  const blocked = !owner || !input || editing?.disabled || !editing?.onReplacement || busy || stale;
+  return (
+    <details>
+      <summary>Component/package rules and batch review</summary>
+      <p>
+        Rules: occurrence → component → package → definition/geometry. Equal-priority ties and
+        overlapping assignments are conflicts. Missing component metadata remains unavailable.
+      </p>
+      {stale && (
+        <p>Target snapshot/mode changed. Start a new rule setup or adjust a saved batch.</p>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          draftOwner.current = base;
+          setAdjust(null);
+          changed({ version: 1, mode, assignments: [], rules: [] });
+        }}
+      >
+        Start new rule setup
+      </button>
+      <p>
+        Reviewed targets: {targets.join(', ') || 'none'}. Select/review targets in the modification
+        controls above.
+      </p>
+      <label>
+        Component identity
+        <input
+          aria-label="Assignment component"
+          value={component}
+          maxLength={160}
+          onChange={(e) => setComponent(e.target.value)}
+        />
+      </label>
+      <label>
+        Package family
+        <input
+          aria-label="Assignment package family"
+          value={family}
+          maxLength={160}
+          onChange={(e) => setFamily(e.target.value)}
+        />
+      </label>
+      <label>
+        Body/pair axis (world °)
+        <input
+          aria-label="Assignment axis"
+          type="number"
+          value={axis}
+          onChange={(e) => setAxis(Number(e.target.value))}
+        />
+      </label>
+      <label>
+        Facing +X (world °)
+        <input
+          aria-label="Assignment direction"
+          type="number"
+          value={direction}
+          onChange={(e) => setDirection(Number(e.target.value))}
+        />
+      </label>
+      <label>
+        <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
+        I reviewed target grouping, identity and orientation
+      </label>
+      <button
+        type="button"
+        disabled={blocked || !reviewed || !targets.length}
+        onClick={() =>
+          changed({
+            ...setup,
+            assignments: [
+              ...setup.assignments,
+              {
+                id: crypto.randomUUID(),
+                targets: [...targets],
+                component,
+                family,
+                axisDegrees: axis,
+                worldDegrees: direction,
+                reviewed: true,
+                evidence: 'Manual target grouping and world orientation review',
+              },
+            ],
+          })
+        }
+      >
+        Assign reviewed target group
+      </button>
+      <button
+        type="button"
+        disabled={blocked || mode !== 'flashes' || !reviewed}
+        onClick={() => {
+          if (input) {
+            const candidates = attributeAssignments(input);
+            changed({
+              ...setup,
+              assignments: [
+                ...setup.assignments,
+                ...candidates.map((a) => ({
+                  ...a,
+                  family,
+                  axisDegrees: axis,
+                  worldDegrees: direction,
+                })),
+              ],
+            });
+            setStatus(
+              `${candidates.length} supplied component attribute groups accepted with the reviewed orientation. No package inferred.`,
+            );
+          }
+        }}
+      >
+        Use supplied component attributes
+      </button>
+      {setup.assignments.map((a) => (
+        <p key={a.id}>
+          {a.component || 'Unlabelled'} / {a.family || 'no package'}: {a.targets.join(', ')}; axis{' '}
+          {a.axisDegrees}°, facing {a.worldDegrees}°. {a.evidence}{' '}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              changed({ ...setup, assignments: setup.assignments.filter((v) => v.id !== a.id) })
+            }
+          >
+            Remove assignment {a.component || a.id}
+          </button>
+        </p>
+      ))}
+      <label>
+        Rule scope
+        <select
+          aria-label="Stencil rule scope"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as StencilRule['kind'])}
+        >
+          {['occurrence', 'component', 'package', 'definition', 'geometry'].map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Exact scope value
+        <input
+          aria-label="Stencil rule value"
+          value={value}
+          maxLength={160}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <label>
+        Rule name
+        <input
+          aria-label="Stencil rule name"
+          value={name}
+          maxLength={160}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <p>
+        Occurrence uses its reviewed target ID; definition uses the exact layer key shown above.
+        Geometry rules copy only a complete existing boundary search in resolved mode; ambiguity
+        requires the explicit orientation/group review.
+      </p>
+      <button
+        type="button"
+        disabled={
+          blocked ||
+          !name.trim() ||
+          (kind !== 'geometry' && !value.trim()) ||
+          (kind === 'geometry' &&
+            (mode !== 'resolved' || selection?.result?.status !== 'complete' || !reviewed))
+        }
+        onClick={() => {
+          const candidates =
+            selection?.result?.status === 'complete'
+              ? selection.result.matches.flatMap((m) => m.itemIds)
+              : [];
+          changed({
+            ...setup,
+            rules: [
+              ...setup.rules,
+              {
+                id: crypto.randomUUID(),
+                revision: 1,
+                kind,
+                value,
+                name,
+                template: structuredClone({
+                  version: 1,
+                  edit: template.edit,
+                  frame: template.frame ?? { axes: 'world', angleDegrees: 0 },
+                  profile: template.profile ?? defaultProfileSnapshot,
+                  customer: '',
+                  family,
+                }),
+                ...(kind === 'geometry'
+                  ? {
+                      candidates: [...new Set(candidates)],
+                      evidence: `Complete boundary search; tolerance ${selection?.tolerance} mm; ${selection?.result?.matches.length} candidates; manual ambiguity review`,
+                    }
+                  : {}),
+              },
+            ],
+          });
+        }}
+      >
+        Add rule using current recipe parameters
+      </button>
+      {setup.rules.map((r) => (
+        <p key={r.id}>
+          {r.name} v{r.revision}: {r.kind} {r.value}; {r.template.edit.kind}. {r.evidence}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => changed({ ...setup, rules: setup.rules.filter((v) => v.id !== r.id) })}
+          >
+            Remove rule {r.name}
+          </button>
+        </p>
+      ))}
+      <button
+        type="button"
+        disabled={blocked}
+        onClick={() => {
+          try {
+            if (!input) return;
+            const result = assignStencil(input, setup);
+            setRows(result);
+            setAccepted(result.filter((r) => r.status === 'ready').map((r) => r.target));
+            setStatus(
+              `${result.length} targets reviewed; ${result.filter((r) => r.status !== 'ready').length} conflicts/unassigned/ineligible remain.`,
+            );
+          } catch (error) {
+            setStatus(String(error));
+          }
+        }}
+      >
+        Dry-run rule assignments
+      </button>
+      {!!rows.length && (
+        <>
+          <p>
+            Accepted {accepted.length}/{rows.length}. Conflicted, unassigned and ineligible targets
+            are excluded.
+          </p>
+          <div className={styles.scroll}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Accept</th>
+                  <th>Target</th>
+                  <th>Component/package</th>
+                  <th>Status / rule / overrides</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(page * 20, page * 20 + 20).map((r) => (
+                  <tr key={r.target}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Accept batch ${r.target}`}
+                        disabled={busy || r.status !== 'ready'}
+                        checked={accepted.includes(r.target)}
+                        onChange={(e) =>
+                          setAccepted(
+                            e.target.checked
+                              ? [...accepted, r.target]
+                              : accepted.filter((id) => id !== r.target),
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const row = preview?.targetRows?.find((t) => t.id === r.target);
+                          if (row) onFit?.(row.output);
+                        }}
+                      >
+                        {r.target}
+                      </button>
+                    </td>
+                    <td>
+                      {r.component || 'unavailable'} / {r.family || 'unavailable'}
+                    </td>
+                    <td>
+                      {r.status}: {r.note}; overrides {r.overrides.join(', ') || 'none'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous assignments
+          </button>
+          <button
+            type="button"
+            disabled={(page + 1) * 20 >= rows.length}
+            onClick={() => setPage(page + 1)}
+          >
+            Next assignments
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        disabled={blocked || !accepted.length}
+        onClick={() => {
+          if (!owner || !input) return;
+          const task = new AbortController();
+          controller.current?.abort();
+          controller.current = task;
+          setBusy(true);
+          setPreview(null);
+          setAck(false);
+          void replacementInWorker(
+            {
+              kind: 'stencilBatch',
+              current: owner,
+              input,
+              baseline: layer.artworkReplacementBase ?? owner,
+              operations: layer.artworkReplacements ?? [],
+              batch: { version: 1, setup, accepted },
+              adjustId: adjust?.id ?? null,
+            },
+            task.signal,
+          )
+            .then((result) => {
+              if (task.signal.aborted) return;
+              setPreview(result);
+              onOverlay({ layerId: layer.id, owner, preview: result, view: 'result' });
+              setStatus(
+                `Batch preview: ${owner.areaMm2.toFixed(4)} → ${result.geometry.areaMm2.toFixed(4)} mm². ${result.warnings.join(' ')}`,
+              );
+            })
+            .catch((error) => {
+              if (!task.signal.aborted) setStatus(String(error));
+            })
+            .finally(() => {
+              if (controller.current === task) setBusy(false);
+            });
+        }}
+      >
+        Preview accepted rule batch
+      </button>
+      {busy && (
+        <button
+          type="button"
+          onClick={() => {
+            controller.current?.abort();
+            setBusy(false);
+          }}
+        >
+          Cancel rule work
+        </button>
+      )}
+      {preview && !stale && (
+        <>
+          <label>
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I
+            reviewed the accepted set, missing assignments, geometry and warnings
+          </label>
+          <button
+            type="button"
+            disabled={!ack || busy || editing?.disabled}
+            onClick={() => {
+              if (!owner || !editing?.onReplacement) return;
+              const op = { ...preview.operation, id: adjust?.id ?? crypto.randomUUID() };
+              setBusy(true);
+              void editing
+                .onReplacement(layer.id, owner, op, adjust?.id)
+                .then((ok) => {
+                  if (ok) {
+                    setPreview(null);
+                    onOverlay(null);
+                    setStatus('Accepted rule batch applied as one undoable operation.');
+                  }
+                })
+                .catch((error) => setStatus(String(error)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Apply accepted rule batch
+          </button>
+        </>
+      )}
+      {(layer.artworkReplacements ?? [])
+        .filter((op) => !!JSON.parse(op.recipe).stencilBatch)
+        .map((op) => (
+          <p key={op.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={op.enabled}
+                disabled={busy || editing?.disabled}
+                onChange={() => editing?.onReplacementToggle?.(layer.id, op.id)}
+              />
+              {op.name}
+            </label>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const batch = JSON.parse(op.recipe).stencilBatch;
+                draftOwner.current = op.inputGeometry;
+                setAdjust(op);
+                setSetup(batch.setup);
+                setAccepted(batch.accepted);
+                setRows(assignStencil(op.inputGeometry, batch.setup));
+              }}
+            >
+              Adjust rule batch {op.id}
+            </button>
+          </p>
+        ))}
+      <p role="status">{status}</p>
+      <p>
+        Optional ODB++/IPC-2581/BOM readers are outside this workflow. Component names and process
+        suitability require your review.
+      </p>
+    </details>
+  );
+}

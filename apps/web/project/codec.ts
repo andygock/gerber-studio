@@ -1,12 +1,4 @@
-import {
-  contourArea,
-  contourBounds,
-  freezeGeometry,
-  type GeometryDocument,
-  scaledCoordinate,
-  unionBounds,
-  validateContourParents,
-} from '@gerber-studio/geometry';
+import type { GeometryDocument } from '@gerber-studio/geometry';
 import {
   type InterpretationOptions,
   validateInterpretationOptions,
@@ -16,6 +8,7 @@ import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@ge
 import { strToU8, zipSync } from 'fflate';
 import { freezeDrawings } from '../artwork/drawing';
 import { validateStencilModification } from '../artwork/stencil-modifications';
+import { validateStencilBatch } from '../artwork/stencil-rules';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
@@ -26,7 +19,11 @@ import type { ClearanceResult } from '../viewer/clearance';
 import { inspectionLayers } from '../viewer/inspection';
 import type { MeasurementKind } from '../viewer/MeasurementPanel';
 import type { PinnedMeasurement } from '../viewer/pinned-measurements';
-import { validGeometry, validManifest, validRecipe } from './schema';
+import { validateDocument } from './geometry-admission';
+
+export { validateDocument } from './geometry-admission';
+
+import { validManifest, validRecipe } from './schema';
 
 // Expanded byte/node budgets, rather than compression ratio alone, bound highly repetitive artwork.
 // Limits apply symmetrically so every successfully saved project can be opened by this codec.
@@ -51,6 +48,7 @@ const features = [
   'stencil-grids-v1',
   'stencil-analysis-profiles-v1',
   'stencil-template-snapshots-v1',
+  'stencil-rule-batches-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -161,48 +159,6 @@ function validateHeader(value: unknown): asserts value is Manifest {
   if (header.requiredFeatures?.some((feature) => !features.includes(feature)))
     fail('Project requires features this application does not support.');
   validateInterpretationOptions(header.interpretationOptions);
-}
-// Shared structural admission for durable project and library geometry; this does not repair topology.
-export function validateDocument(value: unknown): GeometryDocument {
-  if (!validGeometry(value))
-    fail(
-      `Invalid saved geometry: ${validGeometry.errors?.[0]?.instancePath || '/'} ${validGeometry.errors?.[0]?.message}.`,
-    );
-  const document = value as GeometryDocument;
-  validateContourParents(document);
-  // Recompute cheap analytic summaries to catch inconsistent bounds/topology before preview/export.
-  // This is structural admission, not a general self-intersection or independent fixture approval.
-  const bounds = unionBounds(document.contours.map(contourBounds));
-  if (bounds)
-    for (const point of [bounds.min, bounds.max]) {
-      scaledCoordinate(point.x);
-      scaledCoordinate(point.y);
-    }
-  // Allow floating-point evaluation noise, not a world-coordinate-relative physical repair budget.
-  const close = (a: number, b: number) =>
-    Math.abs(a - b) <= 1e-9 + 32 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
-  if (
-    bounds
-      ? !document.boundsMm ||
-        !(['min', 'max'] as const).every((side) =>
-          (['x', 'y'] as const).every((axis) =>
-            close(bounds[side][axis], document.boundsMm?.[side][axis] ?? Number.NaN),
-          ),
-        )
-      : document.boundsMm !== null
-  )
-    fail('Saved geometry bounds do not match its contours.');
-  const area = document.contours.reduce(
-    (sum, contour) => sum + (contour.depth % 2 ? -1 : 1) * contourArea(contour),
-    0,
-  );
-  if (
-    !close(area, document.areaMm2) ||
-    document.holes !== document.contours.filter((contour) => contour.depth % 2 === 1).length ||
-    document.components !== document.contours.filter((contour) => contour.depth % 2 === 0).length
-  )
-    fail('Saved geometry area or topology is inconsistent.');
-  return freezeGeometry(document);
 }
 // Saved override indices are meaningful only against their embedded original source-operation baseline.
 function validateDcodeRecipe(value: unknown, base: GeometryDocument): void {
@@ -330,6 +286,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if (recipe.stencilBatch) validateStencilBatch(recipe.stencilBatch, operation.inputGeometry);
       if (recipe.stencil) {
         validateStencilModification(recipe.stencil, operation.inputGeometry);
         for (const pair of recipe.stencil.copper ?? []) validateDocument(pair.geometry);
@@ -438,6 +395,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencil?.preset),
         ) ||
           feature !== 'stencil-template-snapshots-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencilBatch),
+        ) ||
+          feature !== 'stencil-rule-batches-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -557,6 +518,14 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if ('stencilBatch' in recipe) {
+        if (!manifest.requiredFeatures.includes('stencil-rule-batches-v1'))
+          fail('Stencil batch requires its capability flag.');
+        validateStencilBatch(
+          recipe.stencilBatch,
+          geometry(operation.inputGeometry) as GeometryDocument,
+        );
+      }
       if ('stencil' in recipe) {
         if (!manifest.requiredFeatures.includes('stencil-modifications-v1'))
           fail('Stencil recipe requires its capability flag.');

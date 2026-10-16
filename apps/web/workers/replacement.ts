@@ -43,6 +43,7 @@ import {
   type StencilReleaseReport,
   type StencilReleaseSettings,
 } from '../artwork/stencil-release';
+import { batchRecipes, makeStencilBatch, type StencilBatch } from '../artwork/stencil-rules';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
@@ -54,6 +55,15 @@ export interface DxfSimplification {
   readonly duplicates: number;
 }
 export type ReplacementJob =
+  | {
+      readonly kind: 'stencilBatch';
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly baseline: GeometryDocument;
+      readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+      readonly batch: StencilBatch;
+      readonly adjustId: string | null;
+    }
   | {
       readonly kind: 'stencilModification';
       readonly current: GeometryDocument;
@@ -158,7 +168,7 @@ export type ReplacementJob =
     };
 export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
   ? DxfPattern
-  : T extends { kind: 'stencilModification' }
+  : T extends { kind: 'stencilModification' | 'stencilBatch' }
     ? StencilModificationPreview
     : T extends { kind: 'simplifyDxf' }
       ? DxfSimplification
@@ -192,6 +202,21 @@ export function executeReplacementJob(
   | ReplacementPreview
   | StencilReport
   | StencilReleaseReport {
+  if (job.kind === 'stencilBatch') {
+    if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
+      throw new Error('Saved batch is no longer available.');
+    const operation = makeStencilBatch(job.input, job.batch, job.adjustId ?? 'batch-preview');
+    const operations = job.adjustId
+      ? job.operations.map((op) => (op.id === job.adjustId ? operation : op))
+      : [...job.operations, operation];
+    const geometry = replayReplacements(job.baseline, operations),
+      targetRows = batchRecipes(job.input, job.batch).flatMap((r) => stencilOperands(job.input, r));
+    return {
+      ...stencilChanges(job.current, geometry, operation),
+      operation,
+      targetRows,
+    } as StencilModificationPreview;
+  }
   if (job.kind === 'stencilModification') {
     if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
       throw new Error('Saved stencil operation is no longer available.');

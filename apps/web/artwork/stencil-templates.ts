@@ -1,5 +1,5 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
-import { validateDocument } from '../project/codec';
+import { validateDocument } from '../project/geometry-admission';
 import { type StencilProfileSnapshot, validateProfileSnapshot } from './stencil-analysis';
 import { type ApertureEdit, type ApertureFrame, validateApertureEdit } from './stencil-shapes';
 

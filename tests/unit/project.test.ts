@@ -767,3 +767,70 @@ it('keeps an immutable manufacturing profile in the project and rejects missing 
   });
   await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });
+
+it('round-trips self-contained rule batches and refuses missing batch capability', async () => {
+  const { attributeAssignments, makeStencilBatch } = await import(
+    '../../apps/web/artwork/stencil-rules'
+  );
+  const { defaultProfileSnapshot } = await import('../../apps/web/artwork/stencil-analysis');
+  const state = await snapshot(),
+    layer = state.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing layer');
+  const ids = dcodeTargets(layer.geometry).flatMap((d) => d.indices.map(String));
+  const setup = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    assignments: attributeAssignments(layer.geometry),
+    rules: [
+      {
+        id: 'occurrence-rule',
+        revision: 1,
+        kind: 'occurrence' as const,
+        value: ids[0] ?? '',
+        name: 'Reviewed reduction',
+        template: {
+          version: 1 as const,
+          edit: { kind: 'area' as const, reductionPercent: 10 },
+          frame: { axes: 'local' as const, angleDegrees: 0 },
+          profile: defaultProfileSnapshot,
+          customer: 'A',
+          family: 'QFN',
+        },
+      },
+    ],
+  };
+  const operation = makeStencilBatch(
+    layer.geometry,
+    { version: 1, setup, accepted: [ids[0] ?? ''] },
+    'batch',
+  );
+  const modified = replacementLayer(
+    layer,
+    [operation],
+    replayReplacements(layer.geometry, [operation]),
+  );
+  const bytes = await encodeProject({
+      ...state,
+      board: withLayers(state.board.layers.map((l) => (l.id === layer.id ? modified : l))),
+    }),
+    restored = await decodeProject(bytes),
+    saved = restored.board.layers[1];
+  expect(JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencilBatch.setup).toEqual(
+    setup,
+  );
+  expect(
+    replayReplacements(
+      saved?.artworkReplacementBase as GeometryDocument,
+      saved?.artworkReplacements ?? [],
+    ).areaMm2,
+  ).toBeCloseTo(modified.geometry?.areaMm2 ?? 0, 8);
+  await expect(
+    decodeProject(
+      await modifyManifest(bytes, (m) => {
+        m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+          (f) => f !== 'stencil-rule-batches-v1',
+        );
+      }),
+    ),
+  ).rejects.toThrow('capability');
+});

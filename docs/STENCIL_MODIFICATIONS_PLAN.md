@@ -106,11 +106,11 @@ Acceptance: full/selected backup round trips retain required dependencies; resto
 
 ## Stage 7 — component/package assignments and rule application
 
-- [ ] Consume available component attributes without assuming they exist. Provide manual grouping, package identity, body/pair axis and orientation assignment for plain Gerber.
-- [ ] Reuse geometry matching for package candidates; show confidence/evidence and require review of ambiguous orientation or overlapping assignments. No inferred component identity becomes fact silently.
-- [ ] Add rules by explicitly assigned component/package family, source aperture definition and geometry pattern. Define deterministic precedence: per-occurrence override → component assignment → package rule → definition/geometry rule; ties at the same priority are conflicts.
-- [ ] Add a batch dry-run showing assignments, overrides, conflicts, unassigned/ineligible targets and expected geometry changes. Apply only the reviewed accepted set in one transaction.
-- [ ] Preserve assignments, rule versions and placement overrides in project files. Optional ODB++/IPC-2581/BOM/pick-and-place readers require separate format plans; they are not prerequisites for manual or existing-attribute rules.
+- [x] Consume available component attributes without assuming they exist. Provide manual grouping, package identity, body/pair axis and orientation assignment for plain Gerber.
+- [x] Reuse geometry matching for package candidates; show confidence/evidence and require review of ambiguous orientation or overlapping assignments. No inferred component identity becomes fact silently.
+- [x] Add rules by explicitly assigned component/package family, source aperture definition and geometry pattern. Define deterministic precedence: per-occurrence override → component assignment → package rule → definition/geometry rule; ties at the same priority are conflicts.
+- [x] Add a batch dry-run showing assignments, overrides, conflicts, unassigned/ineligible targets and expected geometry changes. Apply only the reviewed accepted set in one transaction.
+- [x] Preserve assignments, rule versions and placement overrides in project files. Optional ODB++/IPC-2581/BOM/pick-and-place readers require separate format plans; they are not prerequisites for manual or existing-attribute rules.
 
 Acceptance: equivalent pads sharing one D-code can receive different explicit package recipes. Missing metadata and ambiguous matches remain visible; conflicts cannot silently select a rule. Cancelled/incomplete searches cannot be reported as fully assigned.
 
@@ -171,3 +171,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 17 October Stage5: before/after physical metrics, supported regular aspect ratios, bounded manufacturing checks, explicit uncertainty/skips and immutable profile snapshots implemented. PASS44 focused analysis/UI/project/release cases; previous grid suite remains passing. Root types/build/policy/formatter pairs precede feature commit. Initial status-selector assertion was updated for the additional local-profile status region. Next: parameterised library recipes and portable migration/capabilities.
 
 17 October Stage6: immutable parameterised library templates, embedded custom/profile dependencies, customer/family search, explicit copy/use, selected/full portable backups and capability-gated project pins implemented. IndexedDB v2 preserves v1 records and rejects old writers; migration/blocked-upgrade and existing quota/cancel/stale tests pass. PASS61 distinct focused cases plus root types/build/policy/format checks. Next: component/package rules and atomic batch dry-run.
+
+17 October Stage7: explicit manual/supplied-.C component assignments, package labels, reviewed world axes/directions, complete-search geometry candidates and deterministic occurrence/component/package/definition-or-geometry rules implemented. Equal-priority/overlap conflicts remain excluded. A reviewed accepted set previews/applies as one persisted, adjustable, toggleable history operation. Limits:500 targets,64 rules,2000 cells; no new metadata readers or identity inference. PASS47 distinct scoped rule/Worker/UI/project/operation cases, root types/build/policy/format gates. Next: portable interactive reports and production handover.

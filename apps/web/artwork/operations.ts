@@ -3,6 +3,7 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
 import { combineArtwork } from './replacement';
 import { replayStencil, type StencilModification } from './stencil-modifications';
+import { batchRecipes, type StencilBatch } from './stencil-rules';
 
 // Absolute physical masks remain meaningful even when earlier operations are disabled and item IDs change.
 export function replayReplacements(
@@ -21,8 +22,15 @@ export function replayReplacements(
             libraryDcode?: DcodeSettings;
             libraryPattern?: GeometryDocument;
             stencil?: StencilModification;
+            stencilBatch?: StencilBatch;
           })
         : null;
+      if (recipe?.stencilBatch?.setup.mode === 'flashes') {
+        for (const modification of batchRecipes(operation.inputGeometry, recipe.stencilBatch))
+          result = replayStencil(result, operation.inputGeometry, modification);
+        dcodeReplay = true;
+        continue;
+      }
       if (recipe?.stencil?.mode === 'flashes') {
         result = replayStencil(result, operation.inputGeometry, recipe.stencil);
         dcodeReplay = true;
