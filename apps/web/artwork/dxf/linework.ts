@@ -109,7 +109,33 @@ export function dxfLinework(
     throw new Error('Choose supported DXF entities (maximum 10000).');
   const bounds = unionBounds(
     entities.map(({ primitive: p }) => {
-      if (p.type === 'CIRCLE' || p.type === 'ARC')
+      if (p.type === 'ARC') {
+        const start = ((p.start % 360) + 360) % 360,
+          end = ((p.end % 360) + 360) % 360,
+          sweep = (((end - start) % 360) + 360) % 360;
+        if (!sweep)
+          throw new Error(
+            'DXF ARC must have distinct start/end angles; use CIRCLE for a full circle.',
+          );
+        // Only cardinal angles inside the actual CCW sweep can enlarge an arc's endpoint bounds.
+        const angles = [
+          start,
+          end,
+          ...[0, 90, 180, 270].filter((a) => (((a - start) % 360) + 360) % 360 <= sweep),
+        ];
+        const points = angles.map(
+          (a) =>
+            [
+              p.centre[0] + p.radius * Math.cos((a * Math.PI) / 180),
+              p.centre[1] + p.radius * Math.sin((a * Math.PI) / 180),
+            ] as const,
+        );
+        return {
+          min: { x: Math.min(...points.map((v) => v[0])), y: Math.min(...points.map((v) => v[1])) },
+          max: { x: Math.max(...points.map((v) => v[0])), y: Math.max(...points.map((v) => v[1])) },
+        };
+      }
+      if (p.type === 'CIRCLE')
         return {
           min: { x: p.centre[0] - p.radius, y: p.centre[1] - p.radius },
           max: { x: p.centre[0] + p.radius, y: p.centre[1] + p.radius },
@@ -239,7 +265,11 @@ export function uniqueDxfEdges(drawing: DxfLinework): { drawing: DxfLinework; re
         primitive.type,
         primitive.type === 'LINE'
           ? [primitive.start, primitive.end].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-          : primitive,
+          : primitive.type === 'CIRCLE'
+            ? [primitive.centre, primitive.radius]
+            : primitive.type === 'ARC'
+              ? [primitive.centre, primitive.radius, primitive.start, primitive.end]
+              : primitive,
       ]);
       if (seen.has(key)) removed++;
       else {

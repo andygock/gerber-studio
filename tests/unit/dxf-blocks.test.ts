@@ -56,5 +56,16 @@ describe('bounded DXF block expansion', () => {
     expect(() => readDxf(document(circle, `${insert}41\n2\n`))).toThrow('non-uniform');
     expect(() => readDxf(document(circle, `${insert}70\n10000\n71\n2\n`))).toThrow('limit');
     expect(() => readDxf(document(circle, `${insert}30\n1\n`))).toThrow('zero Z');
+    expect(() => readDxf(document(circle, `${insert}60\n1\n`))).toThrow('Hidden');
+  });
+  it('reverses analytic ARC orientation and signed bulges under reflection', () => {
+    const arc = '0\nARC\n10\n0\n20\n0\n40\n1\n50\n0\n51\n90\n';
+    const poly = '0\nLWPOLYLINE\n90\n2\n70\n0\n10\n1\n20\n0\n42\n1\n10\n-1\n20\n0\n';
+    const p = readDxf(document(arc + poly, `${insert}41\n-1\n42\n1\n50\n90\n`));
+    const curve = p.entities[0],
+      path = p.entities[1];
+    expect(dxfNumber(curve?.tags ?? [], 50)).toBeCloseTo(180, 10);
+    expect(dxfNumber(curve?.tags ?? [], 51)).toBeCloseTo(270, 10);
+    expect(dxfNumber(path?.tags ?? [], 42)).toBe(-1);
   });
 });

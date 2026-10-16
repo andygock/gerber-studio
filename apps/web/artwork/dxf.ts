@@ -21,7 +21,7 @@ import { onArc } from '../viewer/measurements';
 import { type DxfBlock, expandDxf } from './dxf/expand';
 import { combineArtwork } from './replacement';
 
-// Retain code/value pairs without eager geometry conversion so layer/unit confirmation precedes admission.
+// Retain source-unit tags; stored block expansion precedes confirmed physical-unit/material admission.
 type Tag = readonly [number, string];
 export interface DxfEntity {
   // Expanded instance identity is deterministic for a source, including repeated references.
@@ -50,7 +50,7 @@ export interface DxfImportSettings {
 const EPS = 1e-8;
 const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** ASCII model-space boundaries only. Unknown selected geometry is never silently discarded. */
+// Read ASCII model-space drawings and expand stored blocks; unknown selected geometry never disappears.
 export function readDxf(text: string): DxfPattern {
   if (text.length > 1_000_000) throw new Error('DXF exceeds 1 MB.');
   const lines = text

@@ -121,6 +121,7 @@ export function expandDxf(
       return;
     }
     planar(entity.tags);
+    if (dxfNumber(entity.tags, 60, 0) !== 0) throw new Error('Hidden DXF INSERTs are unsupported.');
     if (dxfNumber(entity.tags, 66, 0) !== 0)
       throw new Error('DXF attributed inserts are unsupported.');
     const name = entity.tags.find(([code]) => code === 2)?.[1]?.toUpperCase() ?? '';

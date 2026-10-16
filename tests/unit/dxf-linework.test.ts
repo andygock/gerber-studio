@@ -70,4 +70,19 @@ describe('static DXF linework', () => {
     expect(drawing.entities.every((e) => e.primitive.type === 'CIRCLE')).toBe(true);
     expect(() => dxfLinework(p, 'mm', p.layers, [])).toThrow('Choose');
   });
+  it('uses partial-arc bounds and refuses hidden or degenerate selected geometry', () => {
+    const source = (body: string) => `0\nSECTION\n2\nENTITIES\n${body}0\nENDSEC\n0\nEOF\n`;
+    const body = '0\nARC\n10\n0\n20\n0\n40\n2\n50\n0\n51\n90\n';
+    const p = readDxf(source(body)),
+      drawing = dxfLinework(p, 'mm', p.layers, ['ARC']);
+    expect(drawing.bounds?.min.x).toBeCloseTo(0, 12);
+    expect(drawing.bounds?.min.y).toBeCloseTo(0, 12);
+    expect(drawing.bounds?.max).toEqual({ x: 2, y: 2 });
+    expect(() => dxfLinework(readDxf(source(`${body}60\n1\n`)), 'mm', ['0'], ['ARC'])).toThrow(
+      'visible',
+    );
+    expect(() =>
+      dxfLinework(readDxf(source(body.replace('51\n90', '51\n0'))), 'mm', ['0'], ['ARC']),
+    ).toThrow('distinct');
+  });
 });

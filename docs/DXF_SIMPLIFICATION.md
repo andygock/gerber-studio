@@ -2,7 +2,7 @@
 
 Choose **File → Import / simplify DXF…**, then open an ASCII DXF. Confirm drawing units, layers, entity types and individual entities as needed. Preview static linework before downloading. Source placement and units are preserved; preview fitting changes only the camera.
 
-Default output retains independent circles, arcs, lines and polylines, including separate closed shapes with shared edges. **Unique cutting edges** splits polylines into analytic edges and removes exact coincident copies within each layer. It never snaps nearby endpoints, bridges gaps or merges partial overlaps. Output is static R2013 DXF; colours, line styles and editing metadata are normalised.
+Default output retains independent circles, arcs, lines and polylines, including separate closed shapes with shared edges. **Unique cutting edges** splits polylines into analytic edges and removes exact coincident copies within each layer. It never snaps nearby endpoints, bridges gaps or merges partial overlaps. Output is static R2013 DXF; layer visibility, colours, line styles and editing metadata are normalised, and all selected layers are included.
 
 **Outside perimeter of selected polylines** unions selected closed straight polylines separately per layer and retains exterior boundaries only. Other selected primitive types remain separate. This deliberately removes internal divisions/holes and uses the displayed shared Boolean coordinate grid. Curved/open polylines are refused for this option.
 
