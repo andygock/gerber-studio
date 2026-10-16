@@ -21,7 +21,10 @@ export interface ToolContext {
 export function availableToolTabs(context: ToolContext): readonly string[] {
   return [
     ...(context.library ? ['library'] : []),
-    ...(context.canStencil && context.selected ? ['stencil'] : []),
+    // Source flashes and saved stencil operations are actionable without a resolved-material selection.
+    ...(context.canStencil && (context.selected || context.material || context.replacements)
+      ? ['stencil']
+      : []),
     ...(context.canArray && (context.selected || context.selectedDrawing) ? ['array'] : []),
     ...(context.drawing ? ['drawing'] : []),
     ...(context.canMove && context.selected ? ['move'] : []),

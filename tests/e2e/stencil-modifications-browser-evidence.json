@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-17",
+  "scope": "Production in-app Stages1\u20133; late source-budget/stale-adjustment/merge-warning refinements verified by focused tests/types/build",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "checks": [
+    "native chooser pair import",
+    "Stencil reachable without material selection",
+    "source/local home pair inward0/180",
+    "preview16 to15",
+    "apply and disable16/enable15",
+    "adjust15.5 and undo15/redo15.5",
+    "exact rounded pair preview14.9887",
+    "acknowledged split14.2/four components",
+    "actual DXF download",
+    "actual project download/open/new-tab adjustment/repreview14.2",
+    "saved directions0/180",
+    "empty warning/error logs"
+  ],
+  "screenshot": {
+    "path": "artifacts/ui/stencil-modifications.png",
+    "sha256": "18b9ec0a737c9225be3e01e0a6a7dce381908960dc9177e4ab680c63ff9bc5e3"
+  },
+  "downloads": {
+    "dxfSha256": "e616562b94e4d58de066f9ea04991b75cbd837af0d1a408dec7458a53a5e05b4",
+    "projectSha256": "cfc7acfe80590720ec9370785165b80695a874a0628428a108eafa6ab89f4302",
+    "independentAreaMm2": 14.2,
+    "closedLoops": 4,
+    "dxfUnits": "mm",
+    "audit": "zero errors/fixes"
+  },
+  "limits": [
+    "No Firefox/full historical gate",
+    "Screenshots supplement independent numerical truth",
+    "Filechooser locator timed out; native AX chooser succeeded",
+    "Fresh tab reopens on same local origin; no library lookup required for recipe adjustment"
+  ]
+}

@@ -47,6 +47,7 @@ const features = [
   'dxf-boundary-selection-v1',
   'stencil-modifications-v1',
   'stencil-shapes-v1',
+  'stencil-directional-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -406,6 +407,18 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           }),
         ) ||
           feature !== 'stencil-shapes-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => {
+            const stencil = JSON.parse(op.recipe).stencil;
+            return (
+              stencil &&
+              (stencil.directions ||
+                (stencil.edit.kind === 'shape' &&
+                  (stencil.edit.flipX || ['home', 'crown', 'v', 'u'].includes(stencil.edit.shape))))
+            );
+          }),
+        ) ||
+          feature !== 'stencil-directional-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -537,6 +550,14 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
           !manifest.requiredFeatures.includes('stencil-shapes-v1')
         )
           fail('Aperture shape recipe requires its capability flag.');
+        if (
+          (recipe.stencil.directions ||
+            (recipe.stencil.edit.kind === 'shape' &&
+              (recipe.stencil.edit.flipX ||
+                ['home', 'crown', 'v', 'u'].includes(recipe.stencil.edit.shape)))) &&
+          !manifest.requiredFeatures.includes('stencil-directional-v1')
+        )
+          fail('Directional stencil recipe requires its capability flag.');
         if (recipe.stencil.edit.kind === 'shape' && recipe.stencil.edit.pattern)
           validateDocument(recipe.stencil.edit.pattern);
       }

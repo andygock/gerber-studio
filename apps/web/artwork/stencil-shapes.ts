@@ -9,9 +9,16 @@ import {
 import type { PointMm } from '@gerber-studio/shared';
 import { geometryCentre, transformGeometry } from './replacement';
 import { modifyStencilOpening, type StencilEdit } from './stencil';
+import { type DirectionalShape, directionalAperture } from './stencil-directional';
 
 // Shape dimensions are in the selected frame's mm; library snapshots carry all holes and their anchor.
-export type ApertureShape = 'rectangle' | 'circle' | 'rounded' | 'obround' | 'library';
+export type ApertureShape =
+  | 'rectangle'
+  | 'circle'
+  | 'rounded'
+  | 'obround'
+  | 'library'
+  | DirectionalShape;
 export interface ShapeEdit {
   readonly kind: 'shape';
   readonly shape: ApertureShape;
@@ -24,6 +31,12 @@ export interface ShapeEdit {
   readonly pattern?: GeometryDocument;
   readonly patternAnchor?: PointMm;
   readonly fit?: boolean;
+  readonly depth?: number;
+  readonly mouth?: number;
+  readonly parameterUnits?: 'mm' | 'percent';
+  readonly splitGapMm?: number;
+  readonly flipX?: boolean;
+  readonly directionConfirmed?: boolean;
 }
 export type ApertureEdit =
   | StencilEdit
@@ -113,8 +126,12 @@ export function validateApertureEdit(edit: ApertureEdit): void {
   if (edit.kind === 'target' && (!positive(edit.widthMm) || !positive(edit.heightMm)))
     throw new Error('Target dimensions must be above 0 and at most 1000 mm.');
   if (edit.kind !== 'shape') return;
+  if (edit.flipX !== undefined && typeof edit.flipX !== 'boolean')
+    throw new Error('Invalid shape reflection.');
   if (
-    !['rectangle', 'circle', 'rounded', 'obround', 'library'].includes(edit.shape) ||
+    !['rectangle', 'circle', 'rounded', 'obround', 'library', 'home', 'crown', 'v', 'u'].includes(
+      edit.shape,
+    ) ||
     ![edit.widthMm, edit.heightMm].every(positive) ||
     !Number.isFinite(edit.radiusMm) ||
     edit.radiusMm < 0 ||
@@ -124,6 +141,30 @@ export function validateApertureEdit(edit: ApertureEdit): void {
     ![edit.offset.x, edit.offset.y].every((v) => Number.isFinite(v) && Math.abs(v) <= 1000)
   )
     throw new Error('Invalid aperture shape parameters.');
+  if (['home', 'crown', 'v', 'u'].includes(edit.shape)) {
+    if (
+      edit.directionConfirmed !== true ||
+      typeof edit.flipX !== 'boolean' ||
+      !['mm', 'percent'].includes(edit.parameterUnits ?? '') ||
+      !Number.isFinite(edit.depth) ||
+      !Number.isFinite(edit.mouth) ||
+      !Number.isFinite(edit.splitGapMm) ||
+      (edit.splitGapMm ?? -1) < 0
+    )
+      throw new Error(
+        'Review the directional end and enter finite depth, mouth and split parameters.',
+      );
+    const d = (edit.depth as number) * (edit.parameterUnits === 'percent' ? edit.widthMm / 100 : 1),
+      n = (edit.mouth as number) * (edit.parameterUnits === 'percent' ? edit.heightMm / 100 : 1);
+    if (
+      d <= 0 ||
+      d >= edit.widthMm ||
+      n <= 0 ||
+      n >= edit.heightMm ||
+      (edit.splitGapMm as number) >= edit.widthMm
+    )
+      throw new Error('Depth/mouth/split dimensions do not fit the directional aperture.');
+  }
   if (edit.shape === 'circle' && edit.widthMm !== edit.heightMm)
     throw new Error('Circle width and height must agree.');
   if (
@@ -198,7 +239,17 @@ export function editAperture(input: GeometryDocument, edit: ApertureEdit): Geome
         heightMm: edit.heightMm,
       });
     }
-  } else if (edit.shape === 'rounded') shape = rounded(edit.widthMm, edit.heightMm, edit.radiusMm);
+  } else if (['home', 'crown', 'v', 'u'].includes(edit.shape))
+    shape = directionalAperture(
+      edit.shape as DirectionalShape,
+      edit.widthMm,
+      edit.heightMm,
+      (edit.depth as number) * (edit.parameterUnits === 'percent' ? edit.widthMm / 100 : 1),
+      (edit.mouth as number) * (edit.parameterUnits === 'percent' ? edit.heightMm / 100 : 1),
+      edit.radiusMm,
+      edit.splitGapMm ?? 0,
+    );
+  else if (edit.shape === 'rounded') shape = rounded(edit.widthMm, edit.heightMm, edit.radiusMm);
   else
     shape = resolveExposures([
       {
@@ -236,8 +287,12 @@ export function editAperture(input: GeometryDocument, edit: ApertureEdit): Geome
         : { x: 0, y: 0 };
   const target = edit.anchor === 'centre' ? geometryCentre(input) : { x: 0, y: 0 };
   shape = transformGeometry(shape, { angle: 0, translation: { x: -anchor.x, y: -anchor.y } });
-  return transformGeometry(shape, {
-    angle: (edit.rotationDegrees * Math.PI) / 180,
-    translation: { x: target.x + edit.offset.x, y: target.y + edit.offset.y },
-  });
+  return transformGeometry(
+    shape,
+    {
+      angle: (edit.rotationDegrees * Math.PI) / 180,
+      translation: { x: target.x + edit.offset.x, y: target.y + edit.offset.y },
+    },
+    edit.flipX ?? false,
+  );
 }

@@ -655,3 +655,53 @@ it('round-trips editable stencil targets and refuses a missing capability before
   });
   await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });
+
+it('round-trips directional parameters and rejects a missing directional capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const original = await snapshot(),
+    layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing source');
+  const recipe = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    targets: ['0'],
+    flashesOnly: false,
+    frame: { axes: 'local' as const, angleDegrees: 0 },
+    directions: [{ target: '0', worldDegrees: 37 }],
+    edit: {
+      kind: 'shape' as const,
+      shape: 'u' as const,
+      widthMm: 4,
+      heightMm: 2,
+      radiusMm: 0.1,
+      rotationDegrees: 0,
+      anchor: 'centre' as const,
+      offset: { x: 0, y: 0 },
+      depth: 25,
+      mouth: 50,
+      parameterUnits: 'percent' as const,
+      splitGapMm: 0,
+      flipX: true,
+      directionConfirmed: true,
+    },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Directional', 'directional');
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original),
+    reopened = await decodeProject(bytes);
+  const saved = reopened.board.layers[0];
+  if (!saved?.artworkReplacementBase) throw new Error('Missing saved base');
+  expect(JSON.parse(saved.artworkReplacements?.[0]?.recipe ?? '{}').stencil).toEqual(recipe);
+  expect(
+    replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).areaMm2,
+  ).toBeCloseTo(op.inserted.areaMm2, 8);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-directional-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});

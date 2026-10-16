@@ -1,8 +1,8 @@
 # Codex milestone ExecPlan convention
 
-## Stencil aperture modifications — planning only
+## Stencil aperture modifications — Stages 1–3 implemented
 
-[Staged stencil modification plan](STENCIL_MODIFICATIONS_PLAN.md) extends existing M16 and aperture-library features with reviewed flash targeting, editable sizing/shape recipes, directional home/crown/U patterns, advanced segmentation, integrated checks, portable recipes, package rules and reports. Requested 17 October 2026; Stages 1–3 implementation authorised on 17 October 2026. M16 historical status is unchanged.
+[Staged stencil modification plan](STENCIL_MODIFICATIONS_PLAN.md) extends existing M16 and aperture-library features with reviewed flash targeting, editable sizing/shape recipes, directional home/crown/U patterns, advanced segmentation, integrated checks, portable recipes, package rules and reports. Requested and authorised 17 October 2026; Stages 1–3 are implemented with scoped independent/native verification and separate master commits. Stages 4–8 remain planned. M16 historical status is unchanged.
 
 ## DXF simplification
 

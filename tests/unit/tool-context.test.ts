@@ -69,3 +69,11 @@ it('removes unavailable triggers, falls back and preserves dormant form values',
   view.rerender(createElement(PanelGroup, { ...props, available: [] }));
   expect(screen.queryByRole('tab')).toBeNull();
 });
+
+it('keeps stencil flash review and operation management accessible without material selection', () => {
+  expect(availableToolTabs({ ...empty, canStencil: true, material: true })).toContain('stencil');
+  expect(availableToolTabs({ ...empty, canStencil: true, replacements: true })).toContain(
+    'stencil',
+  );
+  expect(availableToolTabs({ ...empty, canStencil: true })).not.toContain('stencil');
+});

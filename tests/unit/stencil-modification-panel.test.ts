@@ -9,7 +9,7 @@ import { StencilModificationPanel } from '../../apps/web/viewer/StencilModificat
 import { executeReplacementJob } from '../../apps/web/workers/replacement';
 
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
-  replacementInWorker: vi.fn((job) => Promise.resolve(executeReplacementJob(job))),
+  replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
 }));
 afterEach(() => {
   cleanup();
@@ -119,4 +119,42 @@ it('previews numerical rounded replacement with explicit local axes and persists
   const saved = JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil;
   expect(saved.edit.shape).toBe('rounded');
   expect(saved.frame.axes).toBe('local');
+});
+
+it('requires explicit direction review and stores inward pair overrides in the applied recipe', async () => {
+  const apply = vi.fn(
+    async (
+      ..._args: Parameters<
+        NonNullable<import('../../apps/web/artwork/types').ArtworkEditing['onReplacement']>
+      >
+    ) => true,
+  );
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
+      onOverlay: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
+  fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Review'));
+  expect(screen.queryByText('Apply aperture modification')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Pair axis reviewed'));
+  fireEvent.click(screen.getByText('Face pair inward'));
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  const acknowledgement = screen.queryByLabelText('Accept aperture warnings');
+  if (acknowledgement) fireEvent.click(acknowledgement);
+  fireEvent.click(screen.getByText('Apply aperture modification'));
+  await waitFor(() => expect(apply).toHaveBeenCalledOnce());
+  expect(
+    JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.directions.map(
+      (d: { worldDegrees: number }) => d.worldDegrees,
+    ),
+  ).toEqual([0, 180]);
 });

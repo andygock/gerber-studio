@@ -116,3 +116,45 @@ it('resizes inch-derived targets in physical mm without a second unit conversion
   })[0]?.output;
   expect(output?.areaMm2).toBeCloseTo(8, 8);
 });
+
+const roundTruth = JSON.parse(
+  readFileSync('tests/fixtures/stencil-modifications/rounding.json', 'utf8'),
+);
+it.each(['home', 'crown', 'v', 'u'] as const)(
+  'validates %s shape, exact fillets and split against independent references',
+  (shape) => {
+    const edit: ShapeEdit = {
+      ...defaults,
+      shape,
+      radiusMm: 0,
+      depth: 1,
+      mouth: 1,
+      parameterUnits: 'mm',
+      splitGapMm: 0,
+      flipX: false,
+      directionConfirmed: true,
+    };
+    const original = editAperture(rectangle, edit);
+    expect(original.areaMm2).toBeCloseTo(truth.cases[shape].areaMm2, 8);
+    expect(selectionItems(original)[0]?.perimeter).toBeCloseTo(truth.cases[shape].perimeterMm, 8);
+    const rounded = editAperture(rectangle, { ...edit, radiusMm: 0.1 });
+    expect(rounded.approximated).toBe(false);
+    expect(rounded.areaMm2).toBeCloseTo(roundTruth.cases[shape].areaMm2, 8);
+    expect(selectionItems(rounded)[0]?.perimeter).toBeCloseTo(
+      roundTruth.cases[shape].perimeterMm,
+      8,
+    );
+    const split = editAperture(rectangle, { ...edit, splitGapMm: 0.2 });
+    expect(split.components).toBe(2);
+    expect(split.areaMm2).toBeCloseTo(truth.cases[shape].splitAreaMm2, 8);
+    expect(selectionItems(split).reduce((p, i) => p + i.perimeter, 0)).toBeCloseTo(
+      truth.cases[shape].splitPerimeterMm,
+      8,
+    );
+    const turned = editAperture(rectangle, { ...edit, rotationDegrees: 37, flipX: true });
+    expect(turned.areaMm2).toBeCloseTo(original.areaMm2, 8);
+    expect(() => editAperture(rectangle, { ...edit, directionConfirmed: false })).toThrow('Review');
+    expect(() => editAperture(rectangle, { ...edit, radiusMm: 1 })).toThrow('radius');
+    expect(() => editAperture(rectangle, { ...edit, depth: 4 })).toThrow('fit');
+  },
+);

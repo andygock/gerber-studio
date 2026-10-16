@@ -6,6 +6,7 @@ import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import {
   flashEligibility,
+  pairDirections,
   type StencilModification,
   type StencilModificationPreview,
   stencilRecipe,
@@ -39,6 +40,10 @@ export function StencilModificationPanel({
   const [page, setPage] = useState(0),
     [name, setName] = useState('Stencil modification');
   const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
+  const [directions, setDirections] = useState<NonNullable<StencilModification['directions']>>([]);
+  const [pairAxis, setPairAxis] = useState(0),
+    [pairReviewed, setPairReviewed] = useState(false),
+    [thickness, setThickness] = useState(0.1);
   const [frame, setFrame] = useState<ApertureFrame>({ axes: 'world', angleDegrees: 0 });
   const [libraryShapes, setLibraryShapes] = useState<readonly LibraryRevision[]>([]);
   const [flashesOnly, setFlashesOnly] = useState(false);
@@ -66,6 +71,9 @@ export function StencilModificationPanel({
     flashesOnly,
     edit,
     frame,
+    ...(directions.some((d) => included.includes(d.target))
+      ? { directions: directions.filter((d) => included.includes(d.target)) }
+      : {}),
   };
   const key = JSON.stringify([recipe, name, adjust?.id]);
   // Settings, owner and unmount cancel captured callbacks as well as terminating Worker computation.
@@ -98,6 +106,8 @@ export function StencilModificationPanel({
     setTargets(unique);
     setIncluded(unique);
     setPage(0);
+    setDirections([]);
+    setPairReviewed(false);
     setStatus('Targets reviewed. Exclude unwanted occurrences.');
   };
   const disabled =
@@ -359,13 +369,34 @@ export function StencilModificationPanel({
             <select
               aria-label="Aperture shape"
               value={edit.shape}
-              onChange={(e) => setEdit({ ...edit, shape: e.target.value as ShapeEdit['shape'] })}
+              onChange={(e) =>
+                setEdit({
+                  ...edit,
+                  shape: e.target.value as ShapeEdit['shape'],
+                  ...(e.target.value === 'circle' ? { heightMm: edit.widthMm } : {}),
+                  ...(['home', 'crown', 'v', 'u'].includes(e.target.value)
+                    ? {
+                        depth: 1,
+                        mouth: 1,
+                        parameterUnits: 'mm' as const,
+                        splitGapMm: 0,
+                        flipX: false,
+                        directionConfirmed: false,
+                        radiusMm: 0,
+                      }
+                    : {}),
+                })
+              }
             >
               <option value="rectangle">Rectangle</option>
               <option value="circle">Circle</option>
               <option value="rounded">Rounded rectangle</option>
               <option value="obround">Obround</option>
               <option value="library">Custom library shape</option>
+              <option value="home">Home plate · truncated nose</option>
+              <option value="crown">Crown · full triangular notch</option>
+              <option value="v">V homebase · notch with shoulders</option>
+              <option value="u">U · rectangular notch</option>
             </select>
           </label>
           {field('Shape width / diameter (mm)', edit.widthMm, (n) =>
@@ -375,6 +406,113 @@ export function StencilModificationPanel({
             field('Shape height (mm)', edit.heightMm, (n) => setEdit({ ...edit, heightMm: n }))}
           {edit.shape === 'rounded' &&
             field('Corner radius (mm)', edit.radiusMm, (n) => setEdit({ ...edit, radiusMm: n }))}
+          {['home', 'crown', 'v', 'u'].includes(edit.shape) && (
+            <>
+              <p>
+                Directional end is +X before flip/rotation. Crown uses a full-height notch; V
+                retains shoulders.
+              </p>
+              <label>
+                Depth/mouth units
+                <select
+                  aria-label="Directional parameter units"
+                  value={edit.parameterUnits ?? 'mm'}
+                  onChange={(e) =>
+                    setEdit({ ...edit, parameterUnits: e.target.value as 'mm' | 'percent' })
+                  }
+                >
+                  <option value="mm">mm</option>
+                  <option value="percent">% of width / height</option>
+                </select>
+              </label>
+              {field('Shoulder / notch depth', edit.depth ?? 1, (n) =>
+                setEdit({ ...edit, depth: n }),
+              )}
+              {edit.shape !== 'crown' &&
+                field('Nose / notch mouth height', edit.mouth ?? 1, (n) =>
+                  setEdit({ ...edit, mouth: n }),
+                )}
+              {field('Directional corner radius (mm)', edit.radiusMm, (n) =>
+                setEdit({ ...edit, radiusMm: n }),
+              )}
+              {field('Split gap (mm; 0 disables)', edit.splitGapMm ?? 0, (n) =>
+                setEdit({ ...edit, splitGapMm: n }),
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={edit.flipX ?? false}
+                  onChange={(e) => setEdit({ ...edit, flipX: e.target.checked })}
+                />
+                Flip directional end
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={edit.directionConfirmed ?? false}
+                  onChange={(e) => setEdit({ ...edit, directionConfirmed: e.target.checked })}
+                />
+                Directional end reviewed
+              </label>
+              {field('Pair axis (world degrees)', pairAxis, (n) => {
+                setPairAxis(n);
+                setPairReviewed(false);
+              })}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={pairReviewed}
+                  onChange={(e) => setPairReviewed(e.target.checked)}
+                />
+                Pair axis reviewed
+              </label>
+              {([false, true] as const).map((out) => (
+                <button
+                  key={String(out)}
+                  type="button"
+                  disabled={!pairReviewed || included.length !== 2 || disabled}
+                  onClick={() => {
+                    try {
+                      if (!input) return;
+                      setDirections(pairDirections(input, recipe, pairAxis, out));
+                      setEdit({ ...edit, directionConfirmed: true });
+                      setStatus('Pair directions assigned; review the overlay.');
+                    } catch (error) {
+                      setStatus(String(error));
+                    }
+                  }}
+                >
+                  {out ? 'Face pair outward' : 'Face pair inward'}
+                </button>
+              ))}
+              <details>
+                <summary>Per-target world directions</summary>
+                <p>Overrides replace the shared rotation; empty uses the shared settings.</p>
+                {included.slice(visiblePage * 100, visiblePage * 100 + 100).map((id) => (
+                  <label key={id}>
+                    Target {id}
+                    <input
+                      aria-label={`Direction for stencil target ${id}`}
+                      type="number"
+                      step="any"
+                      value={directions.find((d) => d.target === id)?.worldDegrees ?? ''}
+                      onChange={(e) =>
+                        setDirections([
+                          ...directions.filter((d) => d.target !== id),
+                          ...(e.target.value === ''
+                            ? []
+                            : [{ target: id, worldDegrees: Number(e.target.value) }]),
+                        ])
+                      }
+                    />
+                  </label>
+                ))}
+              </details>
+              <button type="button" onClick={() => setDirections([])}>
+                Clear target direction overrides
+              </button>
+            </>
+          )}
           {field('Shape rotation (degrees)', edit.rotationDegrees, (n) =>
             setEdit({ ...edit, rotationDegrees: n }),
           )}
@@ -511,6 +649,7 @@ export function StencilModificationPanel({
           Cancel aperture preview
         </button>
       )}
+      {field('Preview foil thickness (mm)', thickness, setThickness)}
       {preview && (
         <>
           <p>
@@ -518,6 +657,13 @@ export function StencilModificationPanel({
             {preview.inserted.areaMm2.toFixed(4)} mm²; {preview.inserted.components} openings,{' '}
             {preview.inserted.holes} holes.
           </p>
+          {Number.isFinite(thickness) && thickness > 0 && thickness <= 10 && (
+            <p>
+              Nominal volume {(preview.removalMask.areaMm2 * thickness).toFixed(4)} →{' '}
+              {(preview.inserted.areaMm2 * thickness).toFixed(4)} mm³ at {thickness} mm. Straight
+              walls; transferred paste is process-dependent.
+            </p>
+          )}
           {preview.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
@@ -602,7 +748,7 @@ export function StencilModificationPanel({
                 <input
                   type="checkbox"
                   aria-label={`Enable stencil ${op.name}`}
-                  disabled={disabled}
+                  disabled={editing?.disabled || busy || applying || !owner}
                   checked={op.enabled}
                   onChange={() => editing?.onReplacementToggle?.(layer?.id ?? '', op.id)}
                 />
@@ -610,7 +756,7 @@ export function StencilModificationPanel({
               </label>
               <button
                 type="button"
-                disabled={disabled}
+                disabled={editing?.disabled || busy || applying || !owner}
                 onClick={() => {
                   const saved = stencilRecipe(op);
                   if (!saved) return;
@@ -621,6 +767,8 @@ export function StencilModificationPanel({
                   setFlashesOnly(saved.flashesOnly);
                   setName(op.name);
                   setEdit(saved.edit);
+                  setDirections(saved.directions ?? []);
+                  setPairReviewed(false);
                   setFrame(saved.frame ?? { axes: 'world', angleDegrees: 0 });
                   setPage(0);
                 }}

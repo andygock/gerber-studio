@@ -1,6 +1,8 @@
 """Unrelated DXF readback of production output, with independent analytic expectations."""
 
 import math
+import json
+import hashlib
 from pathlib import Path
 import ezdxf
 from ezdxf.math import bulge_to_arc
@@ -12,6 +14,24 @@ expected = {
     "obround": (4 + math.pi, 4 + 2 * math.pi),
     "circle": (4 * math.pi, 4 * math.pi),
 }
+truth = json.loads(
+    (ROOT / "tests/fixtures/stencil-modifications/manifest.json").read_text()
+)
+rounded = json.loads(
+    (ROOT / "tests/fixtures/stencil-modifications/rounding.json").read_text()
+)
+# Hash checks validate frozen independent references without regenerating them.
+for filename, manifest in [("manifest.json", truth), ("rounding.json", rounded)]:
+    for name, case in manifest["cases"].items():
+        suffix = "-rounded" if filename == "rounding.json" else ""
+        reference = ROOT / f"tests/fixtures/stencil-modifications/{name}{suffix}.dxf"
+        assert hashlib.sha256(reference.read_bytes()).hexdigest() == case["sha256"]
+for name in ["home", "crown", "v", "u"]:
+    case = truth["cases"][name]
+    expected[f"{name}-plain"] = (case["areaMm2"], case["perimeterMm"])
+    expected[f"{name}-split"] = (case["splitAreaMm2"], case["splitPerimeterMm"])
+    case = rounded["cases"][name]
+    expected[f"{name}-rounded"] = (case["areaMm2"], case["perimeterMm"])
 for name, (area, perimeter) in expected.items():
     for unit, scale in [("mm", 1), ("in", 25.4)]:
         doc = ezdxf.readfile(
@@ -48,4 +68,4 @@ for name, (area, perimeter) in expected.items():
             actual_perimeter,
             perimeter,
         )
-print("PASS: 8 unrelated mm/in DXF area/perimeter/unit/closed-loop/AUDIT readbacks")
+print("PASS: 32 unrelated mm/in DXF area/perimeter/unit/closed-loop/AUDIT readbacks")

@@ -32,3 +32,26 @@ for (const shape of ['rectangle', 'rounded', 'obround', 'circle'] as const) {
     );
   writeFileSync(`artifacts/stencil-modifications/${shape}.svg`, exportSvg(result));
 }
+
+for (const shape of ['home', 'crown', 'v', 'u'] as const) {
+  for (const variant of ['plain', 'rounded', 'split'] as const) {
+    const result = editAperture(input, {
+      ...edit,
+      shape,
+      radiusMm: variant === 'rounded' ? 0.1 : 0,
+      depth: 1,
+      mouth: 1,
+      parameterUnits: 'mm',
+      splitGapMm: variant === 'split' ? 0.2 : 0,
+      flipX: false,
+      directionConfirmed: true,
+    });
+    const name = `${shape}-${variant}`;
+    for (const units of ['mm', 'in'] as const)
+      writeFileSync(
+        `artifacts/stencil-modifications/${name}-${units}.dxf`,
+        exportDxf(result, { units }),
+      );
+    writeFileSync(`artifacts/stencil-modifications/${name}.svg`, exportSvg(result));
+  }
+}

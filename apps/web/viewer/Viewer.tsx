@@ -1556,7 +1556,7 @@ export function Viewer({
     drawing: !!activeLayer?.drawings?.length || !!drawingInput,
     selectedDrawing: !!selectedDrawing,
     canMove: !!editing?.onMove,
-    canStencil: !!editing?.onStencil,
+    canStencil: !!(editing?.onStencil || editing?.onReplacement),
     canArray: !!(
       (selectedInspectPick && editing?.onArray) ||
       (selectedDrawing && editing?.onDrawings)

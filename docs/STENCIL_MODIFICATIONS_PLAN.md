@@ -1,6 +1,6 @@
 # Stencil aperture modifications — staged implementation plan
 
-Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026, with separate feature commits. Stage 0 reference work is a prerequisite. Stages 4–8 remain pending. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
+Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026 and implemented/verified in separate feature commits. Stage 0 reference prerequisites are complete. Stages 4–8 remain pending. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
 
 ## Purpose and observable outcome
 
@@ -40,11 +40,11 @@ Relevant files: `apps/web/artwork/stencil.ts`, `stencil-checks.ts`, `stencil-rel
 
 ## Stage 0 — contracts and independent reference design
 
-- [ ] Map existing operation replay, D-code chains, stencil settings and project capabilities; specify how source replay and resolved edits compose or invalidate one another.
-- [ ] Define versioned recipe/target/orientation/result types and explicit parameter order: source → sizing → shape → segmentation → placement. Preview lists that order; target-area solving measures the final clipped result, or refuses unattainable targets.
-- [ ] Define each named shape with dimensioned diagrams and vertex/arc equations. Commercial names vary: label the precise geometry, especially home plate versus crown/V variants. Define rounding and splitting order and minimum dimensions.
-- [ ] Prepare independent synthetic references in a new fixture namespace, without production imports or changes to approved goldens. Record mathematics, unrelated-tool checks, provenance, reviewer/date and hashes before geometry implementation.
-- [ ] Cover rotated/reflected/scaled and inch-derived flashes, off-centre anchors, repeated occurrences, D-code reassignment, overlapping dark/clear order, holes, disconnected patterns, collapse and invalid inputs.
+- [x] Map existing operation replay, D-code chains, stencil settings and project capabilities; specify how source replay and resolved edits compose or invalidate one another.
+- [x] Define versioned recipe/target/orientation/result types and explicit parameter order: source → sizing → shape → segmentation → placement. Preview lists that order; target-area solving measures the final clipped result, or refuses unattainable targets.
+- [x] Define each named shape with dimensioned diagrams and vertex/arc equations. Commercial names vary: label the precise geometry, especially home plate versus crown/V variants. Define rounding and splitting order and minimum dimensions.
+- [x] Prepare independent synthetic references in a new fixture namespace, without production imports or changes to approved goldens. Record mathematics, unrelated-tool checks, provenance, reviewer/date and hashes before geometry implementation.
+- [x] Cover rotated/reflected/scaled and inch-derived flashes, off-centre anchors, repeated occurrences, D-code reassignment, overlapping dark/clear order, holes, disconnected patterns, collapse and invalid inputs.
 
 Acceptance: approved reference manifest and documented contracts exist. Rectangle 4 × 2 inset 0.25 → 3.5 × 1.5, area 5.25; 10% linear reductions → 6.48 mm²; 10% area reduction → 7.2 mm². Rounded rectangle area is WH − (4 − π)r² and perimeter is 2(W + H) − 8r + 2πr. Independently specify the exact home/crown/U polygon quantities after selecting their equations. No production-generated expectation establishes truth.
 
@@ -69,10 +69,10 @@ Acceptance: independent area/bounds/perimeter, local/world-axis, reflection and 
 
 ## Stage 3 — directional home plate, crown, V and U patterns
 
-- [ ] Implement the Stage 0 shape equations with nose/shoulder/notch/depth parameters in mm or clearly defined percentages. Include split and rounded variants where geometrically valid.
-- [ ] Expose rotation, flip and component-facing end. For two-pad groups provide face-in/face-out preview using an explicitly reviewed pair axis; allow per-target override.
-- [ ] Support U/MELF patterns and V homebase as separately documented presets; retain a custom-library escape hatch for other shapes.
-- [ ] Include area/volume change, missing orientation and topology in preview. Do not claim the shape guarantees prevention of solder balls, tombstoning or bridging.
+- [x] Implement the Stage 0 shape equations with nose/shoulder/notch/depth parameters in mm or clearly defined percentages. Include split and rounded variants where geometrically valid.
+- [x] Expose rotation, flip and component-facing end. For two-pad groups provide face-in/face-out preview using an explicitly reviewed pair axis; allow per-target override.
+- [x] Support U/MELF patterns and V homebase as separately documented presets; retain a custom-library escape hatch for other shapes.
+- [x] Include area/volume change, missing orientation and topology in preview. Do not claim the shape guarantees prevention of solder balls, tombstoning or bridging.
 
 Acceptance: frozen polygon/arc references pass at 0°, 90° and an arbitrary angle, under reflection and scale. Paired pads face correctly inward/outward; symmetric or ambiguous targets require explicit direction. Degenerate notch/round/split combinations refuse safely.
 
@@ -157,9 +157,11 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 - 17 October 2026: planning requested; current repository is clean on master, ahead of origin by 14 commits. M16 and library foundations inspected; no implementation, fixture approval, new tests or browser checks performed.
 - Decision: extend existing canonical geometry, D03 replay, library and project contracts. Do not rebuild completed M16 features or conflate source flashes with connected material.
 - Decision: retain documented replay refusals; broader negative-image/block/source-edit support is a separate correctness task rather than an implicit prerequisite.
-- Decision: all eight implementation stages remain pending; no milestone number/tag is allocated and no implementation authorisation is inferred from the request for a plan.
-- Next executable action after implementation authorisation: Stage 0 operation/data-model audit and dimensioned independent fixture design; then implement Stage 1 as a separate coherent checkpoint.
+- Historical planning decision: implementation was not inferred from the original planning request. Andy subsequently authorised Stages 1–3, now implemented in separate master commits; Stages 4–8 remain pending. No milestone tag is allocated.
+- Next executable action after this authorised scope: user use/review. Stage 4 remains planned and is not part of the Stages 1–3 authorisation.
 
 17 October Stage 1 checkpoint: unified source/resolved target review, pagination/include/exclude, immutable editable operations, source-order replay and capability-gated projects implemented. Independent review corrected two arithmetic expressions before fixture approval; five unrelated DXF references pass AUDIT. Focused 51 distinct tests pass across scoped runs; types/build/policy/format checks recorded in PROGRESS. Initial test-only selection-ID/type assumptions and a UTF-8 write error were corrected; final reruns supersede failures. Next: Stage 2 local sizing and numerical/custom shapes.
 
 17 October Stage 2 checkpoint: local/world axes, target dimensions, exact basic shapes and embedded custom-library patterns implemented. Four new mathematical cases plus the numerical-shape UI case pass with the Stage 1/project regressions (38 distinct); eight unrelated mm/in DXF area/perimeter/unit/closure/AUDIT readbacks pass. Root types/build and scoped lint/policy/formatter gates pass. Initial UI test omitted required approximation acknowledgement; corrected and rerun. Next: directional patterns and paired orientation.
+
+17 October Stage 3 checkpoint: home/crown/V/U, mm/percentage parameters, exact convex/concave fillets, split gaps, rotation/flip, reviewed paired directions and per-target overrides implemented. Four rounded references approved using independent turning-angle maths and unrelated offset-line intersections. PASS64 final focused geometry/Worker/UI/project/tool-context/library cases, root types/build, scoped lint/policies and whole-project formatter gates recorded in PROGRESS. Independent evidence: 32 production DXF readbacks, eight SVG physical-frame/Inkscape comparisons and actual native 14.2 mm²/four-loop DXF/project downloads. Native1200×640 apply/adjust/toggle/undo/redo/round/split/save/reopen works. Late source-budget/stale-adjustment/topology-warning guards have final focused checks rather than a repeat of the full native flow. Stages 4–8 remain pending.

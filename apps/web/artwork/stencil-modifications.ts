@@ -5,6 +5,7 @@ import {
   selectionItems,
 } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
+import { gerberOptions } from '../import/config';
 import { dcodeTargets } from '../library/dcodes';
 import { artworkSubset } from './geometry';
 import { combineArtwork, defaultAlignment, type ReplacementPreview } from './replacement';
@@ -26,6 +27,8 @@ export interface StencilModification {
   readonly targets: readonly string[];
   readonly edit: ApertureEdit;
   readonly frame?: ApertureFrame;
+  // Overrides specify the physical world direction of the shaped +X end, independent of source mirroring.
+  readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
   readonly flashesOnly: boolean;
 }
 export interface StencilModificationPreview extends ReplacementPreview {
@@ -100,6 +103,56 @@ export function validateStencilModification(
       : dcodeTargets(base).flatMap((t) => t.indices.map(String));
   if (r.targets.some((t) => !allowed.includes(t)) || (r.mode === 'flashes' && base.negativeImage))
     throw new Error('Stencil target references are unavailable.');
+  if (
+    r.directions &&
+    (!Array.isArray(r.directions) ||
+      r.directions.length > 1000 ||
+      new Set(r.directions.map((d) => d.target)).size !== r.directions.length ||
+      r.directions.some((d) => !r.targets.includes(d.target) || !Number.isFinite(d.worldDegrees)))
+  )
+    throw new Error('Invalid per-target aperture direction.');
+}
+// Pair direction is explicit: the reviewed world axis must pass through both target datums. Symmetry,
+// coincident origins and guessed component identity cannot provide an orientation contract.
+export function pairDirections(
+  base: GeometryDocument,
+  recipe: StencilModification,
+  axisDegrees: number,
+  outward: boolean,
+): NonNullable<StencilModification['directions']> {
+  if (recipe.targets.length !== 2 || !Number.isFinite(axisDegrees))
+    throw new Error('Choose exactly two targets and a finite reviewed pair axis.');
+  const centres = recipe.targets.map((id) => {
+    if (recipe.mode === 'flashes') {
+      const origin = base.sourceOperations?.[Number(id)]?.metadata.flash?.origin;
+      if (!origin) throw new Error('Missing pair flash origins.');
+      return origin;
+    }
+    const item = selectionItems(base).find((item) => item.id === id);
+    if (!item) throw new Error('Missing pair opening.');
+    return {
+      x: (item.bounds.min.x + item.bounds.max.x) / 2,
+      y: (item.bounds.min.y + item.bounds.max.y) / 2,
+    };
+  });
+  const a = centres[0],
+    b = centres[1];
+  if (!a || !b) throw new Error('Missing pair datums.');
+  const angle = (axisDegrees * Math.PI) / 180,
+    c = Math.cos(angle),
+    s = Math.sin(angle),
+    dx = b.x - a.x,
+    dy = b.y - a.y;
+  const projection = dx * c + dy * s;
+  if (Math.hypot(dx, dy) < 1e-6 || Math.abs(dx * s - dy * c) > 1e-5)
+    throw new Error(
+      'Reviewed axis must align with distinct pair datums; enter the actual pair angle.',
+    );
+  const first = axisDegrees + (projection < 0 ? 180 : 0) + (outward ? 180 : 0);
+  return [
+    { target: recipe.targets[0] as string, worldDegrees: first },
+    { target: recipe.targets[1] as string, worldDegrees: first + 180 },
+  ];
 }
 // Individual source operands resolve as positive material for sizing, regardless of their layer polarity.
 // Local sizing removes the inherited similarity first, then reapplies it exactly once. Physical world
@@ -141,16 +194,29 @@ export function stencilOperands(
       : apertureFrame(flash?.origin ?? { x: 0, y: 0 }, 0);
     const normalized = mapAperture(input, inverseFrame(inherited));
     const axes = apertureFrame({ x: 0, y: 0 }, local ? (recipe.frame?.angleDegrees ?? 0) : 0);
+    const placement = {
+      a: inherited.a * axes.a + inherited.c * axes.b,
+      b: inherited.b * axes.a + inherited.d * axes.b,
+      c: inherited.a * axes.c + inherited.c * axes.d,
+      d: inherited.b * axes.c + inherited.d * axes.d,
+      x: inherited.x,
+      y: inherited.y,
+    };
+    let edit = recipe.edit;
+    const direction = recipe.directions?.find((d) => d.target === id);
+    if (direction && edit.kind === 'shape') {
+      const inverse = inverseFrame(placement),
+        radians = (direction.worldDegrees * Math.PI) / 180;
+      const x = inverse.a * Math.cos(radians) + inverse.c * Math.sin(radians),
+        y = inverse.b * Math.cos(radians) + inverse.d * Math.sin(radians);
+      edit = {
+        ...edit,
+        rotationDegrees: (Math.atan2(y, x) * 180) / Math.PI - (edit.flipX ? 180 : 0),
+      };
+    }
     const output = mapAperture(
-      editAperture(mapAperture(normalized, inverseFrame(axes)), recipe.edit),
-      {
-        a: inherited.a * axes.a + inherited.c * axes.b,
-        b: inherited.b * axes.a + inherited.d * axes.b,
-        c: inherited.a * axes.c + inherited.c * axes.d,
-        d: inherited.b * axes.c + inherited.d * axes.d,
-        x: inherited.x,
-        y: inherited.y,
-      },
+      editAperture(mapAperture(normalized, inverseFrame(axes)), edit),
+      placement,
     );
     if (!output.contours.length)
       throw new Error('Modification removes an entire target; use Delete explicitly.');
@@ -183,7 +249,9 @@ export function replayStencil(
       },
     };
   });
-  const resolved = resolveExposures(exposures);
+  const resolved = resolveExposures(exposures, gerberOptions.maxExpandedExposures, undefined, {
+    maxVertices: gerberOptions.maxGeometryVertices,
+  });
   return freezeGeometry({
     ...resolved,
     shapes: [],
@@ -245,6 +313,10 @@ export function stencilChanges(
     operation.removalMask.components !== operation.inserted.components
   )
     warnings.push('Target topology changes; review the opening and hole counts.');
+  if (geometry.components !== current.components || geometry.holes !== current.holes)
+    warnings.push(
+      'Layer topology changes, including possible merging with retained openings; review the complete result.',
+    );
   if (geometry.approximated)
     warnings.push(`Approximate boundaries; recorded tolerance ${geometry.toleranceMm} mm.`);
   return {

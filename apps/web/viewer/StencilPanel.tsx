@@ -90,6 +90,7 @@ export function StencilPanel({
   return (
     <section className={styles.panel} aria-label="Stencil preparation">
       <StencilModificationPanel
+        key={layer?.id ?? 'empty'}
         layer={layer}
         ids={ids}
         editing={editing}

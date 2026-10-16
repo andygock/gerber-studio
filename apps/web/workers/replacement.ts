@@ -190,6 +190,8 @@ export function executeReplacementJob(
   | StencilReport
   | StencilReleaseReport {
   if (job.kind === 'stencilModification') {
+    if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
+      throw new Error('Saved stencil operation is no longer available.');
     const operation = makeStencilOperation(
       job.input,
       job.recipe,
