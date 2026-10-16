@@ -45,8 +45,8 @@ Material import separately offers existing **Nested boundaries** semantics, and 
 
 ## Feature checkpoints
 
-- [ ] 1. Reference design: independently generated nested/rotated/reflected/base-offset and mm/in cases; repeated INSERT, effective layers, malformed/cyclic/oversized cases; touching grid and hole/opening interpretation truth. Approve hashes/evidence before implementing geometry.
-- [ ] 2. Reader and bounded expansion: extract shared tags/document model, preserve facade, implement reachable block expansion and diagnostics. Verify exact transformed centres/radii/arc direction, counts and unchanged old strict imports.
+- [x] 1. Reference design: independently generated nested/rotated/reflected/base-offset and mm/in cases; repeated INSERT, effective layers, malformed/cyclic/oversized cases; touching grid and hole/opening interpretation truth. Approve hashes/evidence before implementing geometry.
+- [x] 2. Reader and bounded expansion: extract shared tags/document model, preserve facade, implement reachable block expansion and diagnostics. Verify exact transformed centres/radii/arc direction, counts and unchanged old strict imports.
 - [ ] 3. Static DXF writer: new linework serializer beside the existing material writer; reuse validated document/handle/layer conventions where practical. Start with the already supported R2013 release, no blocks or associative objects. Independent readback/AUDIT must recover matching primitives, units and bounds. An older release is a separate compatibility option requiring evidence, not merely a header substitution.
 - [ ] 4. Simplify UI/Worker: File → Simplify DXF, ordinary file input, explicit units/layers, entity-type/source selection, linework preview/counts/diagnostics, default flatten, cancellable processing and Blob download. No workspace mutation before explicit material import. Review compact 1200 × 640 desktop behaviour using authorised in-app checks.
 - [ ] 5. Exact duplicate-edge cleanup: preview removed copies and resulting open linework, analytic direction-independent keys and layer policy; preserve default closed-shape output. Prove 16 → 12 synthetic grid segments, idempotence and no deletion of near-but-distinct geometry.
@@ -68,3 +68,5 @@ Independent Python/ezdxf scripts must not import production code. Check syntheti
 Decision: medium-sized scoped feature, not a small importer patch. The existing material model cannot represent arbitrary independent coincident CAD linework without changing semantics. Preserve that boundary and reuse the material engine only after an explicit interpretation choice.
 
 Next executable action: checkpoint 1, independent synthetic fixture design and approval; then implement bounded block expansion. Existing M16 status remains unchanged.
+
+Checkpoint 2: independent synthetic hashes/transforms and strict boundary regressions pass (8 tests); root types pass. Recursive expansion supports reachable blocks, layer-0 inheritance and bounded repeated INSERTs, with explicit cycle/3D/non-uniform refusals. Next: static linework output.

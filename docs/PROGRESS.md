@@ -1,5 +1,9 @@
 # Project progress
 
+## DXF block expansion — 16 October 2026
+
+Approved independent synthetic mm/in/nesting/grid references and mathematical review committed. Added bounded reachable-block expansion with base-point offsets, rotation/reflection, unscaled rotated INSERT repetition and effective layers. Existing strict material admission preserved. Eight focused reference/block/strict DXF cases pass; root types pass. Next: static linework serializer and simplification workflow.
+
 ## DXF simplification implementation plan — 16 October 2026
 
 Implementation authorised on 16 October. Inspected importer, shared SVG boundary admission, replacement/library Workers, material exporter and existing fixture/tests. The existing importer rejects INSERT and touching boundaries; nesting interprets enclosed circles as holes. docs/DXF_SIMPLIFICATION_PLAN.md separates static linework flatten/export from explicit material interpretation, records bounded transforms/resource limits, independent synthetic references and separate feature checkpoints (outside perimeter optional). Next: approve synthetic references and implement block expansion. M16 unchanged.

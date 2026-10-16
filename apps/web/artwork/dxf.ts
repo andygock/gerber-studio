@@ -18,6 +18,7 @@ import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
+import { type DxfBlock, expandDxf } from './dxf/expand';
 
 // Retain code/value pairs without eager geometry conversion so layer/unit confirmation precedes admission.
 type Tag = readonly [number, string];
@@ -59,27 +60,46 @@ export function readDxf(text: string): DxfPattern {
     units: DxfPattern['units'] = null,
     eof = false;
   const entities: DxfEntity[] = [];
+  const blocks: DxfBlock[] = [];
+  let block: { name: string; tags: Tag[]; entities: DxfEntity[] } | null = null;
   for (let i = 0; i < tags.length; i++) {
     const tag = tags[i];
     if (!tag) continue;
     if (tag[0] === 0 && tag[1] === 'SECTION') {
       if (section || tags[i + 1]?.[0] !== 2) throw new Error('Malformed DXF section.');
       section = tags[++i]?.[1] ?? '';
-    } else if (tag[0] === 0 && tag[1] === 'ENDSEC') section = '';
-    else if (tag[0] === 0 && tag[1] === 'EOF') {
+    } else if (tag[0] === 0 && tag[1] === 'ENDSEC') {
+      if (block) throw new Error('Unterminated DXF block.');
+      section = '';
+    } else if (tag[0] === 0 && tag[1] === 'EOF') {
       if (section || i !== tags.length - 1) throw new Error('Malformed DXF EOF.');
       eof = true;
     } else if (section === 'HEADER' && tag[0] === 9 && tag[1] === '$INSUNITS') {
       const value = tags[i + 1];
       if (value?.[0] !== 70) throw new Error('Invalid DXF units header.');
       units = value[1] === '4' ? 'mm' : value[1] === '1' ? 'in' : null;
-    } else if (section === 'ENTITIES' && tag[0] === 0) {
+    } else if ((section === 'ENTITIES' || section === 'BLOCKS') && tag[0] === 0) {
       const body: Tag[] = [];
       while (tags[i + 1] && tags[i + 1]?.[0] !== 0) body.push(tags[++i] as Tag);
-      if (entities.length >= 2000) throw new Error('DXF exceeds 2000 entities.');
-      if (body.some(([code, value]) => code === 67 && value !== '0'))
+      if (section === 'BLOCKS' && tag[1] === 'BLOCK') {
+        if (block || blocks.length >= 2000) throw new Error('Invalid or excessive DXF blocks.');
+        const name = body.find(([code]) => code === 2)?.[1];
+        if (!name) throw new Error('DXF block requires a name.');
+        block = { name, tags: body, entities: [] };
+        blocks.push(block);
+        continue;
+      }
+      if (section === 'BLOCKS' && tag[1] === 'ENDBLK') {
+        if (!block) throw new Error('Unexpected DXF ENDBLK.');
+        block = null;
+        continue;
+      }
+      if (section === 'BLOCKS' && !block) throw new Error('DXF entity outside block.');
+      if (section === 'ENTITIES' && entities.length >= 2000)
+        throw new Error('DXF exceeds 2000 entities.');
+      if (section === 'ENTITIES' && body.some(([code, value]) => code === 67 && value !== '0'))
         throw new Error('Paper-space DXF entities are unsupported.');
-      entities.push({
+      (block?.entities ?? entities).push({
         layer: body.find(([code]) => code === 8)?.[1] ?? '0',
         type: tag[1],
         tags: body,
@@ -87,7 +107,13 @@ export function readDxf(text: string): DxfPattern {
     }
   }
   if (!eof || !entities.length) throw new Error('DXF has no complete model-space entities.');
-  return { entities, units, layers: [...new Set(entities.map((entity) => entity.layer))] };
+  const expanded = expandDxf(entities, blocks);
+  if (!expanded.length) throw new Error('DXF has no expanded model-space entities.');
+  return {
+    entities: expanded,
+    units,
+    layers: [...new Set(expanded.map((entity) => entity.layer))],
+  };
 }
 
 // Scalar duplicates are ambiguous; repeated vertex fields are separated before using this reader.
