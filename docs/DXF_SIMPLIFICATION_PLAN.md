@@ -1,0 +1,70 @@
+# DXF simplification — implementation plan
+
+**State:** IMPLEMENTATION AUTHORISED, 16 October 2026. Implement and verify separate feature checkpoints. This is a scoped follow-up, not a replacement for M16 or a claim of general DXF support.
+
+## Purpose and observable outcome
+
+Open an ASCII DXF containing supported nested blocks/arrays, inspect its expanded linework, and download a simplified DXF containing ordinary model-space entities. Preserve physical units, placement and analytic circles/arcs. Offer explicit boundary choices without silently changing separate closed shapes into one shape or interpreting circles as holes.
+
+Flatten stored block instances into static geometry; associative editing is outside scope. Material admission remains an explicit separate operation.
+
+## Repository findings
+
+- `apps/web/artwork/dxf.ts`: `readDxf` reads HEADER units and ENTITIES, ignores BLOCKS, limits input to 1 MB and 2,000 top-level entities. `resolveDxf` admits CIRCLE and closed zero-width LWPOLYLINE, rejects touching/crossing boundaries and assigns material/hole polarity by nesting. INSERT fails explicitly.
+- `apps/web/artwork/svg.ts` also calls `resolveDxf`. Preserve its strict validation and existing semantics; changing this function globally could change SVG imports.
+- `apps/web/workers/replacement.ts` separates read and confirmed unit/layer import. `apps/web/artwork/ReplacementPanel.tsx` and `apps/web/library/LibraryPanel.tsx` share these jobs. Saved replacement recipes retain source text/settings for adjustment.
+- `packages/exporter-dxf/src/index.ts` exports canonical filled material/contours as R2013 (AC1027), with mm/in options. It cannot preserve touching independent CAD shapes through the canonical material model. Do not route lossless linework simplification through material union/nesting.
+- `apps/web/app/page.tsx` and `apps/web/viewer/MenuBar.tsx` own the existing workspace/export entry points. Use a compact File-menu action and dedicated dialog, CSS Modules and existing download conventions.
+- Existing tests include `tests/unit/stencil-dxf.test.ts`, replacement/Worker/library/project tests and exporter readback scripts. Existing analytical S001 references and approved Gerber fixtures stay unchanged.
+
+## Independent reference design
+
+Use public synthetic drawings with analytically specified block base points, transforms, repetition, units and touching boundaries. Validate source syntax and expected world coordinates with unrelated ezdxf before implementation; record approval, tool version and hashes. Existing approved Gerber fixtures remain unchanged.
+
+## Architecture and contracts
+
+Introduce a UI-free DXF drawing representation separate from GeometryDocument. Proposed modules under `apps/web/artwork/dxf/`: document/tag reading, block expansion, linework cleanup, material admission and simplified writing. Keep `apps/web/artwork/dxf.ts` as the compatibility facade for current callers. No Gerber parser dependency changes or new package dependency are expected.
+
+Represent supported LINE, ARC, CIRCLE and LWPOLYLINE entities, stable source handles/block paths, effective layer and world-mm coordinates. Preserve closure, bulges and direction. Raw block references remain separate from expanded geometry until units/settings are confirmed. Authoritative expanded drawing data powers both the linework preview and simplified writer; optional material admission produces immutable GeometryDocument for existing previews/exports.
+
+Expansion must compose insertion translation, rotation, uniform scaling/reflection and block base-point offsets in documented order. Implement DXF layer-0 inheritance explicitly. Support ordinary INSERT and bounded row/column INSERT repetition. Resolve only reachable blocks, detect cycles/missing definitions, and reject external references, unresolved dynamic/proxy geometry and unsupported transforms. Non-uniform scaling, tilted coordinate systems and non-zero Z fail in the first release rather than turning circles into incorrect circles. Preserve supported appearance or issue explicit loss diagnostics; do not silently discard width, visibility or attributes.
+
+Associative metadata may be omitted from a newly authored static output only after all referenced drawable geometry is expanded successfully. Do not claim to evaluate missing/stale associative results; refuse unresolved cases and document that stored geometry is the input authority. Unselected source layers may be excluded only through visible user choices.
+
+Retain the initial 1 MB source limit. Proposed additional limits: block depth 32, 2,000 block definitions, 10,000 expanded entities, 50,000 vertices, 1,000,000 expansion/cleanup work steps and 8 MB output. Validate these with synthetic cases before freezing them. Count generated work, not just source entities; overflow is a recoverable explicit failure. Run heavy work in a cancellable Worker, discard stale replies, and publish/download only complete validated results.
+
+## Boundary and material choices
+
+Default **Preserve closed shapes**: flatten only. Retain shared edges and source placement.
+
+Optional **Unique cutting edges**: split closed paths into analytic edges and remove exact coincident copies within the same effective layer. Explain that rectangles are no longer separate closed polylines. Do not bridge gaps, snap nearby geometry, deduplicate across layers or merge partial overlaps in the first release. If later introduced, tolerance-based cleanup needs separate evidence and user-visible dimensional effects.
+
+Optional **Outside perimeter**: explicitly select the rectangle group, union its closed areas and export its exterior, preserving circles as separate linework. Never select all closed entities and assume their intended roles; nested circles must not disappear into the union. Defer this option until the basic flatten/unique-edge checkpoints pass.
+
+Material import separately offers existing **Nested boundaries** semantics, and explicit **Selected shapes are openings** using the existing bounded union resolver. Provide entity-type/source selection as well as layers so the user can choose only circles. Keep the current strict nested mode unchanged. Persist any new material-import interpretation and selected-source identifiers needed by replacement adjustment; legacy recipes retain nested semantics. New required semantics need project capability admission and self-contained library snapshots. The standalone simplify dialog is session-local; project persistence of CAD linework is outside the first release.
+
+## Feature checkpoints
+
+- [ ] 1. Reference design: independently generated nested/rotated/reflected/base-offset and mm/in cases; repeated INSERT, effective layers, malformed/cyclic/oversized cases; touching grid and hole/opening interpretation truth. Approve hashes/evidence before implementing geometry.
+- [ ] 2. Reader and bounded expansion: extract shared tags/document model, preserve facade, implement reachable block expansion and diagnostics. Verify exact transformed centres/radii/arc direction, counts and unchanged old strict imports.
+- [ ] 3. Static DXF writer: new linework serializer beside the existing material writer; reuse validated document/handle/layer conventions where practical. Start with the already supported R2013 release, no blocks or associative objects. Independent readback/AUDIT must recover matching primitives, units and bounds. An older release is a separate compatibility option requiring evidence, not merely a header substitution.
+- [ ] 4. Simplify UI/Worker: File → Simplify DXF, ordinary file input, explicit units/layers, entity-type/source selection, linework preview/counts/diagnostics, default flatten, cancellable processing and Blob download. No workspace mutation before explicit material import. Review compact 1200 × 640 desktop behaviour using authorised in-app checks.
+- [ ] 5. Exact duplicate-edge cleanup: preview removed copies and resulting open linework, analytic direction-independent keys and layer policy; preserve default closed-shape output. Prove 16 → 12 synthetic grid segments, idempotence and no deletion of near-but-distinct geometry.
+- [ ] 6. Material integration: wire explicit nested/openings choices into replacement and library; test holes, touching rectangles, circle-only openings, adjustment, saved-project capability/round-trip, library capture and cancellation. Update user guidance and honest coverage.
+- [ ] 7. Optional selected-group outside perimeter: separate feature after the above, with independent union/topology and mixed-role selection evidence. Optional follow-up.
+
+Each completed feature gets a coherent separately verified master commit, with required root pnpm/Python formatting before committing. No branch/worktree, remote operation or historical-tag changes.
+
+## Verification and completion criteria
+
+For each checkpoint run the smallest relevant Vitest cases, root TypeScript and affected lint/policy checks. Existing baseline command: `pnpm exec vitest run tests/unit/stencil-dxf.test.ts --maxWorkers=1`. Add targeted block/simplification/writer/Worker/UI tests as implemented. Include SVG admission regressions because it shares the facade, and replacement/library/project cases when their contracts change. Run a production build when Worker/UI integration is ready, rather than at every small edit.
+
+Independent Python/ezdxf scripts must not import production code. Check synthetic reference truth against actual downloaded output: primitive counts/coordinates, mm/in scaling, closure/bulges, layer inheritance, circle radii, bounds and zero AUDIT errors/fixes. Compare geometry, not serializer bytes. Test cancellation, stale results, cycle/expansion budgets, missing blocks, unsupported selected entities and non-uniform/3D refusal. Native UI checks use the in-app browser and standard inputs/downloads; no external filesystem handles. A receiving CAD application's acceptance remains unverified until actually tested.
+
+## Progress, decisions and next action
+
+16 October 2026: inspected clean master checkout, recent checkpoints/tags, project plans, M16, coverage/reference/import/styling contracts, importer, consumers, Worker, exporter and focused tests. No application code, dependencies or approved fixtures changed. Tests/build/browser checks skipped for this planning-only change.
+
+Decision: medium-sized scoped feature, not a small importer patch. The existing material model cannot represent arbitrary independent coincident CAD linework without changing semantics. Preserve that boundary and reuse the material engine only after an explicit interpretation choice.
+
+Next executable action: checkpoint 1, independent synthetic fixture design and approval; then implement bounded block expansion. Existing M16 status remains unchanged.

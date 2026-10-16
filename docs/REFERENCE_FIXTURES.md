@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## DXF simplification references — 16 October 2026
+
+Independent ezdxf1.4.3 construction, recursive block decomposition and clean AUDIT establish nested mm/in circle centre (10,22), radius 1 and rectangle bounds (8,20)–(10,24). A synthetic 2×2 grid of 3×4 rectangles has 16 input edges/12 unique edges and four radius-0.5 circles of total area π. Independent read-only reviewer confirmed similarity/base-point/reflection mathematics and rotated, unscaled MINSERT spacing with ezdxf virtual instances. Sources, hashes and approval: tests/fixtures/dxf-simplification/manifest.json; generator: scripts/reference/dxf_simplification.py. Existing approved Gerber references unchanged.
+
 ## Aperture library replacement references — 15 October 2026
 
 Before D-code replay/placement implementation: independent rectangle algebra gives overlapping4×2 flashes union12 mm²; replacing the first by2×2 retains the second and yields10 mm². An8×8 plate, clear4×2 and later dark2×2 yields60 mm². Local rectangle centre(2,0), width2/height1, X mirror then90° rotation and scale2 about anchor(0,0), placed at(10,20), gives centre(10,16), bounds(9,14)–(11,18), area8 mm². scripts/reference/library_apertures.py independently checks arithmetic and builds/re-reads/audits unrelated DXF references; review and hashes are in tests/fixtures/aperture-library/manifest.json. These approve mathematical output representations, not new Gerber-source golden fixtures. Existing approved fixtures remain unchanged.

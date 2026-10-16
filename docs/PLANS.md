@@ -1,5 +1,9 @@
 # Codex milestone ExecPlan convention
 
+## DXF simplification proposal
+
+[DXF simplification plan](DXF_SIMPLIFICATION_PLAN.md) records the 16 October investigation and proposed feature checkpoints: bounded nested-block expansion, static linework export, explicit duplicate-edge cleanup and separate material interpretation. Implementation authorised on 16 October 2026; synthetic references establish geometry truth. Existing strict DXF/SVG admission and M16 status remain unchanged.
+
 ## Browser-local aperture library
 
 [Aperture library plan](APERTURE_LIBRARY_PLAN.md) is implemented in separate feature commits: browser-local Gerber/DXF/SVG entries, names/notes/search, backup/restore, selection replacement, geometry rules and D-code flash overrides/rules. [User guide](APERTURE_LIBRARY.md) records workflows and limits; the plan/progress/receipt distinguish passing scoped verification from the unavailable exact-minimum viewport and unrun Firefox checks. Next: user use/review.
