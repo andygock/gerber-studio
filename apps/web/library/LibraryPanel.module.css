@@ -147,7 +147,7 @@
   gap: 1px;
   margin: var(--spacing-1) 0;
 }
-/* Only the selected geometry needs a live canvas; the bounded list leaves room for names and dimensions. */
+/* Rows show physical size without a thumbnail grid; only the selected geometry needs a canvas. */
 .list button {
   display: grid;
   text-align: left;
@@ -317,4 +317,21 @@
 }
 .previewCanvas:focus-visible {
   outline-offset: -2px;
+}
+
+/* A source review has a filename strip above the same fitted material preview used after saving. */
+.previewPane {
+  display: flex;
+  flex-direction: column;
+}
+.previewPane > .previewView {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Checkbox labels stay on one compact line while metadata fields retain their stacked labels. */
+.fields label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
 }

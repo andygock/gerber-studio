@@ -24,6 +24,7 @@ import {
 } from './model';
 import { RuleFields } from './RuleFields';
 import { libraryPersistence, loadLibrary, saveLibrary, subscribeLibrary } from './repository';
+import { useLibraryDxfPreview } from './useLibraryDxfPreview';
 import { libraryInWorker } from './worker';
 
 interface Editor {
@@ -113,9 +114,10 @@ export function LibraryPanel({
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   draftActive.current = !!editor || !!ruleEditor || !!pendingDelete || busy;
   const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
-    [units, setUnits] = useState<'mm' | 'in'>('mm'),
+    [units, setUnits] = useState<'mm' | 'in' | ''>(''),
     [layers, setLayers] = useState<readonly string[]>([]);
   const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
+  const cadPreview = useLibraryDxfPreview(cad?.pattern ?? null, units, layers, dxfSettings);
   const [incoming, setIncoming] = useState<ApertureLibrary | null>(null),
     [policy, setPolicy] = useState<ImportPolicy>('skip');
   draftActive.current = draftActive.current || !!cad || !!incoming;
@@ -131,6 +133,7 @@ export function LibraryPanel({
   useEffect(() => {
     if (discardRequested) keepEditing.current?.focus();
   }, [discardRequested]);
+  const catalogueList = useRef<HTMLDivElement>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const originalEntry = library?.entries.find((entry) => entry.id === editor?.entryId);
   const original = originalEntry ? currentRevision(originalEntry) : null;
@@ -304,7 +307,9 @@ export function LibraryPanel({
         });
       else {
         setCad({ pattern: input, filename: file.name });
-        setUnits(input.units ?? 'mm');
+        setUnits(input.units ?? '');
+        setView('shapes');
+        setCreating(false);
         setLayers(input.layers);
         setDxfSettings({ mode: 'nested', types: [...new Set(input.entities.map((e) => e.type))] });
       }
@@ -337,13 +342,21 @@ export function LibraryPanel({
       return result || a.id.localeCompare(b.id);
     });
   }, [library?.entries, query, tag, sort]);
+  const visiblePage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
   useEffect(() => {
     if (!reveal) return;
     const index = rows.findIndex((entry) => entry.id === reveal);
-    if (index >= 0) setPage(Math.floor(index / 50));
+    const targetPage = Math.max(0, Math.floor(index / 50));
+    if (targetPage !== visiblePage) {
+      setPage(targetPage);
+      return;
+    }
+    // Wait until the selected page has rendered before scrolling its saved entry into view.
+    catalogueList.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
     setReveal(null);
-  }, [reveal, rows]);
-  const visiblePage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
+  }, [reveal, rows, visiblePage]);
   const entry = library?.entries.find((e) => e.id === selected),
     revision = entry ? currentRevision(entry) : null;
   const shownGeometry = editor?.geometry ?? revision?.geometry;
@@ -537,7 +550,7 @@ export function LibraryPanel({
                   <output>
                     {rows.length} / {library?.entries.length ?? 0} shapes
                   </output>
-                  <div className={styles.list}>
+                  <div ref={catalogueList} className={styles.list}>
                     {rows.slice(visiblePage * 50, visiblePage * 50 + 50).map((row) => {
                       const r = currentRevision(row),
                         b = r.geometry.boundsMm;
@@ -605,7 +618,26 @@ export function LibraryPanel({
                   )}
                 </nav>
                 <section className={styles.previewPane} aria-label="Selected shape preview">
-                  {shownGeometry && shownAnchor ? (
+                  {cad ? (
+                    <>
+                      <p className={styles.dimensions}>{cad.filename} · DXF import review</p>
+                      {cadPreview.geometry ? (
+                        <LibraryPreview
+                          geometry={cadPreview.geometry}
+                          anchor={geometryCentre(cadPreview.geometry)}
+                        />
+                      ) : (
+                        <p role={cadPreview.error ? 'alert' : 'status'} className={styles.notes}>
+                          {cadPreview.error ??
+                            (cadPreview.busy
+                              ? 'Preparing selected DXF material…'
+                              : !units
+                                ? 'Choose drawing units to preview this DXF.'
+                                : 'Select layers and entity types to preview this DXF.')}
+                        </p>
+                      )}
+                    </>
+                  ) : shownGeometry && shownAnchor ? (
                     <LibraryPreview
                       geometry={shownGeometry}
                       anchor={shownAnchor}
@@ -618,8 +650,14 @@ export function LibraryPanel({
                   )}
                 </section>
                 <aside className={styles.inspector} aria-label="Shape details">
-                  <h3>{editor ? 'Edit shape' : (revision?.name ?? 'Shape details')}</h3>
-                  {revision && !editor && (
+                  <h3>
+                    {cad
+                      ? 'Review DXF import'
+                      : editor
+                        ? 'Edit shape'
+                        : (revision?.name ?? 'Shape details')}
+                  </h3>
+                  {revision && !editor && !cad && (
                     <>
                       <dl className={styles.facts}>
                         <dt>Area</dt>
@@ -864,6 +902,7 @@ export function LibraryPanel({
                     </form>
                   )}
                   <details
+                    hidden={!!editor || !!cad}
                     open={creating}
                     onToggle={(event) => setCreating(event.currentTarget.open)}
                   >
@@ -998,12 +1037,20 @@ export function LibraryPanel({
                   {cad && (
                     <fieldset disabled={busy} className={styles.fields}>
                       <legend>Confirm DXF units and layers</legend>
+                      <p>
+                        {cad.pattern.units
+                          ? `Source header: ${cad.pattern.units}. Confirm the intended units and material interpretation.`
+                          : 'No recognised source units. Choose the drawing units explicitly.'}
+                      </p>
                       <label>
                         Drawing units
                         <select
                           value={units}
-                          onChange={(e) => setUnits(e.target.value as 'mm' | 'in')}
+                          onChange={(e) => setUnits(e.target.value as 'mm' | 'in' | '')}
                         >
+                          <option value="" disabled>
+                            Choose units…
+                          </option>
                           <option value="mm">Millimetres</option>
                           <option value="in">Inches</option>
                         </select>
@@ -1031,25 +1078,6 @@ export function LibraryPanel({
                         value={dxfSettings}
                         onChange={setDxfSettings}
                       />
-                      <button
-                        type="button"
-                        disabled={!layers.length || !dxfSettings.types.length}
-                        onClick={() =>
-                          void run(async (signal) => {
-                            const geometry = await replacementInWorker(
-                              { kind: 'import', pattern: cad.pattern, units, layers, dxfSettings },
-                              signal,
-                            );
-                            if (!signal.aborted)
-                              editGeometry(geometry, cad.filename.replace(/\.[^.]+$/, ''), {
-                                format: 'dxf',
-                                filename: cad.filename,
-                              });
-                          })
-                        }
-                      >
-                        Confirm shape import
-                      </button>
                     </fieldset>
                   )}
                 </aside>
@@ -1305,6 +1333,7 @@ export function LibraryPanel({
                     <label>
                       Conflicting entries
                       <select
+                        disabled={busy}
                         value={policy}
                         onChange={(e) => {
                           setPolicy(e.target.value as ImportPolicy);
@@ -1320,6 +1349,7 @@ export function LibraryPanel({
                       <label>
                         <input
                           type="checkbox"
+                          disabled={busy}
                           checked={replaceConfirmed}
                           onChange={(e) => setReplaceConfirmed(e.target.checked)}
                         />
@@ -1341,7 +1371,7 @@ export function LibraryPanel({
                       >
                         Confirm library import
                       </button>
-                      <button type="button" onClick={() => setIncoming(null)}>
+                      <button type="button" disabled={busy} onClick={() => setIncoming(null)}>
                         Cancel import
                       </button>
                     </div>
@@ -1378,6 +1408,27 @@ export function LibraryPanel({
                   </div>
                 ) : (
                   <>
+                    {cad && view === 'shapes' && (
+                      <div className={styles.actions}>
+                        <button
+                          type="button"
+                          disabled={busy || !cadPreview.geometry || cadPreview.busy}
+                          onClick={() => {
+                            if (cadPreview.geometry)
+                              editGeometry(
+                                cadPreview.geometry,
+                                cad.filename.replace(/\.[^.]+$/, ''),
+                                { format: 'dxf', filename: cad.filename },
+                              );
+                          }}
+                        >
+                          Confirm shape import
+                        </button>
+                        <button type="button" disabled={busy} onClick={() => setCad(null)}>
+                          Cancel shape import
+                        </button>
+                      </div>
+                    )}
                     {editor &&
                       (view === 'shapes' ? (
                         <div className={styles.actions}>
@@ -1407,7 +1458,7 @@ export function LibraryPanel({
                           Return to shape draft
                         </button>
                       ))}
-                    {revision && !editor && view === 'shapes' && onUse && (
+                    {revision && !editor && !cad && view === 'shapes' && onUse && (
                       <button
                         type="button"
                         disabled={busy || !layer?.geometry}
@@ -1416,7 +1467,7 @@ export function LibraryPanel({
                         Use for replacement
                       </button>
                     )}
-                    {!editor && !layer?.geometry && view === 'shapes' && (
+                    {!editor && !cad && !layer?.geometry && view === 'shapes' && (
                       <span>Open artwork to use a library replacement.</span>
                     )}
                   </>

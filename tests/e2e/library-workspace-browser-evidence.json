@@ -1,0 +1,60 @@
+{
+  "date": "2026-10-17",
+  "browser": "Codex in-app browser",
+  "server": "local production Next.js build at 127.0.0.1:3001",
+  "scope": "Library manager UX only; canonical geometry, approved references and portable format unchanged",
+  "checks": [
+    "Full-window library opens from the empty-project launcher",
+    "Approved F004 Gerber imported through production Worker; named Stencil ring with notes/tags and saved via fixed footer",
+    "Reload retains saved entry: 8 x 8 mm, area48 mm2, one component and one hole, anchor5,5 mm",
+    "Actual production backup download updates visible export status; unrelated Python zipfile/JSON read confirms name, area48, hole1 and anchor5,5",
+    "Production DXF material review shows units/layers/types/interpretation beside physical preview; windows.dxf12 x8 mm becomes304.8 x203.2 mm when interpreted as inches",
+    "Cancelling DXF review restores the selected ring without publishing new geometry",
+    "Return/reopen retains stencil search and selected shape",
+    "Final production screenshots reviewed at1200 x640 CSS pixels; earlier production interaction surface1280 x720",
+    "Development browser additionally verifies inline dirty-draft protection, Backup draft retention and preview zoom/fit/source-origin controls",
+    "Final production warning/error console log empty"
+  ],
+  "automated": {
+    "integratedCases": 17,
+    "finalAffectedCases": 13,
+    "commands": [
+      "pnpm exec vitest run tests/unit/aperture-library-panel.test.ts tests/unit/library-dxf-preview.test.ts tests/unit/library-preview.test.ts tests/unit/library-replacement-panel.test.ts tests/unit/library-dcode-panel.test.ts",
+      "pnpm exec tsc -p tsconfig.json --noEmit",
+      "pnpm --filter @gerber-studio/web build",
+      "scoped pnpm exec biome check",
+      "pnpm format",
+      "pnpm format:check",
+      ".venv/Scripts/python.exe -m ruff format .",
+      ".venv/Scripts/python.exe -m ruff format . --check",
+      "pnpm check:styles",
+      "pnpm check:browser-apis"
+    ]
+  },
+  "backup": {
+    "filename": "aperture-library (2).gsaplib",
+    "sha256": "03a5fc44a5673bcf6d311f4c2381a277216d8675f678c0c0220d6b43adc1f848",
+    "independentReader": "Python zipfile/json; no production imports",
+    "areaMm2": 48,
+    "holes": 1,
+    "anchorMm": [5, 5]
+  },
+  "screenshots": [
+    {
+      "path": "artifacts/ui/library-workspace.jpg",
+      "sha256": "c7708bcc966a90ee110b21b1016ce47d0ac40f6ef7549d7b27c6a009e0bb37a2",
+      "pixels": [1200, 640]
+    },
+    {
+      "path": "artifacts/ui/library-dxf-review.jpg",
+      "sha256": "22cc9aab1d98e4ceb9cd5873845d30ffbe9b9e0801658d099714000d3460c54c",
+      "pixels": [1200, 640]
+    }
+  ],
+  "limits": [
+    "No full historical milestone gate or Firefox rerun",
+    "No new geometry/reference approval claim",
+    "Missing-unit, stale-result and restore-conflict branches have focused DOM/hook evidence; not fresh native coverage",
+    "Drafts persist while this mounted app session remains open, not across page reloads"
+  ]
+}

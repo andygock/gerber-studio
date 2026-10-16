@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -8,13 +9,25 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LibraryPanel } from '../../apps/web/library/LibraryPanel';
 import { currentRevision, emptyLibrary, libraryGeometry } from '../../apps/web/library/model';
 import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
+import type { LibraryJob } from '../../apps/web/library/worker';
 import { executeReplacementJob } from '../../apps/web/workers/replacement';
 
 vi.mock('../../apps/web/library/LibraryPreview', () => ({ LibraryPreview: () => null }));
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
   replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
 }));
+vi.mock('../../apps/web/library/worker', async () => {
+  const { encodeLibrary, decodeLibrary } = await import('../../apps/web/library/codec');
+  return {
+    libraryInWorker: async (job: LibraryJob) => {
+      if (job.kind === 'decode') return decodeLibrary(job.bytes);
+      if (job.kind === 'encode') return encodeLibrary(job.library);
+      throw new Error('Unexpected matching job in library manager test');
+    },
+  };
+});
 beforeEach(() => {
+  vi.stubGlobal('crypto', webcrypto);
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '');
   };
@@ -79,6 +92,9 @@ it('captures selected positive DXF openings into a self-contained library entry'
   fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
     target: { value: 'openings' },
   });
+  await waitFor(() =>
+    expect((screen.getByText('Confirm shape import') as HTMLButtonElement).disabled).toBe(false),
+  );
   fireEvent.click(screen.getByText('Confirm shape import'));
   await screen.findByText('Save shape');
   fireEvent.click(screen.getByText('Save shape'));
@@ -112,6 +128,11 @@ it.each([
     );
     if (filename.endsWith('.dxf')) {
       await waitFor(() => expect(screen.getByText('Confirm shape import')).toBeTruthy());
+      await waitFor(() =>
+        expect((screen.getByText('Confirm shape import') as HTMLButtonElement).disabled).toBe(
+          false,
+        ),
+      );
       fireEvent.click(screen.getByText('Confirm shape import'));
     }
     await waitFor(() => expect(screen.getByText('Save shape')).toBeTruthy());
@@ -257,4 +278,78 @@ it('saves from the fixed footer and reveals a newly saved shape hidden by the pr
     'true',
   );
   expect((await loadLibrary()).entries).toHaveLength(4);
+});
+
+it('requires explicit units for a headerless DXF before review and fixed-footer confirmation', async () => {
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  await waitFor(() =>
+    expect((screen.getByText('Import shape…') as HTMLButtonElement).disabled).toBe(false),
+  );
+  // Preserve entity data while removing the only recognised unit header hint.
+  const text = readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8').replace(
+    '$INSUNITS',
+    '$IGNOREDUNITS',
+  );
+  await act(async () =>
+    fireEvent.change(screen.getByLabelText('Import library shape'), {
+      target: { files: [{ name: 'unknown.dxf', size: text.length, text: async () => text }] },
+    }),
+  );
+  await screen.findByText('Choose drawing units to preview this DXF.');
+  expect((screen.getByText('Confirm shape import') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Drawing units'), { target: { value: 'mm' } });
+  await waitFor(() =>
+    expect((screen.getByText('Confirm shape import') as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(screen.getByText('Confirm shape import'));
+  fireEvent.click(screen.getByText('Save shape'));
+  await screen.findByText('Shape saved locally.');
+  const entry = (await loadLibrary()).entries[0];
+  if (!entry) throw new Error('Missing imported shape');
+  expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(48, 8);
+});
+
+// The independently authored v1 archive is decoded normally; viewing/cancelling review must not publish it.
+it('reviews restore contents atomically and resets conflict confirmation for each archive', async () => {
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  await waitFor(() =>
+    expect((screen.getByText('Import shape…') as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Backup' }));
+  const bytes = Uint8Array.from(readFileSync('tests/fixtures/aperture-library/v1-library.gsaplib'));
+  const input = screen.getByLabelText('Restore aperture library');
+  const open = async () => {
+    await act(async () =>
+      fireEvent.change(input, {
+        target: {
+          files: [
+            {
+              name: 'reference.gsaplib',
+              size: bytes.length,
+              arrayBuffer: async () => bytes.buffer,
+            },
+          ],
+        },
+      }),
+    );
+    await screen.findByRole('region', { name: 'Incoming library shapes' });
+  };
+  await open();
+  expect((await loadLibrary()).entries).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText('Conflicting entries'), { target: { value: 'replace' } });
+  expect((screen.getByText('Confirm library import') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(
+    screen.getByLabelText('Replace existing conflicting entries; keep pinned dependencies valid'),
+  );
+  fireEvent.click(screen.getByText('Cancel import'));
+  expect((await loadLibrary()).entries).toHaveLength(0);
+  await open();
+  expect((screen.getByLabelText('Conflicting entries') as HTMLSelectElement).value).toBe('skip');
+  fireEvent.click(screen.getByText('Confirm library import'));
+  await screen.findByText('Library imported.');
+  const state = await loadLibrary();
+  expect(state.entries).toHaveLength(1);
+  const entry = state.entries[0];
+  if (!entry) throw new Error('Missing restored entry');
+  expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(Math.PI, 12);
 });
