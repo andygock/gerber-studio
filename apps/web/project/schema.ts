@@ -321,6 +321,15 @@ const recipe = object({
   minimumWebMm: nonnegative,
 });
 // Format is optional for existing DXF recipes, but unknown formats must fail before project publication.
+// Explicit DXF interpretation is durable; older recipes keep strict nesting.
+(recipe.properties as Record<string, Schema>).dxfSettings = object(
+  {
+    mode: choices('nested', 'openings'),
+    types: array(text, 100, 1),
+    indices: array(integer, 10000),
+  },
+  ['mode', 'types'],
+);
 (recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg', 'gbr');
 (recipe.properties as Record<string, Schema>).interpretationOptions = { type: 'object' };
 (recipe.properties as Record<string, Schema>).libraryPattern = geometry;

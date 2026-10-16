@@ -87,6 +87,56 @@ async function upload() {
   await waitFor(() => expect(screen.getByLabelText('Replacement pattern preview')).toBeTruthy());
 }
 describe('pattern replacement user workflow', () => {
+  it('retains selected DXF opening semantics when adjusting an applied operation', async () => {
+    const ui = setup();
+    fireEvent.click(screen.getByText('Replace selected matches…'));
+    const source = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
+    const file = new File([source], 'grid.dxf');
+    Object.defineProperty(file, 'text', { value: async () => source });
+    fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
+      target: { files: [file] },
+    });
+    await screen.findByText('Confirm units and layers');
+    fireEvent.click(screen.getByLabelText('LWPOLYLINE (4)'));
+    fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
+      target: { value: 'openings' },
+    });
+    fireEvent.click(screen.getByText('Confirm units and layers'));
+    await screen.findByLabelText('Replacement pattern preview');
+    fireEvent.click(screen.getByText('Preview replacement'));
+    await screen.findByText('Apply replacement');
+    fireEvent.click(screen.getByText('Apply replacement'));
+    await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
+    const operation = (
+      ui.apply.mock.calls[0] as unknown as [
+        string,
+        GeometryDocument,
+        ArtworkReplacement<GeometryDocument>,
+      ]
+    )[2];
+    expect(JSON.parse(operation.recipe).dxfSettings).toEqual({
+      mode: 'openings',
+      types: ['CIRCLE'],
+    });
+    expect(operation.inserted.areaMm2).toBeCloseTo(Math.PI, 8);
+    ui.rerender(
+      createElement(ReplacementPanel, {
+        layer: replacementLayer(layer, [operation], replayReplacements(base, [operation])),
+        selection,
+        editing: ui.editing,
+        onOverlay: ui.onOverlay,
+        onPick: ui.onPick,
+      }),
+    );
+    fireEvent.click(screen.getByText('Adjust'));
+    await screen.findByLabelText('DXF boundary interpretation');
+    expect((screen.getByLabelText('DXF boundary interpretation') as HTMLSelectElement).value).toBe(
+      'openings',
+    );
+    expect((screen.getByLabelText('LWPOLYLINE (4)') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByText('Confirm units and layers'));
+    await screen.findByLabelText('Replacement pattern preview');
+  });
   it.each(['svg', 'gbr'] as const)(
     'imports physical %s, applies it and restores its format during adjustment',
     async (format) => {

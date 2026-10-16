@@ -1,7 +1,8 @@
 import { type GeometryDocument, resolveShapes } from '@gerber-studio/geometry';
 import type { BoardLayer, PointMm } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DxfPattern } from '../artwork/dxf';
+import { DxfImportFields } from '../artwork/DxfImportFields';
+import type { DxfImportSettings, DxfPattern } from '../artwork/dxf';
 import { artworkSubset } from '../artwork/geometry';
 import { PatternPreview } from '../artwork/PatternPreview';
 import { geometryCentre } from '../artwork/replacement';
@@ -76,6 +77,7 @@ export function LibraryPanel({
   const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
     [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]);
+  const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [incoming, setIncoming] = useState<ApertureLibrary | null>(null),
     [policy, setPolicy] = useState<ImportPolicy>('skip');
   const [kind, setKind] = useState('circle'),
@@ -214,6 +216,7 @@ export function LibraryPanel({
         setCad({ pattern: input, filename: file.name });
         setUnits(input.units ?? 'mm');
         setLayers(input.layers);
+        setDxfSettings({ mode: 'nested', types: [...new Set(input.entities.map((e) => e.type))] });
       }
     });
   const rows = useMemo(
@@ -404,13 +407,14 @@ export function LibraryPanel({
               </label>
             ))}
           </div>
+          <DxfImportFields pattern={cad.pattern} value={dxfSettings} onChange={setDxfSettings} />
           <button
             type="button"
-            disabled={!layers.length}
+            disabled={!layers.length || !dxfSettings.types.length}
             onClick={() =>
               void run(async (signal) => {
                 const geometry = await replacementInWorker(
-                  { kind: 'import', pattern: cad.pattern, units, layers },
+                  { kind: 'import', pattern: cad.pattern, units, layers, dxfSettings },
                   signal,
                 );
                 if (!signal.aborted)

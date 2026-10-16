@@ -1,5 +1,9 @@
 # Project progress
 
+## DXF material and project integration — 16 October 2026
+
+Replacement/library controls now select entity types and explicit nested/openings interpretation. Adjustment retains choices; project schema and dxf-boundary-selection-v1 capability prevent silent fallback, while legacy recipes keep strict nesting. Focused source-selection, apply/adjust, library capture and project round-trip/capability cases plus existing SVG cases pass (47 distinct across scoped runs); root types pass. Independent disconnected contour order is compared geometrically. Guide: docs/DXF_SIMPLIFICATION.md. Next: production build and native integration.
+
 ## DXF simplification workflow — 16 October 2026
 
 File-menu dialog opens DXF through cancellable Workers, expands stored blocks, confirms units/layers/entity selections, previews static linework and downloads simplified output. Explicit exact-edge cleanup and positive-opening/nested new-layer material import preserve distinct semantics. Ten focused cases, root types, styles and browser-API policy pass. Native production review follows replacement/library integration.

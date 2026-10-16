@@ -1,5 +1,7 @@
 # Vector interchange — 14 October 2026
 
+16 October DXF follow-up: [Import and simplify DXF](DXF_SIMPLIFICATION.md) documents bounded block expansion, separate static linework output and explicit nested/openings material choices. SVG retains strict boundary admission. No Gerber syntax coverage change.
+
 Reference design before implementation, reviewer Codex: unchanged approved F001/F004/F006/F014 establish circle, clear-hole, inch and nested-island truth. F004 is an 8 × 8 mm square minus a 4 × 4 mm square: 48 mm², one hole. F014 is 100 − 36 + 4 = 68 mm², one hole and two components. Gerber regions must be emitted in depth order with alternating dark/clear polarity; independent contours are unions, not implicit even-odd holes. Separate layers must be unioned before a combined output so one layer's clear regions cannot erase another layer.
 
 Gerber output represents current canonical artwork, not original apertures, source commands or X2 metadata. Millimetres, absolute FS66 coordinates (1 nm), G75 circular interpolation and explicit closed G36/G37 regions preserve line/circular boundaries. Quantisation adds up to 0.71 nm at endpoints; unrepresentable or collapsed boundaries fail explicitly. Output is bounded to 8 MB and 200,000 edges. Existing geometry approximation remains present. Individual ZIP output retains separate physical layers; combined output is one unioned physical layer.

@@ -43,6 +43,7 @@ const features = [
   'drawing-booleans-v1',
   'library-pattern-snapshots-v1',
   'dcode-flash-replay-v1',
+  'dxf-boundary-selection-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -247,6 +248,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   let vectorRecipes = false;
   let libraryRecipes = false;
   let dcodeRecipes = false;
+  let dxfRecipes = false;
   const vectorLayers = snapshot.board.layers.some((layer) => layer.sourceFormat === 'svg');
   const files: Record<string, Uint8Array> = {};
   let total = 0;
@@ -321,6 +323,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if ('dxfSettings' in recipe) {
+        if (recipe.format !== 'dxf') fail('DXF settings require a DXF source.');
+        dxfRecipes = true;
+      }
       if (recipe.libraryPattern) {
         validateDocument(recipe.libraryPattern);
         libraryRecipes = true;
@@ -381,6 +387,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (libraryRecipes || feature !== 'library-pattern-snapshots-v1') &&
         (dcodeRecipes || feature !== 'dcode-flash-replay-v1') &&
+        (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
           feature !== 'editable-drawings-v1') &&
@@ -499,6 +506,12 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      if (
+        'dxfSettings' in recipe &&
+        ((recipe as Record<string, unknown>).format !== 'dxf' ||
+          !manifest.requiredFeatures.includes('dxf-boundary-selection-v1'))
+      )
+        fail('DXF interpretation requires its source and capability flag.');
       if ('libraryPattern' in recipe) {
         if (!manifest.requiredFeatures.includes('library-pattern-snapshots-v1'))
           fail('Library replacement snapshot requires its capability flag.');

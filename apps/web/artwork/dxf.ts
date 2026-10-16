@@ -220,6 +220,13 @@ export function resolveDxf(
   if (settings) {
     if (!['nested', 'openings'].includes(settings.mode) || !settings.types.length)
       throw new Error('Choose DXF boundary types and interpretation.');
+    if (
+      settings.types.some((type) => !pattern.entities.some((e) => e.type === type)) ||
+      settings.indices?.some(
+        (index) => !Number.isInteger(index) || index < 0 || index >= pattern.entities.length,
+      )
+    )
+      throw new Error('DXF source selection is unavailable.');
     const entities = pattern.entities.filter(
       (e, index) =>
         settings.types.includes(e.type) &&

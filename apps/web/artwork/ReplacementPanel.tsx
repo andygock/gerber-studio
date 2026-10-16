@@ -15,7 +15,8 @@ import type { LibraryRevision, LibraryRule } from '../library/model';
 import { libraryInWorker } from '../library/worker';
 import { PanelSection } from '../viewer/PanelGroup';
 import type { PatternSelection } from '../viewer/usePatternSelection';
-import type { DxfPattern } from './dxf';
+import { DxfImportFields } from './DxfImportFields';
+import type { DxfImportSettings, DxfPattern } from './dxf';
 import { artworkSubset } from './geometry';
 import { PatternPreview } from './PatternPreview';
 import styles from './ReplacementPanel.module.css';
@@ -52,6 +53,7 @@ interface Recipe {
   readonly filename: string;
   readonly units: 'mm' | 'in';
   readonly layers: readonly string[];
+  readonly dxfSettings?: DxfImportSettings;
   readonly referenceIds: readonly string[];
   readonly instances: readonly (PatternMatch & { orientationDegrees?: number })[];
   readonly alignment: Alignment;
@@ -95,6 +97,7 @@ export function ReplacementPanel({
     [filename, setFilename] = useState(''),
     [cad, setCad] = useState<DxfPattern | null>(null);
   const [format, setFormat] = useState<'dxf' | 'svg' | 'gbr'>('dxf');
+  const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [sourceOptions, setSourceOptions] = useState<InterpretationOptions>(gerberOptions);
   const [units, setUnits] = useState<'mm' | 'in'>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]),
@@ -299,6 +302,7 @@ export function ReplacementPanel({
         setCad(input);
         setUnits(input.units ?? 'mm');
         setLayers(input.layers);
+        setDxfSettings({ mode: 'nested', types: [...new Set(input.entities.map((e) => e.type))] });
         if (input.geometry) {
           setPattern(input.geometry);
           setConfirmed(true);
@@ -310,7 +314,8 @@ export function ReplacementPanel({
     if (!cad) return;
     invalidate();
     void run(
-      (signal) => replacementInWorker({ kind: 'import', pattern: cad, units, layers }, signal),
+      (signal) =>
+        replacementInWorker({ kind: 'import', pattern: cad, units, layers, dxfSettings }, signal),
       (geometry) => {
         setPattern(geometry);
         setConfirmed(true);
@@ -375,6 +380,7 @@ export function ReplacementPanel({
     const recipe: Recipe = {
       ...(libraryPattern ? { libraryPattern } : {}),
       format,
+      ...(format === 'dxf' && !libraryPattern ? { dxfSettings } : {}),
       ...(format === 'gbr' ? { interpretationOptions: sourceOptions } : {}),
       text,
       filename,
@@ -459,6 +465,12 @@ export function ReplacementPanel({
           ),
         (input) => {
           setCad(input);
+          setDxfSettings(
+            recipe.dxfSettings ?? {
+              mode: 'nested',
+              types: [...new Set(input.entities.map((e) => e.type))],
+            },
+          );
           if (input.geometry) {
             setPattern(input.geometry);
             setConfirmed(true);
@@ -725,7 +737,21 @@ export function ReplacementPanel({
                     ))}
                   </div>
                 </PanelSection>
-                <button type="button" disabled={!layers.length} onClick={importPattern}>
+                <DxfImportFields
+                  pattern={cad}
+                  value={dxfSettings}
+                  onChange={(value) => {
+                    invalidate();
+                    setDxfSettings(value);
+                    setConfirmed(false);
+                    setPattern(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!layers.length || !dxfSettings.types.length}
+                  onClick={importPattern}
+                >
                   Confirm units and layers
                 </button>
               </>

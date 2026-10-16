@@ -57,6 +57,31 @@ it('saves named and annotated matching rules using an inline form without browse
 });
 
 // Import through the panel and actual format readers, then reload the repository rather than trusting UI text.
+it('captures selected positive DXF openings into a self-contained library entry', async () => {
+  render(createElement(LibraryPanel, { layer: null, ids: [] }));
+  await waitFor(() =>
+    expect((screen.getByText('Import shape…') as HTMLButtonElement).disabled).toBe(false),
+  );
+  const text = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
+  await act(async () =>
+    fireEvent.change(screen.getByLabelText('Import library shape'), {
+      target: { files: [{ name: 'grid.dxf', size: text.length, text: async () => text }] },
+    }),
+  );
+  await screen.findByText('Confirm shape import');
+  fireEvent.click(screen.getByLabelText('LWPOLYLINE (4)'));
+  fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
+    target: { value: 'openings' },
+  });
+  fireEvent.click(screen.getByText('Confirm shape import'));
+  await screen.findByText('Save shape');
+  fireEvent.click(screen.getByText('Save shape'));
+  await screen.findByText('Shape saved locally.');
+  const entry = (await loadLibrary()).entries[0];
+  if (!entry) throw new Error('Missing saved entry');
+  expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(Math.PI, 8);
+  expect(currentRevision(entry).geometry.components).toBe(4);
+});
 it.each([
   ['pad.gbr', () => readFileSync('tests/fixtures/gerber/f001-circle-flash.gbr', 'utf8'), Math.PI],
   [

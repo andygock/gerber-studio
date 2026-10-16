@@ -3,6 +3,7 @@ import { containsPoint, type GeometryDocument, selectionItems } from '@gerber-st
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { freezeDrawings, replayDrawings } from '../../apps/web/artwork/drawing';
+import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
 import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
 import {
   defaultAlignment,
@@ -363,12 +364,20 @@ describe('versioned compressed project persistence', () => {
     const reopened = await decodeProject(bytes);
     expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
   });
-  it.each(['dxf', 'svg', 'gbr', 'library', 'dcode'] as const)(
+  it.each(['dxf', 'dxf-openings', 'svg', 'gbr', 'library', 'dcode'] as const)(
     'keeps %s replacement bases, masks and adjustment recipes independently of undo',
     async (format) => {
       const original = await snapshot();
       const layer = original.board.layers[1];
-      const pattern = original.board.layers[0]?.geometry;
+      const pattern =
+        format === 'dxf-openings'
+          ? resolveDxf(
+              readDxf(readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8')),
+              'mm',
+              ['0'],
+              { mode: 'openings', types: ['CIRCLE'] },
+            )
+          : original.board.layers[0]?.geometry;
       if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
       const items = selectionItems(layer.geometry);
       const referenceIds = items.map((item) => item.id);
@@ -384,7 +393,11 @@ describe('versioned compressed project persistence', () => {
       };
       const preview = prepareReplacement(request);
       const recipe = JSON.stringify({
-        format: format === 'library' || format === 'dcode' ? 'dxf' : format,
+        format:
+          format === 'library' || format === 'dcode' || format === 'dxf-openings' ? 'dxf' : format,
+        ...(format === 'dxf-openings'
+          ? { dxfSettings: { mode: 'openings', types: ['CIRCLE'] } }
+          : {}),
         ...(format === 'library' || format === 'dcode' ? { libraryPattern: pattern } : {}),
         ...(format === 'dcode'
           ? {
@@ -397,11 +410,13 @@ describe('versioned compressed project persistence', () => {
             }
           : {}),
         text:
-          format === 'svg'
-            ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
-            : format === 'gbr'
-              ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
-              : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+          format === 'dxf-openings'
+            ? readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8')
+            : format === 'svg'
+              ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
+              : format === 'gbr'
+                ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+                : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
         filename: `pattern.${format}`,
         ...(format === 'gbr' ? { interpretationOptions: gerberOptions } : {}),
         units: 'mm',
@@ -423,7 +438,18 @@ describe('versioned compressed project persistence', () => {
       };
       original.board = withLayers([replacementLayer(layer, [operation], preview.geometry)]);
       original.selected = layer.id;
-      const result = await decodeProject(await encodeProject(original));
+      const encoded = await encodeProject(original);
+      const result = await decodeProject(encoded);
+      if (format === 'dxf-openings')
+        await expect(
+          decodeProject(
+            await modifyManifest(encoded, (m) => {
+              m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+                (f) => f !== 'dxf-boundary-selection-v1',
+              );
+            }),
+          ),
+        ).rejects.toThrow('capability');
       const saved = result.board.layers[0];
       expect(saved?.artworkReplacements?.[0]?.recipe).toBe(recipe);
       expect(saved?.artworkReplacements?.[0]?.inputGeometry).toBe(saved?.artworkReplacementBase);
@@ -434,12 +460,14 @@ describe('versioned compressed project persistence', () => {
           (saved.artworkReplacements ?? []).map((entry) => ({ ...entry, enabled: false })),
         ),
       ).toEqual(layer.geometry);
-      expect(
-        JSON.stringify(
-          replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? [])
-            .contours,
-        ),
-      ).toBe(JSON.stringify(saved.geometry?.contours));
+      // Independent components can be enumerated differently after immutable project admission.
+      const replayed = replayReplacements(
+        saved.artworkReplacementBase,
+        saved.artworkReplacements ?? [],
+      );
+      expect(replayed.contours.map((c) => JSON.stringify(c)).sort()).toEqual(
+        saved.geometry?.contours.map((c) => JSON.stringify(c)).sort(),
+      );
     },
   );
   it('restores named measurement owners and free points without serialising runtime picks', async () => {
