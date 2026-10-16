@@ -10,6 +10,7 @@ import {
 import { drawGeometry, strokeGeometry } from '@gerber-studio/renderer';
 import type {
   BoardDocument,
+  BoundsMm,
   DrawingArray,
   DrawingDefinition,
   DrawingPrimitive,
@@ -104,8 +105,9 @@ import { usePatternSelection } from './usePatternSelection';
 import { useViewCamera } from './useViewCamera';
 import styles from './Viewer.module.css';
 
-// Clipboard UI outside the canvas delegates to the same point-prompt owner as drafting commands.
+// External imports and clipboard UI delegate camera/placement actions to the viewer owner.
 export interface ViewerCommands {
+  fit: (bounds: BoundsMm) => void;
   paste: (layerId?: string | null) => void;
 }
 
@@ -643,6 +645,7 @@ export function Viewer({
     canvas.current?.focus();
   };
   useImperativeHandle(handleRef, () => ({
+    fit: (bounds) => setCamera(fitCamera(bounds, viewport)),
     paste: (layerId = activeLayerId) => {
       try {
         startPlacement('paste', layerId);

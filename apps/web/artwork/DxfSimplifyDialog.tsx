@@ -270,7 +270,7 @@ export function DxfSimplifyDialog({
             </>
           )}
         </div>
-        <div>
+        <div className={styles.review}>
           <svg
             className={styles.preview}
             role="img"
@@ -356,8 +356,8 @@ export function DxfSimplifyDialog({
             </>
           )}
           <p>
-            Static geometry only. Colours, line styles and editing metadata are normalised; stored
-            block geometry is expanded.
+            Static geometry only. Layer visibility, colours, line styles and editing metadata are
+            normalised; selected layers are included and stored block geometry is expanded.
           </p>
           <p>
             Material import uses the boundary interpretation above. Linework export preserves

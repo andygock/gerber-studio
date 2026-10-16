@@ -1,8 +1,8 @@
 # Codex milestone ExecPlan convention
 
-## DXF simplification proposal
+## DXF simplification
 
-[DXF simplification plan](DXF_SIMPLIFICATION_PLAN.md) records the 16 October investigation and proposed feature checkpoints: bounded nested-block expansion, static linework export, explicit duplicate-edge cleanup and separate material interpretation. Implementation authorised on 16 October 2026; synthetic references establish geometry truth. Existing strict DXF/SVG admission and M16 status remain unchanged.
+[DXF simplification plan](DXF_SIMPLIFICATION_PLAN.md) records the 16 October investigation and proposed feature checkpoints: bounded nested-block expansion, static linework export, explicit duplicate-edge cleanup and separate material interpretation. Implemented in separate master checkpoints on 16 October 2026; approved synthetic references, focused checks and native production verification establish the documented bounded scope. [User guide](DXF_SIMPLIFICATION.md). Existing strict DXF/SVG admission and M16 status remain unchanged.
 
 ## Browser-local aperture library
 

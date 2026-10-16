@@ -1,0 +1,59 @@
+{
+  "date": "2026-10-16",
+  "reviewer": "Codex",
+  "scope": "Local production app, in-app native input/downloads and independent synthetic references; no Firefox/full historical milestone or receiving-CAD acceptance claim",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "checks": {
+    "nestedBlockPreview": true,
+    "preserveIndependentLinework": true,
+    "exactDuplicateEdges": true,
+    "outsideSelectedPolylines": true,
+    "selectedPositiveOpeningImport": true,
+    "automaticPhysicalBoundsFit": true,
+    "projectSaveReopen": true,
+    "minimumDesktopTitleActionsAndIndependentScrolling": true
+  },
+  "material": {
+    "circleCount": 4,
+    "radiusMm": 0.5,
+    "areaMm2": "pi",
+    "boundsMm": [[0.5, 0.5], [4.5, 5.5]],
+    "holes": 0
+  },
+  "independentReadback": "ezdxf1.4.3 units/entities/bounds/closure/exterior area/zero-error-and-fix AUDIT; separate Python project ZIP/JSON/SHA256/circle mathematics",
+  "artifacts": {
+    "artifacts/dxf-simplification-native-perimeter.dxf": "d28f8ff7466aa3cc38897b32bc536ddfe918be2bc037e5152f4484643a3d1f22",
+    "artifacts/dxf-simplification-native-preserve.dxf": "53933c002513534d9cd596b939ebaea9a27fcb8eb6896e80eb401246601f30d9",
+    "artifacts/dxf-simplification-native-unique.dxf": "8b1277804ac3f52327f0d5cd658eee1d9223c6eb0732fa493ecab7b07487b995",
+    "artifacts/dxf-simplification-native.gerberstudio": "ebec39df571e024c791012312b11502c1451fc5047423deebf6db89a6aa4a040"
+  },
+  "screenshots": {
+    "artifacts/ui/dxf-simplification.png": "2e5ff0ad21b3f3fbc26a0a8dff552026d4e43d39cdeadddd6216b34dbf73a62b",
+    "artifacts/ui/dxf-import.png": "4948a48aec31733498aa0beee0a7ce6035caea8bf6c086d8f47b228df1fad23d"
+  },
+  "sourceHashes": {
+    "apps/web/app/page.tsx": "f9885d588dc71401531c44c4cf2e4011026f4397709c48352c8e7d8d92552d4a",
+    "apps/web/viewer/Viewer.tsx": "3a243816627e9dc880e8edd12ee4c348026778eda3ffa1cdd4a0e16766a09020",
+    "apps/web/artwork/DxfSimplifyDialog.tsx": "9e45c1cf68324b3924dd15398e3db84dd3487874c50b7cb71d0a2aa263d2dd50",
+    "apps/web/artwork/DxfSimplifyDialog.module.css": "768581a4249320b55a86896c33d1759ef6c3238bff0f16a5022e58c761d86249",
+    "apps/web/artwork/DxfImportFields.tsx": "446a3a7fc210527029fe2be727a715cb4245bcda5473c2bca21135f53e24b5a9",
+    "apps/web/artwork/dxf.ts": "181156eb5831375581c1e60edc6f8d47c0589cc4ab9f8cab9b02d43e213bdeeb",
+    "apps/web/artwork/dxf/expand.ts": "2b8916f50487de98566fb6d43f38eaf76609fa08e7c5499e6a406acf7d5ac546",
+    "apps/web/artwork/dxf/linework.ts": "acd58570170372ab88db3773eabaa99d75c72cc1874aee9fa07ed1b1ad3a61e6",
+    "apps/web/workers/replacement.ts": "cddf620ca51d4acb0fcff7f82b9ebe7d55e6770dd86fd70c643d5edbade6b2aa",
+    "apps/web/artwork/replacement-worker.ts": "dcb2aab9f2c88a1678e58ba7be4e7ffd0bb823bbd059bee15714c77ecab707e2",
+    "apps/web/artwork/ReplacementPanel.tsx": "d5b29d49e04fbaf7c619ae25f771b346523fd3392da69b83265a30bc6a23efe8",
+    "apps/web/library/LibraryPanel.tsx": "08c68c87e1b13c30c1b3c89337b5cf4d677220069646b47aa9d4264f79b0d5e0",
+    "apps/web/project/codec.ts": "36dda0c367434fdd2f89ec6f1d0ae37142685c411291ad68760c00e7d38a30c5",
+    "apps/web/project/schema.ts": "57fca248dab31d3dd54bb817cc0a7c52f8a73cddfb3d725c6a6fe330f0e87d5d",
+    "packages/exporter-dxf/src/index.ts": "684dbbf0da64cda1b23d0c52f9ee6d5e0e9d0666ef3ac8a0e31f93bc80d58803",
+    "packages/exporter-dxf/src/document.ts": "d341155fa9b0b2b5825a069310fa205228a961cb3962bb70b6aa5b6257951429",
+    "packages/exporter-dxf/src/linework.ts": "ffcf17f3e48183fcf49432b5fa17258967edbda69751fe3575673ca3ec6854c2"
+  },
+  "errors": [],
+  "warnings": [],
+  "automated": "69 integrated focused cases plus one additional cancellation regression; root types/package builds/final production build/lint/style/browser-API/format checks pass"
+}

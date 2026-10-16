@@ -1348,9 +1348,10 @@ export default function Home() {
               setStatus('Cannot add a layer while busy or at the layer limit.');
               return false;
             }
-            const base = newArtworkLayer(crypto.randomUUID(), name);
-            const layer = { ...base, geometry, boundsMm: geometry.boundsMm, artworkEdited: true };
+            const layer = newArtworkLayer(crypto.randomUUID(), name, geometry);
             publishArtworkEdit('Import DXF material', [...board.layers, layer], layer.id);
+            // Fit the imported physical bounds so remote source coordinates and small apertures are immediately readable.
+            if (geometry.boundsMm) viewerCommands.current?.fit(geometry.boundsMm);
             setStatus('Imported DXF material.');
             return true;
           }}

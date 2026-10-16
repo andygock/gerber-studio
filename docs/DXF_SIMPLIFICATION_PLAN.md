@@ -1,6 +1,6 @@
 # DXF simplification — implementation plan
 
-**State:** IMPLEMENTATION AUTHORISED, 16 October 2026. Implement and verify separate feature checkpoints. This is a scoped follow-up, not a replacement for M16 or a claim of general DXF support.
+**State:** IMPLEMENTED AND VERIFIED, 16 October 2026. Separate feature checkpoints are committed on master. This is a scoped follow-up, not a replacement for M16 or a claim of general DXF support.
 
 ## Purpose and observable outcome
 
@@ -8,7 +8,7 @@ Open an ASCII DXF containing supported nested blocks/arrays, inspect its expande
 
 Flatten stored block instances into static geometry; associative editing is outside scope. Material admission remains an explicit separate operation.
 
-## Repository findings
+## Repository findings at investigation start
 
 - `apps/web/artwork/dxf.ts`: `readDxf` reads HEADER units and ENTITIES, ignores BLOCKS, limits input to 1 MB and 2,000 top-level entities. `resolveDxf` admits CIRCLE and closed zero-width LWPOLYLINE, rejects touching/crossing boundaries and assigns material/hole polarity by nesting. INSERT fails explicitly.
 - `apps/web/artwork/svg.ts` also calls `resolveDxf`. Preserve its strict validation and existing semantics; changing this function globally could change SVG imports.
@@ -67,7 +67,7 @@ Independent Python/ezdxf scripts must not import production code. Check syntheti
 
 Decision: medium-sized scoped feature, not a small importer patch. The existing material model cannot represent arbitrary independent coincident CAD linework without changing semantics. Preserve that boundary and reuse the material engine only after an explicit interpretation choice.
 
-Next executable action: checkpoint 1, independent synthetic fixture design and approval; then implement bounded block expansion. Existing M16 status remains unchanged.
+Next executable action: user use/review through File → Import / simplify DXF. Existing M16 status remains unchanged.
 
 Checkpoint 2: independent synthetic hashes/transforms and strict boundary regressions pass (8 tests); root types pass. Recursive expansion supports reachable blocks, layer-0 inheritance and bounded repeated INSERTs, with explicit cycle/3D/non-uniform refusals. Next: static linework output.
 
@@ -78,3 +78,15 @@ Dialog checkpoint: File-menu import/simplify workflow, confirmed units/layers/ty
 Material integration: replacement/library entity-type and nesting/openings choices retained through adjustment and self-contained snapshots. Project schema/capability admission validates durable choices; legacy absent settings keep nesting. Forty-seven scoped project/SVG/library/replacement cases pass across runs (including corrected order-independent disconnected contour comparison); root types pass. Guide: DXF_SIMPLIFICATION.md. Native production integration follows.
 
 Outside-perimeter checkpoint: opt-in per-layer union of selected closed straight polylines, retaining independent circles/lines/arcs and displaying shared-grid precision. Curved/open polyline refusal is explicit. Seven focused linework/dialog cases and six unrelated mm/in/preserve/unique/perimeter readback/AUDIT combinations pass; root types pass. Source-entity selection is paged in groups of100. Next: final production/native verification.
+
+## Final verification and handover — 16 October 2026
+
+All seven scoped checkpoints are implemented. PASS: 69 integrated focused tests plus one additional late-Worker cancellation regression (70 distinct), root TypeScript, workspace package builds, final production build, lint/style/browser-API policy and root pnpm/Python formatter/check pairs. Six independent synthetic output combinations cover mm/in with preserved shapes, unique edges and exterior reduction, with clean ezdxf AUDIT and analytic physical truth.
+
+Final native production review at actual 1200 × 640 verifies nested-block load, static preview/download, exact-edge cleanup, outside perimeter, selected positive-opening material import and automatic bounds fitting. Native project save/reopen retains four circles, area π, bounds (0.5,0.5)–(4.5,5.5), zero holes. Actual downloaded DXFs pass unrelated geometry/AUDIT checks; Python separately checks project ZIP/JSON, asset SHA-256 and analytical circle truth. Warning/error logs are empty. Evidence and source hashes: tests/e2e/dxf-simplification-browser-evidence.json. Screenshots: artifacts/ui/dxf-simplification.png and artifacts/ui/dxf-import.png. Independent scrolling keeps title/actions visible at the minimum desktop size.
+
+Initial module-extension, unit-round-trip floating-point and disconnected contour-order assumptions were corrected. A native project-picker locator timeout was resolved with the actual native input action. Importer comments now describe source-unit stored-block expansion rather than boundary-only reading; the viewer command comment includes camera fitting because the external import API now fits physical bounds. No mandatory scoped check remains failed or unrun. Firefox, general dynamic-object interpretation, arbitrary receiving-CAD acceptance and full historical milestone gates were not claimed. Next: user use/review; no implementation blocker.
+
+Commands executed: `pnpm build:packages`; `pnpm exec tsc -p tsconfig.json --noEmit`; `pnpm --filter @gerber-studio/web build`; `pnpm lint`; `pnpm exec tsx scripts/check-dxf-simplification.ts`; `.venv/Scripts/python.exe scripts/reference/dxf_simplification.py`; independent native readback with `scripts/reference/check_dxf_simplification.py`; `pnpm format` / `pnpm format:check`; `.venv/Scripts/python.exe -m ruff format .` / `--check`; `git diff HEAD --check`.
+
+Integrated test command: `pnpm exec vitest run tests/unit/dxf-blocks.test.ts tests/unit/dxf-linework.test.ts tests/unit/dxf-simplify-dialog.test.ts tests/unit/stencil-dxf.test.ts tests/unit/stencil-svg.test.ts tests/unit/stencil-flows.test.ts tests/unit/aperture-library-panel.test.ts tests/unit/project.test.ts tests/unit/stencil-worker.test.ts tests/unit/dxf.test.ts --maxWorkers=1` (69 PASS). Additional cancellation command: `pnpm exec vitest run tests/unit/dxf-simplify-dialog.test.ts -t 'late Worker' --maxWorkers=1` (1 PASS; other cases deliberately filtered). Native evidence uses the final local production build; temporary browser/server checks are finished.

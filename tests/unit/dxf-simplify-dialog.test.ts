@@ -7,14 +7,26 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { DxfSimplifyDialog } from '../../apps/web/artwork/DxfSimplifyDialog';
 import { executeReplacementJob } from '../../apps/web/workers/replacement';
 
+const delayed = vi.hoisted(() => ({ hold: false, release: null as null | (() => void) }));
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
-  replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
+  replacementInWorker: vi.fn(async (job) => {
+    if (delayed.hold)
+      return new Promise((resolve) => {
+        delayed.release = () => resolve(executeReplacementJob(job));
+      });
+    return executeReplacementJob(job);
+  }),
 }));
+
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = vi.fn();
   HTMLDialogElement.prototype.close = vi.fn();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delayed.hold = false;
+  delayed.release = null;
+});
 async function load() {
   const text = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
   const file = new File([text], 'grid.dxf');
@@ -59,4 +71,16 @@ it('previews the explicit outside perimeter without consuming independent circle
   fireEvent.click(screen.getByLabelText('Outside perimeter of selected polylines'));
   fireEvent.click(screen.getByText('Preview simplified DXF'));
   await screen.findByText(/5 entities · 6.000 × 8.000/);
+});
+
+it('discards a late Worker preview after units change', async () => {
+  render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: vi.fn(() => true) }));
+  await load();
+  delayed.hold = true;
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await waitFor(() => expect(delayed.release).not.toBeNull());
+  fireEvent.change(screen.getByLabelText('DXF drawing units'), { target: { value: 'in' } });
+  await act(async () => delayed.release?.());
+  expect(screen.queryByText(/8 entities ·/)).toBeNull();
+  expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
 });

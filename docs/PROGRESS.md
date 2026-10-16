@@ -1,5 +1,9 @@
 # Project progress
 
+## DXF simplification final verification — 16 October 2026
+
+Implemented separate master feature checkpoints for independently evidenced blocks/arrays, static linework output/cleanup, File-menu preview/download/material import, replacement/library/project semantics and selected exterior reduction. PASS69 integrated tests plus1 cancellation regression (70 distinct), root types, package/final production builds, lint/styles/browser-API policy and whole-project formatter pairs. Six unrelated mm/in/preserve/unique/perimeter output reads/AUDITs pass. Native1200×640 nested-block preview, cleanup/perimeter downloads, selected positive-opening import, automatic fit and project save/reopen pass; actual downloads independently verify geometry/AUDIT and project hash/areaπ/four circles/bounds/topology. Empty warning/error logs; receipt tests/e2e/dxf-simplification-browser-evidence.json. Importer/viewer comments updated for stored expansion and camera ownership. No general DXF/dynamic-object, receiving-CAD, Firefox or full historical gate claim. Next: user use/review; M16 unchanged.
+
 ## DXF selected outside perimeter — 16 October 2026
 
 Added explicit per-layer exterior reduction for selected closed straight polylines, preserving independent circles/other primitives and displaying Boolean coordinate grid. Curved/open paths fail explicitly. Source-entity list now paginates100 rows. Seven focused linework/dialog cases and six unrelated mm/in/preserve/unique/perimeter readback/AUDIT combinations pass; root types pass. Next: final production/native review.
