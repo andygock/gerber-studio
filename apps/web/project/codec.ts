@@ -49,6 +49,7 @@ const features = [
   'stencil-analysis-profiles-v1',
   'stencil-template-snapshots-v1',
   'stencil-rule-batches-v1',
+  'stencil-manufacturing-notes-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -399,6 +400,13 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencilBatch),
         ) ||
           feature !== 'stencil-rule-batches-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => {
+            const r = JSON.parse(op.recipe);
+            return !!(r.stencil?.manufacturing || r.stencilBatch?.manufacturing);
+          }),
+        ) ||
+          feature !== 'stencil-manufacturing-notes-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -518,6 +526,15 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+      const notesRecipe = recipe as {
+        stencil?: { manufacturing?: unknown };
+        stencilBatch?: { manufacturing?: unknown };
+      };
+      if (
+        (notesRecipe.stencil?.manufacturing || notesRecipe.stencilBatch?.manufacturing) &&
+        !manifest.requiredFeatures.includes('stencil-manufacturing-notes-v1')
+      )
+        fail('Manufacturing notes require their capability flag.');
       if ('stencilBatch' in recipe) {
         if (!manifest.requiredFeatures.includes('stencil-rule-batches-v1'))
           fail('Stencil batch requires its capability flag.');

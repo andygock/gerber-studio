@@ -16,6 +16,10 @@ import {
 } from './stencil-analysis';
 import type { gridMeasures } from './stencil-grid';
 import {
+  type StencilManufacturingNotes,
+  validateManufacturingNotes,
+} from './stencil-manufacturing';
+import {
   type ApertureEdit,
   type ApertureFrame,
   apertureFrame,
@@ -37,6 +41,7 @@ export interface StencilModification {
   readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
   readonly flashesOnly: boolean;
   readonly profile?: StencilProfileSnapshot;
+  readonly manufacturing?: StencilManufacturingNotes;
   readonly preset?: {
     readonly entryId: string;
     readonly revisionId: string;
@@ -56,6 +61,7 @@ export interface StencilModificationPreview extends ReplacementPreview {
   readonly targetRows?: ReturnType<typeof stencilOperands>;
   readonly segmentation?: ReturnType<typeof gridMeasures>;
   readonly analysis?: StencilAnalysis;
+  readonly report?: import('./stencil-report').PortableStencilReport;
 }
 export function stencilRecipe(
   operation: ArtworkReplacement<GeometryDocument>,
@@ -104,6 +110,7 @@ export function validateStencilModification(
     throw new Error('Unsupported stencil modification.');
   validateApertureEdit(edit);
   if (r.profile) validateProfileSnapshot(r.profile);
+  if (r.manufacturing) validateManufacturingNotes(r.manufacturing);
   if (
     r.preset &&
     ![r.preset.entryId, r.preset.revisionId, r.preset.name].every(

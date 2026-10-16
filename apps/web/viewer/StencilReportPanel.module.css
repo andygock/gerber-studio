@@ -1,0 +1,71 @@
+/* Full-window engineering report keeps review/navigation and download controls outside the scrolling rows. */
+.dialog {
+  width: calc(100vw - 24px);
+  height: calc(100vh - 24px);
+  max-width: none;
+  max-height: none;
+  min-width: 1176px;
+  min-height: 616px;
+  padding: 0;
+  background: var(--colour-surface);
+  color: var(--colour-foreground);
+  border: 1px solid var(--colour-border);
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog header,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.dialog header {
+  justify-content: space-between;
+}
+.dialog footer {
+  border-top: 1px solid var(--colour-border);
+  border-bottom: 0;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+.body p {
+  margin: 4px 0;
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.table {
+  max-width: 100%;
+  overflow: auto;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table td,
+.table th {
+  padding: 5px;
+  border: 1px solid var(--colour-border);
+  text-align: left;
+  vertical-align: top;
+}
+.table td {
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+.table pre {
+  white-space: pre-wrap;
+  max-width: 380px;
+}

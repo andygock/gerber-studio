@@ -3,6 +3,10 @@ import type { ArtworkReplacement } from '@gerber-studio/shared';
 import { dcodeTargets } from '../library/dcodes';
 import { combineArtwork } from './replacement';
 import {
+  type StencilManufacturingNotes,
+  validateManufacturingNotes,
+} from './stencil-manufacturing';
+import {
   makeStencilOperation,
   type StencilModification,
   stencilOperands,
@@ -52,6 +56,7 @@ export interface StencilBatch {
   readonly version: 1;
   readonly setup: StencilSetup;
   readonly accepted: readonly string[];
+  readonly manufacturing?: StencilManufacturingNotes;
 }
 const bounded = (s: unknown) => typeof s === 'string' && s.length <= 500;
 export function stencilUniverse(
@@ -198,7 +203,12 @@ export function assignStencil(
       mode: setup.mode,
       targets: [target],
       edit: winner.template.edit,
-      frame: winner.template.frame,
+      // Resolved targets have no inherited aperture transform: the reviewed world body axis
+      // supplies local X. Source flashes retain their recorded local placement instead.
+      frame:
+        setup.mode === 'resolved' && a && winner.template.frame.axes === 'local'
+          ? { ...winner.template.frame, angleDegrees: a.axisDegrees }
+          : winner.template.frame,
       profile: winner.template.profile,
       flashesOnly: true,
       ...(a ? { directions: [{ target, worldDegrees: a.worldDegrees }] } : {}),
@@ -240,6 +250,7 @@ export function validateStencilBatch(
 ): asserts value is StencilBatch {
   const b = value as StencilBatch;
   if (b?.version !== 1) throw new Error('Unsupported stencil batch.');
+  if (b.manufacturing) validateManufacturingNotes(b.manufacturing);
   validateStencilSetup(b.setup, input);
   if (
     !Array.isArray(b.accepted) ||

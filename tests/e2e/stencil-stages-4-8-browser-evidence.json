@@ -1,0 +1,86 @@
+{
+  "date": "2026-10-17",
+  "scope": "Production webpack build, Stages4–8 integrated in-app; no historical milestone gate claim",
+  "viewport": {
+    "width": 1200,
+    "height": 640
+  },
+  "checks": [
+    "two physically aligned paste/copper layers imported through native chooser",
+    "one of two shared-definition source flashes reviewed",
+    "default rounded2x3 grid:58.828495559215 mm2,6 windows,.4 mm gap",
+    "explicit120 mm2 copper pairing:49.023746299346% coverage; original61.279682874183%",
+    "profile/uncertainty/skip/step-and-taper notes visible",
+    "actual single CSV/PDF report downloads; all rendered PDF pages visually reviewed",
+    "recipe save and selected backup",
+    "supplied.C U1/U2 groups accepted with explicit axis/direction review",
+    "equal-priority conflict produces zero accepted targets and disabled preview",
+    "U2-only rule leaves U1 visibly unassigned",
+    "filtered U2 report downloads both assignment rows",
+    "batch apply154.828495559215→135.628495559215 mm2",
+    "undo154.828496/redo135.628496; disable154.828496/enable135.628496",
+    "actual modified DXF/project downloads independently read",
+    "project reopened on127.0.0.1 origin with empty recipe library",
+    "grid/batch adjustments recompute without library lookup; copper/profile/notes retained",
+    "selected backup restored transactionally into empty library; Use action applies grid to both flashes117.656991 mm2/12 openings",
+    "both origins have empty warning/error logs",
+    "1200x640 report and final artwork screenshots; second origin initially1280x720 then verified1200x640; override reset"
+  ],
+  "independent": {
+    "script": "scripts/reference/check_stencil_handover.py",
+    "nativeDxfAreaMm2": 135.628495559215,
+    "nativeDxfLoops": 7,
+    "units": "mm",
+    "audit": "zero errors/fixes",
+    "scriptOutputs": "mm/in DXF, CSV/PDF, SVG units and separate-layer Gerber/SVG/DXF/PDF ZIPs"
+  },
+  "artifacts": [
+    {
+      "path": "artifacts/ui/stencil-report.png",
+      "sha256": "114c5e015261f6d7067c56a41a1d4d3eaa2800e921da533a25f7501c384df152"
+    },
+    {
+      "path": "artifacts/ui/stencil-batch-report.png",
+      "sha256": "6342bd59738a87f075e4b97f7ffb2995f5cfb92b05439ecf950f011dcda91b85"
+    },
+    {
+      "path": "artifacts/ui/stencil-stages-4-8.png",
+      "sha256": "3c7ab521c1dd64562b663a36bdd18a041a3ae4512817ba9d535d1d4392a5a8a6"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-report.csv",
+      "sha256": "a2a829223455e4da107f2ef9151358727e505608fdb1b0c9693df1831c2515db"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-report.pdf",
+      "sha256": "e832a86929a60c9ddabeba2ae30e71fe91f5683c51c51cfa2626e5d115626033"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-batch.csv",
+      "sha256": "67711ad42fa296428d7d845e9fae427789d32165d4e5b130550e69f82fa8c40b"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-modified.dxf",
+      "sha256": "2a988abfa22466d445861a1b807b5d9f4b726bcbf2d753983f78b778cde87dce"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-project.gerberstudio",
+      "sha256": "d87e71f2184010c77a53ff78169975d45f0cc8cf284b01dc600812b5e237e5fe"
+    },
+    {
+      "path": "artifacts/stencil-handover/native-recipe.gsaplib",
+      "sha256": "7dfaf9b7ddb313491842237bcb4e4fe440782e17179063d25b741e7de1fb71dd"
+    }
+  ],
+  "limits": [
+    "No Firefox/full historical suite or process certification",
+    "Turbopack internal crash/cache stall; supported webpack production build passed",
+    "PDF StandardFonts escape unsupported Unicode; original text retained in UTF-8 CSV",
+    "Poppler missing optional Symbol/ArialUnicode font warnings; all rendered pages have readable text and no clipping",
+    "Initial Save waited for a download before filename modal; completed through modal",
+    "AX catalogue checkbox corresponds to DOM button; used observed DOM role",
+    "Local synthetic test entries retained in browser libraries; no user records removed",
+    "Late resolved-body-axis wiring and report scope/evidence labels have focused tests/types/webpack checks; native captures cover the unchanged source-flash workflows.",
+    "Final saved-batch adjustment requires a fresh cancellable Worker dry-run before preview and preserves the saved accepted subset; focused UI regression passes."
+  ]
+}

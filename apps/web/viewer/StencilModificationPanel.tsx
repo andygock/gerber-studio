@@ -24,6 +24,7 @@ import { StencilCopperFields } from './StencilCopperFields';
 import { StencilGridFields } from './StencilGridFields';
 import { StencilProfileFields } from './StencilProfileFields';
 import { StencilRecipeLibrary } from './StencilRecipeLibrary';
+import { StencilReportPanel } from './StencilReportPanel';
 import { StencilRulesPanel } from './StencilRulesPanel';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
@@ -51,6 +52,7 @@ export function StencilModificationPanel({
     | null
     | undefined;
 }) {
+  const [manufacturing, setManufacturing] = useState({ stepRegions: '', wallTaper: '' });
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
   const [definition, setDefinition] = useState('');
   const [targets, setTargets] = useState<readonly string[]>([]),
@@ -122,6 +124,7 @@ export function StencilModificationPanel({
     flashesOnly,
     edit,
     profile,
+    manufacturing,
     ...(preset ? { preset } : {}),
     frame,
     ...(copper.some((p) => included.includes(p.target))
@@ -697,6 +700,11 @@ export function StencilModificationPanel({
           void replacementInWorker(
             {
               kind: 'stencilModification',
+              reportContext: {
+                source: layer.sourceName,
+                layerId: layer.id,
+                layerName: layer.displayName,
+              },
               current: owner,
               input,
               baseline: layer.artworkReplacementBase ?? owner,
@@ -761,6 +769,28 @@ export function StencilModificationPanel({
           limits: { ...profile.limits, thicknessMm },
         }),
       )}
+      <details>
+        <summary>Manufacturing notes</summary>
+        <label>
+          Step-region thickness notes
+          <textarea
+            aria-label="Stencil step-region notes"
+            maxLength={4000}
+            value={manufacturing.stepRegions}
+            onChange={(e) => setManufacturing({ ...manufacturing, stepRegions: e.target.value })}
+          />
+        </label>
+        <label>
+          Wall-taper notes
+          <textarea
+            aria-label="Stencil wall-taper notes"
+            maxLength={4000}
+            value={manufacturing.wallTaper}
+            onChange={(e) => setManufacturing({ ...manufacturing, wallTaper: e.target.value })}
+          />
+        </label>
+        <p>Recorded only. Geometry and analysis use a uniform foil with straight walls.</p>
+      </details>
       {preview && (
         <>
           <p>
@@ -797,6 +827,22 @@ export function StencilModificationPanel({
                 </p>
               );
             })}
+          {preview.report && (
+            <StencilReportPanel
+              report={preview.report}
+              onTarget={(id) => {
+                const row = preview.targetRows?.find((r) => r.id === id);
+                if (!row || !layer || !owner) return;
+                onFit?.(row.output);
+                onOverlay({
+                  layerId: layer.id,
+                  owner,
+                  preview: { ...preview, geometry: row.output },
+                  view: 'result',
+                });
+              }}
+            />
+          )}
           {preview.analysis && (
             <StencilAnalysisPanel
               analysis={preview.analysis}
@@ -918,6 +964,7 @@ export function StencilModificationPanel({
                   setEdit(saved.edit);
                   setProfile(saved.profile ?? structuredClone(defaultProfileSnapshot));
                   setPreset(saved.preset);
+                  setManufacturing(saved.manufacturing ?? { stepRegions: '', wallTaper: '' });
                   setDirections(saved.directions ?? []);
                   setCopper(saved.copper ?? []);
                   copperOwners.current.clear();

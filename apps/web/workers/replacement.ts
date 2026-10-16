@@ -43,7 +43,15 @@ import {
   type StencilReleaseReport,
   type StencilReleaseSettings,
 } from '../artwork/stencil-release';
-import { batchRecipes, makeStencilBatch, type StencilBatch } from '../artwork/stencil-rules';
+import { portableStencilReport, type StencilReportContext } from '../artwork/stencil-report';
+import {
+  type AssignmentRow,
+  assignStencil,
+  batchRecipes,
+  makeStencilBatch,
+  type StencilBatch,
+  type StencilSetup,
+} from '../artwork/stencil-rules';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import { gerberOptions } from '../import/config';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
@@ -54,9 +62,21 @@ export interface DxfSimplification {
   readonly text: string;
   readonly duplicates: number;
 }
+export interface StencilAssignmentPreview {
+  readonly assignmentRows: readonly AssignmentRow[];
+  readonly report: import('../artwork/stencil-report').PortableStencilReport;
+}
 export type ReplacementJob =
   | {
+      readonly kind: 'stencilAssignments';
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly setup: StencilSetup;
+      readonly reportContext: StencilReportContext;
+    }
+  | {
       readonly kind: 'stencilBatch';
+      readonly reportContext?: StencilReportContext;
       readonly current: GeometryDocument;
       readonly input: GeometryDocument;
       readonly baseline: GeometryDocument;
@@ -66,6 +86,7 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'stencilModification';
+      readonly reportContext?: StencilReportContext;
       readonly current: GeometryDocument;
       readonly input: GeometryDocument;
       readonly baseline: GeometryDocument;
@@ -166,19 +187,21 @@ export type ReplacementJob =
       readonly base: GeometryDocument;
       readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
     };
-export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
-  ? DxfPattern
-  : T extends { kind: 'stencilModification' | 'stencilBatch' }
-    ? StencilModificationPreview
-    : T extends { kind: 'simplifyDxf' }
-      ? DxfSimplification
-      : T extends { kind: 'stencilRelease' }
-        ? StencilReleaseReport
-        : T extends { kind: 'stencilCheck' }
-          ? StencilReport
-          : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
-            ? ReplacementPreview
-            : GeometryDocument;
+export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'stencilAssignments' }
+  ? StencilAssignmentPreview
+  : T extends { kind: 'read' }
+    ? DxfPattern
+    : T extends { kind: 'stencilModification' | 'stencilBatch' }
+      ? StencilModificationPreview
+      : T extends { kind: 'simplifyDxf' }
+        ? DxfSimplification
+        : T extends { kind: 'stencilRelease' }
+          ? StencilReleaseReport
+          : T extends { kind: 'stencilCheck' }
+            ? StencilReport
+            : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
+              ? ReplacementPreview
+              : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
@@ -190,7 +213,8 @@ export type ReplacementResponse =
         | GeometryDocument
         | ReplacementPreview
         | StencilReport
-        | StencilReleaseReport;
+        | StencilReleaseReport
+        | StencilAssignmentPreview;
     };
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
@@ -201,7 +225,23 @@ export function executeReplacementJob(
   | GeometryDocument
   | ReplacementPreview
   | StencilReport
-  | StencilReleaseReport {
+  | StencilReleaseReport
+  | StencilAssignmentPreview {
+  if (job.kind === 'stencilAssignments') {
+    const assignmentRows = assignStencil(job.input, job.setup);
+    return {
+      assignmentRows,
+      report: portableStencilReport(
+        job.current,
+        job.current,
+        {
+          inputGeometry: job.input,
+          recipe: JSON.stringify({ stencilBatch: { version: 1, setup: job.setup, accepted: [] } }),
+        },
+        job.reportContext,
+      ),
+    };
+  }
   if (job.kind === 'stencilBatch') {
     if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
       throw new Error('Saved batch is no longer available.');
@@ -215,6 +255,16 @@ export function executeReplacementJob(
       ...stencilChanges(job.current, geometry, operation),
       operation,
       targetRows,
+      report: portableStencilReport(
+        job.current,
+        geometry,
+        operation,
+        job.reportContext ?? {
+          source: 'Unspecified source',
+          layerId: 'unavailable',
+          layerName: 'Unspecified layer',
+        },
+      ),
     } as StencilModificationPreview;
   }
   if (job.kind === 'stencilModification') {
@@ -231,11 +281,23 @@ export function executeReplacementJob(
       : [...job.operations, operation];
     const geometry = replayReplacements(job.baseline, operations),
       targetRows = stencilOperands(job.input, job.recipe);
+    const analysis = analyseModification(job.current, geometry, job.recipe, targetRows);
     return {
       ...stencilChanges(job.current, geometry, operation),
       operation,
       targetRows,
-      analysis: analyseModification(job.current, geometry, job.recipe, targetRows),
+      analysis,
+      report: portableStencilReport(
+        job.current,
+        geometry,
+        operation,
+        job.reportContext ?? {
+          source: 'Unspecified source',
+          layerId: 'unavailable',
+          layerName: 'Unspecified layer',
+        },
+        analysis,
+      ),
       ...(job.recipe.edit.kind === 'grid'
         ? { segmentation: gridMeasures(operation.inserted) }
         : {}),

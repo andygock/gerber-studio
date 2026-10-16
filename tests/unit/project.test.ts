@@ -801,7 +801,12 @@ it('round-trips self-contained rule batches and refuses missing batch capability
   };
   const operation = makeStencilBatch(
     layer.geometry,
-    { version: 1, setup, accepted: [ids[0] ?? ''] },
+    {
+      version: 1,
+      setup,
+      accepted: [ids[0] ?? ''],
+      manufacturing: { stepRegions: '0.12 mm, recorded only', wallTaper: 'Fabricator review' },
+    },
     'batch',
   );
   const modified = replacementLayer(
@@ -818,6 +823,19 @@ it('round-trips self-contained rule batches and refuses missing batch capability
   expect(JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencilBatch.setup).toEqual(
     setup,
   );
+  expect(
+    JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencilBatch.manufacturing
+      .stepRegions,
+  ).toContain('0.12 mm');
+  await expect(
+    decodeProject(
+      await modifyManifest(bytes, (m) => {
+        m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+          (f) => f !== 'stencil-manufacturing-notes-v1',
+        );
+      }),
+    ),
+  ).rejects.toThrow('capability');
   expect(
     replayReplacements(
       saved?.artworkReplacementBase as GeometryDocument,

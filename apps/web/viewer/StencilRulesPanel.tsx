@@ -8,15 +8,16 @@ import type {
   StencilModification,
   StencilModificationPreview,
 } from '../artwork/stencil-modifications';
+import { stencilOperands } from '../artwork/stencil-modifications';
 import {
   type AssignmentRow,
-  assignStencil,
   attributeAssignments,
   type StencilRule,
   type StencilSetup,
 } from '../artwork/stencil-rules';
 import type { ArtworkEditing } from '../artwork/types';
 import styles from './StencilAnalysisPanel.module.css';
+import { StencilReportPanel } from './StencilReportPanel';
 import type { PatternSelection } from './usePatternSelection';
 
 // Parameter drafts stay separate from the immutable accepted operation. Changes invalidate the dry-run;
@@ -50,6 +51,19 @@ export function StencilRulesPanel({
     }),
     [adjust, setAdjust] = useState<ArtworkReplacement<GeometryDocument> | null>(null);
   const input = adjust?.inputGeometry ?? base;
+  const [savedNotes, setSavedNotes] = useState<StencilModification['manufacturing']>();
+  // Adjustments retain their own saved notes; a different live template cannot overwrite them.
+  const manufacturing = adjust ? savedNotes : template.manufacturing;
+  const [manualTargets, setManualTargets] = useState('');
+  // Live target IDs belong to base; older resolved snapshots require explicitly entered original IDs.
+  const groupTargets = manualTargets.trim()
+    ? manualTargets
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : input === base
+      ? targets
+      : [];
   const [component, setComponent] = useState(''),
     [family, setFamily] = useState(''),
     [axis, setAxis] = useState(0),
@@ -58,6 +72,10 @@ export function StencilRulesPanel({
   const [kind, setKind] = useState<StencilRule['kind']>('package'),
     [value, setValue] = useState(''),
     [name, setName] = useState('Rule');
+  const [assignmentReport, setAssignmentReport] = useState<
+    import('../artwork/stencil-report').PortableStencilReport | null
+  >(null);
+  const reportOwner = useRef(owner);
   const [rows, setRows] = useState<readonly AssignmentRow[]>([]),
     [accepted, setAccepted] = useState<readonly string[]>([]),
     [preview, setPreview] = useState<StencilModificationPreview | null>(null),
@@ -67,7 +85,7 @@ export function StencilRulesPanel({
     [page, setPage] = useState(0);
   const controller = useRef<AbortController | null>(null),
     draftOwner = useRef(input);
-  const key = JSON.stringify([setup, accepted, adjust?.id]);
+  const key = JSON.stringify([setup, accepted, adjust?.id, manufacturing]);
   // An owner change cancels work; old IDs may only be reused through an explicit saved-batch adjustment.
   // biome-ignore lint/correctness/useExhaustiveDependencies: key and owner describe the complete preview contract.
   useEffect(() => {
@@ -84,6 +102,7 @@ export function StencilRulesPanel({
   const stale = draftOwner.current !== input || setup.mode !== mode;
   const changed = (next: StencilSetup) => {
     setSetup(next);
+    setAssignmentReport(null);
     setRows([]);
     setAccepted([]);
     setPage(0);
@@ -114,6 +133,18 @@ export function StencilRulesPanel({
         Reviewed targets: {targets.join(', ') || 'none'}. Select/review targets in the modification
         controls above.
       </p>
+      <label>
+        Explicit group target IDs (comma-separated; required for older resolved snapshots)
+        <input
+          aria-label="Assignment target IDs"
+          value={manualTargets}
+          maxLength={5000}
+          onChange={(e) => {
+            setManualTargets(e.target.value);
+            setReviewed(false);
+          }}
+        />
+      </label>
       <label>
         Component identity
         <input
@@ -156,7 +187,7 @@ export function StencilRulesPanel({
       </label>
       <button
         type="button"
-        disabled={blocked || !reviewed || !targets.length}
+        disabled={blocked || !reviewed || !groupTargets.length}
         onClick={() =>
           changed({
             ...setup,
@@ -164,7 +195,7 @@ export function StencilRulesPanel({
               ...setup.assignments,
               {
                 id: crypto.randomUUID(),
-                targets: [...targets],
+                targets: [...groupTargets],
                 component,
                 family,
                 axisDegrees: axis,
@@ -261,7 +292,10 @@ export function StencilRulesPanel({
           !name.trim() ||
           (kind !== 'geometry' && !value.trim()) ||
           (kind === 'geometry' &&
-            (mode !== 'resolved' || selection?.result?.status !== 'complete' || !reviewed))
+            (mode !== 'resolved' ||
+              input !== owner ||
+              selection?.result?.status !== 'complete' ||
+              !reviewed))
         }
         onClick={() => {
           const candidates =
@@ -289,7 +323,7 @@ export function StencilRulesPanel({
                 ...(kind === 'geometry'
                   ? {
                       candidates: [...new Set(candidates)],
-                      evidence: `Complete boundary search; tolerance ${selection?.tolerance} mm; ${selection?.result?.matches.length} candidates; manual ambiguity review`,
+                      evidence: `Complete boundary search; tolerance ${selection?.tolerance} mm; ${selection?.result?.matches.length} candidates; ${selection?.result?.uncertain ?? 0} unverified candidates excluded; manual ambiguity review`,
                     }
                   : {}),
               },
@@ -315,17 +349,47 @@ export function StencilRulesPanel({
         type="button"
         disabled={blocked}
         onClick={() => {
-          try {
-            if (!input) return;
-            const result = assignStencil(input, setup);
-            setRows(result);
-            setAccepted(result.filter((r) => r.status === 'ready').map((r) => r.target));
-            setStatus(
-              `${result.length} targets reviewed; ${result.filter((r) => r.status !== 'ready').length} conflicts/unassigned/ineligible remain.`,
-            );
-          } catch (error) {
-            setStatus(String(error));
-          }
+          if (!input || !owner) return;
+          const task = new AbortController();
+          controller.current?.abort();
+          controller.current = task;
+          setBusy(true);
+          setRows([]);
+          setAssignmentReport(null);
+          void replacementInWorker(
+            {
+              kind: 'stencilAssignments',
+              current: owner,
+              input,
+              setup,
+              reportContext: {
+                source: layer.sourceName,
+                layerId: layer.id,
+                layerName: layer.displayName,
+              },
+            },
+            task.signal,
+          )
+            .then((result) => {
+              if (task.signal.aborted) return;
+              setRows(result.assignmentRows);
+              setAccepted(
+                result.assignmentRows
+                  .filter((r) => r.status === 'ready' && (!adjust || accepted.includes(r.target)))
+                  .map((r) => r.target),
+              );
+              reportOwner.current = owner;
+              setAssignmentReport(result.report);
+              setStatus(
+                `${result.assignmentRows.length} targets reviewed; ${result.assignmentRows.filter((r) => r.status !== 'ready').length} conflicts/unassigned/ineligible remain.`,
+              );
+            })
+            .catch((error) => {
+              if (!task.signal.aborted) setStatus(String(error));
+            })
+            .finally(() => {
+              if (controller.current === task) setBusy(false);
+            });
         }}
       >
         Dry-run rule assignments
@@ -400,7 +464,7 @@ export function StencilRulesPanel({
       )}
       <button
         type="button"
-        disabled={blocked || !accepted.length}
+        disabled={blocked || !accepted.length || !rows.length}
         onClick={() => {
           if (!owner || !input) return;
           const task = new AbortController();
@@ -412,11 +476,21 @@ export function StencilRulesPanel({
           void replacementInWorker(
             {
               kind: 'stencilBatch',
+              reportContext: {
+                source: layer.sourceName,
+                layerId: layer.id,
+                layerName: layer.displayName,
+              },
               current: owner,
               input,
               baseline: layer.artworkReplacementBase ?? owner,
               operations: layer.artworkReplacements ?? [],
-              batch: { version: 1, setup, accepted },
+              batch: {
+                version: 1,
+                setup,
+                accepted,
+                ...(manufacturing ? { manufacturing } : {}),
+              },
               adjustId: adjust?.id ?? null,
             },
             task.signal,
@@ -449,6 +523,69 @@ export function StencilRulesPanel({
         >
           Cancel rule work
         </button>
+      )}
+      {adjust && (
+        <details>
+          <summary>Saved batch manufacturing notes</summary>
+          <label>
+            Step regions
+            <textarea
+              aria-label="Batch step-region notes"
+              maxLength={4000}
+              value={manufacturing?.stepRegions ?? ''}
+              onChange={(e) =>
+                setSavedNotes({
+                  stepRegions: e.target.value,
+                  wallTaper: manufacturing?.wallTaper ?? '',
+                })
+              }
+            />
+          </label>
+          <label>
+            Wall taper
+            <textarea
+              aria-label="Batch wall-taper notes"
+              maxLength={4000}
+              value={manufacturing?.wallTaper ?? ''}
+              onChange={(e) =>
+                setSavedNotes({
+                  stepRegions: manufacturing?.stepRegions ?? '',
+                  wallTaper: e.target.value,
+                })
+              }
+            />
+          </label>
+        </details>
+      )}
+      {(preview?.report ?? (reportOwner.current === owner ? assignmentReport : null)) && !stale && (
+        <StencilReportPanel
+          report={
+            (preview?.report ??
+              assignmentReport) as import('../artwork/stencil-report').PortableStencilReport
+          }
+          onTarget={(id) => {
+            if (!input || !owner) return;
+            const output =
+              preview?.targetRows?.find((r) => r.id === id)?.output ??
+              stencilOperands(input, {
+                version: 1,
+                mode,
+                targets: [id],
+                flashesOnly: true,
+                edit: { kind: 'area', reductionPercent: 0 },
+              })[0]?.input;
+            if (output) {
+              onFit?.(output);
+              if (preview)
+                onOverlay({
+                  layerId: layer.id,
+                  owner,
+                  preview: { ...preview, geometry: output },
+                  view: 'result',
+                });
+            }
+          }}
+        />
       )}
       {preview && !stale && (
         <>
@@ -499,10 +636,16 @@ export function StencilRulesPanel({
               onClick={() => {
                 const batch = JSON.parse(op.recipe).stencilBatch;
                 draftOwner.current = op.inputGeometry;
+                setAssignmentReport(null);
+                setSavedNotes(batch.manufacturing);
                 setAdjust(op);
                 setSetup(batch.setup);
                 setAccepted(batch.accepted);
-                setRows(assignStencil(op.inputGeometry, batch.setup));
+                // Restoring IDs is cheap; bounded cancellable dry-run performs geometry admission off-thread.
+                setRows([]);
+                setStatus(
+                  'Saved batch loaded. Dry-run assignments before preview; previously excluded targets stay excluded.',
+                );
               }}
             >
               Adjust rule batch {op.id}

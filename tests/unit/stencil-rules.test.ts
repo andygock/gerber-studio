@@ -1,7 +1,9 @@
+import { resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { expect, it } from 'vitest';
 import { replayReplacements } from '../../apps/web/artwork/operations';
 import { defaultProfileSnapshot } from '../../apps/web/artwork/stencil-analysis';
+import { stencilOperands } from '../../apps/web/artwork/stencil-modifications';
 import {
   assignStencil,
   attributeAssignments,
@@ -106,4 +108,65 @@ it('applies deterministic explicit overrides and refuses unknown matching eviden
   expect(() => validateStencilBatch({ version: 1, setup, accepted: ['0', '0'] }, input)).toThrow(
     'unique',
   );
+});
+
+it('reports an entirely unassigned dry-run without admitting an empty artwork transaction', () => {
+  const result = executeReplacementJob({
+    kind: 'stencilAssignments',
+    current: input,
+    input,
+    setup: { ...setup, rules: [] },
+    reportContext: { source: 'plain.gbr', layerId: 'paste', layerName: 'Paste' },
+  });
+  if (!('assignmentRows' in result)) throw new Error('Expected assignment report');
+  expect(result.assignmentRows.every((r) => r.status === 'unassigned')).toBe(true);
+  expect(result.report.complete).toBe(false);
+  expect(result.report.rows).toHaveLength(2);
+});
+
+it('uses reviewed world body axes for resolved local sizing without guessing match orientation', () => {
+  // Independent quarter-turn reference: a local4×2 pad is world2×4. Retain local X50%:
+  // result must be world2×2 (area4), rather than incorrectly halving world X to1×4.
+  const board = resolveExposures([
+      {
+        polarity: 'dark',
+        shape: { kind: 'rectangle', width: 2, height: 4, centre: { x: 0, y: 0 } },
+      },
+    ]),
+    id = selectionItems(board)[0]?.id ?? '';
+  const config: StencilSetup = {
+    version: 1,
+    mode: 'resolved',
+    assignments: [
+      {
+        id: 'body',
+        targets: [id],
+        component: 'R1',
+        family: 'Resistor',
+        axisDegrees: 90,
+        worldDegrees: 90,
+        reviewed: true,
+        evidence: 'Independent quarter-turn rectangle reference',
+      },
+    ],
+    rules: [
+      {
+        id: 'local',
+        revision: 1,
+        kind: 'component',
+        value: 'R1',
+        name: 'Local width reduction',
+        template: {
+          ...template(0),
+          edit: { kind: 'dimensions', widthPercent: 50, heightPercent: 100 },
+        },
+      },
+    ],
+  };
+  const row = assignStencil(board, config)[0];
+  if (!row?.recipe) throw new Error('Missing assignment recipe');
+  const g = stencilOperands(board, row.recipe)[0]?.output;
+  expect(g?.boundsMm?.max.x).toBeCloseTo(1, 8);
+  expect(g?.boundsMm?.max.y).toBeCloseTo(1, 8);
+  expect(g?.areaMm2).toBeCloseTo(4, 8);
 });

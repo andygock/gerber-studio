@@ -1,6 +1,6 @@
 # Stencil aperture modifications — staged implementation plan
 
-Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026 and implemented/verified in separate feature commits. Stage 0 reference prerequisites are complete. Stages 4–8 authorised by Andy on 17 October 2026, with separate feature commits. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
+Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026 and implemented/verified in separate feature commits. Stage 0 reference prerequisites are complete. Stages 4–8 authorised by Andy on 17 October 2026, with separate feature commits. Current handover: all authorised Stages4–8 implemented and verified in separate commits. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
 
 ## Purpose and observable outcome
 
@@ -116,11 +116,11 @@ Acceptance: equivalent pads sharing one D-code can receive different explicit pa
 
 ## Stage 8 — interactive reports and production handover
 
-- [ ] Add sortable/filterable paginated target and assignment reports with click-to-select/fit, shape parameters, before/after metrics, pitch/clearance findings, thresholds, uncertainty and missing assignments.
-- [ ] Add CSV and PDF report downloads, reusing existing PDF infrastructure where suitable. Reports identify units, source/project/geometry revision, recipe/profile versions and incomplete/skipped scope; snapshot report rows before download.
-- [ ] Export modified canonical artwork through existing Gerber/SVG/DXF/PDF and per-layer ZIP flows. Keep report export separate from artwork PDF export and prevent cross-layer accidental union.
-- [ ] Record optional step-region thickness and wall-taper manufacturing notes. Uniform-thickness analysis remains explicit; any regional-volume or tapered-wall calculation requires a separately validated model. Do not imply 2D Gerber/DXF contours encode those physical features.
-- [ ] Publish concise usage/limits documentation, update coverage honestly and record integrated production evidence and independent downloaded-output readbacks.
+- [x] Add sortable/filterable paginated target and assignment reports with click-to-select/fit, shape parameters, before/after metrics, pitch/clearance findings, thresholds, uncertainty and missing assignments.
+- [x] Add CSV and PDF report downloads, reusing existing PDF infrastructure where suitable. Reports identify units, source/project/geometry revision, recipe/profile versions and incomplete/skipped scope; snapshot report rows before download.
+- [x] Export modified canonical artwork through existing Gerber/SVG/DXF/PDF and per-layer ZIP flows. Keep report export separate from artwork PDF export and prevent cross-layer accidental union.
+- [x] Record optional step-region thickness and wall-taper manufacturing notes. Uniform-thickness analysis remains explicit; any regional-volume or tapered-wall calculation requires a separately validated model. Do not imply 2D Gerber/DXF contours encode those physical features.
+- [x] Publish concise usage/limits documentation, update coverage honestly and record integrated production evidence and independent downloaded-output readbacks.
 
 Acceptance: report selections correspond to the reported geometry snapshot; stale reports are labelled invalid. Independent readers verify dimensions, area, topology and units of representative actual downloads. Original source apertures/metadata are not promised on resolved Gerber export. No laser toolpath, coating performance, mechanical-strength or process-yield certification is claimed.
 
@@ -173,3 +173,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 17 October Stage6: immutable parameterised library templates, embedded custom/profile dependencies, customer/family search, explicit copy/use, selected/full portable backups and capability-gated project pins implemented. IndexedDB v2 preserves v1 records and rejects old writers; migration/blocked-upgrade and existing quota/cancel/stale tests pass. PASS61 distinct focused cases plus root types/build/policy/format checks. Next: component/package rules and atomic batch dry-run.
 
 17 October Stage7: explicit manual/supplied-.C component assignments, package labels, reviewed world axes/directions, complete-search geometry candidates and deterministic occurrence/component/package/definition-or-geometry rules implemented. Equal-priority/overlap conflicts remain excluded. A reviewed accepted set previews/applies as one persisted, adjustable, toggleable history operation. Limits:500 targets,64 rules,2000 cells; no new metadata readers or identity inference. PASS47 distinct scoped rule/Worker/UI/project/operation cases, root types/build/policy/format gates. Next: portable interactive reports and production handover.
+
+17 October Stage8: sortable/filterable/paginated immutable target/assignment reports, fit/highlight, all-row UTF-8 CSV and measured/paginated PDF downloads, explicit geometry/profile/rule revisions and full-layer uncertainty/findings/skips implemented. Empty/unassigned dry-runs remain reportable off-thread. Step-region/wall-taper notes persist with explicit uniform-foil limits. PASS80 distinct focused cases; production webpack/types/policy/formatter checks and independent script/native readbacks recorded in PROGRESS and tests/e2e/stencil-stages-4-8-browser-evidence.json. All authorised stages complete; next: user use/review. Historical tags/gates unchanged.

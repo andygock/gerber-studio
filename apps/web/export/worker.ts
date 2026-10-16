@@ -13,7 +13,19 @@ export interface PdfRequest {
   layers: readonly BoardLayer<GeometryDocument>[];
   options: PdfOptions;
 }
-export type ExportRequest = BatchRequest | PdfRequest;
+export interface StencilReportRequest {
+  readonly kind: 'stencilReport';
+  readonly report: import('../artwork/stencil-report').PortableStencilReport;
+  readonly project: string;
+  readonly format: 'csv' | 'pdf';
+}
+export type ExportRequest = BatchRequest | PdfRequest | StencilReportRequest;
+export function exportStencilReportInWorker(
+  request: Omit<StencilReportRequest, 'kind'>,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  return runExportWorker({ kind: 'stencilReport', ...request }, signal, () => {});
+}
 export type BatchResponse =
   | { kind: 'progress'; message: string }
   | { kind: 'result'; bytes: Uint8Array }

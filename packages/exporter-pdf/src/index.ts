@@ -374,3 +374,5 @@ export function exportPdf(
 ): Promise<Uint8Array> {
   return exportPdfLayers([{ geometry, visible: true, colour: '#000000', opacity: 1 }], options);
 }
+
+export { exportTextReport } from './report.js';
