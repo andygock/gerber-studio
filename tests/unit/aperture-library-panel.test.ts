@@ -10,11 +10,17 @@ import { currentRevision, emptyLibrary, libraryGeometry } from '../../apps/web/l
 import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 import { executeReplacementJob } from '../../apps/web/workers/replacement';
 
-vi.mock('../../apps/web/artwork/PatternPreview', () => ({ PatternPreview: () => null }));
+vi.mock('../../apps/web/library/LibraryPreview', () => ({ LibraryPreview: () => null }));
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
   replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
 }));
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
 afterEach(cleanup);
@@ -128,3 +134,43 @@ it.each([
     expect(screen.getByText('0 / 1 shapes')).toBeTruthy();
   },
 );
+
+// The dock hides tools rather than unmounting them; reopening must preserve the working catalogue position.
+it('opens a modal workspace and retains search and selection when returning to artwork', async () => {
+  const geometry = resolveShapes([{ kind: 'circle', centre: { x: 0, y: 0 }, radius: 1 }]);
+  const initial = await loadLibrary();
+  const revision = {
+    id: 'rev',
+    name: 'Retained pad',
+    notes: '',
+    tags: [],
+    created: '2026-10-17',
+    geometry,
+    anchor: { x: 0, y: 0 },
+  };
+  await saveLibrary(initial, {
+    ...initial,
+    entries: [{ id: 'pad', current: 'rev', revisions: [revision] }],
+  });
+  const onReturn = vi.fn();
+  const view = render(
+    createElement(LibraryPanel, { layer: null, ids: [], active: false, onReturn }),
+  );
+  await screen.findByText('Retained pad');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  view.rerender(createElement(LibraryPanel, { layer: null, ids: [], active: true, onReturn }));
+  expect(screen.getByRole('dialog', { name: 'Aperture library' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Retained pad/ }));
+  fireEvent.change(screen.getByPlaceholderText('Name, notes or tags'), {
+    target: { value: 'retained' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Return to artwork' }));
+  expect(onReturn).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Open library manager' }));
+  expect((screen.getByPlaceholderText('Name, notes or tags') as HTMLInputElement).value).toBe(
+    'retained',
+  );
+  expect(screen.getByRole('button', { name: /Retained pad/ }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
+});

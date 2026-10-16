@@ -1,5 +1,9 @@
 # Project progress
 
+## Full-window library workspace — 17 October 2026
+
+First requested UX checkpoint: native full-window modal, independently scrolling catalogue/details panes, one responsive physical preview for browsing/editing and preserved mounted browsing state. Background artwork shortcuts ignore modal input; return restores the previous tool. Existing archive, revision and replacement contracts unchanged. PASS8 focused panel/replacement/D-code cases including reopen/state retention, root types, production build, scoped Biome, styles/browser-API policy and whole-project pnpm/Python formatter pairs. In-app native opening and selected ring preview reviewed; current narrow browser surface correctly preserves the1200px workspace through overflow. An attempted second dev server refused the existing server; review used the existing localhost3000 server. No geometry/reference change. Next: separate Shapes/Rules/Backup workflows, precision preview controls, draft protection and focused import review. M16 unchanged.
+
 ## DXF material admission and persistent failures - 16 October 2026
 
 The workspace primary material action now merges independent touching/overlapping outer boundaries after resolving each strict nesting tree, preserving internal holes and islands. Ambiguous nested contacts/ownership fail explicitly; strict library/replacement admission is unchanged. A default-on workspace checkbox exposes this choice. Errors in read, preview, material admission, dropped-file validation and download requests remain in a fixed, accessible alert with the failed operation and technical reason. Import failures preserve the previous linework preview and download; workspace refusal cannot silently return.

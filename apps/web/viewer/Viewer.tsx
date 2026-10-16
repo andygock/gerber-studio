@@ -246,6 +246,7 @@ export function Viewer({
     onPreferences?.({ rightWidth: width });
   };
   const [dockTab, setDockTab] = useState('matching');
+  const libraryReturnTab = useRef('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
   const {
@@ -1621,6 +1622,8 @@ export function Viewer({
       className={styles.viewer}
       data-external-menus={!!menuHost}
       onCopyCapture={(event) => {
+        // Portal controls own their input; library actions must never edit background artwork.
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
         const action = artworkActions.find((entry) => entry.label === 'Copy artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
@@ -1628,6 +1631,8 @@ export function Viewer({
         }
       }}
       onCutCapture={(event) => {
+        // Portal controls own their input; library actions must never edit background artwork.
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
         const action = artworkActions.find((entry) => entry.label === 'Cut artwork');
         if (!isEditingText(event.target) && action && !action.disabled) {
           event.preventDefault();
@@ -1635,6 +1640,8 @@ export function Viewer({
         }
       }}
       onKeyDownCapture={(event) => {
+        // Portal controls own their input; library actions must never edit background artwork.
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
         if (
           !event.ctrlKey &&
           !event.metaKey &&
@@ -2394,6 +2401,7 @@ export function Viewer({
           active={dockTab}
           available={availablePanels}
           onActive={(tab) => {
+            if (tab === 'library' && dockTab !== 'library') libraryReturnTab.current = dockTab;
             setPathOperation(null);
             setDrawingInput(null);
             setPlacement(null);
@@ -2550,6 +2558,9 @@ export function Viewer({
               label: 'Library',
               content: (
                 <LibraryPanel
+                  active={dockTab === 'library'}
+                  onOpen={() => setDockTab('library')}
+                  onReturn={() => setDockTab(libraryReturnTab.current)}
                   layer={activeLayer ?? null}
                   ids={selection.ids}
                   onUse={(revision) => {

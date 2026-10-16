@@ -1,6 +1,6 @@
 # Aperture library
 
-Open the **Library** tool tab. The library belongs to this browser profile and site origin, independently of the open project. No library data is uploaded or stored in the application bundle. Export backups regularly; clearing browser site data can remove the working library.
+Open the **Library** tool tab for the full-window manager. Browse shapes on the left, inspect their physical preview in the centre and edit details on the right. **Return to artwork** restores the previous tool; reopening retains search, selection and list position. The library belongs to this browser profile and site origin, independently of the open project. No library data is uploaded or stored in the application bundle. Export backups regularly; clearing browser site data can remove the working library.
 
 ## Create and find shapes
 
