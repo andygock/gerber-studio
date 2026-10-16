@@ -52,3 +52,11 @@ it('imports selected circles as openings while strict touching-boundary admissio
   expect(geometry.areaMm2).toBeCloseTo(Math.PI, 8);
   expect(geometry.components).toBe(4);
 });
+
+it('previews the explicit outside perimeter without consuming independent circles', async () => {
+  render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: vi.fn(() => true) }));
+  await load();
+  fireEvent.click(screen.getByLabelText('Outside perimeter of selected polylines'));
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/5 entities · 6.000 × 8.000/);
+});

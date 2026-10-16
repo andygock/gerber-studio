@@ -5,7 +5,7 @@ import {
   scaledCoordinate,
   unionBounds,
 } from '@gerber-studio/geometry';
-import type { DxfPattern } from '../dxf';
+import { type DxfEntity, type DxfPattern, resolveDxf } from '../dxf';
 import { dxfNumber } from './expand';
 
 export interface DxfLinework {
@@ -145,6 +145,50 @@ function polylineEdges(p: Extract<DxfPrimitive, { type: 'LWPOLYLINE' }>) {
     if (a[0] === b[0] && a[1] === b[1]) throw new Error('DXF zero-length polyline edge.');
     return { vertices: [a, [b[0], b[1], 0] as const] };
   });
+}
+// Perimeter reduction is opt-in and applies only to selected straight closed polylines per layer.
+// Other selected primitives retain their independent linework roles. Boolean coordinates use the shared grid.
+export function outsideDxfPolylines(drawing: DxfLinework): DxfLinework {
+  const polylines = drawing.entities.filter((e) => e.primitive.type === 'LWPOLYLINE');
+  if (!polylines.length) throw new Error('Select closed straight polylines for outside perimeter.');
+  const entities = drawing.entities.filter((e) => e.primitive.type !== 'LWPOLYLINE');
+  for (const layer of [...new Set(polylines.map((e) => e.layer))]) {
+    const source: DxfEntity[] = polylines
+      .filter((e) => e.layer === layer)
+      .map(({ primitive: p }) => {
+        if (p.type !== 'LWPOLYLINE' || !p.closed || p.vertices.some((v) => v[2] !== 0))
+          throw new Error('Outside perimeter requires closed straight polylines.');
+        return {
+          layer,
+          type: 'LWPOLYLINE',
+          tags: [
+            [90, String(p.vertices.length)],
+            [70, '1'],
+            ...p.vertices.flatMap(
+              ([x, y]) =>
+                [
+                  [10, String(x)],
+                  [20, String(y)],
+                ] as const,
+            ),
+          ],
+        };
+      });
+    const geometry = resolveDxf({ entities: source, layers: [layer], units: 'mm' }, 'mm', [layer], {
+      mode: 'openings',
+      types: ['LWPOLYLINE'],
+    });
+    for (const [index, c] of geometry.contours.entries()) {
+      if (c.depth !== 0) continue;
+      if (c.kind !== 'path') throw new Error('Unexpected curved perimeter.');
+      entities.push({
+        id: `perimeter:${layer}:${index}`,
+        layer,
+        primitive: { type: 'LWPOLYLINE', vertices: c.vertices, closed: true },
+      });
+    }
+  }
+  return { ...drawing, entities };
 }
 export function writeDxfLinework(drawing: DxfLinework, units: 'mm' | 'in'): string {
   const names = [...new Set(drawing.entities.map((e) => e.layer))];

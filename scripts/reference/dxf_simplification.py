@@ -67,6 +67,8 @@ def main():
             "uniqueSegments": 12,
             "bounds": [[0, 0], [6, 8]],
             "circleArea": "pi",
+            "outerPerimeterAreaMm2": 48,
+            "outerPerimeters": 1,
         }
     )
     (root / "manifest.json").write_text(

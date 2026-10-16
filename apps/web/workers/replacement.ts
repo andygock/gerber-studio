@@ -7,6 +7,7 @@ import { type DxfImportSettings, type DxfPattern, readDxf, resolveDxf } from '..
 import {
   type DxfLinework,
   dxfLinework,
+  outsideDxfPolylines,
   uniqueDxfEdges,
   writeDxfLinework,
 } from '../artwork/dxf/linework';
@@ -40,6 +41,7 @@ export interface DxfSimplification {
 export type ReplacementJob =
   | {
       readonly kind: 'simplifyDxf';
+      readonly outside?: boolean;
       readonly pattern: DxfPattern;
       readonly units: 'mm' | 'in';
       readonly layers: readonly string[];
@@ -169,7 +171,8 @@ export function executeReplacementJob(
           entities: job.pattern.entities.filter((_, i) => job.indices?.includes(i)),
         }
       : job.pattern;
-    const drawing = dxfLinework(pattern, job.units, job.layers, job.types);
+    const raw = dxfLinework(pattern, job.units, job.layers, job.types);
+    const drawing = job.outside ? outsideDxfPolylines(raw) : raw;
     const result = job.unique ? uniqueDxfEdges(drawing) : { drawing, removed: 0 };
     return {
       drawing: result.drawing,

@@ -1,7 +1,7 @@
 'use client';
 
 import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
-import type { GeometryDocument } from '@gerber-studio/geometry';
+import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DxfSimplification } from '../workers/replacement';
 import { DxfImportFields } from './DxfImportFields';
@@ -50,6 +50,8 @@ export function DxfSimplifyDialog({
   const [settings, setSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [indices, setIndices] = useState<readonly number[]>([]),
     [unique, setUnique] = useState(false);
+  const [outside, setOutside] = useState(false),
+    [page, setPage] = useState(0);
   const [result, setResult] = useState<DxfSimplification | null>(null),
     [status, setStatus] = useState(''),
     [busy, setBusy] = useState(false);
@@ -98,6 +100,7 @@ export function DxfSimplifyDialog({
       const next = await replacementInWorker({ kind: 'read', text }, signal);
       if (signal.aborted) return;
       setPattern(next);
+      setPage(0);
       setName(file.name.replace(/\.dxf$/i, ''));
       setUnits(next.units ?? 'mm');
       setLayers(next.layers);
@@ -110,7 +113,16 @@ export function DxfSimplifyDialog({
     if (pattern)
       void run(async (signal) => {
         const next = await replacementInWorker(
-          { kind: 'simplifyDxf', pattern, units, layers, types: settings.types, indices, unique },
+          {
+            kind: 'simplifyDxf',
+            pattern,
+            units,
+            layers,
+            types: settings.types,
+            indices,
+            unique,
+            outside,
+          },
           signal,
         );
         if (!signal.aborted) setResult(next);
@@ -123,7 +135,10 @@ export function DxfSimplifyDialog({
           { kind: 'import', pattern, units, layers, dxfSettings: { ...settings, indices } },
           signal,
         );
-        if (!signal.aborted && onImport(geometry, name)) onClose();
+        if (!signal.aborted) {
+          if (onImport(geometry, name)) onClose();
+          else setStatus('Cannot add a layer while the workspace is busy or at its layer limit.');
+        }
       });
   };
   const save = () => {
@@ -217,6 +232,23 @@ export function DxfSimplifyDialog({
               <label>
                 <input
                   type="checkbox"
+                  checked={outside}
+                  onChange={(e) => {
+                    invalidate();
+                    setOutside(e.target.checked);
+                  }}
+                />
+                Outside perimeter of selected polylines
+              </label>
+              {outside && (
+                <p>
+                  Closed straight polylines only. Removes internal boundaries and holes; other
+                  entity types remain separate. Boolean coordinate grid: {GEOMETRY_GRID_MM} mm.
+                </p>
+              )}
+              <label>
+                <input
+                  type="checkbox"
                   checked={unique}
                   onChange={(e) => {
                     invalidate();
@@ -286,22 +318,40 @@ export function DxfSimplifyDialog({
               >
                 Clear entity selection
               </button>
+              <div>
+                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                  Previous entities
+                </button>{' '}
+                <span>
+                  {page + 1}/{Math.ceil(pattern.entities.length / 100)}
+                </span>{' '}
+                <button
+                  type="button"
+                  disabled={(page + 1) * 100 >= pattern.entities.length}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next entities
+                </button>
+              </div>
               <div className={styles.entities}>
-                {pattern.entities.map((e, i) => (
-                  <label key={e.sourceId}>
-                    <input
-                      type="checkbox"
-                      checked={indices.includes(i)}
-                      onChange={() => {
-                        invalidate();
-                        setIndices(
-                          indices.includes(i) ? indices.filter((n) => n !== i) : [...indices, i],
-                        );
-                      }}
-                    />
-                    {i + 1} · {e.layer} · {e.type}
-                  </label>
-                ))}
+                {pattern.entities
+                  .map((e, i) => ({ entity: e, index: i }))
+                  .slice(page * 100, (page + 1) * 100)
+                  .map(({ entity: e, index: i }) => (
+                    <label key={e.sourceId}>
+                      <input
+                        type="checkbox"
+                        checked={indices.includes(i)}
+                        onChange={() => {
+                          invalidate();
+                          setIndices(
+                            indices.includes(i) ? indices.filter((n) => n !== i) : [...indices, i],
+                          );
+                        }}
+                      />
+                      {i + 1} · {e.layer} · {e.type}
+                    </label>
+                  ))}
               </div>
             </>
           )}

@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readDxf } from '../../apps/web/artwork/dxf';
-import { dxfLinework, uniqueDxfEdges, writeDxfLinework } from '../../apps/web/artwork/dxf/linework';
+import {
+  dxfLinework,
+  outsideDxfPolylines,
+  uniqueDxfEdges,
+  writeDxfLinework,
+} from '../../apps/web/artwork/dxf/linework';
 
 // Synthetic grid truth is independently approved: four 3x4 cells, four circles and twelve unique edges.
 describe('static DXF linework', () => {
@@ -38,6 +43,25 @@ describe('static DXF linework', () => {
     expect(
       uniqueDxfEdges({ ...drawing, entities: [first, near, { ...first, layer: 'Other' }] }).removed,
     ).toBe(0);
+  });
+  it('reduces only selected closed straight polylines to their outer perimeter', () => {
+    const p = pattern(),
+      drawing = dxfLinework(p, 'mm', p.layers, ['CIRCLE', 'LWPOLYLINE']);
+    const reduced = outsideDxfPolylines(drawing);
+    expect(reduced.entities.filter((e) => e.primitive.type === 'CIRCLE')).toHaveLength(4);
+    const paths = reduced.entities.filter((e) => e.primitive.type === 'LWPOLYLINE');
+    expect(paths).toHaveLength(1);
+    expect(reduced.bounds).toEqual(drawing.bounds);
+    expect(() =>
+      outsideDxfPolylines({
+        ...drawing,
+        entities: drawing.entities.map((e) =>
+          e.primitive.type === 'LWPOLYLINE'
+            ? { ...e, primitive: { ...e.primitive, closed: false } }
+            : e,
+        ),
+      }),
+    ).toThrow('closed straight');
   });
   it('selects circles independently of same-layer rectangle boundaries', () => {
     const p = pattern(),

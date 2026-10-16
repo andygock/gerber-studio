@@ -1,5 +1,9 @@
 # Project progress
 
+## DXF selected outside perimeter — 16 October 2026
+
+Added explicit per-layer exterior reduction for selected closed straight polylines, preserving independent circles/other primitives and displaying Boolean coordinate grid. Curved/open paths fail explicitly. Source-entity list now paginates100 rows. Seven focused linework/dialog cases and six unrelated mm/in/preserve/unique/perimeter readback/AUDIT combinations pass; root types pass. Next: final production/native review.
+
 ## DXF material and project integration — 16 October 2026
 
 Replacement/library controls now select entity types and explicit nested/openings interpretation. Adjustment retains choices; project schema and dxf-boundary-selection-v1 capability prevent silent fallback, while legacy recipes keep strict nesting. Focused source-selection, apply/adjust, library capture and project round-trip/capability cases plus existing SVG cases pass (47 distinct across scoped runs); root types pass. Independent disconnected contour order is compared geometrically. Guide: docs/DXF_SIMPLIFICATION.md. Next: production build and native integration.
