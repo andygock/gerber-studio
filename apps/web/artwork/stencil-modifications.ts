@@ -9,6 +9,7 @@ import { gerberOptions } from '../import/config';
 import { dcodeTargets } from '../library/dcodes';
 import { artworkSubset } from './geometry';
 import { combineArtwork, defaultAlignment, type ReplacementPreview } from './replacement';
+import type { gridMeasures } from './stencil-grid';
 import {
   type ApertureEdit,
   type ApertureFrame,
@@ -30,9 +31,19 @@ export interface StencilModification {
   // Overrides specify the physical world direction of the shaped +X end, independent of source mirroring.
   readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
   readonly flashesOnly: boolean;
+  readonly copper?: readonly {
+    readonly target: string;
+    readonly layerId: string;
+    readonly layerName: string;
+    readonly itemId: string;
+    readonly alignmentReviewed: true;
+    readonly geometry: GeometryDocument;
+  }[];
 }
 export interface StencilModificationPreview extends ReplacementPreview {
   readonly operation: ArtworkReplacement<GeometryDocument>;
+  readonly targetRows?: ReturnType<typeof stencilOperands>;
+  readonly segmentation?: ReturnType<typeof gridMeasures>;
 }
 export function stencilRecipe(
   operation: ArtworkReplacement<GeometryDocument>,
@@ -72,9 +83,37 @@ export function validateStencilModification(
   )
     throw new Error('Invalid stencil target recipe.');
   const edit = r.edit;
-  if (!edit || !['offset', 'dimensions', 'area', 'panes', 'target', 'shape'].includes(edit.kind))
+  if (
+    !edit ||
+    !['offset', 'dimensions', 'area', 'panes', 'target', 'shape', 'grid'].includes(edit.kind)
+  )
     throw new Error('Unsupported stencil modification.');
   validateApertureEdit(edit);
+  if (edit.kind === 'grid' && edit.rows * edit.columns * r.targets.length > 2000)
+    throw new Error('At most 2000 grid cells per operation.');
+  if (
+    r.copper &&
+    (!Array.isArray(r.copper) ||
+      r.copper.length > 1000 ||
+      new Set(r.copper.map((p) => p.target)).size !== r.copper.length ||
+      r.copper.some(
+        (p) =>
+          !r.targets.includes(p.target) ||
+          p.alignmentReviewed !== true ||
+          ![p.layerId, p.layerName, p.itemId].every(
+            (v) => typeof v === 'string' && v.length > 0 && v.length <= 500,
+          ) ||
+          !p.geometry?.boundsMm ||
+          !(p.geometry.areaMm2 > 0),
+      ))
+  )
+    throw new Error('Invalid or unreviewed copper pairing.');
+  if (
+    edit.kind === 'grid' &&
+    edit.coverageReference === 'copper' &&
+    r.targets.some((id) => !r.copper?.some((p) => p.target === id))
+  )
+    throw new Error('Pair each target with an explicitly reviewed copper opening.');
   if (
     r.frame &&
     (!['local', 'world'].includes(r.frame.axes) || !Number.isFinite(r.frame.angleDegrees))
@@ -215,7 +254,14 @@ export function stencilOperands(
       };
     }
     const output = mapAperture(
-      editAperture(mapAperture(normalized, inverseFrame(axes)), edit),
+      editAperture(
+        mapAperture(normalized, inverseFrame(axes)),
+        edit,
+        recipe.copper?.find((p) => p.target === id)?.geometry.areaMm2 === undefined
+          ? undefined
+          : (recipe.copper.find((p) => p.target === id)?.geometry.areaMm2 as number) /
+              Math.abs(placement.a * placement.d - placement.b * placement.c),
+      ),
       placement,
     );
     if (!output.contours.length)

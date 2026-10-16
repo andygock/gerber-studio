@@ -2439,6 +2439,7 @@ export function Viewer({
               label: 'Stencil',
               content: (
                 <StencilPanel
+                  layers={board.layers}
                   layer={activeLayer}
                   selection={selection}
                   ids={selection.ids}

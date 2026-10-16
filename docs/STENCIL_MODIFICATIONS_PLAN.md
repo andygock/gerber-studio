@@ -1,6 +1,6 @@
 # Stencil aperture modifications — staged implementation plan
 
-Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026 and implemented/verified in separate feature commits. Stage 0 reference prerequisites are complete. Stages 4–8 remain pending. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
+Date: 17 October 2026. Status: Stages 1–3 authorised by Andy on 17 October 2026 and implemented/verified in separate feature commits. Stage 0 reference prerequisites are complete. Stages 4–8 authorised by Andy on 17 October 2026, with separate feature commits. This extends the implemented M16 foundation without reopening or declaring completion of historical milestone gates.
 
 ## Purpose and observable outcome
 
@@ -78,10 +78,10 @@ Acceptance: frozen polygon/arc references pass at 0°, 90° and an arbitrary ang
 
 ## Stage 4 — advanced segmentation and coverage
 
-- [ ] Extend existing pane generation with aperture-local rotation, independent horizontal/vertical web widths, edge margins and rounded cells.
-- [ ] Clip against actual opening material including holes/concavity; report actual resulting window count, minimum spans/webs and total coverage.
-- [ ] Support row/column and target-coverage modes. Solve actual final clipped/rounded area within bounded iterations and report achieved value/tolerance; reject unattainable requests.
-- [ ] Offer explicit original-opening or assigned copper-pad coverage references. Copper references require deliberate layer/target pairing and verified physical alignment; absent reference is labelled unavailable.
+- [x] Extend existing pane generation with aperture-local rotation, independent horizontal/vertical web widths, edge margins and rounded cells.
+- [x] Clip against actual opening material including holes/concavity; report actual resulting window count, minimum spans/webs and total coverage.
+- [x] Support row/column and target-coverage modes. Solve actual final clipped/rounded area within bounded iterations and report achieved value/tolerance; reject unattainable requests.
+- [x] Offer explicit original-opening or assigned copper-pad coverage references. Copper references require deliberate layer/target pairing and verified physical alignment; absent reference is labelled unavailable.
 
 Acceptance: retain the existing six-window 40 mm² reference; add rotated/rounded/asymmetric-web and hole cases. Clipping cannot create paste in excluded holes. Coverage never silently uses a bounding box or substitutes copper area for original paste area.
 
@@ -165,3 +165,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 17 October Stage 2 checkpoint: local/world axes, target dimensions, exact basic shapes and embedded custom-library patterns implemented. Four new mathematical cases plus the numerical-shape UI case pass with the Stage 1/project regressions (38 distinct); eight unrelated mm/in DXF area/perimeter/unit/closure/AUDIT readbacks pass. Root types/build and scoped lint/policy/formatter gates pass. Initial UI test omitted required approximation acknowledgement; corrected and rerun. Next: directional patterns and paired orientation.
 
 17 October Stage 3 checkpoint: home/crown/V/U, mm/percentage parameters, exact convex/concave fillets, split gaps, rotation/flip, reviewed paired directions and per-target overrides implemented. Four rounded references approved using independent turning-angle maths and unrelated offset-line intersections. PASS64 final focused geometry/Worker/UI/project/tool-context/library cases, root types/build, scoped lint/policies and whole-project formatter gates recorded in PROGRESS. Independent evidence: 32 production DXF readbacks, eight SVG physical-frame/Inkscape comparisons and actual native 14.2 mm²/four-loop DXF/project downloads. Native1200×640 apply/adjust/toggle/undo/redo/round/split/save/reopen works. Late source-budget/stale-adjustment/topology-warning guards have final focused checks rather than a repeat of the full native flow. Stages 4–8 remain pending.
+
+17 October Stage 4: advanced local grids, independent webs/margins, exact rounded cells, homothetic actual-area solver and explicit reviewed copper snapshots implemented. PASS52 focused cases and six unrelated mm/in DXF readbacks. Root types/build/policy/format checks precede separate feature commit. Initial bounds assertion used exact float equality; corrected to analytical tolerance. Native integrated review follows later stages. Next: integrated manufacturing profile/report snapshots.

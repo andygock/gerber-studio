@@ -73,6 +73,12 @@ export function replacementInWorker<T extends ReplacementJob>(
           result.operation as import('@gerber-studio/shared').ArtworkReplacement<GeometryDocument>;
         for (const key of ['inputGeometry', 'inserted', 'removalMask'] as const)
           freezeGeometry(operation[key]);
+        const rows = (result as import('./stencil-modifications').StencilModificationPreview)
+          .targetRows;
+        for (const row of rows ?? []) {
+          freezeGeometry(row.input);
+          freezeGeometry(row.output);
+        }
       }
       resolve(result as ReplacementResult<T>);
     };

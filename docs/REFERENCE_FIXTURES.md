@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## Advanced stencil grid — 17 October 2026
+
+Approved six exact rounded cells:46/15×3.2 mm, radius0.1, webs0.4/0.6 and margins1/0.5 in12×8 opening. Area58.828495559215 mm², perimeter74.169911184308 mm; coverage61.279682874183% original96 versus49.023746299346% copper120. Target48 uses homothetic scale0.903289054189. Independent read-only arithmetic plus unrelated ezdxf construction/readback/AUDIT before implementation; frozen hash in tests/fixtures/stencil-grid/manifest.json. Existing approved references unchanged.
+
 ## Stencil modification references — 17 October 2026
 
 Approved synthetic home/crown/V/U polygons and rounded-rectangle DXF references: tests/fixtures/stencil-modifications/manifest.json. Independent read-only arithmetic review plus parent shoelace/edge sums and unrelated ezdxf readback/AUDIT precede shape implementation. Two initial reviewer perimeter expressions were corrected before approval; details in docs/STENCIL_MODIFICATIONS_REFERENCE.md. Existing approved source goldens remain frozen.

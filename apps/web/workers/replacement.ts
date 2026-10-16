@@ -29,11 +29,13 @@ import {
 } from '../artwork/replacement';
 import { previewStencil, type StencilEdit } from '../artwork/stencil';
 import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
+import { gridMeasures } from '../artwork/stencil-grid';
 import {
   makeStencilOperation,
   type StencilModification,
   type StencilModificationPreview,
   stencilChanges,
+  stencilOperands,
 } from '../artwork/stencil-modifications';
 import {
   analyseStencilRelease,
@@ -204,6 +206,10 @@ export function executeReplacementJob(
     return {
       ...stencilChanges(job.current, replayReplacements(job.baseline, operations), operation),
       operation,
+      targetRows: stencilOperands(job.input, job.recipe),
+      ...(job.recipe.edit.kind === 'grid'
+        ? { segmentation: gridMeasures(operation.inserted) }
+        : {}),
     } as StencilModificationPreview;
   }
   if (job.kind === 'simplifyDxf') {

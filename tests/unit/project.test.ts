@@ -705,3 +705,32 @@ it('round-trips directional parameters and rejects a missing directional capabil
   });
   await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });
+
+it('round-trips advanced grid settings and refuses a missing grid capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const { defaultGrid } = await import('../../apps/web/artwork/stencil-grid');
+  const original = await snapshot(),
+    layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing source');
+  const edit = { ...defaultGrid, columns: 2, marginXmm: 0.1, marginYmm: 0.1, radiusMm: 0 };
+  const op = makeStencilOperation(
+    layer.geometry,
+    { version: 1, mode: 'flashes', targets: ['0'], flashesOnly: false, edit },
+    'Grid',
+    'grid',
+  );
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  expect(
+    JSON.parse(
+      (await decodeProject(bytes)).board.layers[0]?.artworkReplacements?.[0]?.recipe ?? '{}',
+    ).stencil.edit,
+  ).toEqual(edit);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter((f) => f !== 'stencil-grids-v1');
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});

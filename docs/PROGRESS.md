@@ -1,5 +1,9 @@
 # Project progress
 
+## Advanced stencil segmentation — Stage 4, 17 October 2026
+
+Stages4–8 authorised with separate feature commits. Stage4 adds rotated local grids, independent X/Y webs and grid-field margins, exact rounded cells, bounded actual clipped-area solving, actual windows/span/gap measurements and explicit per-target copper pairing with reviewed physical alignment. Paired geometry is embedded for project replay; changed live copper owners invalidate new work. Radius scales with cells during coverage solving; clipping preserves holes/concavity, and approximate enlargement remains refused. Independent reference: tests/fixtures/stencil-grid/manifest.json, unrelated ezdxf exact arcs/AUDIT and separate read-only arithmetic review approved before implementation. PASS52 focused grid/legacy panes/operation/UI/project cases; six unrelated mm/in DXF area/perimeter/unit/closure/AUDIT reads. Root types/production build, scoped lint/styles/browser-API and whole-project formatter pairs are checkpoint gates. Initial exact float bounds assertion corrected to tolerance. Native integrated review follows Stages5–8. Next: integrated analysis/profile snapshots.
+
 ## Directional stencil shapes — Stage 3, 17 October 2026
 
 Implements home/crown/V/U dimensioned presets, percentage/mm parameters, exact tangent fillets with conservative radius-fit limits, centred splits, explicit direction review/flip/rotation and reviewed pair/per-target world directions. Native review exposed the selection-gated Stencil tab; it now supports source targeting and saved operation management without a resolved selection. Existing sizing comments updated because local frames replace the previous world-only contract. Source replay retains configured geometry budgets; stale adjustments and retained-opening merges are diagnosed.

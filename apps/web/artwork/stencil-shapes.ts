@@ -10,6 +10,8 @@ import type { PointMm } from '@gerber-studio/shared';
 import { geometryCentre, transformGeometry } from './replacement';
 import { modifyStencilOpening, type StencilEdit } from './stencil';
 import { type DirectionalShape, directionalAperture } from './stencil-directional';
+import { advancedGrid, type GridEdit, validateGrid } from './stencil-grid';
+import { roundedRectangle } from './stencil-primitives';
 
 // Shape dimensions are in the selected frame's mm; library snapshots carry all holes and their anchor.
 export type ApertureShape =
@@ -40,6 +42,7 @@ export interface ShapeEdit {
 }
 export type ApertureEdit =
   | StencilEdit
+  | GridEdit
   | { readonly kind: 'target'; readonly widthMm: number; readonly heightMm: number }
   | ShapeEdit;
 export interface ApertureFrame {
@@ -125,6 +128,7 @@ export function validateApertureEdit(edit: ApertureEdit): void {
   const positive = (v: number) => Number.isFinite(v) && v > 0 && v <= 1000;
   if (edit.kind === 'target' && (!positive(edit.widthMm) || !positive(edit.heightMm)))
     throw new Error('Target dimensions must be above 0 and at most 1000 mm.');
+  if (edit.kind === 'grid') validateGrid(edit);
   if (edit.kind !== 'shape') return;
   if (edit.flipX !== undefined && typeof edit.flipX !== 'boolean')
     throw new Error('Invalid shape reflection.');
@@ -183,34 +187,13 @@ export function validateApertureEdit(edit: ApertureEdit): void {
   )
     throw new Error('Choose a saved library shape and anchor.');
 }
-// Eight tangent points and quarter-circle bulges give exact rounded rectangles, without tessellation.
-function rounded(width: number, height: number, r: number): GeometryDocument {
-  const x = width / 2,
-    y = height / 2,
-    b = Math.tan(Math.PI / 8);
-  return resolveExposures([
-    {
-      polarity: 'dark',
-      shape: {
-        kind: 'region',
-        contours: [
-          [
-            [-x + r, -y, 0],
-            [x - r, -y, b],
-            [x, -y + r, 0],
-            [x, y - r, b],
-            [x - r, y, 0],
-            [-x + r, y, b],
-            [-x, y - r, 0],
-            [-x, -y + r, b],
-          ],
-        ],
-      },
-    },
-  ]);
-}
-export function editAperture(input: GeometryDocument, edit: ApertureEdit): GeometryDocument {
+export function editAperture(
+  input: GeometryDocument,
+  edit: ApertureEdit,
+  referenceAreaMm2?: number,
+): GeometryDocument {
   validateApertureEdit(edit);
+  if (edit.kind === 'grid') return advancedGrid(input, edit, referenceAreaMm2);
   const bounds = input.boundsMm;
   if (!bounds) throw new Error('Aperture has no bounds.');
   if (edit.kind === 'target')
@@ -249,7 +232,8 @@ export function editAperture(input: GeometryDocument, edit: ApertureEdit): Geome
       edit.radiusMm,
       edit.splitGapMm ?? 0,
     );
-  else if (edit.shape === 'rounded') shape = rounded(edit.widthMm, edit.heightMm, edit.radiusMm);
+  else if (edit.shape === 'rounded')
+    shape = roundedRectangle(edit.widthMm, edit.heightMm, edit.radiusMm);
   else
     shape = resolveExposures([
       {

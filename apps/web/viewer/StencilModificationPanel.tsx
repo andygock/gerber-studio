@@ -4,6 +4,7 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
+import { defaultGrid } from '../artwork/stencil-grid';
 import {
   flashEligibility,
   pairDirections,
@@ -16,6 +17,8 @@ import type { ArtworkEditing } from '../artwork/types';
 import { dcodeTargets } from '../library/dcodes';
 import type { LibraryRevision } from '../library/model';
 import { loadLibrary } from '../library/repository';
+import { StencilCopperFields } from './StencilCopperFields';
+import { StencilGridFields } from './StencilGridFields';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -26,12 +29,14 @@ export function StencilModificationPanel({
   editing,
   onOverlay,
   selection,
+  layers = [],
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
   editing: ArtworkEditing | undefined;
   onOverlay: (overlay: ReplacementOverlay | null) => void;
   selection?: PatternSelection | undefined;
+  layers?: readonly BoardLayer<GeometryDocument>[] | undefined;
 }) {
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
   const [definition, setDefinition] = useState('');
@@ -39,6 +44,8 @@ export function StencilModificationPanel({
     [included, setIncluded] = useState<readonly string[]>([]);
   const [page, setPage] = useState(0),
     [name, setName] = useState('Stencil modification');
+  const [copper, setCopper] = useState<NonNullable<StencilModification['copper']>>([]);
+  const copperOwners = useRef(new Map<string, GeometryDocument>());
   const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
   const [directions, setDirections] = useState<NonNullable<StencilModification['directions']>>([]);
   const [pairAxis, setPairAxis] = useState(0),
@@ -71,6 +78,9 @@ export function StencilModificationPanel({
     flashesOnly,
     edit,
     frame,
+    ...(copper.some((p) => included.includes(p.target))
+      ? { copper: copper.filter((p) => included.includes(p.target)) }
+      : {}),
     ...(directions.some((d) => included.includes(d.target))
       ? { directions: directions.filter((d) => included.includes(d.target)) }
       : {}),
@@ -107,13 +117,20 @@ export function StencilModificationPanel({
     setIncluded(unique);
     setPage(0);
     setDirections([]);
+    setCopper([]);
+    copperOwners.current.clear();
     setPairReviewed(false);
     setStatus('Targets reviewed. Exclude unwanted occurrences.');
   };
+  const staleCopper = copper.some((p) => {
+    const owner = copperOwners.current.get(p.layerId);
+    return owner && layers.find((l) => l.id === p.layerId)?.geometry !== owner;
+  });
   const disabled =
     !owner ||
     !input ||
     !!blocked ||
+    staleCopper ||
     !editing?.onReplacement ||
     editing.disabled ||
     busy ||
@@ -318,21 +335,24 @@ export function StencilModificationPanel({
           value={edit.kind}
           onChange={(e) =>
             setEdit(
-              e.target.value === 'shape'
-                ? defaultShape
-                : e.target.value === 'target'
-                  ? { kind: 'target', widthMm: 4, heightMm: 2 }
-                  : e.target.value === 'offset'
-                    ? { kind: 'offset', distanceMm: -0.05 }
-                    : e.target.value === 'area'
-                      ? { kind: 'area', reductionPercent: 10 }
-                      : { kind: 'dimensions', widthPercent: 90, heightPercent: 90 },
+              e.target.value === 'grid'
+                ? defaultGrid
+                : e.target.value === 'shape'
+                  ? defaultShape
+                  : e.target.value === 'target'
+                    ? { kind: 'target', widthMm: 4, heightMm: 2 }
+                    : e.target.value === 'offset'
+                      ? { kind: 'offset', distanceMm: -0.05 }
+                      : e.target.value === 'area'
+                        ? { kind: 'area', reductionPercent: 10 }
+                        : { kind: 'dimensions', widthPercent: 90, heightPercent: 90 },
             )
           }
         >
           <option value="offset">Edge offset</option>
           <option value="dimensions">Retained dimensions</option>
           <option value="area">Area reduction</option>
+          <option value="grid">Advanced window panes</option>
           <option value="target">Target dimensions</option>
           <option value="shape">Replace shape</option>
         </select>
@@ -356,6 +376,22 @@ export function StencilModificationPanel({
           <p>Selected axes; each target retains its bounds centre.</p>
         </>
       ) : null}
+      {edit.kind === 'grid' && <StencilGridFields edit={edit} onChange={setEdit} />}
+      <StencilCopperFields
+        layers={layers.filter((l) => l.id !== layer?.id)}
+        targets={included}
+        pairs={copper.filter((p) => included.includes(p.target))}
+        onChange={(pairs, owner) => {
+          setCopper(pairs);
+          if (owner)
+            for (const pair of pairs)
+              if (layers.find((l) => l.id === pair.layerId)?.geometry === owner)
+                copperOwners.current.set(pair.layerId, owner);
+        }}
+      />
+      {staleCopper && (
+        <p role="alert">Copper geometry changed; remove and review the reference pairing again.</p>
+      )}
       {edit.kind === 'target' && (
         <>
           {field('Target width (mm)', edit.widthMm, (n) => setEdit({ ...edit, widthMm: n }))}
@@ -664,6 +700,28 @@ export function StencilModificationPanel({
               walls; transferred paste is process-dependent.
             </p>
           )}
+          {preview.segmentation && (
+            <p>
+              Actual windows {preview.segmentation.windows}; minimum world-axis span{' '}
+              {preview.segmentation.minimumSpanMm?.toFixed(4) ?? 'unavailable'} mm; inter-opening
+              gap {preview.segmentation.minimumGapMm?.toFixed(4) ?? 'unavailable'} mm
+              {preview.segmentation.complete ? '' : ' (measurement incomplete)'}.
+            </p>
+          )}
+          {edit.kind === 'grid' &&
+            preview.targetRows?.map((row) => {
+              const pair = copper.find((p) => p.target === row.id);
+              return (
+                <p key={row.id}>
+                  Target {row.id}: original opening coverage{' '}
+                  {((100 * row.output.areaMm2) / row.input.areaMm2).toFixed(4)}%; copper coverage{' '}
+                  {pair
+                    ? `${((100 * row.output.areaMm2) / pair.geometry.areaMm2).toFixed(4)}%`
+                    : 'unavailable'}
+                  .
+                </p>
+              );
+            })}
           {preview.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
@@ -768,6 +826,8 @@ export function StencilModificationPanel({
                   setName(op.name);
                   setEdit(saved.edit);
                   setDirections(saved.directions ?? []);
+                  setCopper(saved.copper ?? []);
+                  copperOwners.current.clear();
                   setPairReviewed(false);
                   setFrame(saved.frame ?? { axes: 'world', angleDegrees: 0 });
                   setPage(0);

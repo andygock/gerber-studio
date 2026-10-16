@@ -158,3 +158,28 @@ it('requires explicit direction review and stores inward pair overrides in the a
     ),
   ).toEqual([0, 180]);
 });
+
+it('previews advanced grid fields and reports actual clipped coverage', async () => {
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+      onOverlay: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'grid' } });
+  fireEvent.change(screen.getByLabelText('Grid columns'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Horizontal edge margin (mm)'), {
+    target: { value: '0.1' },
+  });
+  fireEvent.change(screen.getByLabelText('Vertical edge margin (mm)'), {
+    target: { value: '0.1' },
+  });
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  expect(screen.getByText(/Actual windows/)).toBeTruthy();
+  expect(screen.getByText(/Target 0: original opening coverage/)).toBeTruthy();
+});
