@@ -734,3 +734,36 @@ it('round-trips advanced grid settings and refuses a missing grid capability', a
   });
   await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });
+
+it('keeps an immutable manufacturing profile in the project and rejects missing analysis capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications'),
+    { defaultProfileSnapshot } = await import('../../apps/web/artwork/stencil-analysis');
+  const original = await snapshot(),
+    layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing source');
+  const recipe = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    targets: ['0'],
+    flashesOnly: false,
+    edit: { kind: 'area' as const, reductionPercent: 10 },
+    profile: { ...defaultProfileSnapshot, name: 'Customer process', revision: 7 },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Profile', 'profile');
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  expect(
+    JSON.parse(
+      (await decodeProject(bytes)).board.layers[0]?.artworkReplacements?.[0]?.recipe ?? '{}',
+    ).stencil.profile,
+  ).toEqual(recipe.profile);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-analysis-profiles-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});

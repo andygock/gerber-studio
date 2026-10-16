@@ -9,6 +9,11 @@ import { gerberOptions } from '../import/config';
 import { dcodeTargets } from '../library/dcodes';
 import { artworkSubset } from './geometry';
 import { combineArtwork, defaultAlignment, type ReplacementPreview } from './replacement';
+import {
+  type StencilAnalysis,
+  type StencilProfileSnapshot,
+  validateProfileSnapshot,
+} from './stencil-analysis';
 import type { gridMeasures } from './stencil-grid';
 import {
   type ApertureEdit,
@@ -31,6 +36,7 @@ export interface StencilModification {
   // Overrides specify the physical world direction of the shaped +X end, independent of source mirroring.
   readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
   readonly flashesOnly: boolean;
+  readonly profile?: StencilProfileSnapshot;
   readonly copper?: readonly {
     readonly target: string;
     readonly layerId: string;
@@ -44,6 +50,7 @@ export interface StencilModificationPreview extends ReplacementPreview {
   readonly operation: ArtworkReplacement<GeometryDocument>;
   readonly targetRows?: ReturnType<typeof stencilOperands>;
   readonly segmentation?: ReturnType<typeof gridMeasures>;
+  readonly analysis?: StencilAnalysis;
 }
 export function stencilRecipe(
   operation: ArtworkReplacement<GeometryDocument>,
@@ -89,6 +96,7 @@ export function validateStencilModification(
   )
     throw new Error('Unsupported stencil modification.');
   validateApertureEdit(edit);
+  if (r.profile) validateProfileSnapshot(r.profile);
   if (edit.kind === 'grid' && edit.rows * edit.columns * r.targets.length > 2000)
     throw new Error('At most 2000 grid cells per operation.');
   if (

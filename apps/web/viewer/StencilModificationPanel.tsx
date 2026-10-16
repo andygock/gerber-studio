@@ -4,6 +4,7 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
+import { defaultProfileSnapshot, type StencilProfileSnapshot } from '../artwork/stencil-analysis';
 import { defaultGrid } from '../artwork/stencil-grid';
 import {
   flashEligibility,
@@ -17,8 +18,10 @@ import type { ArtworkEditing } from '../artwork/types';
 import { dcodeTargets } from '../library/dcodes';
 import type { LibraryRevision } from '../library/model';
 import { loadLibrary } from '../library/repository';
+import { StencilAnalysisPanel } from './StencilAnalysisPanel';
 import { StencilCopperFields } from './StencilCopperFields';
 import { StencilGridFields } from './StencilGridFields';
+import { StencilProfileFields } from './StencilProfileFields';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -30,6 +33,7 @@ export function StencilModificationPanel({
   onOverlay,
   selection,
   layers = [],
+  onFit,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -37,6 +41,7 @@ export function StencilModificationPanel({
   onOverlay: (overlay: ReplacementOverlay | null) => void;
   selection?: PatternSelection | undefined;
   layers?: readonly BoardLayer<GeometryDocument>[] | undefined;
+  onFit?: ((geometry: GeometryDocument) => void) | undefined;
 }) {
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
   const [definition, setDefinition] = useState('');
@@ -49,8 +54,11 @@ export function StencilModificationPanel({
   const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
   const [directions, setDirections] = useState<NonNullable<StencilModification['directions']>>([]);
   const [pairAxis, setPairAxis] = useState(0),
-    [pairReviewed, setPairReviewed] = useState(false),
-    [thickness, setThickness] = useState(0.1);
+    [pairReviewed, setPairReviewed] = useState(false);
+  const [profile, setProfile] = useState<StencilProfileSnapshot>(() =>
+    structuredClone(defaultProfileSnapshot),
+  );
+  const thickness = profile.limits.thicknessMm ?? 0.1;
   const [frame, setFrame] = useState<ApertureFrame>({ axes: 'world', angleDegrees: 0 });
   const [libraryShapes, setLibraryShapes] = useState<readonly LibraryRevision[]>([]);
   const [flashesOnly, setFlashesOnly] = useState(false);
@@ -77,6 +85,7 @@ export function StencilModificationPanel({
     targets: included,
     flashesOnly,
     edit,
+    profile,
     frame,
     ...(copper.some((p) => included.includes(p.target))
       ? { copper: copper.filter((p) => included.includes(p.target)) }
@@ -685,7 +694,14 @@ export function StencilModificationPanel({
           Cancel aperture preview
         </button>
       )}
-      {field('Preview foil thickness (mm)', thickness, setThickness)}
+      <StencilProfileFields snapshot={profile} onChange={setProfile} />
+      {field('Preview foil thickness (mm)', thickness, (thicknessMm) =>
+        setProfile({
+          ...profile,
+          revision: profile.revision + 1,
+          limits: { ...profile.limits, thicknessMm },
+        }),
+      )}
       {preview && (
         <>
           <p>
@@ -722,6 +738,22 @@ export function StencilModificationPanel({
                 </p>
               );
             })}
+          {preview.analysis && (
+            <StencilAnalysisPanel
+              analysis={preview.analysis}
+              onTarget={(id) => {
+                const row = preview.targetRows?.find((r) => r.id === id);
+                if (!row || !layer || !owner) return;
+                onFit?.(row.output);
+                onOverlay({
+                  layerId: layer.id,
+                  owner,
+                  preview: { ...preview, geometry: row.output },
+                  view: 'result',
+                });
+              }}
+            />
+          )}
           {preview.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
@@ -825,6 +857,7 @@ export function StencilModificationPanel({
                   setFlashesOnly(saved.flashesOnly);
                   setName(op.name);
                   setEdit(saved.edit);
+                  setProfile(saved.profile ?? structuredClone(defaultProfileSnapshot));
                   setDirections(saved.directions ?? []);
                   setCopper(saved.copper ?? []);
                   copperOwners.current.clear();

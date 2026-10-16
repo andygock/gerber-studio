@@ -2440,6 +2440,7 @@ export function Viewer({
               content: (
                 <StencilPanel
                   layers={board.layers}
+                  onFit={(geometry) => setCamera(fitCamera(geometry.boundsMm, viewport))}
                   layer={activeLayer}
                   selection={selection}
                   ids={selection.ids}

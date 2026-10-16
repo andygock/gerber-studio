@@ -1,0 +1,10 @@
+/* Numerical reports retain full precision labels without squeezing the drawing viewport. */
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 280px;
+}
+.scroll table {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

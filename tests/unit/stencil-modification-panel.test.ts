@@ -142,7 +142,7 @@ it('requires explicit direction review and stores inward pair overrides in the a
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
   fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Review'));
+  await waitFor(() => expect(screen.getByText(/Error: Review the directional end/)).toBeTruthy());
   expect(screen.queryByText('Apply aperture modification')).toBeNull();
   fireEvent.click(screen.getByLabelText('Pair axis reviewed'));
   fireEvent.click(screen.getByText('Face pair inward'));

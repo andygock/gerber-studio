@@ -87,11 +87,11 @@ Acceptance: retain the existing six-window 40 mm² reference; add rotated/rounde
 
 ## Stage 5 — integrated manufacturing feedback and profiles
 
-- [ ] Reuse existing checks/release analysis for before/after area, perimeter including hole walls, nominal volume, area ratio, minimum web/gap, opening span and corner/blank findings.
-- [ ] Add aspect ratio only with a documented width definition. For supported regular shapes use the defined width/thickness; label arbitrary shapes unsupported where a defensible width is unavailable.
-- [ ] Show foil thickness and editable profile thresholds beside results; preserve uncertainty, unverified approximation and incomplete/skipped classifications.
-- [ ] Persist an immutable analysis-profile snapshot with the recipe/project; browser-local profile updates cannot silently alter saved operations. Show actual geometry revision used by a report.
-- [ ] Add measured-result comparison against optional copper references and source openings, with explicit denominator labels.
+- [x] Reuse existing checks/release analysis for before/after area, perimeter including hole walls, nominal volume, area ratio, minimum web/gap, opening span and corner/blank findings.
+- [x] Add aspect ratio only with a documented width definition. For supported regular shapes use the defined width/thickness; label arbitrary shapes unsupported where a defensible width is unavailable.
+- [x] Show foil thickness and editable profile thresholds beside results; preserve uncertainty, unverified approximation and incomplete/skipped classifications.
+- [x] Persist an immutable analysis-profile snapshot with the recipe/project; browser-local profile updates cannot silently alter saved operations. Show actual geometry revision used by a report.
+- [x] Add measured-result comparison against optional copper references and source openings, with explicit denominator labels.
 
 Acceptance: A/(P × t) and A × t agree with independent square/circle/owned-hole references and inverse-thickness checks. Volume is labelled nominal, without transfer-efficiency prediction. Threshold defaults such as 0.66 are editable guidance, not manufacturing certification.
 
@@ -167,3 +167,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 17 October Stage 3 checkpoint: home/crown/V/U, mm/percentage parameters, exact convex/concave fillets, split gaps, rotation/flip, reviewed paired directions and per-target overrides implemented. Four rounded references approved using independent turning-angle maths and unrelated offset-line intersections. PASS64 final focused geometry/Worker/UI/project/tool-context/library cases, root types/build, scoped lint/policies and whole-project formatter gates recorded in PROGRESS. Independent evidence: 32 production DXF readbacks, eight SVG physical-frame/Inkscape comparisons and actual native 14.2 mm²/four-loop DXF/project downloads. Native1200×640 apply/adjust/toggle/undo/redo/round/split/save/reopen works. Late source-budget/stale-adjustment/topology-warning guards have final focused checks rather than a repeat of the full native flow. Stages 4–8 remain pending.
 
 17 October Stage 4: advanced local grids, independent webs/margins, exact rounded cells, homothetic actual-area solver and explicit reviewed copper snapshots implemented. PASS52 focused cases and six unrelated mm/in DXF readbacks. Root types/build/policy/format checks precede separate feature commit. Initial bounds assertion used exact float equality; corrected to analytical tolerance. Native integrated review follows later stages. Next: integrated manufacturing profile/report snapshots.
+
+17 October Stage5: before/after physical metrics, supported regular aspect ratios, bounded manufacturing checks, explicit uncertainty/skips and immutable profile snapshots implemented. PASS44 focused analysis/UI/project/release cases; previous grid suite remains passing. Root types/build/policy/formatter pairs precede feature commit. Initial status-selector assertion was updated for the additional local-profile status region. Next: parameterised library recipes and portable migration/capabilities.

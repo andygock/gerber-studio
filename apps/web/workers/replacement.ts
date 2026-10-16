@@ -28,6 +28,7 @@ import {
   transformGeometry,
 } from '../artwork/replacement';
 import { previewStencil, type StencilEdit } from '../artwork/stencil';
+import { analyseModification } from '../artwork/stencil-analysis';
 import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
 import { gridMeasures } from '../artwork/stencil-grid';
 import {
@@ -203,10 +204,13 @@ export function executeReplacementJob(
     const operations = job.adjustId
       ? job.operations.map((op) => (op.id === job.adjustId ? operation : op))
       : [...job.operations, operation];
+    const geometry = replayReplacements(job.baseline, operations),
+      targetRows = stencilOperands(job.input, job.recipe);
     return {
-      ...stencilChanges(job.current, replayReplacements(job.baseline, operations), operation),
+      ...stencilChanges(job.current, geometry, operation),
       operation,
-      targetRows: stencilOperands(job.input, job.recipe),
+      targetRows,
+      analysis: analyseModification(job.current, geometry, job.recipe, targetRows),
       ...(job.recipe.edit.kind === 'grid'
         ? { segmentation: gridMeasures(operation.inserted) }
         : {}),

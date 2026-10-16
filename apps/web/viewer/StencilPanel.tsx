@@ -19,6 +19,7 @@ export function StencilPanel({
   onOverlay,
   selection,
   layers,
+  onFit,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -26,6 +27,7 @@ export function StencilPanel({
   onOverlay: (overlay: ReplacementOverlay | null) => void;
   selection?: PatternSelection;
   layers?: readonly BoardLayer<GeometryDocument>[];
+  onFit?: ((geometry: GeometryDocument) => void) | undefined;
 }) {
   const [mode, setMode] = useState<StencilEdit['kind']>('offset');
   const [rows, setRows] = useState(2),
@@ -99,6 +101,7 @@ export function StencilPanel({
         onOverlay={onOverlay}
         selection={selection}
         layers={layers}
+        onFit={onFit}
       />
       <details>
         <summary>Legacy resolved resize and window panes</summary>
