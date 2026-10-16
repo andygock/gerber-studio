@@ -98,3 +98,19 @@
   gap: var(--spacing-2);
   margin-top: var(--spacing-3);
 }
+
+/* Error details stay outside the independently scrolling preview and remain readable after busy ends. */
+.failure {
+  flex-shrink: 0;
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--colour-accent);
+  padding: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+.failure pre {
+  margin: var(--spacing-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: inherit;
+}

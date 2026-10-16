@@ -1047,7 +1047,7 @@ describe('DOM picker/drop and desktop controls', () => {
     const preview = screen.getByRole('region', { name: 'Aligned Gerber preview' });
     fireEvent.dragOver(preview, { dataTransfer: transfer });
     expect(
-      screen.queryByText('Drop Gerber/SVG files to append layers, or a project to open'),
+      screen.queryByText('Drop DXF to simplify, Gerber/SVG to append layers, or a project to open'),
     ).toBeNull();
     fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
       dataTransfer: { types: ['Files'], files: [mm()] },
@@ -1141,7 +1141,7 @@ describe('DOM picker/drop and desktop controls', () => {
       };
     fireEvent.dragOver(drop, { dataTransfer });
     expect(
-      screen.getByText('Drop Gerber/SVG files to append layers, or a project to open'),
+      screen.getByText('Drop DXF to simplify, Gerber/SVG to append layers, or a project to open'),
     ).toBeTruthy();
     expect(dataTransfer.dropEffect).toBe('copy');
     fireEvent.drop(drop, { dataTransfer });

@@ -55,8 +55,15 @@ it('imports selected circles as openings while strict touching-boundary admissio
   const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
   render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: imported }));
   await load();
+  fireEvent.click(screen.getByLabelText('Merge touching outer boundaries for material'));
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/8 entities ·/);
   fireEvent.click(screen.getByText('Add material as new layer'));
   await screen.findByText(/boundaries cross or touch/);
+  expect(screen.getByRole('alert').textContent).toContain('Add DXF material as new layer failed');
+  expect(screen.getByRole('alert').textContent).toContain('Error:');
+  expect(screen.getByText(/8 entities ·/)).toBeTruthy();
+  expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(false);
   expect(imported).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText('LWPOLYLINE (4)'));
   fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
@@ -136,4 +143,47 @@ it('requires an explicit preview when the source has no physical units', async (
   expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByText('Preview simplified DXF'));
   await screen.findByText(/1 entities · 2.000 × 2.000/);
+});
+
+// The primary action must admit adjacent plates while retaining each strictly internal cutout.
+it('adds merged material through the primary action', async () => {
+  const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
+  const close = vi.fn();
+  render(createElement(DxfSimplifyDialog, { onClose: close, onImport: imported }));
+  await load();
+  fireEvent.click(screen.getByText('Add material as new layer'));
+  await waitFor(() => expect(imported).toHaveBeenCalledTimes(1));
+  expect(imported.mock.calls[0]?.[0].areaMm2).toBeCloseTo(48 - Math.PI, 5);
+  expect(imported.mock.calls[0]?.[0].holes).toBe(4);
+  expect(close).toHaveBeenCalledTimes(1);
+});
+it('keeps workspace refusal visible with the preview and allows retry', async () => {
+  const imported = vi.fn(() => false);
+  const close = vi.fn();
+  render(createElement(DxfSimplifyDialog, { onClose: close, onImport: imported }));
+  await load();
+  fireEvent.click(screen.getByText('Add material as new layer'));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('alert').textContent).toContain('workspace refused');
+  expect(screen.getByText(/8 entities ·/)).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect((screen.getByText('Add material as new layer') as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
+  expect(screen.getByRole('alert').textContent).toContain('layer limit');
+});
+it('retains the technical reason when reading fails', async () => {
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'invalid.dxf', size: 2, text: async () => '0' },
+      onClose: vi.fn(),
+      onImport: vi.fn(() => true),
+    }),
+  );
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Read and preview DXF failed');
+  expect(alert.textContent).toContain('Error: DXF requires complete group-code/value pairs.');
+  expect(screen.getByRole('dialog').hasAttribute('open')).toBe(true);
 });

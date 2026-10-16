@@ -3,7 +3,13 @@ import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerb
 import type { ArtworkReplacement, DrawingArray, DrawingDefinition } from '@gerber-studio/shared';
 import { arrayGeometry } from '../artwork/arrays';
 import { replayDrawings } from '../artwork/drawing';
-import { type DxfImportSettings, type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import {
+  type DxfImportSettings,
+  type DxfPattern,
+  readDxf,
+  resolveDxf,
+  resolveMergedDxf,
+} from '../artwork/dxf';
 import {
   type DxfLinework,
   dxfLinework,
@@ -110,6 +116,8 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'import';
+      // Workspace-only option; saved replacement/SVG/library nesting contracts remain strict.
+      readonly mergeTouchingOuter?: boolean;
       readonly dxfSettings?: DxfImportSettings;
       readonly pattern: DxfPattern;
       readonly units: 'mm' | 'in';
@@ -263,7 +271,9 @@ export function executeReplacementJob(
         throw new Error('Vector artwork uses declared physical units and its complete image.');
       return job.pattern.geometry;
     }
-    return resolveDxf(job.pattern, job.units, job.layers, job.dxfSettings);
+    return job.mergeTouchingOuter && (!job.dxfSettings || job.dxfSettings.mode === 'nested')
+      ? resolveMergedDxf(job.pattern, job.units, job.layers, job.dxfSettings)
+      : resolveDxf(job.pattern, job.units, job.layers, job.dxfSettings);
   }
   if (job.kind === 'preview') {
     const prepared = prepareReplacement(job.request),

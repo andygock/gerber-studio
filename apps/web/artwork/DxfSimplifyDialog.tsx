@@ -47,6 +47,8 @@ export function DxfSimplifyDialog({
     controller = useRef<AbortController | null>(null),
     title = useId();
   const [dragging, setDragging] = useState(false);
+  const [failure, setFailure] = useState<{ operation: string; details: string } | null>(null);
+  const [mergeOuter, setMergeOuter] = useState(true);
   const [pattern, setPattern] = useState<DxfPattern | null>(null),
     [name, setName] = useState('drawing');
   const [units, setUnits] = useState<'mm' | 'in'>('mm'),
@@ -75,25 +77,39 @@ export function DxfSimplifyDialog({
     setBusy(false);
     setResult(null);
     setStatus('');
+    setFailure(null);
   }, []);
   // Every new job owns its publication; cancellation/changed controls cannot publish a stale preview.
-  const run = useCallback(async (action: (signal: AbortSignal) => Promise<void>) => {
-    controller.current?.abort();
-    const owner = new AbortController();
-    controller.current = owner;
-    setBusy(true);
-    setStatus('');
-    try {
-      await action(owner.signal);
-    } catch (error) {
-      if (!owner.signal.aborted) setStatus(error instanceof Error ? error.message : String(error));
-    } finally {
-      if (controller.current === owner) {
-        controller.current = null;
-        setBusy(false);
+  const run = useCallback(
+    async (action: (signal: AbortSignal) => Promise<void>, operation = 'Process DXF') => {
+      controller.current?.abort();
+      const owner = new AbortController();
+      controller.current = owner;
+      setBusy(true);
+      setFailure(null);
+      setStatus(`${operation}…`);
+      try {
+        await action(owner.signal);
+      } catch (error) {
+        if (!owner.signal.aborted) {
+          // Keep the original technical cause and operation visible; transient busy-state changes must not
+          // erase a failure or masquerade as a successful return to the previous preview.
+          const details =
+            error instanceof Error
+              ? `${error.name}: ${error.message}${error.cause ? `\nCause: ${String(error.cause)}` : ''}`
+              : String(error);
+          setStatus('');
+          setFailure({ operation, details });
+        }
+      } finally {
+        if (controller.current === owner) {
+          controller.current = null;
+          setBusy(false);
+        }
       }
-    }
-  }, []);
+    },
+    [],
+  );
   const load = useCallback(
     (file: ImportFile) => {
       invalidate();
@@ -112,6 +128,7 @@ export function DxfSimplifyDialog({
         const types = [...new Set(next.entities.map((e) => e.type))];
         setSettings({ mode: 'nested', types });
         setIndices(next.entities.map((_, i) => i));
+        setMergeOuter(true);
         setUnique(false);
         setOutside(false);
         // Known header units can show a provisional linework preview without guessing material polarity.
@@ -132,7 +149,7 @@ export function DxfSimplifyDialog({
           setResult(result);
           setStatus('Preview uses header units. Confirm units before importing or downloading.');
         } else setStatus('Choose drawing units, then preview.');
-      });
+      }, 'Read and preview DXF');
     },
     [invalidate, run],
   );
@@ -155,8 +172,11 @@ export function DxfSimplifyDialog({
           },
           signal,
         );
-        if (!signal.aborted) setResult(next);
-      });
+        if (!signal.aborted) {
+          setResult(next);
+          setStatus('Preview complete.');
+        }
+      }, 'Preview simplified DXF');
   };
   const importMaterial = (selection: DxfImportSettings = settings) => {
     if (pattern)
@@ -164,7 +184,14 @@ export function DxfSimplifyDialog({
         let geometry: GeometryDocument;
         try {
           geometry = await replacementInWorker(
-            { kind: 'import', pattern, units, layers, dxfSettings: { ...selection, indices } },
+            {
+              kind: 'import',
+              pattern,
+              units,
+              layers,
+              dxfSettings: { ...selection, indices },
+              mergeTouchingOuter: mergeOuter && selection.mode === 'nested',
+            },
             signal,
           );
         } catch (error) {
@@ -177,18 +204,27 @@ export function DxfSimplifyDialog({
         }
         if (!signal.aborted) {
           if (onImport(geometry, name)) onClose();
-          else setStatus('Cannot add a layer while the workspace is busy or at its layer limit.');
+          else
+            throw new Error(
+              'The workspace refused the imported layer: it is busy or at its layer limit.',
+            );
         }
-      });
+      }, 'Add DXF material as new layer');
   };
   const save = () => {
     if (!result) return;
-    const url = URL.createObjectURL(new Blob([result.text], { type: 'application/dxf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${name}-simplified.dxf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void run(async () => {
+      const url = URL.createObjectURL(new Blob([result.text], { type: 'application/dxf' }));
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name}-simplified.dxf`;
+        a.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatus('Download requested.');
+    }, 'Download simplified DXF');
   };
   const bounds = result?.drawing.bounds,
     w = bounds ? bounds.max.x - bounds.min.x : 1,
@@ -217,7 +253,7 @@ export function DxfSimplifyDialog({
         setDragging(false);
         const files = Array.from(event.dataTransfer.files);
         if (files.length !== 1 || !files[0]?.name.toLowerCase().endsWith('.dxf')) {
-          setStatus('Drop one DXF file at a time.');
+          setFailure({ operation: 'Open dropped DXF', details: 'Drop one DXF file at a time.' });
           return;
         }
         load(files[0]);
@@ -228,7 +264,14 @@ export function DxfSimplifyDialog({
       }}
     >
       <h2 id={title}>Import / simplify DXF</h2>
-      <p role="status">{status}</p>
+      {failure ? (
+        <div className={styles.failure} role="alert" aria-live="assertive">
+          <strong>{failure.operation} failed</strong>
+          <pre>{failure.details}</pre>
+        </div>
+      ) : (
+        <p role="status">{status}</p>
+      )}
       <div className={styles.layout}>
         <div className={styles.controls}>
           <label>
@@ -293,6 +336,19 @@ export function DxfSimplifyDialog({
                   setSettings(value);
                 }}
               />
+              {settings.mode === 'nested' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={mergeOuter}
+                    onChange={(event) => {
+                      invalidate();
+                      setMergeOuter(event.target.checked);
+                    }}
+                  />
+                  Merge touching outer boundaries for material
+                </label>
+              )}
               <label>
                 <input
                   type="checkbox"

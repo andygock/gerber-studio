@@ -1,5 +1,13 @@
 # Project progress
 
+## DXF material admission and persistent failures - 16 October 2026
+
+The workspace primary material action now merges independent touching/overlapping outer boundaries after resolving each strict nesting tree, preserving internal holes and islands. Ambiguous nested contacts/ownership fail explicitly; strict library/replacement admission is unchanged. A default-on workspace checkbox exposes this choice. Errors in read, preview, material admission, dropped-file validation and download requests remain in a fixed, accessible alert with the failed operation and technical reason. Import failures preserve the previous linework preview and download; workspace refusal cannot silently return.
+
+Independent synthetic reference: approved tiled 6 x 8 mm plate with four radius0.5 mm holes, area48-pi, one component/four holes. PASS54 focused geometry/dialog/import-flow cases, root TypeScript, production build and scoped Biome. Native production primary import, strict refusal persistence, retained download and merge/retry recovery pass; synthetic inspector agrees with reference topology/area and exposes Boolean approximation tolerance. Screenshots: artifacts/ui/dxf-material-error.png and dxf-material-import.png; warning/error logs empty. An outdated drop-hint assertion was corrected to the current router wording after the initial integrated run failed. No full historical gate or OS dragging claim.
+
+Commands: pnpm exec vitest run tests/unit/{dxf-merged-material,dxf-simplify-dialog,stencil-dxf,browser-flows}.test.ts; pnpm exec tsc -p tsconfig.json --noEmit; pnpm --filter @gerber-studio/web build; scoped pnpm exec biome check; pnpm format / format:check; .venv/Scripts/python.exe -m ruff format . / --check; pnpm check:styles; pnpm check:browser-apis. Next: user use/review; M16 unchanged.
+
 ## DXF drop and opening-import workflow correction — 16 October 2026
 
 The shared workspace/layers/canvas/picker router now opens single DXFs in review instead of parsing them as Gerber; mixed batches refuse before publication. Dialog drops, immediate provisional preview for known units, visible status/help and explicit circles-as-openings action remove the failed-entry/default-nesting trap without guessing polarity or changing geometry rules. PASS42 integrated workflow cases plus1 missing-units regression (43 distinct), root types, production build, focused lint/style/browser-API checks and formatter pairs. Native common-picker automatic preview/download/circle import pass; downloaded synthetic DXF passes unrelated ezdxf AUDIT/geometry checks. Effective viewport1280×720; minimum-size override was ineffective, so no fresh1200×640 or OS-native dragging claim. DOM events verify all drop routes. Next: user retry; M16 unchanged.

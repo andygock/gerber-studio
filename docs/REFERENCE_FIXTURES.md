@@ -1,5 +1,7 @@
 # Independently verified reference fixtures
 
+Merged nested DXF material reference (16 October): independently audited synthetic grid plates tile a 6×8 exterior of area48; four strictly internal radius0.5 circles subtract π, giving48−π mm², one component/four holes. Existing source bytes remain frozen. New mathematical approval: tests/fixtures/dxf-simplification/material-expectations.json. Only touching exterior shapes may merge; contacting nested boundaries and ambiguous parent ownership remain failures.
+
 ## DXF simplification references — 16 October 2026
 
 Independent ezdxf1.4.3 construction, recursive block decomposition and clean AUDIT establish nested mm/in circle centre (10,22), radius 1 and rectangle bounds (8,20)–(10,24). A synthetic 2×2 grid of 3×4 rectangles has 16 input edges/12 unique edges and four radius-0.5 circles of total area π. Independent read-only reviewer confirmed similarity/base-point/reflection mathematics and rotated, unscaled MINSERT spacing with ezdxf virtual instances. Sources, hashes and approval: tests/fixtures/dxf-simplification/manifest.json; generator: scripts/reference/dxf_simplification.py. Existing approved Gerber references unchanged.
