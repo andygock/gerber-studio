@@ -1,5 +1,9 @@
 # Project progress
 
+## Static DXF linework — 16 October 2026
+
+Added independent CAD primitive output with shared R2013 document/layer/ownership scaffolding, confirmed units and explicit exact duplicate-edge cleanup. Default output retains separate closed shapes; cleanup splits paths without snapping or cross-layer deduplication. Five focused cases, root types and four unrelated ezdxf units/counts/bounds/closure/AUDIT combinations pass. Next: cancellable simplification dialog.
+
 ## DXF block expansion — 16 October 2026
 
 Approved independent synthetic mm/in/nesting/grid references and mathematical review committed. Added bounded reachable-block expansion with base-point offsets, rotation/reflection, unscaled rotated INSERT repetition and effective layers. Existing strict material admission preserved. Eight focused reference/block/strict DXF cases pass; root types pass. Next: static linework serializer and simplification workflow.
