@@ -1,5 +1,9 @@
 # Project progress
 
+## Library precision preview — 17 October 2026
+
+Second requested feature: zoom/fit, middle-button pan, keyboard navigation, source axes, physical dimensions and visible anchor. Bounds-centre/source-origin presets and analytic feature snapping preserve Y-up mm coordinates; fit can include offset anchors. Geometry/export algorithms and references unchanged. PASS8 focused camera-algebra/entry-switch/panel cases, root types and scoped Biome. Native zoom/fit/edit/source-origin anchor0,0 verified in the in-app browser; draft cancelled without saving. Required whole-project formatter pairs pass before commit. Next: Shapes/Rules/Backup views and draft/import workflow protection.
+
 ## Full-window library workspace — 17 October 2026
 
 First requested UX checkpoint: native full-window modal, independently scrolling catalogue/details panes, one responsive physical preview for browsing/editing and preserved mounted browsing state. Background artwork shortcuts ignore modal input; return restores the previous tool. Existing archive, revision and replacement contracts unchanged. PASS8 focused panel/replacement/D-code cases including reopen/state retention, root types, production build, scoped Biome, styles/browser-API policy and whole-project pnpm/Python formatter pairs. In-app native opening and selected ring preview reviewed; current narrow browser surface correctly preserves the1200px workspace through overflow. An attempted second dev server refused the existing server; review used the existing localhost3000 server. No geometry/reference change. Next: separate Shapes/Rules/Backup workflows, precision preview controls, draft protection and focused import review. M16 unchanged.

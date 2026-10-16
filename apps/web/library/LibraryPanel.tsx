@@ -390,7 +390,9 @@ export function LibraryPanel({
                     <LibraryPreview
                       geometry={shownGeometry}
                       anchor={shownAnchor}
-                      onPoint={editor ? (anchor) => setEditor({ ...editor, anchor }) : undefined}
+                      onPoint={
+                        editor && !busy ? (anchor) => setEditor({ ...editor, anchor }) : undefined
+                      }
                     />
                   ) : (
                     <p>Select a shape to preview, or import a new shape.</p>
@@ -569,6 +571,22 @@ export function LibraryPanel({
                           />
                         </label>
                         <p>Pick the placement anchor in the preview, or enter millimetres.</p>
+                        <div className={styles.actions}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditor({ ...editor, anchor: geometryCentre(editor.geometry) })
+                            }
+                          >
+                            Bounds centre
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditor({ ...editor, anchor: { x: 0, y: 0 } })}
+                          >
+                            Source origin
+                          </button>
+                        </div>
                         {(['x', 'y'] as const).map((axis) => (
                           <label key={axis}>
                             Anchor {axis.toUpperCase()} (mm)
