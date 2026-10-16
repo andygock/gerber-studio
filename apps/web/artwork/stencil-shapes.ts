@@ -1,0 +1,243 @@
+import {
+  contourBounds,
+  freezeGeometry,
+  type GeometryDocument,
+  resolveExposures,
+  unionBounds,
+  type Vertex,
+} from '@gerber-studio/geometry';
+import type { PointMm } from '@gerber-studio/shared';
+import { geometryCentre, transformGeometry } from './replacement';
+import { modifyStencilOpening, type StencilEdit } from './stencil';
+
+// Shape dimensions are in the selected frame's mm; library snapshots carry all holes and their anchor.
+export type ApertureShape = 'rectangle' | 'circle' | 'rounded' | 'obround' | 'library';
+export interface ShapeEdit {
+  readonly kind: 'shape';
+  readonly shape: ApertureShape;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly radiusMm: number;
+  readonly rotationDegrees: number;
+  readonly anchor: 'centre' | 'origin';
+  readonly offset: PointMm;
+  readonly pattern?: GeometryDocument;
+  readonly patternAnchor?: PointMm;
+  readonly fit?: boolean;
+}
+export type ApertureEdit =
+  | StencilEdit
+  | { readonly kind: 'target'; readonly widthMm: number; readonly heightMm: number }
+  | ShapeEdit;
+export interface ApertureFrame {
+  readonly axes: 'world' | 'local';
+  readonly angleDegrees: number;
+}
+export interface Similarity {
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly d: number;
+  readonly x: number;
+  readonly y: number;
+}
+// Similarities preserve circular arcs. Reflection reverses bulges; bounds/area/tolerance must follow units.
+export function mapAperture(document: GeometryDocument, m: Similarity): GeometryDocument {
+  const scale = Math.hypot(m.a, m.b),
+    det = m.a * m.d - m.b * m.c;
+  if (
+    !Object.values(m).every(Number.isFinite) ||
+    !(scale > 0) ||
+    Math.abs(Math.hypot(m.c, m.d) - scale) > scale * 1e-10 ||
+    Math.abs(m.a * m.c + m.b * m.d) > scale * scale * 1e-10
+  )
+    throw new Error('Invalid aperture coordinate frame.');
+  if (document.approximated && scale > 1 + 1e-10)
+    throw new Error(
+      'Cannot enlarge approximate aperture geometry beyond its admitted error budget.',
+    );
+  const point = (p: PointMm) => ({
+    x: m.a * p.x + m.c * p.y + m.x,
+    y: m.b * p.x + m.d * p.y + m.y,
+  });
+  const contours = document.contours.map((c) =>
+    c.kind === 'circle'
+      ? { ...c, centre: point(c.centre), radius: c.radius * scale }
+      : {
+          ...c,
+          vertices: c.vertices.map(([x, y, b]): Vertex => {
+            const p = point({ x, y });
+            return [p.x, p.y, det < 0 ? -b : b];
+          }),
+        },
+  );
+  return freezeGeometry({
+    shapes: [],
+    contours,
+    ...(document.contourParents ? { contourParents: document.contourParents } : {}),
+    boundsMm: unionBounds(contours.map(contourBounds)),
+    areaMm2: document.areaMm2 * Math.abs(det),
+    components: document.components,
+    holes: document.holes,
+    approximated: document.approximated,
+    toleranceMm: document.toleranceMm * scale,
+  });
+}
+export function inverseFrame(m: Similarity): Similarity {
+  const det = m.a * m.d - m.b * m.c;
+  if (!Number.isFinite(det) || !det) throw new Error('Singular aperture frame.');
+  return {
+    a: m.d / det,
+    b: -m.b / det,
+    c: -m.c / det,
+    d: m.a / det,
+    x: (m.c * m.y - m.d * m.x) / det,
+    y: (m.b * m.x - m.a * m.y) / det,
+  };
+}
+export function apertureFrame(
+  origin: PointMm,
+  angleDegrees: number,
+  scale = 1,
+  mirror = 'N',
+): Similarity {
+  const angle = (angleDegrees * Math.PI) / 180,
+    c = Math.cos(angle) * scale,
+    s = Math.sin(angle) * scale;
+  const mx = mirror.includes('X') ? -1 : 1,
+    my = mirror.includes('Y') ? -1 : 1;
+  return { a: c * mx, b: s * mx, c: -s * my, d: c * my, x: origin.x, y: origin.y };
+}
+export function validateApertureEdit(edit: ApertureEdit): void {
+  const positive = (v: number) => Number.isFinite(v) && v > 0 && v <= 1000;
+  if (edit.kind === 'target' && (!positive(edit.widthMm) || !positive(edit.heightMm)))
+    throw new Error('Target dimensions must be above 0 and at most 1000 mm.');
+  if (edit.kind !== 'shape') return;
+  if (
+    !['rectangle', 'circle', 'rounded', 'obround', 'library'].includes(edit.shape) ||
+    ![edit.widthMm, edit.heightMm].every(positive) ||
+    !Number.isFinite(edit.radiusMm) ||
+    edit.radiusMm < 0 ||
+    !Number.isFinite(edit.rotationDegrees) ||
+    !['centre', 'origin'].includes(edit.anchor) ||
+    !edit.offset ||
+    ![edit.offset.x, edit.offset.y].every((v) => Number.isFinite(v) && Math.abs(v) <= 1000)
+  )
+    throw new Error('Invalid aperture shape parameters.');
+  if (edit.shape === 'circle' && edit.widthMm !== edit.heightMm)
+    throw new Error('Circle width and height must agree.');
+  if (
+    edit.shape === 'rounded' &&
+    (edit.radiusMm <= 0 || edit.radiusMm >= Math.min(edit.widthMm, edit.heightMm) / 2)
+  )
+    throw new Error(
+      'Rounded radius must be positive and below half the shorter side; use obround at the limit.',
+    );
+  if (
+    edit.shape === 'library' &&
+    (!edit.pattern?.contours.length ||
+      !edit.patternAnchor ||
+      ![edit.patternAnchor.x, edit.patternAnchor.y].every(Number.isFinite) ||
+      typeof edit.fit !== 'boolean')
+  )
+    throw new Error('Choose a saved library shape and anchor.');
+}
+// Eight tangent points and quarter-circle bulges give exact rounded rectangles, without tessellation.
+function rounded(width: number, height: number, r: number): GeometryDocument {
+  const x = width / 2,
+    y = height / 2,
+    b = Math.tan(Math.PI / 8);
+  return resolveExposures([
+    {
+      polarity: 'dark',
+      shape: {
+        kind: 'region',
+        contours: [
+          [
+            [-x + r, -y, 0],
+            [x - r, -y, b],
+            [x, -y + r, 0],
+            [x, y - r, b],
+            [x - r, y, 0],
+            [-x + r, y, b],
+            [-x, y - r, 0],
+            [-x, -y + r, b],
+          ],
+        ],
+      },
+    },
+  ]);
+}
+export function editAperture(input: GeometryDocument, edit: ApertureEdit): GeometryDocument {
+  validateApertureEdit(edit);
+  const bounds = input.boundsMm;
+  if (!bounds) throw new Error('Aperture has no bounds.');
+  if (edit.kind === 'target')
+    return modifyStencilOpening(input, {
+      kind: 'dimensions',
+      widthPercent: (100 * edit.widthMm) / (bounds.max.x - bounds.min.x),
+      heightPercent: (100 * edit.heightMm) / (bounds.max.y - bounds.min.y),
+    });
+  if (edit.kind !== 'shape') return modifyStencilOpening(input, edit);
+  let shape: GeometryDocument;
+  let libraryAnchor = edit.patternAnchor;
+  if (edit.shape === 'library') {
+    shape = edit.pattern as GeometryDocument;
+    if (edit.fit) {
+      const centre = geometryCentre(shape),
+        bounds = shape.boundsMm;
+      if (!bounds || !libraryAnchor) throw new Error('Missing custom bounds or anchor.');
+      libraryAnchor = {
+        x: centre.x + ((libraryAnchor.x - centre.x) * edit.widthMm) / (bounds.max.x - bounds.min.x),
+        y:
+          centre.y + ((libraryAnchor.y - centre.y) * edit.heightMm) / (bounds.max.y - bounds.min.y),
+      };
+      shape = editAperture(shape, {
+        kind: 'target',
+        widthMm: edit.widthMm,
+        heightMm: edit.heightMm,
+      });
+    }
+  } else if (edit.shape === 'rounded') shape = rounded(edit.widthMm, edit.heightMm, edit.radiusMm);
+  else
+    shape = resolveExposures([
+      {
+        polarity: 'dark',
+        shape:
+          edit.shape === 'circle'
+            ? { kind: 'circle', centre: { x: 0, y: 0 }, radius: edit.widthMm / 2 }
+            : edit.shape === 'obround'
+              ? {
+                  kind: 'capsule',
+                  start: {
+                    x: edit.widthMm >= edit.heightMm ? -(edit.widthMm - edit.heightMm) / 2 : 0,
+                    y: edit.heightMm > edit.widthMm ? -(edit.heightMm - edit.widthMm) / 2 : 0,
+                  },
+                  end: {
+                    x: edit.widthMm >= edit.heightMm ? (edit.widthMm - edit.heightMm) / 2 : 0,
+                    y: edit.heightMm > edit.widthMm ? (edit.heightMm - edit.widthMm) / 2 : 0,
+                  },
+                  radius: Math.min(edit.widthMm, edit.heightMm) / 2,
+                }
+              : {
+                  kind: 'rectangle',
+                  centre: { x: 0, y: 0 },
+                  width: edit.widthMm,
+                  height: edit.heightMm,
+                },
+      },
+    ]);
+  // Bounds centre is stable under resize; the library datum is kept for explicit source-origin placement.
+  const anchor =
+    edit.anchor === 'centre'
+      ? geometryCentre(shape)
+      : edit.shape === 'library'
+        ? (libraryAnchor as PointMm)
+        : { x: 0, y: 0 };
+  const target = edit.anchor === 'centre' ? geometryCentre(input) : { x: 0, y: 0 };
+  shape = transformGeometry(shape, { angle: 0, translation: { x: -anchor.x, y: -anchor.y } });
+  return transformGeometry(shape, {
+    angle: (edit.rotationDegrees * Math.PI) / 180,
+    translation: { x: target.x + edit.offset.x, y: target.y + edit.offset.y },
+  });
+}

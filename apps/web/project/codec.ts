@@ -46,6 +46,7 @@ const features = [
   'dcode-flash-replay-v1',
   'dxf-boundary-selection-v1',
   'stencil-modifications-v1',
+  'stencil-shapes-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -325,7 +326,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
-      if (recipe.stencil) validateStencilModification(recipe.stencil, operation.inputGeometry);
+      if (recipe.stencil) {
+        validateStencilModification(recipe.stencil, operation.inputGeometry);
+        if (recipe.stencil.edit.kind === 'shape' && recipe.stencil.edit.pattern)
+          validateDocument(recipe.stencil.edit.pattern);
+      }
       if ('dxfSettings' in recipe) {
         if (recipe.format !== 'dxf') fail('DXF settings require a DXF source.');
         dxfRecipes = true;
@@ -394,6 +399,13 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencil),
         ) ||
           feature !== 'stencil-modifications-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => {
+            const stencil = JSON.parse(op.recipe).stencil;
+            return stencil && (stencil.frame || ['shape', 'target'].includes(stencil.edit.kind));
+          }),
+        ) ||
+          feature !== 'stencil-shapes-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -520,6 +532,13 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
           recipe.stencil,
           geometry(operation.inputGeometry) as GeometryDocument,
         );
+        if (
+          (recipe.stencil.frame || ['shape', 'target'].includes(recipe.stencil.edit.kind)) &&
+          !manifest.requiredFeatures.includes('stencil-shapes-v1')
+        )
+          fail('Aperture shape recipe requires its capability flag.');
+        if (recipe.stencil.edit.kind === 'shape' && recipe.stencil.edit.pattern)
+          validateDocument(recipe.stencil.edit.pattern);
       }
       if (
         'dxfSettings' in recipe &&

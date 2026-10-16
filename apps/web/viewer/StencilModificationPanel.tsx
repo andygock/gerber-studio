@@ -4,15 +4,17 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
-import type { StencilEdit } from '../artwork/stencil';
 import {
   flashEligibility,
   type StencilModification,
   type StencilModificationPreview,
   stencilRecipe,
 } from '../artwork/stencil-modifications';
+import type { ApertureEdit, ApertureFrame, ShapeEdit } from '../artwork/stencil-shapes';
 import type { ArtworkEditing } from '../artwork/types';
 import { dcodeTargets } from '../library/dcodes';
+import type { LibraryRevision } from '../library/model';
+import { loadLibrary } from '../library/repository';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -36,7 +38,9 @@ export function StencilModificationPanel({
     [included, setIncluded] = useState<readonly string[]>([]);
   const [page, setPage] = useState(0),
     [name, setName] = useState('Stencil modification');
-  const [edit, setEdit] = useState<StencilEdit>({ kind: 'offset', distanceMm: -0.05 });
+  const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
+  const [frame, setFrame] = useState<ApertureFrame>({ axes: 'world', angleDegrees: 0 });
+  const [libraryShapes, setLibraryShapes] = useState<readonly LibraryRevision[]>([]);
   const [flashesOnly, setFlashesOnly] = useState(false);
   const [adjust, setAdjust] = useState<ArtworkReplacement<GeometryDocument> | null>(null);
   const [preview, setPreview] = useState<StencilModificationPreview | null>(null);
@@ -55,7 +59,14 @@ export function StencilModificationPanel({
   const blocked = mode === 'flashes' && layer && !adjust ? flashEligibility(layer) : null;
   const operations = layer?.artworkReplacements ?? [];
   const stencilOperations = operations.filter((op) => !!stencilRecipe(op));
-  const recipe: StencilModification = { version: 1, mode, targets: included, flashesOnly, edit };
+  const recipe: StencilModification = {
+    version: 1,
+    mode,
+    targets: included,
+    flashesOnly,
+    edit,
+    frame,
+  };
   const key = JSON.stringify([recipe, name, adjust?.id]);
   // Settings, owner and unmount cancel captured callbacks as well as terminating Worker computation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: immutable owner and settings own preview publication.
@@ -109,6 +120,16 @@ export function StencilModificationPanel({
       />
     </label>
   );
+  const defaultShape: ShapeEdit = {
+    kind: 'shape',
+    shape: 'rectangle',
+    widthMm: 4,
+    heightMm: 2,
+    radiusMm: 0.25,
+    rotationDegrees: 0,
+    anchor: 'centre',
+    offset: { x: 0, y: 0 },
+  };
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(targets.length / 100) - 1));
   return (
     <section className={styles.panel} aria-label="Stencil aperture modifications">
@@ -265,23 +286,45 @@ export function StencilModificationPanel({
         </>
       )}
       <label>
+        Axes
+        <select
+          aria-label="Aperture axes"
+          value={frame.axes}
+          onChange={(e) => setFrame({ ...frame, axes: e.target.value as ApertureFrame['axes'] })}
+        >
+          <option value="world">World X/Y</option>
+          <option value="local">Aperture local / explicit angle</option>
+        </select>
+      </label>
+      {frame.axes === 'local' &&
+        field('Local axes angle (degrees)', frame.angleDegrees, (n) =>
+          setFrame({ ...frame, angleDegrees: n }),
+        )}
+      <p>Local dimensions inherit source scale; world edge offsets always remain physical mm.</p>
+      <label>
         Modification
         <select
           aria-label="Aperture modification"
           value={edit.kind}
           onChange={(e) =>
             setEdit(
-              e.target.value === 'offset'
-                ? { kind: 'offset', distanceMm: -0.05 }
-                : e.target.value === 'area'
-                  ? { kind: 'area', reductionPercent: 10 }
-                  : { kind: 'dimensions', widthPercent: 90, heightPercent: 90 },
+              e.target.value === 'shape'
+                ? defaultShape
+                : e.target.value === 'target'
+                  ? { kind: 'target', widthMm: 4, heightMm: 2 }
+                  : e.target.value === 'offset'
+                    ? { kind: 'offset', distanceMm: -0.05 }
+                    : e.target.value === 'area'
+                      ? { kind: 'area', reductionPercent: 10 }
+                      : { kind: 'dimensions', widthPercent: 90, heightPercent: 90 },
             )
           }
         >
           <option value="offset">Edge offset</option>
           <option value="dimensions">Retained dimensions</option>
           <option value="area">Area reduction</option>
+          <option value="target">Target dimensions</option>
+          <option value="shape">Replace shape</option>
         </select>
       </label>
       {edit.kind === 'offset' ? (
@@ -300,9 +343,121 @@ export function StencilModificationPanel({
           {field('Modification retained height (%)', edit.heightPercent, (n) =>
             setEdit({ ...edit, heightPercent: n }),
           )}
-          <p>World axes; each target retains its bounds centre.</p>
+          <p>Selected axes; each target retains its bounds centre.</p>
         </>
       ) : null}
+      {edit.kind === 'target' && (
+        <>
+          {field('Target width (mm)', edit.widthMm, (n) => setEdit({ ...edit, widthMm: n }))}
+          {field('Target height (mm)', edit.heightMm, (n) => setEdit({ ...edit, heightMm: n }))}
+        </>
+      )}
+      {edit.kind === 'shape' && (
+        <>
+          <label>
+            Shape
+            <select
+              aria-label="Aperture shape"
+              value={edit.shape}
+              onChange={(e) => setEdit({ ...edit, shape: e.target.value as ShapeEdit['shape'] })}
+            >
+              <option value="rectangle">Rectangle</option>
+              <option value="circle">Circle</option>
+              <option value="rounded">Rounded rectangle</option>
+              <option value="obround">Obround</option>
+              <option value="library">Custom library shape</option>
+            </select>
+          </label>
+          {field('Shape width / diameter (mm)', edit.widthMm, (n) =>
+            setEdit({ ...edit, widthMm: n, ...(edit.shape === 'circle' ? { heightMm: n } : {}) }),
+          )}
+          {edit.shape !== 'circle' &&
+            field('Shape height (mm)', edit.heightMm, (n) => setEdit({ ...edit, heightMm: n }))}
+          {edit.shape === 'rounded' &&
+            field('Corner radius (mm)', edit.radiusMm, (n) => setEdit({ ...edit, radiusMm: n }))}
+          {field('Shape rotation (degrees)', edit.rotationDegrees, (n) =>
+            setEdit({ ...edit, rotationDegrees: n }),
+          )}
+          <label>
+            Anchor
+            <select
+              aria-label="Shape anchor"
+              value={edit.anchor}
+              onChange={(e) => setEdit({ ...edit, anchor: e.target.value as ShapeEdit['anchor'] })}
+            >
+              <option value="centre">Bounds centre</option>
+              <option value="origin">Source / frame origin</option>
+            </select>
+          </label>
+          {field('Shape offset X (mm)', edit.offset.x, (n) =>
+            setEdit({ ...edit, offset: { ...edit.offset, x: n } }),
+          )}
+          {field('Shape offset Y (mm)', edit.offset.y, (n) =>
+            setEdit({ ...edit, offset: { ...edit.offset, y: n } }),
+          )}
+          {edit.shape === 'library' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  void loadLibrary()
+                    .then((library) =>
+                      setLibraryShapes(
+                        library.entries.flatMap((entry) =>
+                          entry.revisions.filter((r) => r.id === entry.current),
+                        ),
+                      ),
+                    )
+                    .catch((error) => setStatus(String(error)))
+                }
+              >
+                Load custom library shapes
+              </button>
+              <label>
+                Library shape
+                <select
+                  aria-label="Custom aperture library shape"
+                  value={libraryShapes.find((r) => r.geometry === edit.pattern)?.id ?? ''}
+                  onChange={(e) => {
+                    const saved = libraryShapes.find((r) => r.id === e.target.value);
+                    if (saved)
+                      setEdit({
+                        ...edit,
+                        pattern: saved.geometry,
+                        patternAnchor: saved.anchor,
+                        fit: false,
+                      });
+                  }}
+                >
+                  <option value="">Choose shape</option>
+                  {libraryShapes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {edit.pattern && (
+                <p>
+                  Embedded custom geometry: {edit.pattern.areaMm2.toFixed(4)} mm²; independent of
+                  library changes.
+                </p>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={edit.fit ?? false}
+                  onChange={(e) => setEdit({ ...edit, fit: e.target.checked })}
+                />
+                Fit custom shape to entered dimensions
+              </label>
+            </>
+          )}
+          <p>
+            Replacement uses the generated shape; original holes may be removed. Review topology.
+          </p>
+        </>
+      )}
       <button
         type="button"
         disabled={disabled || !included.length || !name.trim()}
@@ -466,6 +621,7 @@ export function StencilModificationPanel({
                   setFlashesOnly(saved.flashesOnly);
                   setName(op.name);
                   setEdit(saved.edit);
+                  setFrame(saved.frame ?? { axes: 'world', angleDegrees: 0 });
                   setPage(0);
                 }}
               >

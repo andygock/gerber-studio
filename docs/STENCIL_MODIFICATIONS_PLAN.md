@@ -60,10 +60,10 @@ Acceptance: altering one of two overlapping flashes changes only that operand; l
 
 ## Stage 2 — complete sizing and basic shape replacement
 
-- [ ] Reuse existing fixed inset/outset, independent retained dimensions and area reduction. Add explicit target width/height and local-axis versus world-axis controls.
-- [ ] Add rectangle, circle, rounded rectangle and obround generators with numerical dimensions, corner radius, anchor and rotation. Preserve holes through sizing; shape replacement explicitly previews any removed original holes.
-- [ ] Integrate custom immutable library shape replacement into the same target/preview/operation workflow, retaining original-scale default and explicit fit/scaling choices.
-- [ ] Define enlargement, unequal dimensions and corner-radius constraints; reject invalid combinations instead of silently clamping.
+- [x] Reuse existing fixed inset/outset, independent retained dimensions and area reduction. Add explicit target width/height and local-axis versus world-axis controls.
+- [x] Add rectangle, circle, rounded rectangle and obround generators with numerical dimensions, corner radius, anchor and rotation. Preserve holes through sizing; shape replacement explicitly previews any removed original holes.
+- [x] Integrate custom immutable library shape replacement into the same target/preview/operation workflow, retaining original-scale default and explicit fit/scaling choices.
+- [x] Define enlargement, unequal dimensions and corner-radius constraints; reject invalid combinations instead of silently clamping.
 
 Acceptance: independent area/bounds/perimeter, local/world-axis, reflection and mm/in references pass. Original/replacement overlays and topology warnings agree with actual exports. Existing M16 sizing behaviour remains compatible.
 
@@ -161,3 +161,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 - Next executable action after implementation authorisation: Stage 0 operation/data-model audit and dimensioned independent fixture design; then implement Stage 1 as a separate coherent checkpoint.
 
 17 October Stage 1 checkpoint: unified source/resolved target review, pagination/include/exclude, immutable editable operations, source-order replay and capability-gated projects implemented. Independent review corrected two arithmetic expressions before fixture approval; five unrelated DXF references pass AUDIT. Focused 51 distinct tests pass across scoped runs; types/build/policy/format checks recorded in PROGRESS. Initial test-only selection-ID/type assumptions and a UTF-8 write error were corrected; final reruns supersede failures. Next: Stage 2 local sizing and numerical/custom shapes.
+
+17 October Stage 2 checkpoint: local/world axes, target dimensions, exact basic shapes and embedded custom-library patterns implemented. Four new mathematical cases plus the numerical-shape UI case pass with the Stage 1/project regressions (38 distinct); eight unrelated mm/in DXF area/perimeter/unit/closure/AUDIT readbacks pass. Root types/build and scoped lint/policy/formatter gates pass. Initial UI test omitted required approximation acknowledgement; corrected and rerun. Next: directional patterns and paired orientation.

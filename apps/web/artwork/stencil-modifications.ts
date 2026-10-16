@@ -8,7 +8,15 @@ import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { dcodeTargets } from '../library/dcodes';
 import { artworkSubset } from './geometry';
 import { combineArtwork, defaultAlignment, type ReplacementPreview } from './replacement';
-import { modifyStencilOpening, type StencilEdit } from './stencil';
+import {
+  type ApertureEdit,
+  type ApertureFrame,
+  apertureFrame,
+  editAperture,
+  inverseFrame,
+  mapAperture,
+  validateApertureEdit,
+} from './stencil-shapes';
 
 // Targets are immutable source-operation indices or complete resolved-item IDs against inputGeometry.
 // They deliberately never infer flash ownership from a connected material boundary.
@@ -16,7 +24,8 @@ export interface StencilModification {
   readonly version: 1;
   readonly mode: 'flashes' | 'resolved';
   readonly targets: readonly string[];
-  readonly edit: StencilEdit;
+  readonly edit: ApertureEdit;
+  readonly frame?: ApertureFrame;
   readonly flashesOnly: boolean;
 }
 export interface StencilModificationPreview extends ReplacementPreview {
@@ -60,8 +69,14 @@ export function validateStencilModification(
   )
     throw new Error('Invalid stencil target recipe.');
   const edit = r.edit;
-  if (!edit || !['offset', 'dimensions', 'area', 'panes'].includes(edit.kind))
+  if (!edit || !['offset', 'dimensions', 'area', 'panes', 'target', 'shape'].includes(edit.kind))
     throw new Error('Unsupported stencil modification.');
+  validateApertureEdit(edit);
+  if (
+    r.frame &&
+    (!['local', 'world'].includes(r.frame.axes) || !Number.isFinite(r.frame.angleDegrees))
+  )
+    throw new Error('Invalid aperture axes.');
   const range = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
   if (
     (edit.kind === 'offset' && !range(edit.distanceMm, -1000, 1000)) ||
@@ -87,7 +102,8 @@ export function validateStencilModification(
     throw new Error('Stencil target references are unavailable.');
 }
 // Individual source operands resolve as positive material for sizing, regardless of their layer polarity.
-// World-mm sizing at this stage avoids applying flash scale twice; local sizing is added separately.
+// Local sizing removes the inherited similarity first, then reapplies it exactly once. Physical world
+// offsets bypass that frame so their requested mm distance never scales with an inherited LS value.
 export function stencilOperands(
   base: GeometryDocument,
   recipe: StencilModification,
@@ -107,7 +123,35 @@ export function stencilOperands(
           : (() => {
               throw new Error('Missing flash placement provenance.');
             })();
-    const output = modifyStencilOpening(input, recipe.edit);
+    const flash = recipe.mode === 'flashes' ? source?.metadata.flash : undefined;
+    const local = recipe.frame?.axes === 'local' && recipe.edit.kind !== 'offset';
+    const centre = input.boundsMm
+      ? {
+          x: (input.boundsMm.min.x + input.boundsMm.max.x) / 2,
+          y: (input.boundsMm.min.y + input.boundsMm.max.y) / 2,
+        }
+      : { x: 0, y: 0 };
+    const inherited = local
+      ? apertureFrame(
+          flash?.origin ?? centre,
+          flash?.rotation ?? 0,
+          flash?.scale ?? 1,
+          flash?.mirror ?? 'N',
+        )
+      : apertureFrame(flash?.origin ?? { x: 0, y: 0 }, 0);
+    const normalized = mapAperture(input, inverseFrame(inherited));
+    const axes = apertureFrame({ x: 0, y: 0 }, local ? (recipe.frame?.angleDegrees ?? 0) : 0);
+    const output = mapAperture(
+      editAperture(mapAperture(normalized, inverseFrame(axes)), recipe.edit),
+      {
+        a: inherited.a * axes.a + inherited.c * axes.b,
+        b: inherited.b * axes.a + inherited.d * axes.b,
+        c: inherited.a * axes.c + inherited.c * axes.d,
+        d: inherited.b * axes.c + inherited.d * axes.d,
+        x: inherited.x,
+        y: inherited.y,
+      },
+    );
     if (!output.contours.length)
       throw new Error('Modification removes an entire target; use Delete explicitly.');
     return { id, input, output };

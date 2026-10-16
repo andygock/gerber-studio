@@ -88,3 +88,35 @@ it('rejects late preview publication after cancellation', async () => {
   await waitFor(() => expect(screen.queryByText('Apply aperture modification')).toBeNull());
   expect(overlay.mock.calls.some(([value]) => value !== null)).toBe(false);
 });
+
+it('previews numerical rounded replacement with explicit local axes and persists those settings', async () => {
+  const apply = vi.fn(
+    async (
+      ..._args: Parameters<
+        NonNullable<import('../../apps/web/artwork/types').ArtworkEditing['onReplacement']>
+      >
+    ) => true,
+  );
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
+      onOverlay: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.change(screen.getByLabelText('Aperture axes'), { target: { value: 'local' } });
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
+  fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'rounded' } });
+  fireEvent.click(screen.getByText('Preview aperture modification'));
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  const acknowledge = screen.queryByLabelText('Accept aperture warnings');
+  if (acknowledge) fireEvent.click(acknowledge);
+  fireEvent.click(screen.getByText('Apply aperture modification'));
+  await waitFor(() => expect(apply).toHaveBeenCalledOnce());
+  const saved = JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil;
+  expect(saved.edit.shape).toBe('rounded');
+  expect(saved.frame.axes).toBe('local');
+});

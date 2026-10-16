@@ -1,5 +1,9 @@
 # Project progress
 
+## Numerical stencil shapes — Stage 2, 17 October 2026
+
+Adds local/world sizing axes, target dimensions, exact rectangle/circle/rounded/obround replacement, explicit anchors/rotation/offset and embedded custom-library geometry with optional fit. Source transforms apply once; world offsets stay physical mm. Invalid radii/circle dimensions fail explicitly; original hole changes remain reviewable. Focused38 distinct geometry/UI/project cases and eight unrelated mm/in DXF area/perimeter/unit/closed-loop/AUDIT reads pass; root types/production build and scoped lint/policy/formatter gates pass. Native Stages 1–3 integrated review follows. Next: home/crown/V/U and explicit paired orientation.
+
 ## Editable stencil modifications — Stage 1, 17 October 2026
 
 Authorised Stages 1–3 with separate commits. Stage 1 adds reviewed source-flash/resolved-opening targeting, immutable named operations, adjust/toggle/undo integration, complete ordered replay and self-contained capability-gated projects. Reference design: docs/STENCIL_MODIFICATIONS_REFERENCE.md; five independent ezdxf synthetic outputs pass readback/AUDIT before new shape algorithms. Focused geometry/panel/D-code/project regressions pass (51 distinct cases); root types, production build, scoped lint/styles/browser-API and required whole-project formatter pairs are checkpoint gates. Initial test-only selected-layer identity/type assumptions corrected; a local encoding error was corrected before final verification. Native integrated interaction and downloaded-output checks follow Stages 2–3. No full historical/Firefox/milestone-tag claim. Next: local sizing, explicit dimensions and basic/custom shapes.
