@@ -809,6 +809,10 @@
         "anchor": {
           "$ref": "#/$defs/point"
         },
+        "stencil": {
+          "type": "object",
+          "description": "Versioned parameterised stencil template; semantic validation requires application support."
+        },
         "source": {
           "type": "object",
           "properties": {

@@ -30,6 +30,7 @@ import { libraryInWorker } from './worker';
 interface Editor {
   readonly entryId?: string;
   readonly geometry: GeometryDocument;
+  readonly stencil?: LibraryRevision['stencil'];
   readonly source?: LibraryRevision['source'];
   readonly anchor: PointMm;
   readonly name: string;
@@ -50,6 +51,7 @@ export function LibraryPanel({
   ids,
   onUse,
   onRule,
+  onStencil,
   active = true,
   onReturn,
   onOpen,
@@ -61,6 +63,7 @@ export function LibraryPanel({
   layer: BoardLayer<GeometryDocument> | null;
   ids: readonly string[];
   onUse?: (revision: LibraryRevision) => void;
+  onStencil?: (revision: LibraryRevision, entryId: string) => void;
   onRule?: (rule: LibraryRule, replacement: LibraryRevision) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -733,6 +736,7 @@ export function LibraryPanel({
                                 notes: revision.notes,
                                 tags: revision.tags.join(', '),
                                 ...(revision.source ? { source: revision.source } : {}),
+                                ...(revision.stencil ? { stencil: revision.stencil } : {}),
                               }),
                             )
                           }
@@ -751,6 +755,7 @@ export function LibraryPanel({
                                 notes: revision.notes,
                                 tags: revision.tags.join(', '),
                                 ...(revision.source ? { source: revision.source } : {}),
+                                ...(revision.stencil ? { stencil: revision.stencil } : {}),
                               }),
                             )
                           }
@@ -805,6 +810,7 @@ export function LibraryPanel({
                             geometry: editor.geometry,
                             anchor: editor.anchor,
                             ...(editor.source ? { source: editor.source } : {}),
+                            ...(editor.stencil ? { stencil: editor.stencil } : {}),
                           };
                           const old = library.entries.find((e) => e.id === editor.entryId),
                             next = {
@@ -1462,9 +1468,13 @@ export function LibraryPanel({
                       <button
                         type="button"
                         disabled={busy || !layer?.geometry}
-                        onClick={() => changeContext(() => onUse(revision))}
+                        onClick={() =>
+                          changeContext(() =>
+                            revision.stencil ? onStencil?.(revision, selected) : onUse(revision),
+                          )
+                        }
                       >
-                        Use for replacement
+                        {revision.stencil ? 'Use stencil recipe' : 'Use for replacement'}
                       </button>
                     )}
                     {!editor && !cad && !layer?.geometry && view === 'shapes' && (

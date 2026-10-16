@@ -3,7 +3,12 @@ import { extractZip } from '../import/zip';
 import { type ApertureLibrary, boundedLibraryJson, libraryLimits, validateLibrary } from './model';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const capabilities = ['local-mm-contours-v1', 'geometry-rules-v1', 'dcode-rules-v1'];
+const capabilities = [
+  'local-mm-contours-v1',
+  'geometry-rules-v1',
+  'dcode-rules-v1',
+  'stencil-templates-v1',
+];
 async function hash(bytes: Uint8Array): Promise<string> {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes))),
@@ -22,7 +27,10 @@ export async function encodeLibrary(library: ApertureLibrary): Promise<Uint8Arra
     units: 'mm',
     axis: 'Y-up',
     required: capabilities.filter(
-      (c) => c !== 'dcode-rules-v1' || library.rules.some((r) => r.dcode),
+      (c) =>
+        (c !== 'dcode-rules-v1' || library.rules.some((r) => r.dcode)) &&
+        (c !== 'stencil-templates-v1' ||
+          library.entries.some((e) => e.revisions.some((r) => r.stencil))),
     ),
     members: { 'records.json': await hash(records) },
   };
@@ -59,5 +67,10 @@ export async function decodeLibrary(bytes: Uint8Array): Promise<ApertureLibrary>
   const library = validateLibrary(JSON.parse(decoder.decode(records)));
   if (library.rules.some((r) => r.dcode) && !manifest.required.includes('dcode-rules-v1'))
     throw new Error('D-code rules require their capability flag.');
+  if (
+    library.entries.some((e) => e.revisions.some((r) => r.stencil)) &&
+    !manifest.required.includes('stencil-templates-v1')
+  )
+    throw new Error('Stencil templates require their capability flag.');
   return library;
 }

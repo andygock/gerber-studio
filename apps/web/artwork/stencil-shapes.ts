@@ -32,6 +32,7 @@ export interface ShapeEdit {
   readonly offset: PointMm;
   readonly pattern?: GeometryDocument;
   readonly patternAnchor?: PointMm;
+  readonly patternPin?: { readonly entryId: string; readonly revisionId: string };
   readonly fit?: boolean;
   readonly depth?: number;
   readonly mouth?: number;
@@ -125,11 +126,40 @@ export function apertureFrame(
   return { a: c * mx, b: s * mx, c: -s * my, d: c * my, x: origin.x, y: origin.y };
 }
 export function validateApertureEdit(edit: ApertureEdit): void {
+  if (
+    !edit ||
+    !['offset', 'dimensions', 'area', 'panes', 'grid', 'target', 'shape'].includes(edit.kind)
+  )
+    throw new Error('Unsupported stencil modification.');
+  const range = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
+  if (
+    (edit.kind === 'offset' && !range(edit.distanceMm, -1000, 1000)) ||
+    (edit.kind === 'dimensions' &&
+      ![edit.widthPercent, edit.heightPercent].every((v) => range(v, Number.MIN_VALUE, 1000))) ||
+    (edit.kind === 'area' && !range(edit.reductionPercent, 0, 100 - Number.EPSILON * 100)) ||
+    (edit.kind === 'panes' &&
+      (!Number.isInteger(edit.rows) ||
+        !Number.isInteger(edit.columns) ||
+        !range(edit.rows, 1, 100) ||
+        !range(edit.columns, 1, 100) ||
+        edit.rows * edit.columns > 1000 ||
+        !range(edit.webMm, 0, 1000) ||
+        !range(edit.insetMm, 0, 1000) ||
+        (edit.coveragePercent !== null && !range(edit.coveragePercent, Number.MIN_VALUE, 100))))
+  )
+    throw new Error('Invalid stencil dimensions.');
   const positive = (v: number) => Number.isFinite(v) && v > 0 && v <= 1000;
   if (edit.kind === 'target' && (!positive(edit.widthMm) || !positive(edit.heightMm)))
     throw new Error('Target dimensions must be above 0 and at most 1000 mm.');
   if (edit.kind === 'grid') validateGrid(edit);
   if (edit.kind !== 'shape') return;
+  if (
+    edit.patternPin &&
+    ![edit.patternPin.entryId, edit.patternPin.revisionId].every(
+      (v) => typeof v === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(v),
+    )
+  )
+    throw new Error('Invalid custom shape revision pin.');
   if (edit.flipX !== undefined && typeof edit.flipX !== 'boolean')
     throw new Error('Invalid shape reflection.');
   if (

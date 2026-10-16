@@ -325,6 +325,8 @@ export function Viewer({
   const [targetLayer, setTargetLayer] = useState('');
   const [drawMs, setDrawMs] = useState(0);
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
+  const [stencilTemplateRequest, setStencilTemplateRequest] =
+    useState<Parameters<typeof StencilPanel>[0]['templateRequest']>(null);
   const [librarySource, setLibrarySource] = useState<LibraryRevision | null>(null);
   const [libraryRule, setLibraryRule] = useState<LibraryRule | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
@@ -2439,6 +2441,7 @@ export function Viewer({
               label: 'Stencil',
               content: (
                 <StencilPanel
+                  templateRequest={stencilTemplateRequest}
                   layers={board.layers}
                   onFit={(geometry) => setCamera(fitCamera(geometry.boundsMm, viewport))}
                   layer={activeLayer}
@@ -2566,6 +2569,15 @@ export function Viewer({
                   onReturn={() => setDockTab(libraryReturnTab.current)}
                   layer={activeLayer ?? null}
                   ids={selection.ids}
+                  onStencil={(revision, entryId) => {
+                    if (revision.stencil) {
+                      setStencilTemplateRequest({
+                        template: revision.stencil,
+                        pin: { entryId, revisionId: revision.id, name: revision.name },
+                      });
+                      setDockTab('stencil');
+                    }
+                  }}
                   onUse={(revision) => {
                     setLibraryRule(null);
                     setLibrarySource(revision);

@@ -1,5 +1,10 @@
 # Project progress
 
+## Reusable stencil recipes — Stage 6, 17 October 2026
+
+Named/noted/tagged templates now share the existing library: custom geometry and profile snapshots are embedded, customer/family labels searchable, copy/use explicit, and duplicate/edit/delete/selected backup reuse transactional storage and archive checks. Project pins are provenance; replay never queries the live library. IndexedDB v2 preserves records and blocks older writers; unknown required archive/project capabilities refuse. PASS61 distinct focused library/storage/template/UI/project cases, including v1 migration and blocked recovery, quota/cancel/stale guards. Root types/build, scoped lint, style/browser API and whole-project formatter pairs are checkpoint gates. Initial helper name triggered hook lint; renamed to clarify it is an action. Next: rules/batch review.
+
+
 ## Integrated stencil analysis — Stage 5, 17 October 2026
 
 Adds immutable named/revisioned analysis-profile snapshots, explicit local-profile copy/save, before/after area/perimeter (including hole walls), nominal volume, aggregate/minimum opening ratios and supported regular local-width/thickness aspect ratios. Worker reports retain incomplete, uncertain, unverified and skipped/unavailable scopes, explicit copper/original coverage, bounded layer gaps and findings. Preview snapshot UUID/profile identify the exact analysis; setting changes invalidate it. Fit-target uses preview geometry rather than claiming unique source-to-material attribution. PASS44 focused analysis/UI/project/release cases; root types/build, scoped lint/styles/browser-API and whole-project formatter pairs are checkpoint gates. Independent pre-implementation read-only maths: square/circle/owned-hole ring ratio5 at0.1 mm; existing M16 references remain frozen. Initial status-query test corrected for multiple legitimate status regions. Native integrated review follows. Next: portable parameterised recipes.

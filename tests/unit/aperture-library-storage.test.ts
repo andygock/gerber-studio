@@ -52,3 +52,53 @@ describe('transactional browser library', () => {
     expect((await loadLibrary()).generation).toBe(0);
   });
 });
+
+it('migrates v1 stores in place and refuses older writers after the template-capable upgrade', async () => {
+  const empty = await import('../../apps/web/library/model').then((m) => m.emptyLibrary());
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open('gerber-studio-aperture-library', 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('metadata');
+      r.result.createObjectStore('entries', { keyPath: 'id' });
+      r.result.createObjectStore('rules', { keyPath: 'id' });
+    };
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => resolve(r.result);
+  });
+  await new Promise<void>((resolve, reject) => {
+    const t = db.transaction('metadata', 'readwrite');
+    const { entries: _entries, rules: _rules, ...metadata } = empty;
+    t.objectStore('metadata').put({ ...metadata, extensions: { v1: 'retained' } }, 'library');
+    t.oncomplete = () => resolve();
+    t.onabort = () => reject(t.error);
+  });
+  db.close();
+  expect((await loadLibrary()).extensions).toEqual({ v1: 'retained' });
+  await expect(
+    new Promise((resolve, reject) => {
+      const r = indexedDB.open('gerber-studio-aperture-library', 1);
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        r.result.close();
+        resolve(true);
+      };
+    }),
+  ).rejects.toMatchObject({ name: 'VersionError' });
+});
+
+it('refuses a blocked upgrade and recovers after the old connection closes', async () => {
+  // A live v1 client may hold a write transaction; never clear its stores to force an upgrade.
+  const old = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open('gerber-studio-aperture-library', 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('metadata');
+      r.result.createObjectStore('entries', { keyPath: 'id' });
+      r.result.createObjectStore('rules', { keyPath: 'id' });
+    };
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => resolve(r.result);
+  });
+  await expect(loadLibrary()).rejects.toThrow('upgrade blocked');
+  old.close();
+  expect((await loadLibrary()).entries).toEqual([]);
+});

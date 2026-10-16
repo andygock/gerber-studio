@@ -37,6 +37,11 @@ export interface StencilModification {
   readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
   readonly flashesOnly: boolean;
   readonly profile?: StencilProfileSnapshot;
+  readonly preset?: {
+    readonly entryId: string;
+    readonly revisionId: string;
+    readonly name: string;
+  };
   readonly copper?: readonly {
     readonly target: string;
     readonly layerId: string;
@@ -97,6 +102,13 @@ export function validateStencilModification(
     throw new Error('Unsupported stencil modification.');
   validateApertureEdit(edit);
   if (r.profile) validateProfileSnapshot(r.profile);
+  if (
+    r.preset &&
+    ![r.preset.entryId, r.preset.revisionId, r.preset.name].every(
+      (v) => typeof v === 'string' && v.length > 0 && v.length <= 160,
+    )
+  )
+    throw new Error('Invalid saved template revision.');
   if (edit.kind === 'grid' && edit.rows * edit.columns * r.targets.length > 2000)
     throw new Error('At most 2000 grid cells per operation.');
   if (
@@ -127,23 +139,6 @@ export function validateStencilModification(
     (!['local', 'world'].includes(r.frame.axes) || !Number.isFinite(r.frame.angleDegrees))
   )
     throw new Error('Invalid aperture axes.');
-  const range = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
-  if (
-    (edit.kind === 'offset' && !range(edit.distanceMm, -1000, 1000)) ||
-    (edit.kind === 'dimensions' &&
-      ![edit.widthPercent, edit.heightPercent].every((v) => range(v, Number.MIN_VALUE, 1000))) ||
-    (edit.kind === 'area' && !range(edit.reductionPercent, 0, 100 - Number.EPSILON * 100)) ||
-    (edit.kind === 'panes' &&
-      (!Number.isInteger(edit.rows) ||
-        !Number.isInteger(edit.columns) ||
-        !range(edit.rows, 1, 100) ||
-        !range(edit.columns, 1, 100) ||
-        edit.rows * edit.columns > 1000 ||
-        !range(edit.webMm, 0, 1000) ||
-        !range(edit.insetMm, 0, 1000) ||
-        (edit.coveragePercent !== null && !range(edit.coveragePercent, Number.MIN_VALUE, 100))))
-  )
-    throw new Error('Invalid stencil dimensions.');
   const allowed =
     r.mode === 'resolved'
       ? selectionItems(base).map((i) => i.id)

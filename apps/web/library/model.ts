@@ -1,5 +1,6 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
+import { type StencilTemplate, validateStencilTemplate } from '../artwork/stencil-templates';
 import { validateDocument } from '../project/codec';
 
 // The portable model is independent of IndexedDB versions and React state. Revisions are immutable;
@@ -11,6 +12,7 @@ export interface LibraryRevision {
   readonly tags: readonly string[];
   readonly created: string;
   readonly geometry: GeometryDocument;
+  readonly stencil?: StencilTemplate;
   readonly anchor: PointMm;
   readonly source?: { readonly format: 'gbr' | 'dxf' | 'svg'; readonly filename: string };
 }
@@ -137,6 +139,7 @@ export function validateLibrary(value: unknown): ApertureLibrary {
         fail();
       revisions.add(rev.id);
       if (revisions.size > libraryLimits.revisions) fail();
+      if (rev.stencil) validateStencilTemplate(rev.stencil);
       validateDocument(rev.geometry);
       if (
         !rev.geometry.boundsMm ||
@@ -185,7 +188,8 @@ export function searchLibrary(
   return entries
     .filter((entry) => {
       const r = currentRevision(entry),
-        haystack = `${r.name}\n${r.notes}\n${r.tags.join(' ')}`.toLocaleLowerCase();
+        haystack =
+          `${r.name}\n${r.notes}\n${r.tags.join(' ')}\n${r.stencil?.customer ?? ''} ${r.stencil?.family ?? ''}`.toLocaleLowerCase();
       return words.every((word) => haystack.includes(word));
     })
     .sort((a, b) => currentRevision(a).name.localeCompare(currentRevision(b).name));

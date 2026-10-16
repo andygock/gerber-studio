@@ -10,13 +10,15 @@ function openDatabase(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB is unavailable in this browser.'));
       return;
     }
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(databaseName, 2);
     let blocked = false;
     request.onupgradeneeded = () => {
       const db = request.result;
-      db.createObjectStore('metadata');
-      db.createObjectStore('entries', { keyPath: 'id' });
-      db.createObjectStore('rules', { keyPath: 'id' });
+      // v2 adds parameterised records without rewriting v1 entries; older clients cannot reopen at v1.
+      if (!db.objectStoreNames.contains('metadata')) db.createObjectStore('metadata');
+      if (!db.objectStoreNames.contains('entries'))
+        db.createObjectStore('entries', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('rules')) db.createObjectStore('rules', { keyPath: 'id' });
     };
     request.onblocked = () => {
       blocked = true;

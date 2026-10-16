@@ -51,6 +51,11 @@ const schema = {
         created: text(40),
         geometry: ref('geometry'),
         anchor: ref('point'),
+        stencil: {
+          type: 'object',
+          description:
+            'Versioned parameterised stencil template; semantic validation requires application support.',
+        },
         source: object({ format: { enum: ['gbr', 'dxf', 'svg'] }, filename: text(500) }),
       },
       ['id', 'name', 'notes', 'tags', 'created', 'geometry', 'anchor'],

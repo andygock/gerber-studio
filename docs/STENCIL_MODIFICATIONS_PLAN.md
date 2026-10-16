@@ -97,10 +97,10 @@ Acceptance: A/(P × t) and A × t agree with independent square/circle/owned-hol
 
 ## Stage 6 — reusable recipes and portable libraries
 
-- [ ] Save named/noted/tagged parameterised recipes alongside existing fixed-shape library entries; pin required custom shape revisions and analysis profiles.
-- [ ] Support duplicate/edit/search, explicit recipe assignment, and user-defined customer/package-family presets. Start with documented examples rather than universal automatic production rules.
-- [ ] Extend transactional IndexedDB storage, schema, backup/restore, checksum validation and dependency handling with migration tests and resource limits.
-- [ ] Preserve existing libraries; opening/restoring unsupported required recipe capabilities fails before any overwrite. Restoring new revisions does not mutate already-applied operations.
+- [x] Save named/noted/tagged parameterised recipes alongside existing fixed-shape library entries; pin required custom shape revisions and analysis profiles.
+- [x] Support duplicate/edit/search, explicit recipe assignment, and user-defined customer/package-family presets. Start with documented examples rather than universal automatic production rules.
+- [x] Extend transactional IndexedDB storage, schema, backup/restore, checksum validation and dependency handling with migration tests and resource limits.
+- [x] Preserve existing libraries; opening/restoring unsupported required recipe capabilities fails before any overwrite. Restoring new revisions does not mutate already-applied operations.
 
 Acceptance: full/selected backup round trips retain required dependencies; restore into an empty origin and apply works. Corruption, quota, blocked upgrades, cancellation and stale-generation conflicts preserve the previous library. Project replay needs no live library lookup.
 
@@ -169,3 +169,5 @@ These links were researched in the preceding advice turn. Re-check relevant prim
 17 October Stage 4: advanced local grids, independent webs/margins, exact rounded cells, homothetic actual-area solver and explicit reviewed copper snapshots implemented. PASS52 focused cases and six unrelated mm/in DXF readbacks. Root types/build/policy/format checks precede separate feature commit. Initial bounds assertion used exact float equality; corrected to analytical tolerance. Native integrated review follows later stages. Next: integrated manufacturing profile/report snapshots.
 
 17 October Stage5: before/after physical metrics, supported regular aspect ratios, bounded manufacturing checks, explicit uncertainty/skips and immutable profile snapshots implemented. PASS44 focused analysis/UI/project/release cases; previous grid suite remains passing. Root types/build/policy/formatter pairs precede feature commit. Initial status-selector assertion was updated for the additional local-profile status region. Next: parameterised library recipes and portable migration/capabilities.
+
+17 October Stage6: immutable parameterised library templates, embedded custom/profile dependencies, customer/family search, explicit copy/use, selected/full portable backups and capability-gated project pins implemented. IndexedDB v2 preserves v1 records and rejects old writers; migration/blocked-upgrade and existing quota/cancel/stale tests pass. PASS61 distinct focused cases plus root types/build/policy/format checks. Next: component/package rules and atomic batch dry-run.

@@ -14,6 +14,7 @@ import {
   stencilRecipe,
 } from '../artwork/stencil-modifications';
 import type { ApertureEdit, ApertureFrame, ShapeEdit } from '../artwork/stencil-shapes';
+import type { StencilTemplate } from '../artwork/stencil-templates';
 import type { ArtworkEditing } from '../artwork/types';
 import { dcodeTargets } from '../library/dcodes';
 import type { LibraryRevision } from '../library/model';
@@ -22,6 +23,7 @@ import { StencilAnalysisPanel } from './StencilAnalysisPanel';
 import { StencilCopperFields } from './StencilCopperFields';
 import { StencilGridFields } from './StencilGridFields';
 import { StencilProfileFields } from './StencilProfileFields';
+import { StencilRecipeLibrary } from './StencilRecipeLibrary';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -34,6 +36,7 @@ export function StencilModificationPanel({
   selection,
   layers = [],
   onFit,
+  templateRequest,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -42,6 +45,10 @@ export function StencilModificationPanel({
   selection?: PatternSelection | undefined;
   layers?: readonly BoardLayer<GeometryDocument>[] | undefined;
   onFit?: ((geometry: GeometryDocument) => void) | undefined;
+  templateRequest?:
+    | { template: StencilTemplate; pin: { entryId: string; revisionId: string; name: string } }
+    | null
+    | undefined;
 }) {
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
   const [definition, setDefinition] = useState('');
@@ -51,6 +58,7 @@ export function StencilModificationPanel({
     [name, setName] = useState('Stencil modification');
   const [copper, setCopper] = useState<NonNullable<StencilModification['copper']>>([]);
   const copperOwners = useRef(new Map<string, GeometryDocument>());
+  const [preset, setPreset] = useState<StencilModification['preset']>();
   const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
   const [directions, setDirections] = useState<NonNullable<StencilModification['directions']>>([]);
   const [pairAxis, setPairAxis] = useState(0),
@@ -60,7 +68,9 @@ export function StencilModificationPanel({
   );
   const thickness = profile.limits.thicknessMm ?? 0.1;
   const [frame, setFrame] = useState<ApertureFrame>({ axes: 'world', angleDegrees: 0 });
-  const [libraryShapes, setLibraryShapes] = useState<readonly LibraryRevision[]>([]);
+  const [libraryShapes, setLibraryShapes] = useState<
+    readonly (LibraryRevision & { entryId: string })[]
+  >([]);
   const [flashesOnly, setFlashesOnly] = useState(false);
   const [adjust, setAdjust] = useState<ArtworkReplacement<GeometryDocument> | null>(null);
   const [preview, setPreview] = useState<StencilModificationPreview | null>(null);
@@ -68,6 +78,31 @@ export function StencilModificationPanel({
     [applying, setApplying] = useState(false),
     [ack, setAck] = useState(false),
     [status, setStatus] = useState('');
+  const loadTemplate = (
+    template: StencilTemplate,
+    pin: NonNullable<StencilModification['preset']>,
+  ) => {
+    const copy = structuredClone(template);
+    setEdit(
+      copy.edit.kind === 'shape' && ['home', 'crown', 'v', 'u'].includes(copy.edit.shape)
+        ? { ...copy.edit, directionConfirmed: false }
+        : copy.edit,
+    );
+    setFrame(copy.frame);
+    setProfile(copy.profile);
+    setPreset(pin);
+    setDirections([]);
+    setCopper([]);
+    copperOwners.current.clear();
+    setStatus(
+      'Template copied. Review current targets, orientation and copper pairing before preview.',
+    );
+  };
+  // A requested Library revision is copied once; later local library changes cannot alter this draft.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: request identity alone owns this explicit copy action.
+  useEffect(() => {
+    if (templateRequest) loadTemplate(templateRequest.template, templateRequest.pin);
+  }, [templateRequest]);
   const controller = useRef<AbortController | null>(null);
   const owner = layer?.geometry;
   const input =
@@ -86,6 +121,7 @@ export function StencilModificationPanel({
     flashesOnly,
     edit,
     profile,
+    ...(preset ? { preset } : {}),
     frame,
     ...(copper.some((p) => included.includes(p.target))
       ? { copper: copper.filter((p) => included.includes(p.target)) }
@@ -587,7 +623,9 @@ export function StencilModificationPanel({
                     .then((library) =>
                       setLibraryShapes(
                         library.entries.flatMap((entry) =>
-                          entry.revisions.filter((r) => r.id === entry.current),
+                          entry.revisions
+                            .filter((r) => r.id === entry.current)
+                            .map((r) => ({ ...r, entryId: entry.id })),
                         ),
                       ),
                     )
@@ -608,6 +646,7 @@ export function StencilModificationPanel({
                         ...edit,
                         pattern: saved.geometry,
                         patternAnchor: saved.anchor,
+                        patternPin: { entryId: saved.entryId, revisionId: saved.id },
                         fit: false,
                       });
                   }}
@@ -693,6 +732,25 @@ export function StencilModificationPanel({
         >
           Cancel aperture preview
         </button>
+      )}
+      <StencilRecipeLibrary
+        template={{
+          version: 1,
+          edit,
+          frame,
+          profile,
+          customer: '',
+          family: '',
+          ...(edit.kind === 'shape' && edit.patternPin ? { customRevision: edit.patternPin } : {}),
+        }}
+        example={preview?.inserted}
+        onUse={loadTemplate}
+      />
+      {preset && (
+        <p>
+          Based on saved recipe {preset.name} · revision {preset.revisionId}; current parameters are
+          embedded in the project.
+        </p>
       )}
       <StencilProfileFields snapshot={profile} onChange={setProfile} />
       {field('Preview foil thickness (mm)', thickness, (thicknessMm) =>
@@ -858,6 +916,7 @@ export function StencilModificationPanel({
                   setName(op.name);
                   setEdit(saved.edit);
                   setProfile(saved.profile ?? structuredClone(defaultProfileSnapshot));
+                  setPreset(saved.preset);
                   setDirections(saved.directions ?? []);
                   setCopper(saved.copper ?? []);
                   copperOwners.current.clear();

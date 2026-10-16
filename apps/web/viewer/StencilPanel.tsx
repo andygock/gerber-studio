@@ -20,6 +20,7 @@ export function StencilPanel({
   selection,
   layers,
   onFit,
+  templateRequest,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -28,6 +29,7 @@ export function StencilPanel({
   selection?: PatternSelection;
   layers?: readonly BoardLayer<GeometryDocument>[];
   onFit?: ((geometry: GeometryDocument) => void) | undefined;
+  templateRequest?: Parameters<typeof StencilModificationPanel>[0]['templateRequest'];
 }) {
   const [mode, setMode] = useState<StencilEdit['kind']>('offset');
   const [rows, setRows] = useState(2),
@@ -102,6 +104,7 @@ export function StencilPanel({
         selection={selection}
         layers={layers}
         onFit={onFit}
+        templateRequest={templateRequest}
       />
       <details>
         <summary>Legacy resolved resize and window panes</summary>

@@ -50,6 +50,7 @@ const features = [
   'stencil-directional-v1',
   'stencil-grids-v1',
   'stencil-analysis-profiles-v1',
+  'stencil-template-snapshots-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -433,6 +434,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
           layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencil?.profile),
         ) ||
           feature !== 'stencil-analysis-profiles-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) => !!JSON.parse(op.recipe).stencil?.preset),
+        ) ||
+          feature !== 'stencil-template-snapshots-v1') &&
         (dxfRecipes || feature !== 'dxf-boundary-selection-v1') &&
         (vectorLayers || feature !== 'vector-layer-sources-v1') &&
         (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
@@ -582,6 +587,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
           !manifest.requiredFeatures.includes('stencil-analysis-profiles-v1')
         )
           fail('Stencil analysis profile requires its capability flag.');
+        if (
+          recipe.stencil.preset &&
+          !manifest.requiredFeatures.includes('stencil-template-snapshots-v1')
+        )
+          fail('Stencil template snapshot requires its capability flag.');
         for (const pair of recipe.stencil.copper ?? []) validateDocument(pair.geometry);
         if (recipe.stencil.edit.kind === 'shape' && recipe.stencil.edit.pattern)
           validateDocument(recipe.stencil.edit.pattern);
