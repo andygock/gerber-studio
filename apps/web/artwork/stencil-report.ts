@@ -70,6 +70,7 @@ export function portableStencilReport(
   op: Pick<ArtworkReplacement<GeometryDocument>, 'inputGeometry' | 'recipe'>,
   context: StencilReportContext,
   analysis?: StencilAnalysis,
+  cachedOperands?: ReturnType<typeof stencilOperands>,
 ): PortableStencilReport {
   const payload = JSON.parse(op.recipe) as {
     stencil?: StencilModification;
@@ -84,7 +85,8 @@ export function portableStencilReport(
     : assignments
         .filter((r) => batch?.accepted.includes(r.target))
         .flatMap((r) => (r.recipe ? [r.recipe] : []));
-  const operands = recipes.flatMap((r) => stencilOperands(op.inputGeometry, r));
+  // Feedback-only updates reuse the exact preview operands; profile edits cannot change physical material.
+  const operands = cachedOperands ?? recipes.flatMap((r) => stencilOperands(op.inputGeometry, r));
   const metric = (id: string, recipe: StencilModification): StencilAnalysisRow | null => {
     const existing = analysis?.rows.find((r) => r.target === id);
     if (existing) return existing;

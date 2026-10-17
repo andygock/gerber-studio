@@ -26,9 +26,9 @@ import { StencilProfileFields } from './StencilProfileFields';
 import { StencilRecipeLibrary } from './StencilRecipeLibrary';
 import { StencilReportPanel } from './StencilReportPanel';
 import { StencilRulesPanel } from './StencilRulesPanel';
-import styles from './ToolsPanel.module.css';
-import workspace from './StencilWorkspace.module.css';
 import { StencilSection } from './StencilSection';
+import workspace from './StencilWorkspace.module.css';
+import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
 // Reviewed indices/IDs belong to an immutable input snapshot; live selection never silently rebinds them.
@@ -42,7 +42,9 @@ export function StencilModificationPanel({
   onFit,
   templateRequest,
   legacy,
+  active = true,
 }: {
+  active?: boolean | undefined;
   legacy?: import('react').ReactNode;
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -56,6 +58,7 @@ export function StencilModificationPanel({
     | null
     | undefined;
 }) {
+  const [live, setLive] = useState(true);
   const [view, setView] = useState('edit');
   const [manufacturing, setManufacturing] = useState({ stepRegions: '', wallTaper: '' });
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
@@ -139,20 +142,42 @@ export function StencilModificationPanel({
       ? { directions: directions.filter((d) => included.includes(d.target)) }
       : {}),
   };
-  const key = JSON.stringify([recipe, name, adjust?.id]);
-  // Settings, owner and unmount cancel captured callbacks as well as terminating Worker computation.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: immutable owner and settings own preview publication.
+  // Physical edits invalidate material; process profile changes reuse material in the feedback Worker.
+  const {
+    profile: _profile,
+    manufacturing: _manufacturing,
+    preset: _preset,
+    ...physicalRecipe
+  } = recipe;
+  const physicalKey = JSON.stringify([physicalRecipe, adjust?.id]);
+  const key = JSON.stringify([physicalKey, profile]);
+  const cached = useRef<{
+    owner: GeometryDocument;
+    input: GeometryDocument;
+    key: string;
+    result: StencilModificationPreview;
+  } | null>(null);
+  const requestPreview = useRef<() => void>(() => {});
+  const publication = useRef('');
+  publication.current = key;
+  // Capture cancellation before debounce: a late result can never enable Apply for newer settings.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: serialised settings and immutable owner own the request.
   useEffect(() => {
     controller.current?.abort();
     setBusy(false);
     setPreview(null);
     setAck(false);
     onOverlay(null);
+    const timer =
+      live && active && included.length && editing?.onReplacement && !editing.disabled
+        ? setTimeout(() => requestPreview.current(), 350)
+        : null;
     return () => {
+      if (timer) clearTimeout(timer);
       controller.current?.abort();
       onOverlay(null);
     };
-  }, [key, owner, onOverlay]);
+  }, [key, owner, input, live, active, editing?.disabled, onOverlay]);
   const selectionKey = JSON.stringify(ids);
   // biome-ignore lint/correctness/useExhaustiveDependencies: live selection invalidates new drafts; saved adjustments retain their input snapshot.
   useEffect(() => {
@@ -211,6 +236,85 @@ export function StencilModificationPanel({
     anchor: 'centre',
     offset: { x: 0, y: 0 },
   };
+  requestPreview.current = () => {
+    if (
+      !layer ||
+      !owner ||
+      !input ||
+      blocked ||
+      staleCopper ||
+      !included.length ||
+      editing?.disabled
+    )
+      return;
+    const requestKey = key;
+    const task = new AbortController();
+    controller.current?.abort();
+    controller.current = task;
+    setBusy(true);
+    setPreview(null);
+    setAck(false);
+    onOverlay(null);
+    setStatus('Calculating aperture preview…');
+    const reuse = cached.current;
+    const reportContext = {
+      source: layer.sourceName,
+      layerId: layer.id,
+      layerName: layer.displayName,
+    };
+    void replacementInWorker(
+      reuse && reuse.owner === owner && reuse.input === input && reuse.key === physicalKey
+        ? { kind: 'stencilFeedback', current: owner, preview: reuse.result, recipe, reportContext }
+        : {
+            kind: 'stencilModification',
+            reportContext: {
+              source: layer.sourceName,
+              layerId: layer.id,
+              layerName: layer.displayName,
+            },
+            current: owner,
+            input,
+            baseline: layer.artworkReplacementBase ?? owner,
+            operations,
+            recipe,
+            adjustId: adjust?.id ?? null,
+          },
+      task.signal,
+    )
+      .then((result) => {
+        if (
+          task.signal.aborted ||
+          controller.current !== task ||
+          publication.current !== requestKey
+        )
+          return;
+        cached.current = { owner, input, key: physicalKey, result };
+        setPreview(result);
+        setStatus('Preview ready.');
+        onOverlay({ layerId: layer.id, owner, preview: result, view: 'changes' });
+      })
+      .catch((error) => {
+        if (!task.signal.aborted) setStatus(String(error));
+      })
+      .finally(() => {
+        if (controller.current === task) setBusy(false);
+      });
+  };
+  const currentPreview = preview
+    ? {
+        ...preview,
+        operation: {
+          ...preview.operation,
+          name: name.trim(),
+          recipe: JSON.stringify({
+            ...JSON.parse(preview.operation.recipe),
+            filename: name.trim(),
+            stencil: recipe,
+          }),
+        },
+        ...(preview.report ? { report: { ...preview.report, manufacturing } } : {}),
+      }
+    : null;
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(targets.length / 100) - 1));
   return (
     <section
@@ -906,7 +1010,7 @@ export function StencilModificationPanel({
                 })}
               {preview.report && (
                 <StencilReportPanel
-                  report={preview.report}
+                  report={(currentPreview ?? preview).report ?? preview.report}
                   onTarget={(id) => {
                     const row = preview.targetRows?.find((r) => r.id === id);
                     if (!row || !layer || !owner) return;
@@ -961,6 +1065,10 @@ export function StencilModificationPanel({
         </div>
       </div>
       <footer className={workspace.footer}>
+        <label>
+          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+          Live preview
+        </label>
         <p role="status">{status || 'Choose targets to start.'}</p>
         {preview && (
           <button type="button" onClick={() => setView('review')}>
@@ -970,46 +1078,7 @@ export function StencilModificationPanel({
         <button
           type="button"
           disabled={disabled || !included.length || !name.trim()}
-          onClick={() => {
-            if (!layer || !owner || !input) return;
-            const task = new AbortController();
-            controller.current?.abort();
-            controller.current = task;
-            setBusy(true);
-            setPreview(null);
-            setAck(false);
-            onOverlay(null);
-            setStatus('Calculating aperture preview…');
-            void replacementInWorker(
-              {
-                kind: 'stencilModification',
-                reportContext: {
-                  source: layer.sourceName,
-                  layerId: layer.id,
-                  layerName: layer.displayName,
-                },
-                current: owner,
-                input,
-                baseline: layer.artworkReplacementBase ?? owner,
-                operations,
-                recipe,
-                adjustId: adjust?.id ?? null,
-              },
-              task.signal,
-            )
-              .then((result) => {
-                if (task.signal.aborted || controller.current !== task) return;
-                setPreview(result);
-                setStatus('Preview ready.');
-                onOverlay({ layerId: layer.id, owner, preview: result, view: 'changes' });
-              })
-              .catch((error) => {
-                if (!task.signal.aborted) setStatus(String(error));
-              })
-              .finally(() => {
-                if (controller.current === task) setBusy(false);
-              });
-          }}
+          onClick={() => requestPreview.current()}
         >
           Preview aperture modification
         </button>
@@ -1019,7 +1088,8 @@ export function StencilModificationPanel({
             onClick={() => {
               controller.current?.abort();
               setBusy(false);
-              setStatus('Cancelled.');
+              setLive(false);
+              setStatus('Cancelled. Automatic preview paused.');
             }}
           >
             Cancel aperture preview
@@ -1044,7 +1114,7 @@ export function StencilModificationPanel({
                     layer.id,
                     owner,
                     {
-                      ...preview.operation,
+                      ...(currentPreview ?? preview).operation,
                       id: adjust?.id ?? crypto.randomUUID(),
                       name: name.trim(),
                     },
@@ -1070,6 +1140,26 @@ export function StencilModificationPanel({
             >
               {adjust ? 'Apply aperture adjustment' : 'Apply aperture modification'}
             </button>
+            <div className={workspace.tabs}>
+              {(['original', 'changes'] as const).map((display) => (
+                <button
+                  type="button"
+                  key={display}
+                  onClick={() =>
+                    display === 'original'
+                      ? onOverlay(null)
+                      : owner &&
+                        layer &&
+                        onOverlay({ layerId: layer.id, owner, preview, view: display })
+                  }
+                >
+                  {display === 'original' ? 'Original' : 'Changes'}
+                </button>
+              ))}
+              <button type="button" onClick={() => onFit?.(preview.removalMask)}>
+                Fit targets
+              </button>
+            </div>
             <button
               type="button"
               onClick={() =>
@@ -1081,6 +1171,7 @@ export function StencilModificationPanel({
             <button
               type="button"
               onClick={() => {
+                setLive(false);
                 setPreview(null);
                 onOverlay(null);
               }}

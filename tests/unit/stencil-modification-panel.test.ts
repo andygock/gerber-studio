@@ -183,3 +183,41 @@ it('previews advanced grid fields and reports actual clipped coverage', async ()
   expect(screen.getByText(/Actual windows/)).toBeTruthy();
   expect(screen.getByText(/Target 0: original opening coverage/)).toBeTruthy();
 });
+
+it('debounces live edits, retains preview for metadata, and reuses material for process changes', async () => {
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+      onOverlay: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
+  fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
+    target: { value: '-0.1' },
+  });
+  fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
+    target: { value: '-0.2' },
+  });
+  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  expect(
+    vi.mocked(replacementInWorker).mock.calls.filter(([job]) => job.kind === 'stencilModification'),
+  ).toHaveLength(1);
+  const calls = vi.mocked(replacementInWorker).mock.calls.length;
+  fireEvent.change(screen.getByLabelText('Stencil modification name'), {
+    target: { value: 'Renamed' },
+  });
+  fireEvent.change(screen.getByLabelText('Stencil step-region notes'), {
+    target: { value: 'Fabricator note' },
+  });
+  expect(screen.getByText('Apply aperture modification')).toBeTruthy();
+  expect(vi.mocked(replacementInWorker).mock.calls).toHaveLength(calls);
+  fireEvent.change(screen.getByLabelText('Preview foil thickness (mm)'), {
+    target: { value: '0.2' },
+  });
+  await waitFor(() =>
+    expect(vi.mocked(replacementInWorker).mock.calls.at(-1)?.[0].kind).toBe('stencilFeedback'),
+  );
+});

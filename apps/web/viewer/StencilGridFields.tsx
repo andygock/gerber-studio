@@ -1,5 +1,5 @@
-import styles from './StencilWorkspace.module.css';
 import type { GridEdit } from '../artwork/stencil-grid';
+import styles from './StencilWorkspace.module.css';
 // Cells shrink homothetically for target coverage, including their corner radius; margins and pitches stay fixed.
 export function StencilGridFields({
   edit,

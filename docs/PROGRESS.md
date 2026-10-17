@@ -1126,3 +1126,10 @@ Saved-batch adjustment now requires a fresh off-thread dry-run before preview an
 Separated editing, target review, presets, rules, profile, notes, operations and compatibility controls into persistent views. Scope and preview/apply actions remain outside the scrolling form; grid dimensions use paired columns and disclosures have full-height targets. Historical compatibility controls remain available.
 
 Validation: focused modification, legacy stencil and rule panel suites: 10 passed; root TypeScript passed. Geometry algorithms and approved fixtures unchanged. Next: automatic previews, preset access and docked review.
+
+
+### Stencil workflow follow-up: live preview (2026-10-17)
+
+Added cancellable 350 ms live previews, manual pause/refresh, fixed Original/Changes/Result and Fit targets controls, and a wider stencil dock. Profile-only changes reuse the exact physical preview through a validated feedback-only Worker job; names and manufacturing notes retain geometry and update the operation snapshot at Apply. Hidden stencil tabs do not schedule work. Corrected import ordering identified by lint after the contextual workspace checkpoint.
+
+Validation: focused stencil panel/report suites, including debounce, cancellation, metadata retention and physical-cache mismatch regression; TypeScript and repository lint/policies. Next: presets, canvas entry and docked findings.

@@ -37,6 +37,7 @@ import {
   type StencilModificationPreview,
   stencilChanges,
   stencilOperands,
+  stencilRecipe,
 } from '../artwork/stencil-modifications';
 import {
   analyseStencilRelease,
@@ -83,6 +84,13 @@ export type ReplacementJob =
       readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
       readonly batch: StencilBatch;
       readonly adjustId: string | null;
+    }
+  | {
+      readonly kind: 'stencilFeedback';
+      readonly current: GeometryDocument;
+      readonly preview: StencilModificationPreview;
+      readonly recipe: StencilModification;
+      readonly reportContext: StencilReportContext;
     }
   | {
       readonly kind: 'stencilModification';
@@ -191,7 +199,7 @@ export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'ste
   ? StencilAssignmentPreview
   : T extends { kind: 'read' }
     ? DxfPattern
-    : T extends { kind: 'stencilModification' | 'stencilBatch' }
+    : T extends { kind: 'stencilModification' | 'stencilBatch' | 'stencilFeedback' }
       ? StencilModificationPreview
       : T extends { kind: 'simplifyDxf' }
         ? DxfSimplification
@@ -267,6 +275,39 @@ export function executeReplacementJob(
       ),
     } as StencilModificationPreview;
   }
+  if (job.kind === 'stencilFeedback') {
+    const previous = stencilRecipe(job.preview.operation);
+    // Cached geometry is admissible only when every physical recipe field is identical.
+    const physical = (r: StencilModification) => {
+      const { profile: _profile, manufacturing: _notes, preset: _preset, ...geometry } = r;
+      return JSON.stringify(geometry);
+    };
+    if (!previous || physical(previous) !== physical(job.recipe) || !job.preview.targetRows)
+      throw new Error('Preview geometry does not match the requested analysis.');
+    const operation = {
+      ...job.preview.operation,
+      recipe: JSON.stringify({ ...JSON.parse(job.preview.operation.recipe), stencil: job.recipe }),
+    };
+    const analysis = analyseModification(
+      job.current,
+      job.preview.geometry,
+      job.recipe,
+      job.preview.targetRows,
+    );
+    return {
+      ...job.preview,
+      operation,
+      analysis,
+      report: portableStencilReport(
+        job.current,
+        job.preview.geometry,
+        operation,
+        job.reportContext,
+        analysis,
+        job.preview.targetRows,
+      ),
+    } as StencilModificationPreview;
+  }
   if (job.kind === 'stencilModification') {
     if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
       throw new Error('Saved stencil operation is no longer available.');
@@ -297,6 +338,7 @@ export function executeReplacementJob(
           layerName: 'Unspecified layer',
         },
         analysis,
+        targetRows,
       ),
       ...(job.recipe.edit.kind === 'grid'
         ? { segmentation: gridMeasures(operation.inserted) }

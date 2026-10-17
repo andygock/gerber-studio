@@ -21,7 +21,9 @@ export function StencilPanel({
   layers,
   onFit,
   templateRequest,
+  active,
 }: {
+  active?: boolean;
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
   editing: ArtworkEditing | undefined;
@@ -104,6 +106,7 @@ export function StencilPanel({
         selection={selection}
         layers={layers}
         onFit={onFit}
+        active={active}
         templateRequest={templateRequest}
         legacy={
           <>

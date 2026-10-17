@@ -1860,7 +1860,7 @@ export function Viewer({
         className={styles.workspace}
         style={{
           gridTemplateColumns: availablePanels.length
-            ? `minmax(0, 1fr) 6px ${rightWidth}px`
+            ? `minmax(0, 1fr) 6px ${dockTab === 'stencil' ? Math.max(rightWidth, 340) : rightWidth}px`
             : 'minmax(0, 1fr)',
         }}
         data-selecting={mode === 'select'}
@@ -2441,6 +2441,7 @@ export function Viewer({
               label: 'Stencil',
               content: (
                 <StencilPanel
+                  active={dockTab === 'stencil'}
                   templateRequest={stencilTemplateRequest}
                   layers={board.layers}
                   onFit={(geometry) => setCamera(fitCamera(geometry.boundsMm, viewport))}

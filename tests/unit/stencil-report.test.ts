@@ -4,6 +4,7 @@ import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { replayReplacements } from '../../apps/web/artwork/operations';
 import { defaultProfileSnapshot } from '../../apps/web/artwork/stencil-analysis';
+import type { StencilModificationPreview } from '../../apps/web/artwork/stencil-modifications';
 import { makeStencilOperation } from '../../apps/web/artwork/stencil-modifications';
 import {
   csvField,
@@ -106,4 +107,45 @@ it('paginates printable reports and bounds unsupported resources', async () => {
   );
   expect((await PDFDocument.load(long)).getPageCount()).toBeGreaterThan(2);
   await expect(exportTextReport('Oversized', ['x'.repeat(2000001)])).rejects.toThrow('resource');
+});
+
+// Profile feedback must preserve every physical document and refuse a mismatched material recipe.
+it('reanalyses a matching cached preview without replaying its geometry', async () => {
+  const { executeReplacementJob } = await import('../../apps/web/workers/replacement');
+  const preview = executeReplacementJob({
+    kind: 'stencilModification',
+    current: input,
+    input,
+    baseline: input,
+    operations: [],
+    recipe,
+    adjustId: null,
+  }) as StencilModificationPreview;
+  const updated = {
+    ...recipe,
+    profile: {
+      ...defaultProfileSnapshot,
+      revision: 2,
+      limits: { ...defaultProfileSnapshot.limits, thicknessMm: 0.2 },
+    },
+  };
+  const feedback = executeReplacementJob({
+    kind: 'stencilFeedback',
+    current: input,
+    preview,
+    recipe: updated,
+    reportContext: report.context,
+  }) as StencilModificationPreview;
+  expect(feedback.geometry).toBe(preview.geometry);
+  expect(feedback.targetRows).toBe(preview.targetRows);
+  expect(feedback.analysis?.rows[0]?.after.volumeMm3).toBeCloseTo(1.44, 9);
+  expect(() =>
+    executeReplacementJob({
+      kind: 'stencilFeedback',
+      current: input,
+      preview,
+      recipe: { ...updated, edit: { kind: 'area', reductionPercent: 20 } },
+      reportContext: report.context,
+    }),
+  ).toThrow('does not match');
 });
