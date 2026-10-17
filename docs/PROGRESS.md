@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil preview performance — operand reuse, 17 October 2026
+
+Bounded weak input/recipe cache shares exact stencil operands across operation construction, source replay and report rows. Immutable rows prevent cache mutation; changed input/settings miss, failures are not cached. Existing independent rectangle references and approved fixtures remain unchanged; no geometry algorithm/tolerance changes. PASS17 focused modification/rule/report tests. PASS root TypeScript, scoped Biome and whole-project pnpm/Python formatter checks. Bare ruff was unavailable; repository .venv/Scripts/ruff.exe used. A local documentation encoding error was corrected before commit. No browser/build/full-suite check required for this computational reuse. Next: publish visual geometry before analysis and reuse unchanged baseline checks.
+
 ## Automatic directional pairs — 17 October 2026
 
 Home/crown/V/U now infer inward-facing pair axes from the current two-pad selection or complete selected groups retained by matching. A single Inward/Outward choice updates every pair; one Select all N pairs action includes the seed and verified matches without losing correspondence evidence. Unselected matches never enter an edit implicitly. Partial groups, conflicting partners, missing owners and coincident centres fail locally. No nearest-neighbour pairing or component identity is guessed.

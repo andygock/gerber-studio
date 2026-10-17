@@ -222,7 +222,31 @@ export function pairDirections(
 // Individual source operands resolve as positive material for sizing, regardless of their layer polarity.
 // Local sizing removes the inherited similarity first, then reapplies it exactly once. Physical world
 // offsets bypass that frame so their requested mm distance never scales with an inherited LS value.
+// Canonical inputs are immutable. Keep a small recipe cache per input so operation construction,
+// source replay and report rows share the same exact target geometry without retaining old layers.
+type StencilOperands = readonly {
+  readonly id: string;
+  readonly input: GeometryDocument;
+  readonly output: GeometryDocument;
+}[];
+const operandCache = new WeakMap<GeometryDocument, Map<string, StencilOperands>>();
 export function stencilOperands(
+  base: GeometryDocument,
+  recipe: StencilModification,
+): StencilOperands {
+  const key = JSON.stringify(recipe);
+  const cache = operandCache.get(base);
+  const previous = cache?.get(key);
+  if (previous) return previous;
+  const result = Object.freeze(calculateStencilOperands(base, recipe));
+  const entries = cache ?? new Map<string, StencilOperands>();
+  // Bound slider history as well as layer lifetime; failed computations never enter the cache.
+  if (entries.size >= 4) entries.delete(entries.keys().next().value as string);
+  entries.set(key, result);
+  operandCache.set(base, entries);
+  return result;
+}
+function calculateStencilOperands(
   base: GeometryDocument,
   recipe: StencilModification,
 ): readonly {
@@ -306,7 +330,7 @@ export function stencilOperands(
     );
     if (!output.contours.length)
       throw new Error('Modification removes an entire target; use Delete explicitly.');
-    return { id, input, output };
+    return Object.freeze({ id, input, output });
   });
 }
 // Resolve the complete ordered source sequence once. Generated boundaries are already in world mm;

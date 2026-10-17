@@ -5,6 +5,7 @@ import { replayReplacements } from '../../apps/web/artwork/operations';
 import {
   makeStencilOperation,
   type StencilModification,
+  stencilOperands,
   stencilRecipe,
   validateStencilModification,
 } from '../../apps/web/artwork/stencil-modifications';
@@ -194,4 +195,21 @@ it('flags a merge into an unselected retained opening', () => {
   expect('warnings' in result && result.warnings.some((w) => w.includes('retained openings'))).toBe(
     true,
   );
+});
+
+// Identity assertions verify avoided work; the established rectangle reference still checks geometry.
+it('reuses operands for equivalent recipes and invalidates changed settings or input', () => {
+  const first = stencilOperands(base, recipe);
+  expect(stencilOperands(base, structuredClone(recipe))).toBe(first);
+  expect(Object.isFrozen(first)).toBe(true);
+  expect(Object.isFrozen(first[0])).toBe(true);
+  expect(first[0]?.output.areaMm2).toBe(4);
+  const changed = {
+    ...recipe,
+    edit: { kind: 'dimensions' as const, widthPercent: 75, heightPercent: 100 },
+  };
+  expect(stencilOperands(base, changed)).not.toBe(first);
+  expect(stencilOperands(base, changed)[0]?.output.areaMm2).toBe(6);
+  expect(stencilOperands(structuredClone(base), recipe)).not.toBe(first);
+  expect(() => stencilOperands(base, { ...recipe, targets: ['999'] })).toThrow();
 });
