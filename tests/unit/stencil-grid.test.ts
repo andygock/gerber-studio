@@ -79,3 +79,37 @@ it('embeds reviewed copper references and bounds aggregate grid resources', () =
     makeStencilOperation(input, { ...recipe, copper: [] }, 'Missing', 'missing'),
   ).toThrow('Pair each');
 });
+
+// Reference derivations and the conservative pruning proof precede implementation in M16.
+it('measures sparse arrays within budget and reuses immutable geometry measurements', () => {
+  const array = resolveExposures(
+    Array.from({ length: 300 }, (_, i) => ({
+      polarity: 'dark' as const,
+      shape: { kind: 'rectangle' as const, width: 1, height: 1, centre: { x: i * 10, y: 0 } },
+    })),
+  );
+  const result = gridMeasures(array);
+  expect(result).toEqual({ windows: 300, minimumSpanMm: 1, minimumGapMm: 9, complete: true });
+  expect(gridMeasures(array)).toBe(result);
+  expect(Object.isFrozen(result)).toBe(true);
+  expect(gridMeasures(structuredClone(array))).not.toBe(result);
+});
+it('keeps diagonal and nested overlapping-box boundaries in the exact gap search', () => {
+  const diagonal = resolveExposures(
+    [
+      { x: 0, y: 0 },
+      { x: 5, y: 6 },
+    ].map((centre) => ({
+      polarity: 'dark' as const,
+      shape: { kind: 'rectangle' as const, width: 2, height: 2, centre },
+    })),
+  );
+  expect(gridMeasures(diagonal).minimumGapMm).toBeCloseTo(5, 9);
+  const nested = resolveExposures(
+    [10, 8, 1].map((radius, i) => ({
+      polarity: i === 1 ? ('clear' as const) : ('dark' as const),
+      shape: { kind: 'circle' as const, centre: { x: 0, y: 0 }, radius },
+    })),
+  );
+  expect(gridMeasures(nested).minimumGapMm).toBeCloseTo(7, 9);
+});

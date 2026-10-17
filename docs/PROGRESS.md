@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil preview performance - bounded exact gap sweep, 17 October 2026
+
+Precompute each component's hole-inclusive edges once, sort by minimum X and prune only conservative box-distance lower bounds. Weak geometry cache reuses immutable measurements. Independent proof/rectangle-circle expectations were recorded in M16 before implementation. PASS15 focused grid/analysis/report tests (including300-square, diagonal and nested island cases), root TypeScript, scoped Biome and whole-project pnpm/Python formatter pairs. Same local300-square ESM benchmark improves294.9656 ms/incomplete to22.3591 ms/complete gap9 mm; cached repeat0.0131 ms. Single-run synthetic timings only. Temporary benchmark removed. Existing analytic distance code, work cap and approved fixtures remain unchanged; pruning can now finish formerly budget-limited sparse boards. No browser/build/full-suite run. Next: publish Result before coloured Boolean differences.
+
 ## Stencil preview performance - completed previews and baseline checks, 17 October 2026
 
 Retain four completed settings scoped to immutable current/input/baseline geometry, ordered operations and report labels. Revisiting settings avoids Worker dispatch entirely. New geometry carries the prior baseline check report; analysis reuses it only when shared geometry identity, complete limits key and work budget match. Failed/cancelled requests never populate the cache. Operation/baseline changes invalidate active work. PASS19 focused analysis/panel/report cases, then PASS15 affected cases after context invalidation refinement; root TypeScript, scoped Biome and whole-project pnpm/Python formatter pairs pass. Initial exact-optional TypeScript failure corrected by omitting absent cache payloads. Existing geometry references/tolerances unchanged. No browser/build/full-suite run. Next: avoid repeated gap boundary extraction and unnecessary overlay work.

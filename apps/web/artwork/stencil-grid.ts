@@ -157,13 +157,28 @@ export function advancedGrid(
   return transformGeometry(result, { angle, translation: centre });
 }
 // Actual component gaps are analytic boundary separations with a strict work cap; no neck-width claim.
-export function gridMeasures(geometry: GeometryDocument): {
-  windows: number;
-  minimumSpanMm: number | null;
-  minimumGapMm: number | null;
-  complete: boolean;
-} {
-  const items = selectionItems(geometry);
+interface GridMeasures {
+  readonly windows: number;
+  readonly minimumSpanMm: number | null;
+  readonly minimumGapMm: number | null;
+  readonly complete: boolean;
+}
+const measureCache = new WeakMap<GeometryDocument, GridMeasures>();
+export function gridMeasures(geometry: GeometryDocument): GridMeasures {
+  const previous = measureCache.get(geometry);
+  if (previous) return previous;
+  const result = Object.freeze(calculateGridMeasures(geometry));
+  measureCache.set(geometry, result);
+  return result;
+}
+function calculateGridMeasures(geometry: GeometryDocument): GridMeasures {
+  // Material and its owned hole boundaries are extracted once per component, not once per pair.
+  const items = selectionItems(geometry)
+    .map((item) => ({
+      bounds: item.bounds,
+      edges: item.geometry.contours.flatMap(boundaryEdges),
+    }))
+    .sort((a, b) => a.bounds.min.x - b.bounds.min.x);
   let span = Infinity,
     gap = Infinity,
     work = 0;
@@ -178,8 +193,15 @@ export function gridMeasures(geometry: GeometryDocument): {
       const a = items[i],
         b = items[j];
       if (!a || !b) continue;
-      for (const ea of a.geometry.contours.flatMap(boundaryEdges))
-        for (const eb of b.geometry.contours.flatMap(boundaryEdges)) {
+      // Box separation is a lower bound on boundary distance. X sorting makes the first bound
+      // monotone for later candidates; overlapping boxes (including islands in holes) stay eligible.
+      // The allowance only admits extra work and never changes the exact distance calculation.
+      if (b.bounds.min.x - a.bounds.max.x > gap + 1e-9) break;
+      const dx = Math.max(0, a.bounds.min.x - b.bounds.max.x, b.bounds.min.x - a.bounds.max.x);
+      const dy = Math.max(0, a.bounds.min.y - b.bounds.max.y, b.bounds.min.y - a.bounds.max.y);
+      if (Math.hypot(dx, dy) > gap + 1e-9) continue;
+      for (const ea of a.edges)
+        for (const eb of b.edges) {
           if (++work > 200000)
             return {
               windows: items.length,
