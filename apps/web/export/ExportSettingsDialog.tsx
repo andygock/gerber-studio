@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import styles from './ExportSettingsDialog.module.css';
 import { type PdfPrintSettings, PdfSettingsFields } from './PdfSettingsFields';
@@ -44,6 +44,19 @@ export function ExportSettingsDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const title = useId();
+  // Scope selects which preferences are being edited; it does not silently start an export.
+  const [scope, setScope] = useState<'single' | 'zip'>('single');
+  const [singleFormat, setSingleFormat] = useState<Props['batchFormat']>('svg');
+  const format = scope === 'zip' ? batchFormat : singleFormat;
+  const summary =
+    format === 'svg'
+      ? `SVG · ${svgMode} · ${svgUnits}`
+      : format === 'dxf'
+        ? `DXF · ${dxfMode === 'filled' ? 'filled HATCH' : 'outlines'} · ${dxfUnits}`
+        : format === 'gbr'
+          ? 'Gerber · resolved artwork · mm'
+          : `PDF · ${pdf.mode === 'artwork' ? 'filled artwork' : 'outlines'} · ${pdf.pageSize === 'artwork' ? 'artwork bounds' : pdf.pageSize.toUpperCase()} · ${pdf.scale === 'actual' ? '1:1' : 'fit to page'} · margin ${pdf.marginMm} mm`;
+
   useEffect(() => {
     const element = dialog.current;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -74,119 +87,110 @@ export function ExportSettingsDialog({
       </header>
       <div className={styles.body}>
         <label>
-          SVG{' '}
+          Settings for
           <select
-            aria-label="SVG mode"
-            value={svgMode}
-            onChange={(e) => setSvgMode(e.target.value as 'artwork' | 'outlines')}
+            aria-label="Export scope"
+            value={scope}
+            onChange={(event) => setScope(event.target.value as 'single' | 'zip')}
           >
-            <option value="artwork">Artwork</option>
-            <option value="outlines">Outlines</option>
+            <option value="single">Single file</option>
+            <option value="zip">ZIP archive</option>
           </select>
         </label>
         <label>
-          Units{' '}
+          Format
           <select
-            aria-label="SVG units"
-            value={svgUnits}
-            onChange={(e) => setSvgUnits(e.target.value as 'mm' | 'in')}
+            aria-label="Export format"
+            value={format}
+            onChange={(event) => {
+              const value = event.target.value as Props['batchFormat'];
+              if (scope === 'zip') setBatchFormat(value);
+              else setSingleFormat(value);
+            }}
           >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
+            <option value="svg">SVG</option>
+            <option value="dxf">DXF</option>
+            <option value="pdf">PDF</option>
+            <option value="gbr">Gerber</option>
           </select>
         </label>
-        <label>
-          DXF{' '}
-          <select
-            aria-label="DXF mode"
-            value={dxfMode}
-            onChange={(e) => setDxfMode(e.target.value as 'outlines' | 'filled')}
-          >
-            <option value="outlines">Outlines</option>
-            <option value="filled">Filled HATCH</option>
-          </select>
-        </label>
-        <label>
-          Units{' '}
-          <select
-            aria-label="DXF units"
-            value={dxfUnits}
-            onChange={(e) => setDxfUnits(e.target.value as 'mm' | 'in')}
-          >
-            <option value="mm">mm</option>
-            <option value="in">in</option>
-          </select>
-        </label>
-        <PdfSettingsFields pdf={pdf} setPdf={setPdf} />
-        <fieldset>
-          <legend>ZIP export</legend>
-          <div className={styles.options}>
-            <select
-              aria-label="Export preset"
-              value={
-                batchFormat === 'svg' && svgUnits === 'mm'
-                  ? `svg-${svgMode}`
-                  : batchFormat === 'dxf' && dxfUnits === 'mm'
-                    ? `dxf-${dxfMode}`
-                    : batchFormat === 'pdf'
-                      ? `pdf-${pdf.mode}`
-                      : 'custom'
-              }
-              onChange={(e) => {
-                if (e.target.value === 'svg-artwork') {
-                  setBatchFormat('svg');
-                  setSvgMode('artwork');
-                  setSvgUnits('mm');
-                } else if (e.target.value === 'svg-outlines') {
-                  setBatchFormat('svg');
-                  setSvgMode('outlines');
-                  setSvgUnits('mm');
-                } else if (e.target.value === 'dxf-outlines') {
-                  setBatchFormat('dxf');
-                  setDxfMode('outlines');
-                  setDxfUnits('mm');
-                } else if (e.target.value === 'dxf-filled') {
-                  setBatchFormat('dxf');
-                  setDxfMode('filled');
-                  setDxfUnits('mm');
-                } else if (e.target.value === 'pdf-artwork' || e.target.value === 'pdf-outlines') {
-                  setBatchFormat('pdf');
-                  setPdf({ mode: e.target.value === 'pdf-artwork' ? 'artwork' : 'outlines' });
-                }
-              }}
-            >
-              <option value="custom">Current settings</option>
-              <option value="svg-artwork">SVG artwork · mm</option>
-              <option value="svg-outlines">SVG outlines · mm</option>
-              <option value="dxf-outlines">DXF outlines · mm</option>
-              <option value="dxf-filled">DXF filled · mm</option>
-              <option value="pdf-artwork">PDF filled artwork · current page settings</option>
-              <option value="pdf-outlines">PDF outline only · current page settings</option>
-            </select>
-          </div>
-          <div className={styles.options}>
-            <select
-              aria-label="Batch format"
-              value={batchFormat}
-              onChange={(e) => setBatchFormat(e.target.value as 'svg' | 'dxf' | 'pdf' | 'gbr')}
-            >
-              <option value="svg">SVG</option>
-              <option value="dxf">DXF</option>
-              <option value="pdf">PDF</option>
-              <option value="gbr">Gerber · mm · resolved artwork</option>
-            </select>
+        {format === 'svg' && (
+          <>
+            <label>
+              Drawing style
+              <select
+                aria-label="SVG mode"
+                value={svgMode}
+                onChange={(event) => setSvgMode(event.target.value as Props['svgMode'])}
+              >
+                <option value="artwork">Artwork</option>
+                <option value="outlines">Outlines</option>
+              </select>
+            </label>
+            <label>
+              Units
+              <select
+                aria-label="SVG units"
+                value={svgUnits}
+                onChange={(event) => setSvgUnits(event.target.value as Props['svgUnits'])}
+              >
+                <option value="mm">mm</option>
+                <option value="in">in</option>
+              </select>
+            </label>
+          </>
+        )}
+        {format === 'dxf' && (
+          <>
+            <label>
+              Drawing style
+              <select
+                aria-label="DXF mode"
+                value={dxfMode}
+                onChange={(event) => setDxfMode(event.target.value as Props['dxfMode'])}
+              >
+                <option value="outlines">Outlines</option>
+                <option value="filled">Filled HATCH</option>
+              </select>
+            </label>
+            <label>
+              Units
+              <select
+                aria-label="DXF units"
+                value={dxfUnits}
+                onChange={(event) => setDxfUnits(event.target.value as Props['dxfUnits'])}
+              >
+                <option value="mm">mm</option>
+                <option value="in">in</option>
+              </select>
+            </label>
+          </>
+        )}
+        {format === 'pdf' && <PdfSettingsFields pdf={pdf} setPdf={setPdf} />}
+        {format === 'gbr' && (
+          <p className={styles.destination}>Exports current resolved artwork in millimetres.</p>
+        )}
+        {scope === 'zip' && (
+          <label className={styles.destination}>
+            Layer arrangement
             <select
               aria-label="Batch arrangement"
               value={arrangement}
-              onChange={(e) => setArrangement(e.target.value as 'individual' | 'grouped')}
+              onChange={(event) => setArrangement(event.target.value as Props['arrangement'])}
             >
-              <option value="individual">Individual</option>
-              <option value="grouped">Grouped</option>
+              <option value="individual">One file per layer</option>
+              <option value="grouped">Grouped layers</option>
             </select>
-          </div>
-        </fieldset>
+          </label>
+        )}
       </div>
       <footer>
+        <output aria-label="Output summary">
+          {summary} ·{' '}
+          {scope === 'zip'
+            ? `ZIP, ${arrangement === 'individual' ? 'one file per layer' : 'grouped layers'}`
+            : 'single file'}
+        </output>
         <button type="button" onClick={dismiss}>
           Close
         </button>

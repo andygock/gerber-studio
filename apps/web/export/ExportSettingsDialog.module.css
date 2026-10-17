@@ -1,10 +1,8 @@
-/* The native modal supplies focus trapping; scroll the entire settings dialog when viewport height is
- * constrained.
- */
+/* The native modal traps focus; settings scroll while the output summary and dismissal stay reachable. */
 .dialog {
   width: 420px;
   max-height: calc(100dvh - 48px);
-  overflow: auto;
+  overflow: hidden;
   padding: 0;
   color: var(--colour-foreground);
   background: var(--colour-surface);
@@ -77,4 +75,22 @@
   grid-column: 1 / -1;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog header,
+.dialog footer {
+  flex-shrink: 0;
+}
+.body {
+  overflow: auto;
+  min-height: 0;
+}
+.dialog footer output {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
 }

@@ -445,6 +445,7 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
     expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
     fireEvent.change(screen.getByLabelText('PDF scale'), { target: { value: 'fit' } });
@@ -478,6 +479,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'artwork' } });
     expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).value).toBe('actual');
     fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'outlines' } });
@@ -505,7 +507,9 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
-    fireEvent.change(screen.getByLabelText('Export preset'), { target: { value: 'pdf-artwork' } });
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
+    fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'artwork' } });
     fireEvent.change(screen.getByLabelText('Batch arrangement'), { target: { value: 'grouped' } });
     fireEvent.click(screen.getByLabelText('Close export settings'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
@@ -788,6 +792,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
     const dialog = screen.getByRole('dialog', { name: 'Export settings' });
     fireEvent.change(within(dialog).getByLabelText('SVG units'), { target: { value: 'in' } });
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
     fireEvent.change(within(dialog).getByLabelText('Batch arrangement'), {
       target: { value: 'grouped' },
     });
@@ -797,6 +802,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(exportMenu);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
     expect((screen.getByLabelText('SVG units') as HTMLSelectElement).value).toBe('in');
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
     expect((screen.getByLabelText('Batch arrangement') as HTMLSelectElement).value).toBe('grouped');
   });
   it('opens layer errors in a modal from the badge and context menu, with clipboard and fallback', async () => {
