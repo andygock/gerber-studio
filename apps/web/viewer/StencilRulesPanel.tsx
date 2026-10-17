@@ -547,7 +547,7 @@ export function StencilRulesPanel({
       <button type="button" disabled={blocked} onClick={() => dryRun.current()}>
         Dry-run rule assignments
       </button>
-      {!!rows.length && (
+      {!!rows.length && !stale && (
         <>
           <p>
             Accepted {accepted.length}/{rows.length}. Conflicted, unassigned and ineligible targets
@@ -615,7 +615,18 @@ export function StencilRulesPanel({
                                 onOverlay({
                                   layerId: layer.id,
                                   owner,
-                                  preview: { ...preview, geometry },
+                                  preview: preview
+                                    ? { ...preview, geometry }
+                                    : {
+                                        geometry,
+                                        removed: geometry,
+                                        inserted: geometry,
+                                        unchanged: geometry,
+                                        removalMask: geometry,
+                                        sets: 1,
+                                        warnings: [],
+                                        minimumGapMm: null,
+                                      },
                                   view: 'result',
                                 });
                             }
@@ -649,8 +660,8 @@ export function StencilRulesPanel({
         </>
       )}
       {adjust && (
-        <details>
-          <summary>Saved batch manufacturing notes</summary>
+        <section>
+          <h4>Saved batch manufacturing notes</h4>
           <label>
             Step regions
             <textarea
@@ -679,7 +690,7 @@ export function StencilRulesPanel({
               }
             />
           </label>
-        </details>
+        </section>
       )}
       {(preview?.report ?? (reportOwner.current === owner ? assignmentReport : null)) && !stale && (
         <StencilReportPanel
@@ -712,30 +723,6 @@ export function StencilRulesPanel({
         />
       )}
       {active && footerHost ? createPortal(actions, footerHost) : actions}
-      {(layer.artworkReplacements ?? [])
-        .filter((op) => !!JSON.parse(op.recipe).stencilBatch)
-        .map((op) => (
-          <p key={op.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={op.enabled}
-                disabled={busy || editing?.disabled}
-                onChange={() => editing?.onReplacementToggle?.(layer.id, op.id)}
-              />
-              {op.name}
-            </label>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                loadBatch(op);
-              }}
-            >
-              Adjust rule batch {op.name}
-            </button>
-          </p>
-        ))}
       <p role="status">{status}</p>
       <p>
         Optional ODB++/IPC-2581/BOM readers are outside this workflow. Component names and process

@@ -87,6 +87,8 @@ it('loads saved batches cheaply and preserves exclusions through a fresh Worker 
   const op = makeStencilBatch(geometry, { version: 1, setup, accepted: ['1'] }, 'saved-batch');
   render(
     createElement(StencilRulesPanel, {
+      active: true,
+      operationRequest: { operationId: 'saved-batch', nonce: 'open' },
       layer: {
         id: 'layer',
         geometry,
@@ -108,9 +110,7 @@ it('loads saved batches cheaply and preserves exclusions through a fresh Worker 
       onFit: undefined,
     }),
   );
-  fireEvent.click(screen.getByText('Adjust rule batch Stencil rule batch'));
   expect(screen.getByText('Preview accepted rule batch').hasAttribute('disabled')).toBe(true);
-  fireEvent.click(screen.getByText('Dry-run rule assignments'));
   await waitFor(() => expect(screen.getByLabelText('Accept batch 1')).toBeTruthy());
   expect((screen.getByLabelText('Accept batch 0') as HTMLInputElement).checked).toBe(false);
   expect((screen.getByLabelText('Accept batch 1') as HTMLInputElement).checked).toBe(true);

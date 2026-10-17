@@ -9,7 +9,11 @@ import { useStencilReviewDock } from './StencilReviewDock';
 export function StencilReportPanel({
   report,
   onTarget,
+  openRequest = 0,
+  onDismiss,
 }: {
+  onDismiss?: (() => void) | undefined;
+  openRequest?: number;
   report: PortableStencilReport;
   onTarget: (target: string) => void;
 }) {
@@ -21,13 +25,28 @@ export function StencilReportPanel({
     [project, setProject] = useState(''),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState('');
+  const dismiss = () => {
+    setOpen(false);
+    onDismiss?.();
+  };
   const titleId = useId();
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  // A tool tab may be hidden while its dock stays open. Modals must escape that hidden ancestor.
+  useEffect(() => {
+    setPortalHost(document.body);
+  }, []);
   const dock = useStencilReviewDock();
   const [fullscreen, setFullscreen] = useState(false);
   const docked = !!dock && !fullscreen;
   // One report owns the bottom dock. Closing or invalidating it releases only its own slot.
   const activate = dock?.activate;
   const release = dock?.release;
+  useEffect(() => {
+    if (!openRequest) return;
+    setOpen(true);
+    if (docked) activate?.(titleId);
+  }, [openRequest, docked, activate, titleId]);
+
   useEffect(() => {
     if (open && docked) activate?.(titleId);
     return () => {
@@ -37,9 +56,10 @@ export function StencilReportPanel({
   const dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null);
   useEffect(() => {
+    if (!portalHost) return;
     if (open && !docked) dialog.current?.showModal();
     else if (dialog.current?.open) dialog.current.close();
-  }, [open, docked]);
+  }, [open, docked, portalHost]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the immutable report invalidates its download.
   useEffect(() => () => controller.current?.abort(), [report]);
   const value = (r: PortableStencilRow): string | number =>
@@ -114,7 +134,7 @@ export function StencilReportPanel({
             {fullscreen ? 'Dock report' : 'Full report'}
           </button>
         )}
-        <button type="button" onClick={() => setOpen(false)}>
+        <button type="button" onClick={dismiss}>
           Close stencil report
         </button>
       </header>
@@ -246,13 +266,16 @@ export function StencilReportPanel({
         <button type="button" disabled={(p + 1) * 25 >= rows.length} onClick={() => setPage(p + 1)}>
           Next report page
         </button>
-        <details>
-          <summary>Full-layer findings, thresholds and scope</summary>
+        <section>
+          <h4>Manufacturing findings</h4>
           {report.checks.map((c) => (
             <section key={JSON.stringify(c.profile)}>
-              <p>
-                {c.profile.name} r{c.profile.revision}; {JSON.stringify(c.profile.limits)}
-              </p>
+              <details>
+                <summary>
+                  Raw profile thresholds · {c.profile.name} r{c.profile.revision}
+                </summary>
+                <pre>{JSON.stringify(c.profile.limits, null, 2)}</pre>
+              </details>
               <p>
                 Before {c.before.findings.length} findings, complete {String(c.before.complete)};{' '}
                 after {c.after.findings.length}, complete {String(c.after.complete)}. {c.after.note}
@@ -265,7 +288,7 @@ export function StencilReportPanel({
               ))}
             </section>
           ))}
-        </details>
+        </section>
         {report.skipped.map((n) => (
           <p key={n}>Skipped / limit: {n}</p>
         ))}
@@ -278,7 +301,7 @@ export function StencilReportPanel({
       </div>
       <footer>
         <label>
-          Project/report label
+          Label
           <input
             aria-label="Stencil report project label"
             value={project}
@@ -287,11 +310,21 @@ export function StencilReportPanel({
             onChange={(e) => setProject(e.target.value)}
           />
         </label>
-        <button type="button" disabled={busy} onClick={() => void download('csv')}>
-          Download stencil CSV report
+        <button
+          type="button"
+          disabled={busy}
+          aria-label="Download stencil CSV report"
+          onClick={() => void download('csv')}
+        >
+          CSV
         </button>
-        <button type="button" disabled={busy} onClick={() => void download('pdf')}>
-          Download stencil PDF report
+        <button
+          type="button"
+          disabled={busy}
+          aria-label="Download stencil PDF report"
+          onClick={() => void download('pdf')}
+        >
+          PDF
         </button>
         {busy && (
           <button
@@ -311,7 +344,13 @@ export function StencilReportPanel({
   );
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          if (docked) activate?.(titleId);
+        }}
+      >
         Open detailed stencil report
       </button>
       {open &&
@@ -324,15 +363,21 @@ export function StencilReportPanel({
           </section>,
           dock.host,
         )}
-      <dialog
-        ref={dialog}
-        className={styles.dialog}
-        onCancel={() => setOpen(false)}
-        onClose={() => setOpen(false)}
-        aria-labelledby={titleId}
-      >
-        {!docked && content}
-      </dialog>
+      {portalHost &&
+        createPortal(
+          <dialog
+            ref={dialog}
+            className={styles.dialog}
+            onCancel={dismiss}
+            onClose={() => {
+              if (!docked) dismiss();
+            }}
+            aria-labelledby={titleId}
+          >
+            {!docked && content}
+          </dialog>,
+          portalHost,
+        )}
     </>
   );
 }

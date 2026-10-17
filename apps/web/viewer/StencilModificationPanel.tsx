@@ -26,7 +26,6 @@ import { StencilProfileFields } from './StencilProfileFields';
 import { StencilRecipeLibrary } from './StencilRecipeLibrary';
 import { StencilReportPanel } from './StencilReportPanel';
 import { StencilRulesPanel } from './StencilRulesPanel';
-import { StencilSection } from './StencilSection';
 import workspace from './StencilWorkspace.module.css';
 import { stencilPreviewMessages } from './stencil-preview-messages';
 import styles from './ToolsPanel.module.css';
@@ -55,7 +54,6 @@ export function StencilModificationPanel({
   layers = [],
   onFit,
   templateRequest,
-  legacy,
   active = true,
   targetRequest,
   operationRequest,
@@ -77,7 +75,6 @@ export function StencilModificationPanel({
   onCandidate?: ((pick: import('./inspection').InspectPick) => void) | undefined;
   onCandidateHover?: ((pick: import('./inspection').InspectPick | null) => void) | undefined;
   active?: boolean | undefined;
-  legacy?: import('react').ReactNode;
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
   editing: ArtworkEditing | undefined;
@@ -90,6 +87,7 @@ export function StencilModificationPanel({
     | null
     | undefined;
 }) {
+  const [reportRequest, setReportRequest] = useState(0);
   const [footerHost, setFooterHost] = useState<HTMLDivElement | null>(null);
   const [live, setLive] = useState(true);
   const [view, setView] = useState('edit');
@@ -158,7 +156,6 @@ export function StencilModificationPanel({
   const selectedDefinition = definitions.find((t) => t.key === definition) ?? definitions[0];
   const blocked = mode === 'flashes' && layer && !adjust ? flashEligibility(layer) : null;
   const operations = layer?.artworkReplacements ?? [];
-  const stencilOperations = operations.filter((op) => !!stencilRecipe(op));
   const recipe: StencilModification = {
     version: 1,
     mode,
@@ -355,7 +352,20 @@ export function StencilModificationPanel({
             stencil: recipe,
           }),
         },
-        ...(preview.report ? { report: { ...preview.report, manufacturing } } : {}),
+        ...(preview.report
+          ? {
+              report: {
+                ...preview.report,
+                manufacturing,
+                rows: preview.report.rows.map((row) => ({
+                  ...row,
+                  rule: preset
+                    ? `${preset.name} / ${preset.revisionId}`
+                    : 'Explicit modification v1',
+                })),
+              },
+            }
+          : {}),
       }
     : null;
   const loadOperation = (op: ArtworkReplacement<GeometryDocument>) => {
@@ -455,7 +465,7 @@ export function StencilModificationPanel({
       aria-label="Stencil aperture modifications"
     >
       <header className={workspace.header}>
-        <strong>{adjust ? 'Adjust stencil operation' : 'Modify apertures'}</strong>
+        {adjust && <strong title={name}>Adjust: {name}</strong>}
         <div className={workspace.scope}>
           <span>
             {included.length} / {targets.length} targets ·{' '}
@@ -478,16 +488,16 @@ export function StencilModificationPanel({
             </button>
           ))}
           <select
-            aria-label="More stencil tools"
+            aria-label="Stencil settings and review"
             value={['edit', 'targets', 'presets', 'rules'].includes(view) ? '' : view}
             onChange={(e) => e.target.value && setView(e.target.value)}
           >
-            <option value="">More…</option>
+            <option value="">Settings</option>
+            <option value="orientation">Axes and directions</option>
+            <option value="copper">Copper references</option>
             <option value="profile">Process profile</option>
             <option value="notes">Name and notes</option>
-            <option value="operations">Operations</option>
             <option value="review">Preview findings</option>
-            <option value="legacy">Compatibility tools</option>
           </select>
         </nav>
       </header>
@@ -696,29 +706,7 @@ export function StencilModificationPanel({
                       {out ? 'Face pair outward' : 'Face pair inward'}
                     </button>
                   ))}
-                  <details>
-                    <summary>Per-target world directions</summary>
-                    <p>Overrides replace the shared rotation; empty uses the shared settings.</p>
-                    {included.slice(visiblePage * 100, visiblePage * 100 + 100).map((id) => (
-                      <label key={id}>
-                        Target {id}
-                        <input
-                          aria-label={`Direction for stencil target ${id}`}
-                          type="number"
-                          step="any"
-                          value={directions.find((d) => d.target === id)?.worldDegrees ?? ''}
-                          onChange={(e) =>
-                            setDirections([
-                              ...directions.filter((d) => d.target !== id),
-                              ...(e.target.value === ''
-                                ? []
-                                : [{ target: id, worldDegrees: Number(e.target.value) }]),
-                            ])
-                          }
-                        />
-                      </label>
-                    ))}
-                  </details>
+
                   <button type="button" onClick={() => setDirections([])}>
                     Clear target direction overrides
                   </button>
@@ -813,28 +801,6 @@ export function StencilModificationPanel({
               </p>
             </>
           )}
-          <StencilSection title="Axes and orientation" storageKey="axes">
-            <label>
-              Axes
-              <select
-                aria-label="Aperture axes"
-                value={frame.axes}
-                onChange={(e) =>
-                  setFrame({ ...frame, axes: e.target.value as ApertureFrame['axes'] })
-                }
-              >
-                <option value="world">World X/Y</option>
-                <option value="local">Aperture local / explicit angle</option>
-              </select>
-            </label>
-            {frame.axes === 'local' &&
-              field('Local axes angle (degrees)', frame.angleDegrees, (n) =>
-                setFrame({ ...frame, angleDegrees: n }),
-              )}
-            <p>
-              Local dimensions inherit source scale; world edge offsets always remain physical mm.
-            </p>
-          </StencilSection>
         </div>
         <div hidden={view !== 'targets'} data-stencil-view="targets">
           <label>
@@ -995,6 +961,58 @@ export function StencilModificationPanel({
               </button>
             </>
           )}
+        </div>
+        <div hidden={view !== 'orientation'} data-stencil-view="orientation">
+          <h4>Axes and orientation</h4>
+
+          <label>
+            Axes
+            <select
+              aria-label="Aperture axes"
+              value={frame.axes}
+              onChange={(e) =>
+                setFrame({ ...frame, axes: e.target.value as ApertureFrame['axes'] })
+              }
+            >
+              <option value="world">World X/Y</option>
+              <option value="local">Aperture local / explicit angle</option>
+            </select>
+          </label>
+          {frame.axes === 'local' &&
+            field('Local axes angle (degrees)', frame.angleDegrees, (n) =>
+              setFrame({ ...frame, angleDegrees: n }),
+            )}
+          <p>
+            Local dimensions inherit source scale; world edge offsets always remain physical mm.
+          </p>
+          {edit.kind === 'shape' && ['home', 'crown', 'v', 'u'].includes(edit.shape) && (
+            <section>
+              <h4>Per-target world directions</h4>
+              <p>Overrides replace the shared rotation; empty uses the shared settings.</p>
+              {included.slice(visiblePage * 100, visiblePage * 100 + 100).map((id) => (
+                <label key={id}>
+                  Target {id}
+                  <input
+                    aria-label={`Direction for stencil target ${id}`}
+                    type="number"
+                    step="any"
+                    value={directions.find((d) => d.target === id)?.worldDegrees ?? ''}
+                    onChange={(e) =>
+                      setDirections([
+                        ...directions.filter((d) => d.target !== id),
+                        ...(e.target.value === ''
+                          ? []
+                          : [{ target: id, worldDegrees: Number(e.target.value) }]),
+                      ])
+                    }
+                  />
+                </label>
+              ))}
+            </section>
+          )}
+        </div>
+        <div hidden={view !== 'copper'} data-stencil-view="copper">
+          <h4>Copper references</h4>
           <StencilCopperFields
             layers={layers.filter((l) => l.id !== layer?.id)}
             targets={included}
@@ -1038,13 +1056,6 @@ export function StencilModificationPanel({
         </div>
         <div hidden={view !== 'profile'} data-stencil-view="profile">
           <StencilProfileFields snapshot={profile} onChange={setProfile} />
-          {field('Preview foil thickness (mm)', thickness, (thicknessMm) =>
-            setProfile({
-              ...profile,
-              revision: profile.revision + 1,
-              limits: { ...profile.limits, thicknessMm },
-            }),
-          )}
         </div>
         <div hidden={view !== 'notes'} data-stencil-view="notes">
           <label>
@@ -1056,8 +1067,8 @@ export function StencilModificationPanel({
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <details>
-            <summary>Manufacturing notes</summary>
+          <section>
+            <h4>Manufacturing notes</h4>
             <label>
               Step-region thickness notes
               <textarea
@@ -1079,37 +1090,7 @@ export function StencilModificationPanel({
               />
             </label>
             <p>Recorded only. Geometry and analysis use a uniform foil with straight walls.</p>
-          </details>
-        </div>
-        <div hidden={view !== 'operations'} data-stencil-view="operations">
-          {!!stencilOperations.length && (
-            <details open>
-              <summary>Stencil operations</summary>
-              {stencilOperations.map((op) => (
-                <div key={op.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      aria-label={`Enable stencil ${op.name}`}
-                      disabled={editing?.disabled || busy || applying || !owner}
-                      checked={op.enabled}
-                      onChange={() => editing?.onReplacementToggle?.(layer?.id ?? '', op.id)}
-                    />
-                    {op.name}
-                  </label>
-                  <button
-                    type="button"
-                    disabled={editing?.disabled || busy || applying || !owner}
-                    onClick={() => {
-                      loadOperation(op);
-                    }}
-                  >
-                    Adjust {op.name}
-                  </button>
-                </div>
-              ))}
-            </details>
-          )}
+          </section>
         </div>
         <div hidden={view !== 'review'} data-stencil-view="review">
           {preview && (
@@ -1152,6 +1133,8 @@ export function StencilModificationPanel({
                 })}
               {preview.report && (
                 <StencilReportPanel
+                  openRequest={reportRequest}
+                  onDismiss={() => setReportRequest(0)}
                   report={(currentPreview ?? preview).report ?? preview.report}
                   onTarget={(id) => {
                     const row = preview.targetRows?.find((r) => r.id === id);
@@ -1205,31 +1188,31 @@ export function StencilModificationPanel({
             />
           )}
         </div>
-        <div hidden={view !== 'legacy'} data-stencil-view="legacy">
-          {legacy}{' '}
-        </div>
       </div>
       <footer className={workspace.footer}>
         <div ref={setFooterHost} hidden={view !== 'rules'} />
         <div className={workspace.footerActions} hidden={view === 'rules'}>
-          <label>
-            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
-            Live preview
-          </label>
-          <p role="status">{status || 'Choose targets to start.'}</p>
+          <p role="status" hidden={!!preview && status === 'Preview ready.'}>
+            {status || 'Choose targets to start.'}
+          </p>
           {preview && (
-            <button type="button" onClick={() => setView('review')}>
+            <button type="button" onClick={() => setReportRequest((value) => value + 1)}>
               Checks finished ·{' '}
               {messages.warnings.length + (preview.analysis?.afterChecks.findings.length ?? 0)}{' '}
               findings · {preview.analysis?.skipped.length ?? 0} unavailable
             </button>
           )}
+          <label>
+            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+            Live preview
+          </label>
           <button
             type="button"
             disabled={disabled || !included.length || !name.trim()}
+            aria-label="Preview aperture modification"
             onClick={() => requestPreview.current()}
           >
-            Preview aperture modification
+            Preview
           </button>
           {busy && (
             <button
@@ -1254,7 +1237,8 @@ export function StencilModificationPanel({
               )}
               <button
                 type="button"
-                disabled={disabled || (!!messages.warnings.length && !ack)}
+                aria-label={adjust ? 'Apply aperture adjustment' : 'Apply aperture modification'}
+                disabled={disabled || !name.trim() || (!!messages.warnings.length && !ack)}
                 onClick={() => {
                   if (!layer || !owner || !editing?.onReplacement) return;
                   setApplying(true);
@@ -1287,7 +1271,18 @@ export function StencilModificationPanel({
                     .finally(() => setApplying(false));
                 }}
               >
-                {adjust ? 'Apply aperture adjustment' : 'Apply aperture modification'}
+                Apply
+              </button>
+              <button
+                type="button"
+                aria-label="Discard aperture preview"
+                onClick={() => {
+                  setLive(false);
+                  setPreview(null);
+                  onOverlay(null);
+                }}
+              >
+                Discard
               </button>
               <div className={workspace.tabs}>
                 {(['original', 'changes'] as const).map((display) => (
@@ -1308,25 +1303,18 @@ export function StencilModificationPanel({
                 <button type="button" onClick={() => onFit?.(preview.removalMask)}>
                   Fit targets
                 </button>
+                <button
+                  type="button"
+                  aria-label="Show aperture result"
+                  onClick={() =>
+                    owner &&
+                    layer &&
+                    onOverlay({ layerId: layer.id, owner, preview, view: 'result' })
+                  }
+                >
+                  Result
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  owner && layer && onOverlay({ layerId: layer.id, owner, preview, view: 'result' })
-                }
-              >
-                Show aperture result
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLive(false);
-                  setPreview(null);
-                  onOverlay(null);
-                }}
-              >
-                Discard aperture preview
-              </button>
             </>
           )}
           {adjust && (

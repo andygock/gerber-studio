@@ -1328,3 +1328,35 @@ it('avoids overlapping Firefox menus and provides cancellable Alt-right-click sn
   fireEvent.click(screen.getByRole('menuitem', { name: 'Object Snap Override' }));
   expect(screen.getByRole('menu', { name: 'Object Snap Override' })).toBeTruthy();
 });
+
+it('opens a selected pad in the stencil inspector and restores its draft after switching layers', () => {
+  const initial = board();
+  const first = initial.layers[0];
+  if (!first) throw new Error('Missing fixture layer');
+  const second = { ...first, id: 'second', displayName: 'Second' };
+  const ownBoard = { ...initial, layers: [...initial.layers, second] };
+  const props = {
+    board: ownBoard,
+    activeLayerId: 'paste',
+    onInspect: vi.fn(),
+    editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+  };
+  const view = render(createElement(Viewer, props));
+  contextAction('Fit all');
+  click(1, 5);
+  expect(canvas().dataset.selectedCount).toBe('1');
+  fireEvent.contextMenu(canvas(), point(1, 5));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Modify stencil' }));
+  expect(screen.getByLabelText('Stencil aperture modifications').textContent).toContain(
+    '1 / 1 targets',
+  );
+  expect(screen.queryByLabelText('Overlapping source flashes')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
+    target: { value: '-0.2' },
+  });
+  view.rerender(createElement(Viewer, { ...props, activeLayerId: 'second' }));
+  view.rerender(createElement(Viewer, props));
+  expect((screen.getByLabelText('Modification offset (world mm)') as HTMLInputElement).value).toBe(
+    '-0.2',
+  );
+});

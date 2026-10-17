@@ -25,8 +25,8 @@ export function StencilCopperFields({
       [layer?.geometry],
     );
   return (
-    <details>
-      <summary>Copper reference pairing</summary>
+    <section>
+      <h4>Copper reference pairing</h4>
       <label>
         Paste target
         <select
@@ -130,6 +130,6 @@ export function StencilCopperFields({
           registration or copper-area inference.
         </p>
       )}
-    </details>
+    </section>
   );
 }

@@ -18,8 +18,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 it('filters/sorts reviewed rows, fits the snapshot and exports all rows independently of the filter', async () => {
-  HTMLDialogElement.prototype.showModal = vi.fn();
-  HTMLDialogElement.prototype.close = vi.fn();
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  });
   URL.createObjectURL = vi.fn(() => 'blob:report');
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -64,7 +69,7 @@ it('filters/sorts reviewed rows, fits the snapshot and exports all rows independ
   expect(screen.getAllByText(/Select\/fit/)[0]?.textContent).toContain(ids[0]);
   fireEvent.change(screen.getByLabelText('Filter stencil report'), { target: { value: ids[0] } });
   expect(screen.getAllByText(/Select\/fit/)).toHaveLength(1);
-  fireEvent.click(screen.getByText('Download stencil CSV report'));
+  fireEvent.click(screen.getByRole('button', { name: 'Download stencil CSV report' }));
   await waitFor(() => expect(exportStencilReportInWorker).toHaveBeenCalledOnce());
   expect(vi.mocked(exportStencilReportInWorker).mock.calls[0]?.[0].report.rows).toHaveLength(2);
   fireEvent.click(screen.getByText(`Select/fit ${ids[0]}`));
@@ -75,4 +80,8 @@ it('filters/sorts reviewed rows, fits the snapshot and exports all rows independ
   expect(screen.getByLabelText('Stencil review dock').style.height).toBe('300px');
   fireEvent.click(screen.getByText('Full report'));
   expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
+  expect(document.querySelector('dialog[open]')?.parentElement).toBe(document.body);
+  fireEvent.click(screen.getByText('Dock report'));
+  expect(screen.getByText(`Select/fit ${ids[0]}`)).toBeTruthy();
+  expect(screen.getByLabelText('Stencil review dock').hidden).toBe(false);
 });

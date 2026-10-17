@@ -13,11 +13,11 @@ export function StencilAnalysisPanel({
   const [page, setPage] = useState(0);
   const p = Math.min(page, Math.max(0, Math.ceil(analysis.rows.length / 100) - 1));
   return (
-    <details open>
-      <summary>
+    <section>
+      <h4>
         Analysis ·{' '}
         {analysis.complete ? 'complete bounded checks' : 'incomplete / unavailable checks'}
-      </summary>
+      </h4>
       <p>
         Snapshot {analysis.revision}; profile {analysis.profile.name} r{analysis.profile.revision} ·
         foil {analysis.profile.limits.thicknessMm ?? 0.1} mm.
@@ -97,22 +97,20 @@ export function StencilAnalysisPanel({
       ))}
       <p>{analysis.beforeChecks.note}</p>
       <p>{analysis.afterChecks.note}</p>
-      <details>
-        <summary>
-          After-change manufacturing findings ({analysis.afterChecks.findings.length})
-        </summary>
+      <section>
+        <h4>After-change manufacturing findings ({analysis.afterChecks.findings.length})</h4>
         {analysis.afterChecks.findings.slice(0, 100).map((finding) => (
           <p key={`${finding.kind}-${finding.ids.join(',')}-${finding.point.x}-${finding.point.y}`}>
             {finding.severity}: {finding.message}; {finding.value.toFixed(4)} versus {finding.limit}
             ; uncertainty ±{finding.uncertainty.toFixed(6)}.
           </p>
         ))}
-      </details>
+      </section>
       <p>
         Area ratio includes owned hole walls. Aspect is the supported local minimum diameter/side
         divided by thickness; arbitrary shapes remain unavailable. Nominal volume does not predict
         transferred paste.
       </p>
-    </details>
+    </section>
   );
 }

@@ -49,19 +49,35 @@ it('reviews individual source occurrences, applies one immutable recipe, and inv
   fireEvent.change(screen.getByLabelText('Modification retained height (%)'), {
     target: { value: '100' },
   });
-  fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   expect(overlay.mock.calls.at(-1)?.[0].preview.geometry.areaMm2).toBe(10);
-  fireEvent.click(screen.getByText('Apply aperture modification'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  );
   await waitFor(() => expect(apply).toHaveBeenCalledOnce());
   expect(JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.targets).toEqual(['0']);
   fireEvent.click(screen.getByText('Review matching definition flashes'));
-  fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   fireEvent.change(screen.getByLabelText('Modification retained width (%)'), {
     target: { value: '60' },
   });
-  expect(screen.queryByText('Apply aperture modification')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  ).toBeNull();
 });
 it('rejects late preview publication after cancellation', async () => {
   let finish: (value: unknown) => void = () => {};
@@ -82,10 +98,16 @@ it('rejects late preview publication after cancellation', async () => {
   );
   fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
   fireEvent.click(screen.getByText('Review matching definition flashes'));
-  fireEvent.click(screen.getByText('Preview aperture modification'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
   fireEvent.click(screen.getByText('Cancel aperture preview'));
   finish({});
-  await waitFor(() => expect(screen.queryByText('Apply aperture modification')).toBeNull());
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeNull(),
+  );
   expect(overlay.mock.calls.some(([value]) => value !== null)).toBe(false);
 });
 
@@ -110,11 +132,19 @@ it('previews numerical rounded replacement with explicit local axes and persists
   fireEvent.change(screen.getByLabelText('Aperture axes'), { target: { value: 'local' } });
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'rounded' } });
-  fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   const acknowledge = screen.queryByLabelText('Accept aperture warnings');
   if (acknowledge) fireEvent.click(acknowledge);
-  fireEvent.click(screen.getByText('Apply aperture modification'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  );
   await waitFor(() => expect(apply).toHaveBeenCalledOnce());
   const saved = JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil;
   expect(saved.edit.shape).toBe('rounded');
@@ -141,16 +171,28 @@ it('requires explicit direction review and stores inward pair overrides in the a
   fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
-  fireEvent.click(screen.getByText('Preview aperture modification'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
   await waitFor(() => expect(screen.getByText(/Error: Review the directional end/)).toBeTruthy());
-  expect(screen.queryByText('Apply aperture modification')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  ).toBeNull();
   fireEvent.click(screen.getByLabelText('Pair axis reviewed'));
   fireEvent.click(screen.getByText('Face pair inward'));
-  fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   const acknowledgement = screen.queryByLabelText('Accept aperture warnings');
   if (acknowledgement) fireEvent.click(acknowledgement);
-  fireEvent.click(screen.getByText('Apply aperture modification'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  );
   await waitFor(() => expect(apply).toHaveBeenCalledOnce());
   expect(
     JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.directions.map(
@@ -178,8 +220,14 @@ it('previews advanced grid fields and reports actual clipped coverage', async ()
   fireEvent.change(screen.getByLabelText('Vertical edge margin (mm)'), {
     target: { value: '0.1' },
   });
-  fireEvent.click(screen.getByText('Preview aperture modification'));
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   expect(screen.getByText(/Actual windows/)).toBeTruthy();
   expect(screen.getByText(/Target 0: original opening coverage/)).toBeTruthy();
 });
@@ -202,7 +250,11 @@ it('debounces live edits, retains preview for metadata, and reuses material for 
   fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
     target: { value: '-0.2' },
   });
-  await waitFor(() => expect(screen.getByText('Apply aperture modification')).toBeTruthy());
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeTruthy(),
+  );
   expect(
     vi.mocked(replacementInWorker).mock.calls.filter(([job]) => job.kind === 'stencilModification'),
   ).toHaveLength(1);
@@ -213,9 +265,11 @@ it('debounces live edits, retains preview for metadata, and reuses material for 
   fireEvent.change(screen.getByLabelText('Stencil step-region notes'), {
     target: { value: 'Fabricator note' },
   });
-  expect(screen.getByText('Apply aperture modification')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  ).toBeTruthy();
   expect(vi.mocked(replacementInWorker).mock.calls).toHaveLength(calls);
-  fireEvent.change(screen.getByLabelText('Preview foil thickness (mm)'), {
+  fireEvent.change(screen.getByLabelText('Recipe foil thickness (mm)'), {
     target: { value: '0.2' },
   });
   await waitFor(() =>

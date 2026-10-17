@@ -336,8 +336,11 @@ export function Viewer({
     targets: readonly string[];
     nonce: string;
   } | null>(null);
+  const [stencilCandidatePicker, setStencilCandidatePicker] = useState(false);
   const [stencilCandidates, setStencilCandidates] = useState<InspectPick[]>([]);
+  const [pendingStencilOperation, setPendingStencilOperation] = useState(stencilOperationRequest);
   useEffect(() => {
+    setPendingStencilOperation(stencilOperationRequest);
     if (stencilOperationRequest) setDockTab('stencil');
   }, [stencilOperationRequest]);
   const [librarySource, setLibrarySource] = useState<LibraryRevision | null>(null);
@@ -523,6 +526,13 @@ export function Viewer({
     canvas.current?.focus();
   };
   const activeLayer = board.layers.find((layer) => layer.id === activeLayerId);
+  // One-shot entry requests must not replay when returning to a layer with a newer local draft.
+  useEffect(() => {
+    setStencilTargetRequest(null);
+    setPendingStencilOperation((request) => (request?.layerId === activeLayerId ? request : null));
+    setStencilCandidatePicker(false);
+  }, [activeLayerId]);
+
   const selectableGeometry =
     activeLayer?.visible && activeLayer.opacity > 0 && activeLayer.state === 'ready'
       ? activeLayer.geometry
@@ -1858,6 +1868,7 @@ export function Viewer({
                       disabled: !selection.ids.length || !editing?.onReplacement,
                       run: () => {
                         if (!activeLayer?.geometry) return;
+                        setStencilCandidatePicker(false);
                         setStencilTargetRequest({
                           owner: activeLayer.geometry,
                           mode: 'resolved',
@@ -1871,6 +1882,7 @@ export function Viewer({
                       label: 'Choose source flash for stencil…',
                       disabled: !stencilCandidates.length || !editing?.onReplacement,
                       run: () => {
+                        setStencilCandidatePicker(true);
                         setDockTab('stencil');
                       },
                     },
@@ -2504,11 +2516,19 @@ export function Viewer({
                     active={dockTab === 'stencil'}
                     targetRequest={stencilTargetRequest}
                     operationRequest={
-                      stencilOperationRequest?.layerId === activeLayerId
-                        ? stencilOperationRequest
+                      pendingStencilOperation?.layerId === activeLayerId
+                        ? pendingStencilOperation
                         : null
                     }
-                    candidates={stencilCandidates}
+                    candidates={
+                      stencilCandidatePicker
+                        ? stencilCandidates.filter(
+                            (pick) =>
+                              pick.layer.id === activeLayerId &&
+                              pick.layer.geometry === activeLayer?.geometry,
+                          )
+                        : []
+                    }
                     onCandidate={(pick) => {
                       if (!pick.layer.geometry || pick.sourceIndex === null) return;
                       setStencilTargetRequest({
@@ -2517,6 +2537,7 @@ export function Viewer({
                         targets: [String(pick.sourceIndex)],
                         nonce: crypto.randomUUID(),
                       });
+                      setStencilCandidatePicker(false);
                       setStencilCandidates([]);
                     }}
                     onCandidateHover={(pick) => {

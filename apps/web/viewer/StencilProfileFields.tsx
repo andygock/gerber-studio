@@ -43,10 +43,10 @@ export function StencilProfileFields({
     </label>
   );
   return (
-    <details>
-      <summary>
+    <section>
+      <h4>
         Analysis profile · {snapshot.name} r{snapshot.revision}
-      </summary>
+      </h4>
       <label>
         Recipe profile name
         <input
@@ -146,6 +146,6 @@ export function StencilProfileFields({
         assumes straight walls and uniform thickness.
       </p>
       <p role="status">{status}</p>
-    </details>
+    </section>
   );
 }
