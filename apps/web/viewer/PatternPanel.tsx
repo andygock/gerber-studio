@@ -6,10 +6,12 @@ import { HighlightLegend } from './HighlightLegend';
 import type { MenuAction } from './MenuBar';
 import { PanelSection } from './PanelGroup';
 import styles from './PatternPanel.module.css';
+import { type PairFilters, pairAlternatives } from './pair-matching';
 import type { PatternSelection } from './usePatternSelection';
 
 export function PatternPanel({
   items,
+  componentCount = 0,
   name,
   error,
   selection,
@@ -18,6 +20,7 @@ export function PatternPanel({
   actions = [],
 }: {
   items: readonly SelectionItem[];
+  componentCount?: number;
   onItemHighlight?: (id: string | null) => void;
   actions?: readonly MenuAction[];
   name: string | null;
@@ -51,6 +54,13 @@ export function PatternPanel({
   const reasonId = useId();
   const busy = selection.status === 'Searching',
     matches = selection.result?.matches ?? [];
+  const review = selection.pairReview;
+  const matchRows = matches
+    .map((match, index) => ({ match, index }))
+    .filter(({ index }) => !review || review.eligibleKeys.has(index));
+  const pairLabel = (key: number) => (key === -1 ? 'original pair' : `match ${key + 1}`);
+  const setFilter = (change: Partial<PairFilters>) =>
+    selection.setPairFilters({ ...selection.pairFilters, ...change });
   const tolerance = Number(selection.tolerance);
   const unavailable = busy
     ? 'Wait for the search to finish, or cancel it.'
@@ -66,7 +76,7 @@ export function PatternPanel({
           : '';
   // Clamp stored pages when geometry/results shrink and render at most 100 rows per table.
   const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
-  const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matches.length / 100) - 1));
+  const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matchRows.length / 100) - 1));
   return (
     <aside className={styles.panel} aria-label="Pattern selection and matching">
       <h2>Selection and matching</h2>
@@ -223,9 +233,147 @@ export function PatternPanel({
           </tbody>
         </table>
       </PanelSection>
+      {review && (
+        <section className={styles.pairReview} aria-label="Pair choices">
+          <div className={styles.pairActions}>
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Include original pair"
+                checked={selection.sourceSelected}
+                disabled={!review.eligibleKeys.has(-1)}
+                onChange={selection.toggleSourcePair}
+              />
+              Original pair
+            </label>
+            <button
+              type="button"
+              aria-label="Clear pair choices"
+              disabled={!review.keys.length}
+              onClick={selection.clearPairChoices}
+            >
+              Clear choices
+            </button>
+          </div>
+          <output aria-label="Pair selection status">
+            {review.accepted.length} {review.accepted.length === 1 ? 'pair' : 'pairs'} selected ·{' '}
+            {review.available} available · {review.excluded} excluded
+          </output>
+          <p>Dashed: all alternatives · solid: selected. New choices replace conflicting pairs.</p>
+          <button
+            type="button"
+            onClick={selection.selectNonOverlapping}
+            title="Deterministic proposal preserving selected pairs; review alternatives before editing"
+            disabled={
+              selection.result?.status !== 'complete' ||
+              review.proposal.length === review.keys.length
+            }
+          >
+            Select non-overlapping matches
+          </button>
+          <PanelSection title="Match filters">
+            <label>
+              <input
+                type="checkbox"
+                checked={selection.pairFilters.region}
+                onChange={(event) => {
+                  const bounds = items.map((item) => item.bounds);
+                  setFilter({
+                    region: event.target.checked,
+                    ...(event.target.checked && !selection.pairFilters.minX
+                      ? {
+                          minX: String(Math.min(...bounds.map((b) => b.min.x))),
+                          minY: String(Math.min(...bounds.map((b) => b.min.y))),
+                          maxX: String(Math.max(...bounds.map((b) => b.max.x))),
+                          maxY: String(Math.max(...bounds.map((b) => b.max.y))),
+                        }
+                      : {}),
+                  });
+                }}
+              />
+              Limit to region (world mm)
+            </label>
+            {selection.pairFilters.region && (
+              <div className={styles.filterBounds}>
+                {(['minX', 'minY', 'maxX', 'maxY'] as const).map((key) => (
+                  <label key={key}>
+                    {
+                      {
+                        minX: 'Minimum X',
+                        minY: 'Minimum Y',
+                        maxX: 'Maximum X',
+                        maxY: 'Maximum Y',
+                      }[key]
+                    }{' '}
+                    (mm)
+                    <input
+                      type="number"
+                      step="any"
+                      value={selection.pairFilters[key]}
+                      onChange={(event) => setFilter({ [key]: event.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            <label>
+              Pair angle relative to original
+              <select
+                value={selection.pairFilters.angle}
+                onChange={(event) =>
+                  setFilter({ angle: event.target.value as PairFilters['angle'] })
+                }
+              >
+                <option value="any">Any angle</option>
+                <option value="parallel">Parallel</option>
+                <option value="perpendicular">Perpendicular</option>
+                <option value="custom">Custom angle</option>
+              </select>
+            </label>
+            {selection.pairFilters.angle === 'custom' && (
+              <label>
+                Relative angle (°)
+                <input
+                  type="number"
+                  step="any"
+                  value={selection.pairFilters.degrees}
+                  onChange={(event) => setFilter({ degrees: event.target.value })}
+                />
+              </label>
+            )}
+            {selection.pairFilters.angle !== 'any' && (
+              <label>
+                Angular tolerance (°)
+                <input
+                  type="number"
+                  min="0"
+                  max="90"
+                  step="any"
+                  value={selection.pairFilters.angleTolerance}
+                  onChange={(event) => setFilter({ angleTolerance: event.target.value })}
+                />
+              </label>
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={selection.pairFilters.sameComponent}
+                disabled={!componentCount}
+                onChange={(event) => setFilter({ sameComponent: event.target.checked })}
+              />
+              Same supplied component within each pair
+            </label>
+            {!componentCount && (
+              <p>Component identifiers unavailable for these resolved openings.</p>
+            )}
+            <p>Region requires both complete pads inside. Pair angles ignore a 180° reversal.</p>
+          </PanelSection>
+          {review.error && <p role="alert">{review.error}</p>}
+        </section>
+      )}
       {matches.length > 0 && (
         <>
-          <h3>Matches ({matches.length})</h3>
+          <h3>Matches ({review ? `${matchRows.length} / ${matches.length}` : matches.length})</h3>
           <div className={styles.paging}>
             <button
               type="button"
@@ -239,7 +387,7 @@ export function PatternPanel({
             <button
               type="button"
               aria-label="Next match page"
-              disabled={(matchPage + 1) * 100 >= matches.length}
+              disabled={(matchPage + 1) * 100 >= matchRows.length}
               onClick={() => setResultPage(matchPage + 1)}
             >
               Next
@@ -258,18 +406,30 @@ export function PatternPanel({
                 <th scope="col">X</th>
                 <th scope="col">Y</th>
                 <th scope="col">θ</th>
+                {review && <th scope="col">Pair</th>}
+                {review && <th scope="col">Overlap</th>}
               </tr>
             </thead>
             <tbody>
-              {matches.slice(matchPage * 100, (matchPage + 1) * 100).map((match, localIndex) => {
-                // Keep result indices global across pages so selection, hover and canvas transforms refer to the same match.
-                const index = matchPage * 100 + localIndex,
-                  point = items.find((item) => item.id === match.correspondence[0])?.centre;
+              {matchRows.slice(matchPage * 100, (matchPage + 1) * 100).map(({ match, index }) => {
+                // Filtered/paged rows retain original result indices and evidence.
+                const point = items.find((item) => item.id === match.correspondence[0])?.centre;
+                const pair = review?.pairs.find((pair) => pair.key === index);
+                const alternatives =
+                  pair && review ? pairAlternatives(pair, review.membership) : [];
+                const blocked = review?.blocked.get(index) ?? [];
+                const conflictTitle = blocked.length
+                  ? `Choosing this pair replaces ${blocked.map(pairLabel).join(', ')}.`
+                  : alternatives.length
+                    ? `Shares an aperture with ${alternatives.slice(0, 8).map(pairLabel).join(', ')}${alternatives.length > 8 ? ', …' : ''}.`
+                    : 'No shared apertures.';
                 return (
                   <tr
                     key={match.itemIds.join(',')}
                     data-selected={selection.matchIndices.includes(index)}
                     data-hovered={selection.hovered === index}
+                    data-excluded={blocked.length > 0}
+                    title={review ? conflictTitle : undefined}
                     aria-selected={selection.matchIndices.includes(index)}
                     aria-label={`Match ${index + 1}`}
                     tabIndex={0}
@@ -300,16 +460,21 @@ export function PatternPanel({
                         if (!selection.matchIndices.includes(index)) onFocus(index);
                         const bounds = event.currentTarget.getBoundingClientRect();
                         setMenu({ index, x: bounds.left, y: bounds.bottom });
-                      } else if (event.key === 'Enter' || event.key === ' ') {
+                      } else if (
+                        (event.key === 'Enter' || event.key === ' ') &&
+                        event.target === event.currentTarget
+                      ) {
                         event.preventDefault();
                         onFocus(index, event);
                       } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                         event.preventDefault();
-                        const next = index + (event.key === 'ArrowUp' ? -1 : 1);
-                        const row = rows.current.get(next);
+                        const position = matchRows.findIndex((row) => row.index === index);
+                        const next =
+                          matchRows[position + (event.key === 'ArrowUp' ? -1 : 1)]?.index;
+                        const row = next === undefined ? undefined : rows.current.get(next);
                         if (row) {
                           row.focus();
-                          if (event.shiftKey) onFocus(next, event);
+                          if (event.shiftKey && next !== undefined) onFocus(next, event);
                         }
                       }
                     }}
@@ -322,6 +487,27 @@ export function PatternPanel({
                         ? '—'
                         : `${(((match.transform.angle * 180) / Math.PI + 360) % 360).toFixed(2)}°`}
                     </td>
+                    {review && (
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select match ${index + 1}`}
+                          checked={selection.matchIndices.includes(index)}
+                          title={conflictTitle}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() => onFocus(index, { ctrlKey: true })}
+                        />
+                      </td>
+                    )}
+                    {review && (
+                      <td className={styles.conflict} title={conflictTitle}>
+                        {blocked.length
+                          ? 'Excluded'
+                          : alternatives.length
+                            ? `${alternatives.length} alternatives`
+                            : '—'}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

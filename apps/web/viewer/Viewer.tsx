@@ -87,6 +87,7 @@ import { drawOrigin } from './origin';
 import { PaneBoundary } from './PaneBoundary';
 import { PanelGroup } from './PanelGroup';
 import { PatternPanel } from './PatternPanel';
+import { pairAlternatives, suppliedPairComponents } from './pair-matching';
 import type { PinnedMeasurement } from './pinned-measurements';
 import { StencilChecksPanel } from './StencilChecksPanel';
 import { StencilPanel } from './StencilPanel';
@@ -97,7 +98,7 @@ import {
   selectionOperation,
   selectionRectangle,
 } from './selection';
-import { drawSelectionCorners, highlightColours } from './selection-highlight';
+import { drawPairConnectors, drawSelectionCorners, highlightColours } from './selection-highlight';
 import { type SnapMode, type SnapOverride, snapLabels, snapModes } from './snap-geometry';
 import { drawSnapMarker } from './snap-marker';
 import { availableToolTabs } from './tool-context';
@@ -592,7 +593,14 @@ export function Viewer({
       };
     }
   }, [selectableGeometry, activeLayerId]);
-  const patternSelection = usePatternSelection(session);
+  const pairComponents = useMemo(
+    () =>
+      selectableGeometry
+        ? suppliedPairComponents(selectableGeometry, session.items)
+        : new Map<string, string>(),
+    [selectableGeometry, session.items],
+  );
+  const patternSelection = usePatternSelection(session, pairComponents);
   const selectedDrawing =
     drawingSelection?.layerId === activeLayerId
       ? activeLayer?.drawings?.find((definition) => definition.id === drawingSelection.id)
@@ -1364,6 +1372,35 @@ export function Viewer({
       if (chosen) drawSelectionCorners(context, item.bounds, camera.pixelsPerMm);
     }
     context.setLineDash?.([]);
+    // Pair membership is an interaction overlay owned by this geometry session.
+    // It never enters canonical artwork, replacement operands or exports.
+    if (selection.pairReview) {
+      const hoveredPair = selection.pairReview.pairs.find((pair) => pair.key === selection.hovered);
+      drawPairConnectors(
+        context,
+        session.items,
+        selection.pairReview.pairs
+          .filter((pair) => !selection.pairReview?.selectedKeys.has(pair.key))
+          .map((pair) => pair.ids),
+        camera.pixelsPerMm,
+        'candidate',
+      );
+      if (hoveredPair) {
+        const conflicts = new Set(pairAlternatives(hoveredPair, selection.pairReview.membership));
+        drawPairConnectors(
+          context,
+          session.items,
+          selection.pairReview.pairs
+            .filter((pair) => conflicts.has(pair.key))
+            .map((pair) => pair.ids),
+          camera.pixelsPerMm,
+          'conflict',
+        );
+      }
+      drawPairConnectors(context, session.items, selection.acceptedPairs, camera.pixelsPerMm);
+      if (hoveredPair)
+        drawPairConnectors(context, session.items, [hoveredPair.ids], camera.pixelsPerMm, 'hover');
+    }
     // Geometry ownership prevents historical highlights surviving an edit or layer switch.
     for (const pick of dcodeHighlights)
       if (pick.layer.id === activeLayerId && pick.layer.geometry === selectableGeometry) {
@@ -1585,6 +1622,8 @@ export function Viewer({
     selection.focused,
     selection.hovered,
     selection.flashing,
+    selection.pairReview,
+    selection.acceptedPairs,
     marquee,
     zoomTool,
     inspectedPick,
@@ -2838,6 +2877,7 @@ export function Viewer({
                   <PatternPanel
                     key={activeLayerId}
                     items={session.items}
+                    componentCount={pairComponents.size}
                     name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
                     error={session.error}
                     selection={selection}

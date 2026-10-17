@@ -176,7 +176,7 @@ export function StencilModificationPanel({
               selection.owner.layerId === layer?.id &&
               selection.sourceIds.length === 2
             ? selection.result?.status === 'complete'
-              ? [selection.sourceIds, ...selection.result.matches.map((match) => match.itemIds)]
+              ? selection.acceptedPairs
               : []
             : [];
       const pairing = { pairs: selectedStencilPairs(included, groups), facing };
@@ -202,12 +202,7 @@ export function StencilModificationPanel({
     selection?.owner.layerId === layer?.id &&
     selection?.sourceIds.length === 2 &&
     selection.result?.status === 'complete'
-      ? [
-          ...new Set([
-            ...selection.sourceIds,
-            ...selection.result.matches.flatMap((match) => match.itemIds),
-          ]),
-        ]
+      ? [...new Set(selection.pairReview?.proposed.flatMap((pair) => pair.ids) ?? [])]
       : [];
   const canSelectAllPairs = !adjust && allPairIds.some((id) => !included.includes(id));
   const recipe: StencilModification = {
@@ -821,10 +816,12 @@ export function StencilModificationPanel({
                   {canSelectAllPairs && (
                     <button
                       type="button"
-                      title="Select the source pair and all verified matching pairs"
-                      onClick={() => selection?.selectAllMatches(true)}
+                      title="Propose non-overlapping pairs, preserving selected pairs; review alternatives in Matching"
+                      onClick={() => selection?.selectNonOverlapping()}
                     >
-                      Select all {1 + (selection?.result?.matches.length ?? 0)} pairs
+                      {selection?.pairReview?.overlaps
+                        ? 'Select non-overlapping pairs'
+                        : `Select all ${selection?.pairReview?.proposal.length ?? 0} pairs`}
                     </button>
                   )}
                   <span hidden={canSelectAllPairs}>

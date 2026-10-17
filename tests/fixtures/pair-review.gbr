@@ -1,0 +1,20 @@
+G04 Independently authored pair-review UI example; mm, 1 mm square pads*
+G04 AB/CD/EF form a 4 mm neighbour chain; BC/DE are valid alternatives*
+G04 A separate vertical pair has the same 4 mm spacing; .C labels are supplied*
+%FSLAX66Y66*%
+%MOMM*%
+%ADD10R,1X1*%
+D10*
+%TO.C,R1*%
+X0Y0D03*
+X4000000Y0D03*
+%TO.C,R2*%
+X8000000Y0D03*
+X12000000Y0D03*
+%TO.C,R3*%
+X16000000Y0D03*
+X20000000Y0D03*
+%TO.C,R4*%
+X28000000Y0D03*
+X28000000Y4000000D03*
+M02*
