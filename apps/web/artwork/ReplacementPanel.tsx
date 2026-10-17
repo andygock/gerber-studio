@@ -1119,6 +1119,21 @@ export function ReplacementPanel({
         )}
       </div>
       <footer className={styles.footer}>
+        {valid &&
+          draft &&
+          !working &&
+          (editing.disabled ? (
+            <p>Wait for the current edit to finish.</p>
+          ) : !confirmed || !pattern ? (
+            <p>Load and confirm replacement artwork to preview.</p>
+          ) : !draft.included.length ? (
+            <p>Include at least one target set to preview.</p>
+          ) : preview && !name.trim() ? (
+            <p>Enter an operation name to apply.</p>
+          ) : preview && preview.warnings.length > 0 && !acknowledged ? (
+            <p>Review and accept the reported geometry warnings to apply.</p>
+          ) : null)}
+
         {valid && draft && (
           <>
             <div className={styles.row}>

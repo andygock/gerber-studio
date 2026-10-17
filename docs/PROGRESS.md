@@ -1192,3 +1192,8 @@ Move now picks resolved target material on the canvas while preserving source se
 ### Workspace UX follow-up: persistent editor actions — 17 October 2026
 
 Array and pattern replacement now own independent scrolling settings bodies and fixed action/status footers; replacement display/fit controls stay reachable with Preview/Apply/Discard. Accessible names retain precise operation context. Array pairs rows/columns and pitches. Existing geometry, cancellation and acknowledgement contracts are unchanged. Verification: 7 focused array/replacement/viewer cases and root TypeScript passed; scoped Biome and whole-project formatter pairs pass. Final minimum-workspace visual review follows integrated changes. Next: local explanations for disabled actions.
+
+
+### Workspace UX follow-up: explain unavailable actions — 17 October 2026
+
+Array Apply, matching search, centre alignment, layer comparison and replacement preview/apply now explain missing selection/owners, busy edits, invalid numerical limits, distinct-layer requirements, missing artwork and warning acknowledgements beside their actions. Matching and array descriptions are programmatically associated with disabled controls; numerical validation remains enforced in the action path. Verification: 6 focused existing alignment/array/search cases plus 1 new disabled-reason/recovery case passed; root TypeScript, scoped Biome and whole-project formatter pairs passed. Next: task-focused export settings.

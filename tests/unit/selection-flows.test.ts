@@ -1390,3 +1390,34 @@ it('picks an alignment target on the canvas without changing the source selectio
   fireEvent.keyDown(canvas(), { key: 'Escape' });
   expect(screen.queryByRole('button', { name: 'Cancel target pick' })).toBeNull();
 });
+
+it('explains disabled matching and array actions beside their controls', () => {
+  render(
+    createElement(Viewer, {
+      board: board(),
+      activeLayerId: 'paste',
+      onInspect: vi.fn(),
+      editing: { disabled: false, onAction: vi.fn(), onArray: vi.fn() },
+    }),
+  );
+  const find = screen.getByRole('button', { name: 'Find matches' }) as HTMLButtonElement;
+  expect(find.disabled).toBe(true);
+  expect(
+    document.getElementById(find.getAttribute('aria-describedby') ?? '')?.textContent,
+  ).toContain('Select one or more');
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), { target: { value: '2' } });
+  expect(find.disabled).toBe(true);
+  expect(
+    document.getElementById(find.getAttribute('aria-describedby') ?? '')?.textContent,
+  ).toContain('tolerance');
+  fireEvent.click(screen.getByRole('button', { name: 'Rect array' }));
+  fireEvent.change(screen.getByLabelText('Array Rows'), { target: { value: '' } });
+  const apply = screen.getByRole('button', { name: 'Apply array' }) as HTMLButtonElement;
+  expect(apply.disabled).toBe(true);
+  expect(
+    document.getElementById(apply.getAttribute('aria-describedby') ?? '')?.textContent,
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Array Rows'), { target: { value: '2' } });
+  expect(apply.disabled).toBe(false);
+});

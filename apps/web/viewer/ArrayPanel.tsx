@@ -1,7 +1,7 @@
 'use client';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer, DrawingArray } from '@gerber-studio/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { validateArray } from '../artwork/arrays';
 import type { ArtworkEditing } from '../artwork/types';
 import type { CoordinateFrame } from './coordinates';
@@ -51,12 +51,27 @@ export function ArrayPanel({
     setArray(definition?.array?.kind === kind ? definition.array : defaultArray(kind, frame));
     setStatus('');
   }, [definition?.array, kind, frame, layer?.id, source]);
-  const disabled =
-    !layer?.geometry ||
-    !!editing?.disabled ||
-    (source === 'material'
-      ? !ids.length || !editing?.onArray
-      : !definition || !editing?.onDrawings);
+  const reasonId = useId();
+  // Explain the first unmet prerequisite beside Apply; validation remains enforced on submission.
+  let unavailable = !layer?.geometry
+    ? 'Choose a ready layer.'
+    : editing?.disabled
+      ? 'Wait for the current edit to finish.'
+      : source === 'material' && !ids.length
+        ? 'Select material to copy, or choose an editable shape.'
+        : source === 'material' && !editing?.onArray
+          ? 'Array editing is unavailable for this selection.'
+          : source !== 'material' && (!definition || !editing?.onDrawings)
+            ? 'Choose an editable shape.'
+            : '';
+  if (!unavailable) {
+    try {
+      validateArray(array);
+    } catch (error) {
+      unavailable = error instanceof Error ? error.message : 'Check array dimensions.';
+    }
+  }
+  const disabled = !!unavailable;
   const number = (label: string, value: number, change: (value: number) => void) => (
     <label key={label}>
       {label}
@@ -173,7 +188,11 @@ export function ArrayPanel({
       </div>
       <footer className={styles.editorFooter}>
         <div className={styles.actions}>
-          <button type="submit" disabled={disabled}>
+          <button
+            type="submit"
+            disabled={disabled}
+            aria-describedby={unavailable ? reasonId : undefined}
+          >
             Apply array
           </button>
           {definition?.array && (
@@ -197,8 +216,9 @@ export function ArrayPanel({
             </button>
           )}
         </div>
-        <p role="status">
-          {status ||
+        <p role="status" id={reasonId}>
+          {unavailable ||
+            status ||
             (kind === 'polar'
               ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
               : 'Rectangular array; negative pitches reverse direction.')}

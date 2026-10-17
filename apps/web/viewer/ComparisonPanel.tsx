@@ -92,6 +92,7 @@ export function ComparisonPanel({
           </select>
         </label>
       ))}
+      {(!first || !second || a === b) && <p>Choose two different ready layers to compare.</p>}
       <button
         type="button"
         disabled={busy || !first || !second || a === b}

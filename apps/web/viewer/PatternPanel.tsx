@@ -1,5 +1,5 @@
 import type { SelectionItem } from '@gerber-studio/geometry';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { SelectionModifiers } from '../selection/ordered';
 import { ContextMenu } from './ContextMenu';
 import { HighlightLegend } from './HighlightLegend';
@@ -27,8 +27,22 @@ export function PatternPanel({
     [resultPage, setResultPage] = useState(0);
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
   const rows = useRef(new Map<number, HTMLTableRowElement>());
+  const reasonId = useId();
   const busy = selection.status === 'Searching',
     matches = selection.result?.matches ?? [];
+  const tolerance = Number(selection.tolerance);
+  const unavailable = busy
+    ? 'Wait for the search to finish, or cancel it.'
+    : !selection.ids.length
+      ? 'Select one or more items to find matching patterns.'
+      : selection.ids.length > 64
+        ? 'Use at most 64 items in the source pattern.'
+        : !selection.tolerance.trim() ||
+            !Number.isFinite(tolerance) ||
+            tolerance < 0.000003 ||
+            tolerance > 1
+          ? 'Enter a tolerance between 0.000003 and 1 mm.'
+          : '';
   // Clamp stored pages when geometry/results shrink and render at most 100 rows per table.
   const itemPage = Math.min(page, Math.max(0, Math.ceil(items.length / 100) - 1));
   const matchPage = Math.min(resultPage, Math.max(0, Math.ceil(matches.length / 100) - 1));
@@ -61,7 +75,8 @@ export function PatternPanel({
         <button
           type="button"
           onClick={() => void selection.run()}
-          disabled={busy || !selection.ids.length || selection.ids.length > 64}
+          disabled={!!unavailable}
+          aria-describedby={unavailable ? reasonId : undefined}
         >
           Find matches
         </button>
@@ -71,6 +86,7 @@ export function PatternPanel({
           </button>
         )}
       </div>
+      {unavailable && <p id={reasonId}>{unavailable}</p>}
       <output aria-label="Pattern search status">
         {busy ? `Searching ${Math.round(selection.progress * 100)}%` : selection.status}
       </output>

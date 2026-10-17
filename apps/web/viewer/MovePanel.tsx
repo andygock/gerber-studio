@@ -1,6 +1,6 @@
 import { type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { artworkSubset } from '../artwork/geometry';
 import { geometryCentre } from '../artwork/replacement';
 import styles from './ToolsPanel.module.css';
@@ -63,6 +63,17 @@ export function MovePanel({
     );
   }, [target, targetOwner, targetLayer, onHighlight]);
   const unavailable = disabled || !geometry || !ids.length;
+  const reasonId = useId();
+  const reason = disabled
+    ? 'Wait for the current edit, or choose an editable layer.'
+    : !geometry
+      ? 'Choose a ready layer.'
+      : !ids.length
+        ? 'Select objects to move.'
+        : !target
+          ? 'Pick or choose a target to align centres.'
+          : '';
+
   return (
     <section className={styles.panel} aria-label="Move objects">
       <p>{ids.length} selected objects · world mm, Y up</p>
@@ -164,6 +175,7 @@ export function MovePanel({
       <button
         type="button"
         disabled={unavailable || !target}
+        aria-describedby={reason ? reasonId : undefined}
         onClick={() => {
           if (!geometry || !target) return;
           const source = geometryCentre(artworkSubset(geometry, ids)),
@@ -173,6 +185,7 @@ export function MovePanel({
       >
         Align centres
       </button>
+      {reason && <p id={reasonId}>{reason}</p>}
       <p>
         Aligns the selection bounding-box centre to the target bounding-box centre. Overlapping
         material merges.
