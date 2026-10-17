@@ -1154,3 +1154,10 @@ Validation: immutable recipe save/copy/revision test now also verifies automatic
 Added canvas Modify stencil entry with explicit target snapshots, an independent source-flash candidate picker with pointer/keyboard highlighting, and named operation rows beneath owning layers. Operations show edit kind/target counts, toggle replay and open ordinary or batch adjustments without exposing UUIDs. Bounded session drafts restore parameters on layer return; previews and warning acknowledgements are never restored. Captured copper owner pointers are retained for stale-reference checks.
 
 Validation: focused modification, operation-stack and rule panel suites: 10 passed; TypeScript passed. Selection/layer integration run completed: 59 cases passed across five focused files (including 48 viewer selection flows). Next: batch review docking and final minimum-workspace interaction checks.
+
+
+### Stencil workflow follow-up: batch review and finding severity (2026-10-17)
+
+Batch assignments now share the bottom dock, with filtering, acceptance checkboxes and target fitting that keeps the grid open. Batch preview/cancel/apply controls use the persistent inspector footer. Rule setup changes debounce a cancellable assignment review; accepting/excluding rows does not restart it. Expected resolved segmentation becomes information only when exact component deltas agree and no holes are involved; ambiguous source overlap, hole changes and unexpected merging retain warnings.
+
+Validation: report docking/resize/full-window navigation, severity classification, modification and rules panel focused regressions passed; root TypeScript passed. Geometry algorithms/fixtures unchanged. Next: production build and authorised in-app browser workflow review at 1200 × 640.

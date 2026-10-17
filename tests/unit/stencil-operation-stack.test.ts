@@ -28,9 +28,12 @@ it('shows named operations in replay order and delegates edit/toggle with stable
     toggle = vi.fn();
   render(
     createElement(StencilOperationStack, {
-      layer: { id: 'l', displayName: 'Paste', geometry, artworkReplacements: [op] } as BoardLayer<
-        typeof geometry
-      >,
+      layer: {
+        id: 'l',
+        displayName: 'Paste',
+        geometry,
+        artworkReplacements: [op],
+      } as unknown as BoardLayer<typeof geometry>,
       disabled: false,
       onEdit: edit,
       onToggle: toggle,

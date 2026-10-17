@@ -1,6 +1,7 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { defaultProfileSnapshot } from '../artwork/stencil-analysis';
@@ -17,7 +18,9 @@ import {
 } from '../artwork/stencil-rules';
 import type { ArtworkEditing } from '../artwork/types';
 import styles from './StencilAnalysisPanel.module.css';
+import { StencilDockPanel } from './StencilDockPanel';
 import { StencilReportPanel } from './StencilReportPanel';
+import workspace from './StencilWorkspace.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
 // Parameter drafts stay separate from the immutable accepted operation. Changes invalidate the dry-run;
@@ -32,7 +35,11 @@ export function StencilRulesPanel({
   onOverlay,
   onFit,
   operationRequest,
+  active = false,
+  footerHost,
 }: {
+  active?: boolean | undefined;
+  footerHost?: HTMLElement | null | undefined;
   operationRequest?: { operationId: string; nonce: string } | null | undefined;
   layer: BoardLayer<GeometryDocument>;
   mode: 'flashes' | 'resolved';
@@ -56,6 +63,9 @@ export function StencilRulesPanel({
   const [savedNotes, setSavedNotes] = useState<StencilModification['manufacturing']>();
   // Adjustments retain their own saved notes; a different live template cannot overwrite them.
   const manufacturing = adjust ? savedNotes : template.manufacturing;
+  const [automatic, setAutomatic] = useState(true);
+  const [filter, setFilter] = useState('');
+  const dryRun = useRef<() => void>(() => {});
   const [manualTargets, setManualTargets] = useState('');
   // Live target IDs belong to base; older resolved snapshots require explicitly entered original IDs.
   const groupTargets = manualTargets.trim()
@@ -130,9 +140,176 @@ export function StencilRulesPanel({
     setPage(0);
   };
   const blocked = !owner || !input || editing?.disabled || !editing?.onReplacement || busy || stale;
+  dryRun.current = () => {
+    if (blocked) return;
+
+    if (!input || !owner) return;
+    const task = new AbortController();
+    controller.current?.abort();
+    controller.current = task;
+    setBusy(true);
+    setRows([]);
+    setAssignmentReport(null);
+    void replacementInWorker(
+      {
+        kind: 'stencilAssignments',
+        current: owner,
+        input,
+        setup,
+        reportContext: {
+          source: layer.sourceName,
+          layerId: layer.id,
+          layerName: layer.displayName,
+        },
+      },
+      task.signal,
+    )
+      .then((result) => {
+        if (task.signal.aborted) return;
+        setRows(result.assignmentRows);
+        setAccepted(
+          result.assignmentRows
+            .filter((r) => r.status === 'ready' && (!adjust || accepted.includes(r.target)))
+            .map((r) => r.target),
+        );
+        reportOwner.current = owner;
+        setAssignmentReport(result.report);
+        setStatus(
+          `${result.assignmentRows.length} targets reviewed; ${result.assignmentRows.filter((r) => r.status !== 'ready').length} conflicts/unassigned/ineligible remain.`,
+        );
+      })
+      .catch((error) => {
+        if (!task.signal.aborted) setStatus(String(error));
+      })
+      .finally(() => {
+        if (controller.current === task) setBusy(false);
+      });
+  };
+  const setupKey = JSON.stringify(setup);
+  // Configuration owns review work; accepting individual rows does not restart the dry-run.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: serialised setup and immutable owners are the request contract.
+  useEffect(() => {
+    if (!active || !automatic || !setup.rules.length || stale) return;
+    const timer = setTimeout(() => dryRun.current(), 350);
+    return () => {
+      clearTimeout(timer);
+      controller.current?.abort();
+    };
+  }, [setupKey, owner, input, active, automatic]);
+  const filteredRows = rows.filter((r) =>
+    `${r.target} ${r.component} ${r.family} ${r.status} ${r.note}`
+      .toLocaleLowerCase()
+      .includes(filter.toLocaleLowerCase()),
+  );
+  const actions = (
+    <div className={workspace.footer}>
+      <p role="status">{status || `${accepted.length} accepted targets`}</p>
+      <button
+        type="button"
+        disabled={blocked || !accepted.length || !rows.length}
+        onClick={() => {
+          if (!owner || !input) return;
+          const task = new AbortController();
+          controller.current?.abort();
+          controller.current = task;
+          setBusy(true);
+          setPreview(null);
+          setAck(false);
+          void replacementInWorker(
+            {
+              kind: 'stencilBatch',
+              reportContext: {
+                source: layer.sourceName,
+                layerId: layer.id,
+                layerName: layer.displayName,
+              },
+              current: owner,
+              input,
+              baseline: layer.artworkReplacementBase ?? owner,
+              operations: layer.artworkReplacements ?? [],
+              batch: {
+                version: 1,
+                setup,
+                accepted,
+                ...(manufacturing ? { manufacturing } : {}),
+              },
+              adjustId: adjust?.id ?? null,
+            },
+            task.signal,
+          )
+            .then((result) => {
+              if (task.signal.aborted) return;
+              setPreview(result);
+              onOverlay({ layerId: layer.id, owner, preview: result, view: 'result' });
+              setStatus(
+                `Batch preview: ${owner.areaMm2.toFixed(4)} → ${result.geometry.areaMm2.toFixed(4)} mm². ${result.warnings.join(' ')}`,
+              );
+            })
+            .catch((error) => {
+              if (!task.signal.aborted) setStatus(String(error));
+            })
+            .finally(() => {
+              if (controller.current === task) setBusy(false);
+            });
+        }}
+      >
+        Preview accepted rule batch
+      </button>
+      {busy && (
+        <button
+          type="button"
+          onClick={() => {
+            controller.current?.abort();
+            setBusy(false);
+            setAutomatic(false);
+          }}
+        >
+          Cancel rule work
+        </button>
+      )}
+      {preview && !stale && (
+        <>
+          <label>
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I
+            reviewed the accepted set, missing assignments, geometry and warnings
+          </label>
+          <button
+            type="button"
+            disabled={!ack || busy || editing?.disabled}
+            onClick={() => {
+              if (!owner || !editing?.onReplacement) return;
+              const op = { ...preview.operation, id: adjust?.id ?? crypto.randomUUID() };
+              setBusy(true);
+              void editing
+                .onReplacement(layer.id, owner, op, adjust?.id)
+                .then((ok) => {
+                  if (ok) {
+                    setPreview(null);
+                    onOverlay(null);
+                    setStatus('Accepted rule batch applied as one undoable operation.');
+                  }
+                })
+                .catch((error) => setStatus(String(error)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Apply accepted rule batch
+          </button>
+        </>
+      )}
+    </div>
+  );
   return (
-    <details>
-      <summary>Component/package rules and batch review</summary>
+    <section aria-label="Component/package rules and batch review">
+      <h4>Component/package rules</h4>
+      <label>
+        <input
+          type="checkbox"
+          checked={automatic}
+          onChange={(e) => setAutomatic(e.target.checked)}
+        />
+        Automatic assignment review
+      </label>
       <p>
         Rules: occurrence → component → package → definition/geometry. Equal-priority ties and
         overlapping assignments are conflicts. Missing component metadata remains unavailable.
@@ -367,53 +544,7 @@ export function StencilRulesPanel({
           </button>
         </p>
       ))}
-      <button
-        type="button"
-        disabled={blocked}
-        onClick={() => {
-          if (!input || !owner) return;
-          const task = new AbortController();
-          controller.current?.abort();
-          controller.current = task;
-          setBusy(true);
-          setRows([]);
-          setAssignmentReport(null);
-          void replacementInWorker(
-            {
-              kind: 'stencilAssignments',
-              current: owner,
-              input,
-              setup,
-              reportContext: {
-                source: layer.sourceName,
-                layerId: layer.id,
-                layerName: layer.displayName,
-              },
-            },
-            task.signal,
-          )
-            .then((result) => {
-              if (task.signal.aborted) return;
-              setRows(result.assignmentRows);
-              setAccepted(
-                result.assignmentRows
-                  .filter((r) => r.status === 'ready' && (!adjust || accepted.includes(r.target)))
-                  .map((r) => r.target),
-              );
-              reportOwner.current = owner;
-              setAssignmentReport(result.report);
-              setStatus(
-                `${result.assignmentRows.length} targets reviewed; ${result.assignmentRows.filter((r) => r.status !== 'ready').length} conflicts/unassigned/ineligible remain.`,
-              );
-            })
-            .catch((error) => {
-              if (!task.signal.aborted) setStatus(String(error));
-            })
-            .finally(() => {
-              if (controller.current === task) setBusy(false);
-            });
-        }}
-      >
+      <button type="button" disabled={blocked} onClick={() => dryRun.current()}>
         Dry-run rule assignments
       </button>
       {!!rows.length && (
@@ -422,129 +553,100 @@ export function StencilRulesPanel({
             Accepted {accepted.length}/{rows.length}. Conflicted, unassigned and ineligible targets
             are excluded.
           </p>
-          <div className={styles.scroll}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Accept</th>
-                  <th>Target</th>
-                  <th>Component/package</th>
-                  <th>Status / rule / overrides</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(page * 20, page * 20 + 20).map((r) => (
-                  <tr key={r.target}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Accept batch ${r.target}`}
-                        disabled={busy || r.status !== 'ready'}
-                        checked={accepted.includes(r.target)}
-                        onChange={(e) =>
-                          setAccepted(
-                            e.target.checked
-                              ? [...accepted, r.target]
-                              : accepted.filter((id) => id !== r.target),
-                          )
-                        }
-                      />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const row = preview?.targetRows?.find((t) => t.id === r.target);
-                          if (row) onFit?.(row.output);
-                        }}
-                      >
-                        {r.target}
-                      </button>
-                    </td>
-                    <td>
-                      {r.component || 'unavailable'} / {r.family || 'unavailable'}
-                    </td>
-                    <td>
-                      {r.status}: {r.note}; overrides {r.overrides.join(', ') || 'none'}
-                    </td>
+          <StencilDockPanel title="Batch assignments">
+            <label>
+              Filter assignments
+              <input
+                aria-label="Filter batch assignments"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </label>
+            <div className={styles.scroll}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Accept</th>
+                    <th>Target</th>
+                    <th>Component/package</th>
+                    <th>Status / rule / overrides</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>
-            Previous assignments
-          </button>
-          <button
-            type="button"
-            disabled={(page + 1) * 20 >= rows.length}
-            onClick={() => setPage(page + 1)}
-          >
-            Next assignments
-          </button>
+                </thead>
+                <tbody>
+                  {filteredRows.slice(page * 20, page * 20 + 20).map((r) => (
+                    <tr key={r.target}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Accept batch ${r.target}`}
+                          disabled={busy || r.status !== 'ready'}
+                          checked={accepted.includes(r.target)}
+                          onChange={(e) =>
+                            setAccepted(
+                              e.target.checked
+                                ? [...accepted, r.target]
+                                : accepted.filter((id) => id !== r.target),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const row = preview?.targetRows?.find((t) => t.id === r.target);
+                            const geometry =
+                              row?.output ??
+                              (input
+                                ? stencilOperands(input, {
+                                    version: 1,
+                                    mode,
+                                    targets: [r.target],
+                                    flashesOnly: true,
+                                    edit: { kind: 'area', reductionPercent: 0 },
+                                  })[0]?.input
+                                : null);
+                            if (geometry) {
+                              onFit?.(geometry);
+                              if (preview && owner)
+                                onOverlay({
+                                  layerId: layer.id,
+                                  owner,
+                                  preview: { ...preview, geometry },
+                                  view: 'result',
+                                });
+                            }
+                          }}
+                        >
+                          {r.target}
+                        </button>
+                      </td>
+                      <td>
+                        {r.component || 'unavailable'} / {r.family || 'unavailable'}
+                      </td>
+                      <td>
+                        {r.status}: {r.note}; overrides {r.overrides.join(', ') || 'none'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>
+              Previous assignments
+            </button>
+            <button
+              type="button"
+              disabled={(page + 1) * 20 >= filteredRows.length}
+              onClick={() => setPage(page + 1)}
+            >
+              Next assignments
+            </button>
+          </StencilDockPanel>
         </>
-      )}
-      <button
-        type="button"
-        disabled={blocked || !accepted.length || !rows.length}
-        onClick={() => {
-          if (!owner || !input) return;
-          const task = new AbortController();
-          controller.current?.abort();
-          controller.current = task;
-          setBusy(true);
-          setPreview(null);
-          setAck(false);
-          void replacementInWorker(
-            {
-              kind: 'stencilBatch',
-              reportContext: {
-                source: layer.sourceName,
-                layerId: layer.id,
-                layerName: layer.displayName,
-              },
-              current: owner,
-              input,
-              baseline: layer.artworkReplacementBase ?? owner,
-              operations: layer.artworkReplacements ?? [],
-              batch: {
-                version: 1,
-                setup,
-                accepted,
-                ...(manufacturing ? { manufacturing } : {}),
-              },
-              adjustId: adjust?.id ?? null,
-            },
-            task.signal,
-          )
-            .then((result) => {
-              if (task.signal.aborted) return;
-              setPreview(result);
-              onOverlay({ layerId: layer.id, owner, preview: result, view: 'result' });
-              setStatus(
-                `Batch preview: ${owner.areaMm2.toFixed(4)} → ${result.geometry.areaMm2.toFixed(4)} mm². ${result.warnings.join(' ')}`,
-              );
-            })
-            .catch((error) => {
-              if (!task.signal.aborted) setStatus(String(error));
-            })
-            .finally(() => {
-              if (controller.current === task) setBusy(false);
-            });
-        }}
-      >
-        Preview accepted rule batch
-      </button>
-      {busy && (
-        <button
-          type="button"
-          onClick={() => {
-            controller.current?.abort();
-            setBusy(false);
-          }}
-        >
-          Cancel rule work
-        </button>
       )}
       {adjust && (
         <details>
@@ -609,36 +711,7 @@ export function StencilRulesPanel({
           }}
         />
       )}
-      {preview && !stale && (
-        <>
-          <label>
-            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I
-            reviewed the accepted set, missing assignments, geometry and warnings
-          </label>
-          <button
-            type="button"
-            disabled={!ack || busy || editing?.disabled}
-            onClick={() => {
-              if (!owner || !editing?.onReplacement) return;
-              const op = { ...preview.operation, id: adjust?.id ?? crypto.randomUUID() };
-              setBusy(true);
-              void editing
-                .onReplacement(layer.id, owner, op, adjust?.id)
-                .then((ok) => {
-                  if (ok) {
-                    setPreview(null);
-                    onOverlay(null);
-                    setStatus('Accepted rule batch applied as one undoable operation.');
-                  }
-                })
-                .catch((error) => setStatus(String(error)))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Apply accepted rule batch
-          </button>
-        </>
-      )}
+      {active && footerHost ? createPortal(actions, footerHost) : actions}
       {(layer.artworkReplacements ?? [])
         .filter((op) => !!JSON.parse(op.recipe).stencilBatch)
         .map((op) => (
@@ -668,6 +741,6 @@ export function StencilRulesPanel({
         Optional ODB++/IPC-2581/BOM readers are outside this workflow. Component names and process
         suitability require your review.
       </p>
-    </details>
+    </section>
   );
 }

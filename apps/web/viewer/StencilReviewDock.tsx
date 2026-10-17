@@ -10,7 +10,7 @@ const ReviewContext = createContext<{
   bind: (host: HTMLDivElement | null) => void;
 } | null>(null);
 export const useStencilReviewDock = () => useContext(ReviewContext);
-export function StencilReviewProvider({ children }: { children: ReactNode }) {
+export function StencilReviewProvider({ children }: { children?: ReactNode }) {
   const [host, bind] = useState<HTMLDivElement | null>(null);
   const [active, activate] = useState<string | null>(null);
   const release = useCallback(

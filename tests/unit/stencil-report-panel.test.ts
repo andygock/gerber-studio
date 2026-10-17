@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { replayReplacements } from '../../apps/web/artwork/operations';
 import { makeStencilOperation } from '../../apps/web/artwork/stencil-modifications';
 import { portableStencilReport } from '../../apps/web/artwork/stencil-report';
 import { exportStencilReportInWorker } from '../../apps/web/export/worker';
 import { StencilReportPanel } from '../../apps/web/viewer/StencilReportPanel';
+import { StencilReviewHost, StencilReviewProvider } from '../../apps/web/viewer/StencilReviewDock';
 
 vi.mock('../../apps/web/export/worker', () => ({
   exportStencilReportInWorker: vi.fn(async () => new Uint8Array([1])),
@@ -45,7 +46,19 @@ it('filters/sorts reviewed rows, fits the snapshot and exports all rows independ
       layerName: 'Paste',
     }),
     fit = vi.fn();
-  render(createElement(StencilReportPanel, { report, onTarget: fit }));
+  render(
+    createElement(
+      StencilReviewProvider,
+      null,
+      createElement(
+        Fragment,
+        null,
+        createElement(StencilReviewHost),
+        createElement(StencilReportPanel, { report, onTarget: fit }),
+      ),
+    ),
+  );
+
   fireEvent.click(screen.getByText('Open detailed stencil report'));
   fireEvent.change(screen.getByLabelText('Sort stencil report'), { target: { value: 'area' } });
   expect(screen.getAllByText(/Select\/fit/)[0]?.textContent).toContain(ids[0]);
@@ -56,4 +69,10 @@ it('filters/sorts reviewed rows, fits the snapshot and exports all rows independ
   expect(vi.mocked(exportStencilReportInWorker).mock.calls[0]?.[0].report.rows).toHaveLength(2);
   fireEvent.click(screen.getByText(`Select/fit ${ids[0]}`));
   expect(fit).toHaveBeenCalledWith(ids[0]);
+  expect(screen.getByText(`Select/fit ${ids[0]}`)).toBeTruthy();
+  expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Resize stencil review'), { target: { value: '300' } });
+  expect(screen.getByLabelText('Stencil review dock').style.height).toBe('300px');
+  fireEvent.click(screen.getByText('Full report'));
+  expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
 });

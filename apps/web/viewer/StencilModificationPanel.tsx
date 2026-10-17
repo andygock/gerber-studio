@@ -28,6 +28,7 @@ import { StencilReportPanel } from './StencilReportPanel';
 import { StencilRulesPanel } from './StencilRulesPanel';
 import { StencilSection } from './StencilSection';
 import workspace from './StencilWorkspace.module.css';
+import { stencilPreviewMessages } from './stencil-preview-messages';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
@@ -89,6 +90,7 @@ export function StencilModificationPanel({
     | null
     | undefined;
 }) {
+  const [footerHost, setFooterHost] = useState<HTMLDivElement | null>(null);
   const [live, setLive] = useState(true);
   const [view, setView] = useState('edit');
   const [manufacturing, setManufacturing] = useState({ stepRegions: '', wallTaper: '' });
@@ -124,6 +126,7 @@ export function StencilModificationPanel({
     template: StencilTemplate,
     pin: NonNullable<StencilModification['preset']>,
   ) => {
+    setView('edit');
     const copy = structuredClone(template);
     setEdit(
       copy.edit.kind === 'shape' && ['home', 'crown', 'v', 'u'].includes(copy.edit.shape)
@@ -336,6 +339,10 @@ export function StencilModificationPanel({
         if (controller.current === task) setBusy(false);
       });
   };
+  const messages =
+    preview && owner
+      ? stencilPreviewMessages(owner, preview, recipe)
+      : { warnings: [], information: [] };
   const currentPreview = preview
     ? {
         ...preview,
@@ -1108,9 +1115,9 @@ export function StencilModificationPanel({
           {preview && (
             <>
               <p>
-                Target area {preview.removalMask.areaMm2.toFixed(4)} →{' '}
-                {preview.inserted.areaMm2.toFixed(4)} mm²; {preview.inserted.components} openings,{' '}
-                {preview.inserted.holes} holes.
+                {messages.information.join(' ')} Target area{' '}
+                {preview.removalMask.areaMm2.toFixed(4)} → {preview.inserted.areaMm2.toFixed(4)}{' '}
+                mm²; {preview.inserted.components} openings, {preview.inserted.holes} holes.
               </p>
               {Number.isFinite(thickness) && thickness > 0 && thickness <= 10 && (
                 <p>
@@ -1175,7 +1182,7 @@ export function StencilModificationPanel({
                   }}
                 />
               )}
-              {preview.warnings.map((w) => (
+              {messages.warnings.map((w) => (
                 <p key={w}>{w}</p>
               ))}
             </>
@@ -1184,6 +1191,8 @@ export function StencilModificationPanel({
         <div hidden={view !== 'rules'} data-stencil-view="rules">
           {layer && (
             <StencilRulesPanel
+              active={active && view === 'rules'}
+              footerHost={footerHost}
               operationRequest={operationRequest}
               layer={layer}
               mode={mode}
@@ -1201,133 +1210,138 @@ export function StencilModificationPanel({
         </div>
       </div>
       <footer className={workspace.footer}>
-        <label>
-          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
-          Live preview
-        </label>
-        <p role="status">{status || 'Choose targets to start.'}</p>
-        {preview && (
-          <button type="button" onClick={() => setView('review')}>
-            Review {preview.warnings.length} warnings
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={disabled || !included.length || !name.trim()}
-          onClick={() => requestPreview.current()}
-        >
-          Preview aperture modification
-        </button>
-        {busy && (
+        <div ref={setFooterHost} hidden={view !== 'rules'} />
+        <div className={workspace.footerActions} hidden={view === 'rules'}>
+          <label>
+            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+            Live preview
+          </label>
+          <p role="status">{status || 'Choose targets to start.'}</p>
+          {preview && (
+            <button type="button" onClick={() => setView('review')}>
+              Checks finished ·{' '}
+              {messages.warnings.length + (preview.analysis?.afterChecks.findings.length ?? 0)}{' '}
+              findings · {preview.analysis?.skipped.length ?? 0} unavailable
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => {
-              controller.current?.abort();
-              setBusy(false);
-              setLive(false);
-              setStatus('Cancelled. Automatic preview paused.');
-            }}
+            disabled={disabled || !included.length || !name.trim()}
+            onClick={() => requestPreview.current()}
           >
-            Cancel aperture preview
+            Preview aperture modification
           </button>
-        )}
-        {preview && (
-          <>
-            {!!preview.warnings.length && (
-              <label>
-                <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-                Accept aperture warnings
-              </label>
-            )}
-            <button
-              type="button"
-              disabled={disabled || (!!preview.warnings.length && !ack)}
-              onClick={() => {
-                if (!layer || !owner || !editing?.onReplacement) return;
-                setApplying(true);
-                void editing
-                  .onReplacement(
-                    layer.id,
-                    owner,
-                    {
-                      ...(currentPreview ?? preview).operation,
-                      id: adjust?.id ?? crypto.randomUUID(),
-                      name: name.trim(),
-                    },
-                    adjust?.id,
-                  )
-                  .then((ok) => {
-                    setStatus(
-                      ok
-                        ? 'Aperture modification applied.'
-                        : 'Preview is stale or editing is busy.',
-                    );
-                    if (ok) {
-                      setPreview(null);
-                      setAdjust(null);
-                      setTargets([]);
-                      setIncluded([]);
-                      onOverlay(null);
-                    }
-                  })
-                  .catch((error) => setStatus(String(error)))
-                  .finally(() => setApplying(false));
-              }}
-            >
-              {adjust ? 'Apply aperture adjustment' : 'Apply aperture modification'}
-            </button>
-            <div className={workspace.tabs}>
-              {(['original', 'changes'] as const).map((display) => (
-                <button
-                  type="button"
-                  key={display}
-                  onClick={() =>
-                    display === 'original'
-                      ? onOverlay(null)
-                      : owner &&
-                        layer &&
-                        onOverlay({ layerId: layer.id, owner, preview, view: display })
-                  }
-                >
-                  {display === 'original' ? 'Original' : 'Changes'}
-                </button>
-              ))}
-              <button type="button" onClick={() => onFit?.(preview.removalMask)}>
-                Fit targets
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                owner && layer && onOverlay({ layerId: layer.id, owner, preview, view: 'result' })
-              }
-            >
-              Show aperture result
-            </button>
+          {busy && (
             <button
               type="button"
               onClick={() => {
+                controller.current?.abort();
+                setBusy(false);
                 setLive(false);
-                setPreview(null);
-                onOverlay(null);
+                setStatus('Cancelled. Automatic preview paused.');
               }}
             >
-              Discard aperture preview
+              Cancel aperture preview
             </button>
-          </>
-        )}
-        {adjust && (
-          <button
-            type="button"
-            onClick={() => {
-              setAdjust(null);
-              setTargets([]);
-              setIncluded([]);
-            }}
-          >
-            Cancel aperture adjustment
-          </button>
-        )}
+          )}
+          {preview && (
+            <>
+              {!!messages.warnings.length && (
+                <label>
+                  <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+                  Accept aperture warnings
+                </label>
+              )}
+              <button
+                type="button"
+                disabled={disabled || (!!messages.warnings.length && !ack)}
+                onClick={() => {
+                  if (!layer || !owner || !editing?.onReplacement) return;
+                  setApplying(true);
+                  void editing
+                    .onReplacement(
+                      layer.id,
+                      owner,
+                      {
+                        ...(currentPreview ?? preview).operation,
+                        id: adjust?.id ?? crypto.randomUUID(),
+                        name: name.trim(),
+                      },
+                      adjust?.id,
+                    )
+                    .then((ok) => {
+                      setStatus(
+                        ok
+                          ? 'Aperture modification applied.'
+                          : 'Preview is stale or editing is busy.',
+                      );
+                      if (ok) {
+                        setPreview(null);
+                        setAdjust(null);
+                        setTargets([]);
+                        setIncluded([]);
+                        onOverlay(null);
+                      }
+                    })
+                    .catch((error) => setStatus(String(error)))
+                    .finally(() => setApplying(false));
+                }}
+              >
+                {adjust ? 'Apply aperture adjustment' : 'Apply aperture modification'}
+              </button>
+              <div className={workspace.tabs}>
+                {(['original', 'changes'] as const).map((display) => (
+                  <button
+                    type="button"
+                    key={display}
+                    onClick={() =>
+                      display === 'original'
+                        ? onOverlay(null)
+                        : owner &&
+                          layer &&
+                          onOverlay({ layerId: layer.id, owner, preview, view: display })
+                    }
+                  >
+                    {display === 'original' ? 'Original' : 'Changes'}
+                  </button>
+                ))}
+                <button type="button" onClick={() => onFit?.(preview.removalMask)}>
+                  Fit targets
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  owner && layer && onOverlay({ layerId: layer.id, owner, preview, view: 'result' })
+                }
+              >
+                Show aperture result
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLive(false);
+                  setPreview(null);
+                  onOverlay(null);
+                }}
+              >
+                Discard aperture preview
+              </button>
+            </>
+          )}
+          {adjust && (
+            <button
+              type="button"
+              onClick={() => {
+                setAdjust(null);
+                setTargets([]);
+                setIncluded([]);
+              }}
+            >
+              Cancel aperture adjustment
+            </button>
+          )}
+        </div>
       </footer>
     </section>
   );

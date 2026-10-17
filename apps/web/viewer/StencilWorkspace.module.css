@@ -152,3 +152,20 @@
   color: var(--colour-muted);
   font-size: 11px;
 }
+
+.footerActions {
+  display: contents;
+}
+.footerActions[hidden] {
+  display: none;
+}
+.footer > div:not(.footerActions) {
+  width: 100%;
+}
+.footer > div[hidden] {
+  display: none;
+}
+.footer .footer {
+  border: 0;
+  padding: 0;
+}
