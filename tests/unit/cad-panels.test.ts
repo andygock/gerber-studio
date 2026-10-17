@@ -77,3 +77,41 @@ test('comparison accepts hidden layers and invalidates on operand edits', async 
   );
   expect(onOverlay).toHaveBeenLastCalledWith(null);
 });
+
+test('picked targets show readable centres and lose authority when the owning geometry changes', () => {
+  const document = board();
+  const owner = document.layers[1]?.geometry;
+  if (!owner) throw new Error('Missing target reference');
+  const onMove = vi.fn(),
+    onHighlight = vi.fn();
+  const props = {
+    board: document,
+    geometry: document.layers[0]?.geometry,
+    ids: ['item-0'],
+    disabled: false,
+    onMove,
+    onHighlight,
+    pickedTarget: { layerId: 'b', itemId: 'item-0', owner },
+  };
+  const view = render(createElement(MovePanel, props));
+  expect(screen.getByText(/Target: B/).textContent).toContain('object 1');
+  expect(onHighlight).toHaveBeenLastCalledWith(props.pickedTarget);
+  fireEvent.click(screen.getByRole('button', { name: 'Align centres' }));
+  expect(onMove).toHaveBeenLastCalledWith({ x: 2, y: 0 });
+  view.rerender(
+    createElement(MovePanel, {
+      ...props,
+      board: {
+        ...document,
+        layers: document.layers.map((layer) =>
+          layer.id === 'b' ? { ...layer, geometry: { ...owner } } : layer,
+        ),
+      },
+    }),
+  );
+  expect(
+    (screen.getByRole('button', { name: 'Align centres' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect(screen.getByText('Target changed; pick or choose it again.')).toBeTruthy();
+  expect(onHighlight).toHaveBeenLastCalledWith(null);
+});

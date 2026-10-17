@@ -71,7 +71,7 @@ import {
 } from './inspection';
 import { type MeasurementKind, MeasurementPanel } from './MeasurementPanel';
 import { type MenuAction, MenuBar } from './MenuBar';
-import { MovePanel } from './MovePanel';
+import { MovePanel, type MoveTarget } from './MovePanel';
 import { centreHit, type SnapTarget, snapPoint } from './measurements';
 import {
   defaultNavigation,
@@ -454,6 +454,37 @@ export function Viewer({
     clearMeasurement();
     activateTool('measure');
   };
+  const [alignmentPick, setAlignmentPick] = useState<{
+    owner: GeometryDocument;
+    layerId: string;
+    ids: string;
+  } | null>(null);
+  const [alignmentCandidates, setAlignmentCandidates] = useState<readonly InspectPick[]>([]);
+  const [pickedAlignment, setPickedAlignment] = useState<MoveTarget | null>(null);
+  const [alignmentHighlight, setAlignmentHighlight] = useState<MoveTarget | null>(null);
+  const acceptAlignment = (pick: InspectPick) => {
+    if (
+      !pick.item ||
+      !pick.layer.geometry ||
+      !board.layers.some(
+        (layer) => layer.id === pick.layer.id && layer.geometry === pick.layer.geometry,
+      )
+    )
+      return;
+    const target = { layerId: pick.layer.id, itemId: pick.item.id, owner: pick.layer.geometry };
+    setPickedAlignment(target);
+    setAlignmentHighlight(target);
+    setAlignmentPick(null);
+    setAlignmentCandidates([]);
+  };
+  const highlightAlignment = (pick: InspectPick) => {
+    if (pick.item && pick.layer.geometry)
+      setAlignmentHighlight({
+        layerId: pick.layer.id,
+        itemId: pick.item.id,
+        owner: pick.layer.geometry,
+      });
+  };
   const [inspected, setInspected] = useState<{
     key: string;
     geometry: GeometryDocument | null;
@@ -623,6 +654,12 @@ export function Viewer({
     },
   };
   const selectedMaterialIds = new Set(selection.ids);
+  const pickingAlignment =
+    !!alignmentPick &&
+    dockTab === 'move' &&
+    alignmentPick.owner === selectableGeometry &&
+    alignmentPick.layerId === activeLayerId &&
+    alignmentPick.ids === selection.ids.join('|');
   const selectedInspectPick = inspection
     .find((layer) => layer.layer.id === activeLayerId)
     ?.artwork.find((pick) => pick.item && selectedMaterialIds.has(pick.item.id));
@@ -1232,6 +1269,25 @@ export function Viewer({
     );
     context.globalAlpha = 1;
     // Selection fills would obscure the replacement's removed/inserted colours while its overlay is active.
+    if (
+      dockTab === 'move' &&
+      alignmentHighlight &&
+      board.layers.some(
+        (layer) =>
+          layer.visible &&
+          layer.opacity > 0 &&
+          layer.id === alignmentHighlight.layerId &&
+          layer.geometry === alignmentHighlight.owner,
+      )
+    ) {
+      const target = selectionItems(alignmentHighlight.owner).find(
+        (item) => item.id === alignmentHighlight.itemId,
+      );
+      if (target) {
+        context.lineWidth = 3 / camera.pixelsPerMm;
+        strokeGeometry(context, target.geometry, highlightColours.hover);
+      }
+    }
     for (const item of replacementOverlay?.owner === selectableGeometry ? [] : session.items) {
       const chosen = selected.has(item.id),
         isSource = source.has(item.id),
@@ -1506,6 +1562,8 @@ export function Viewer({
     drawingInput,
     dynamicLock,
     selectableGeometry,
+    alignmentHighlight,
+    dockTab,
     activeLayerId,
     drawingPicks,
     selectedDrawing,
@@ -2052,6 +2110,7 @@ export function Viewer({
                 // Pending point acquisition owns left clicks even when the previous idle tool was Pan.
                 (mode === 'pan' &&
                   !activeReplacementPick &&
+                  !pickingAlignment &&
                   !coordinatePrompt &&
                   !drawingInput &&
                   !placement &&
@@ -2071,6 +2130,7 @@ export function Viewer({
                 };
               } else if (
                 !activeReplacementPick &&
+                !pickingAlignment &&
                 !coordinatePrompt &&
                 !drawingInput &&
                 !placement &&
@@ -2176,6 +2236,27 @@ export function Viewer({
                 return;
               }
               if (event.button !== 0) return;
+              if (pickingAlignment) {
+                // Inspect resolved material across visible layers; never guess between overlapping hits.
+                const candidates = inspectionHits(
+                  inspection,
+                  screenToWorld(screen(event), camera, viewport),
+                ).filter((pick) => !!pick.item);
+                if (candidates.length === 1 && candidates[0]) acceptAlignment(candidates[0]);
+                else {
+                  setAlignmentCandidates(candidates);
+                  setNavigationNotice(
+                    candidates.length
+                      ? 'Choose an overlapping alignment target in Move.'
+                      : 'No target material here; pick again.',
+                  );
+                }
+                selectionDrag.current = null;
+                setMarquee(null);
+                if (event.currentTarget.hasPointerCapture(event.pointerId))
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                return;
+              }
               if (pathOperation) {
                 try {
                   acceptDraftPoint(screenToWorld(screen(event), camera, viewport));
@@ -2382,6 +2463,12 @@ export function Viewer({
               } else if (['Escape', 'Enter'].includes(event.key)) {
                 event.preventDefault();
                 if (event.key === 'Escape') {
+                  if (alignmentPick) {
+                    setAlignmentPick(null);
+                    setAlignmentCandidates([]);
+                    setNavigationNotice('Target pick cancelled.');
+                    return;
+                  }
                   setCoordinatePrompt(null);
                   setDrawingInput(null);
                   setPathOperation(null);
@@ -2483,6 +2570,8 @@ export function Viewer({
               setCoordinatePrompt(null);
               setProcedure(null);
               setSnapOverride(null);
+              setAlignmentPick(null);
+              setAlignmentCandidates([]);
               setDockTab(tab);
               if (tab === 'drawing')
                 selectDrawing(selectedDrawing?.id ?? activeLayer?.drawings?.at(-1)?.id ?? null);
@@ -2625,21 +2714,59 @@ export function Viewer({
                 id: 'move',
                 label: 'Move',
                 content: (
-                  <MovePanel
-                    board={board}
-                    geometry={selectableGeometry}
-                    ids={selection.ids}
-                    disabled={!editing?.onMove || !!editing?.disabled}
-                    onMove={(offset) => {
-                      if (session.layerId && selectableGeometry)
-                        editing?.onMove?.(
-                          session.layerId,
-                          selectableGeometry,
-                          selection.ids,
-                          offset,
-                        );
-                    }}
-                  />
+                  <>
+                    {pickingAlignment && alignmentCandidates.length > 1 && (
+                      <section aria-label="Alignment target candidates">
+                        <p>Overlapping targets</p>
+                        {alignmentCandidates.map((pick, index) => (
+                          <button
+                            key={pick.key}
+                            type="button"
+                            onFocus={() => highlightAlignment(pick)}
+                            onMouseEnter={() => highlightAlignment(pick)}
+                            onClick={() => acceptAlignment(pick)}
+                          >
+                            {pick.layer.displayName} · object {index + 1} ·{' '}
+                            {pick.item?.centre.x.toFixed(3)}, {pick.item?.centre.y.toFixed(3)} mm
+                          </button>
+                        ))}
+                      </section>
+                    )}
+                    <MovePanel
+                      pickedTarget={pickedAlignment}
+                      onHighlight={setAlignmentHighlight}
+                      picking={pickingAlignment}
+                      onCancelPick={() => {
+                        setAlignmentPick(null);
+                        setAlignmentCandidates([]);
+                      }}
+                      onPickTarget={() => {
+                        if (!selectableGeometry || !activeLayerId) return;
+                        setAlignmentPick({
+                          owner: selectableGeometry,
+                          layerId: activeLayerId,
+                          ids: selection.ids.join('|'),
+                        });
+                        setAlignmentCandidates([]);
+                        setMode('select');
+                        setZoomTool(null);
+                        canvas.current?.focus();
+                      }}
+                      board={board}
+                      geometry={selectableGeometry}
+                      ids={selection.ids}
+                      disabled={!editing?.onMove || !!editing?.disabled}
+                      onMove={(offset) => {
+                        if (session.layerId && selectableGeometry)
+                          editing?.onMove?.(
+                            session.layerId,
+                            selectableGeometry,
+                            selection.ids,
+                            offset,
+                          );
+                      }}
+                    />
+                  </>
                 ),
               },
               {

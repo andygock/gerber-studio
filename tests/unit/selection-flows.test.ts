@@ -1362,3 +1362,31 @@ it('opens a selected pad in the stencil inspector and restores its draft after s
     '-0.2',
   );
 });
+
+it('picks an alignment target on the canvas without changing the source selection', () => {
+  const document = board(),
+    onMove = vi.fn();
+  render(
+    createElement(Viewer, {
+      board: document,
+      activeLayerId: 'paste',
+      onInspect: vi.fn(),
+      editing: { onMove },
+    }),
+  );
+  contextAction('Fit all');
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  const count = canvas().dataset.selectedCount;
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tool panels' }), {
+    target: { value: 'move' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Pick target' }));
+  click(1, 5);
+  expect(screen.getByText(/Target: Paste/)).toBeTruthy();
+  expect(canvas().dataset.selectedCount).toBe(count);
+  fireEvent.click(screen.getByRole('button', { name: 'Align centres' }));
+  expect(onMove).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Pick target' }));
+  fireEvent.keyDown(canvas(), { key: 'Escape' });
+  expect(screen.queryByRole('button', { name: 'Cancel target pick' })).toBeNull();
+});

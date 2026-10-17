@@ -1,9 +1,16 @@
 import { type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
 import type { BoardDocument, PointMm } from '@gerber-studio/shared';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { artworkSubset } from '../artwork/geometry';
 import { geometryCentre } from '../artwork/replacement';
 import styles from './ToolsPanel.module.css';
+
+// Targets carry their immutable owner: an item ID alone cannot authorise alignment after an edit.
+export interface MoveTarget {
+  layerId: string;
+  itemId: string;
+  owner: GeometryDocument;
+}
 
 // Alignment translates the selected group's bounding-box centre; it never rotates or scales artwork.
 export function MovePanel({
@@ -12,7 +19,17 @@ export function MovePanel({
   ids,
   disabled,
   onMove,
+  pickedTarget,
+  onPickTarget,
+  picking = false,
+  onCancelPick,
+  onHighlight,
 }: {
+  pickedTarget?: MoveTarget | null;
+  onPickTarget?: () => void;
+  picking?: boolean;
+  onCancelPick?: () => void;
+  onHighlight?: (target: MoveTarget | null) => void;
   board: BoardDocument<GeometryDocument>;
   geometry: GeometryDocument | null | undefined;
   ids: readonly string[];
@@ -23,9 +40,28 @@ export function MovePanel({
   const [y, setY] = useState('0');
   const [targetLayer, setTargetLayer] = useState('');
   const [targetId, setTargetId] = useState('');
+  const [targetOwner, setTargetOwner] = useState<GeometryDocument | null>(null);
+  useEffect(() => {
+    if (!pickedTarget) return;
+    setTargetLayer(pickedTarget.layerId);
+    setTargetId(pickedTarget.itemId);
+    setTargetOwner(pickedTarget.owner);
+  }, [pickedTarget]);
   const layer = board.layers.find((entry) => entry.id === targetLayer);
-  const items = layer?.geometry ? selectionItems(layer.geometry) : [];
-  const target = items.find((item) => item.id === targetId);
+  const items = useMemo(
+    () => (layer?.geometry ? selectionItems(layer.geometry) : []),
+    [layer?.geometry],
+  );
+  const target =
+    layer?.geometry === targetOwner ? items.find((item) => item.id === targetId) : undefined;
+  // Highlighting is presentation-only and never changes the source selection or camera.
+  useEffect(() => {
+    onHighlight?.(
+      target && targetOwner
+        ? { layerId: targetLayer, itemId: target.id, owner: targetOwner }
+        : null,
+    );
+  }, [target, targetOwner, targetLayer, onHighlight]);
   const unavailable = disabled || !geometry || !ids.length;
   return (
     <section className={styles.panel} aria-label="Move objects">
@@ -63,6 +99,20 @@ export function MovePanel({
           Move by offset
         </button>
       </form>
+      {onPickTarget && (
+        <button
+          type="button"
+          disabled={unavailable}
+          onClick={picking ? onCancelPick : onPickTarget}
+        >
+          {picking ? 'Cancel target pick' : 'Pick target'}
+        </button>
+      )}
+      {picking && (
+        <p role="status">
+          Click target material on the canvas. Overlapping targets appear below; Escape cancels.
+        </p>
+      )}
       <label>
         Target layer
         <select
@@ -71,6 +121,7 @@ export function MovePanel({
           onChange={(event) => {
             setTargetLayer(event.target.value);
             setTargetId('');
+            setTargetOwner(null);
           }}
         >
           <option value="">Choose layer</option>
@@ -88,17 +139,28 @@ export function MovePanel({
         <select
           aria-label="Alignment target object"
           value={targetId}
-          onChange={(event) => setTargetId(event.target.value)}
+          onChange={(event) => {
+            setTargetId(event.target.value);
+            setTargetOwner(layer?.geometry ?? null);
+          }}
         >
           <option value="">Choose object</option>
-          {items.map((item) => (
+          {items.map((item, index) => (
             <option key={item.id} value={item.id}>
-              {item.id} · {geometryCentre(item.geometry).x.toFixed(3)},{' '}
+              Object {index + 1} · {geometryCentre(item.geometry).x.toFixed(3)},{' '}
               {geometryCentre(item.geometry).y.toFixed(3)} mm
             </option>
           ))}
         </select>
       </label>
+      {target && (
+        <p role="status">
+          Target: {layer?.displayName} · object {items.indexOf(target) + 1} · centre{' '}
+          {geometryCentre(target.geometry).x.toFixed(3)},{' '}
+          {geometryCentre(target.geometry).y.toFixed(3)} mm
+        </p>
+      )}
+      {targetId && !target && <p role="status">Target changed; pick or choose it again.</p>}
       <button
         type="button"
         disabled={unavailable || !target}
