@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { PortableStencilReport, PortableStencilRow } from '../artwork/stencil-report';
 import { exportStencilReportInWorker } from '../export/worker';
 import styles from './StencilReportPanel.module.css';
+import { useStencilReviewDock } from './StencilReviewDock';
 
 // Geometry ownership lives in the parent preview. Unmount/settings invalidation aborts in-flight downloads.
 export function StencilReportPanel({
@@ -20,12 +22,24 @@ export function StencilReportPanel({
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState('');
   const titleId = useId();
+  const dock = useStencilReviewDock();
+  const [fullscreen, setFullscreen] = useState(false);
+  const docked = !!dock && !fullscreen;
+  // One report owns the bottom dock. Closing or invalidating it releases only its own slot.
+  const activate = dock?.activate;
+  const release = dock?.release;
+  useEffect(() => {
+    if (open && docked) activate?.(titleId);
+    return () => {
+      if (open && docked) release?.(titleId);
+    };
+  }, [open, docked, titleId, activate, release]);
   const dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (open) dialog.current?.showModal();
+    if (open && !docked) dialog.current?.showModal();
     else if (dialog.current?.open) dialog.current.close();
-  }, [open]);
+  }, [open, docked]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the immutable report invalidates its download.
   useEffect(() => () => controller.current?.abort(), [report]);
   const value = (r: PortableStencilRow): string | number =>
@@ -87,11 +101,229 @@ export function StencilReportPanel({
   };
   const fmt = (n: number | null | undefined) =>
     n === null || n === undefined ? 'unavailable' : n.toFixed(4);
+  const content = (
+    <>
+      {' '}
+      <header>
+        <strong id={titleId}>
+          Stencil report ·{' '}
+          {report.complete ? 'bounded checks complete' : 'incomplete / unavailable scope'}
+        </strong>
+        {dock && (
+          <button type="button" onClick={() => setFullscreen(!fullscreen)}>
+            {fullscreen ? 'Dock report' : 'Full report'}
+          </button>
+        )}
+        <button type="button" onClick={() => setOpen(false)}>
+          Close stencil report
+        </button>
+      </header>
+      <div className={styles.body}>
+        <p>
+          {report.context.source} · {report.context.layerName}; snapshot {report.revision};{' '}
+          {report.created}. Units mm/mm²/mm³. Target operand metrics differ from whole-layer Boolean
+          material.
+        </p>
+        <p>
+          Layer area {fmt(report.beforeAreaMm2)} → {fmt(report.afterAreaMm2)} mm²; minimum gap{' '}
+          {fmt(report.gap.minimumGapMm)} mm; target-centre distance{' '}
+          {fmt(report.minimumTargetCentreDistanceMm)} mm (component pin pitch unavailable).
+        </p>
+        <div className={styles.controls}>
+          <label>
+            Filter targets/assignments
+            <input
+              aria-label="Filter stencil report"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <label>
+            Sort
+            <select
+              aria-label="Sort stencil report"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="target">Target</option>
+              <option value="component">Component</option>
+              <option value="assignment">Assignment status</option>
+              <option value="area">After area</option>
+              <option value="ratio">After area ratio</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={descending}
+              onChange={(e) => setDescending(e.target.checked)}
+            />
+            Descending
+          </label>
+        </div>
+        <div className={styles.table}>
+          <table>
+            <thead>
+              <tr>
+                <th>Target / assignment</th>
+                <th>Rule / parameters / profile</th>
+                <th>Area mm² / perimeter mm</th>
+                <th>Nominal volume mm³ / area ratio</th>
+                <th>Aspect / release</th>
+                <th>Coverage %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(p * 25, p * 25 + 25).map((r) => (
+                <tr key={r.target}>
+                  <td>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTarget(r.target);
+                      }}
+                    >
+                      Select/fit {r.target}
+                    </button>
+                    <p>
+                      {r.component || 'component unavailable'} / {r.family || 'package unavailable'}
+                    </p>
+                    {r.assignment}; {r.accepted ? 'accepted' : 'excluded'}
+                    <p>
+                      {r.note}; overrides {r.overrides.join(', ') || 'none'}
+                    </p>
+                  </td>
+                  <td>
+                    {r.rule}
+                    <details>
+                      <summary>Parameters and thresholds</summary>
+                      <pre>{r.parameters || 'unavailable'}</pre>
+                      <pre>{r.profile ? JSON.stringify(r.profile, null, 2) : 'unavailable'}</pre>
+                    </details>
+                  </td>
+                  <td>
+                    {fmt(r.metrics?.before.areaMm2)} → {fmt(r.metrics?.after.areaMm2)}
+                    <p>
+                      {fmt(r.metrics?.before.perimeterMm)} → {fmt(r.metrics?.after.perimeterMm)}
+                    </p>
+                  </td>
+                  <td>
+                    {fmt(r.metrics?.before.volumeMm3)} → {fmt(r.metrics?.after.volumeMm3)}
+                    <p>
+                      {fmt(r.metrics?.before.aggregateAreaRatio)} →{' '}
+                      {fmt(r.metrics?.after.aggregateAreaRatio)}
+                    </p>
+                    minimum opening {fmt(r.metrics?.after.release?.minimumAreaRatio)}
+                  </td>
+                  <td title={r.metrics?.after.aspectDefinition}>
+                    {fmt(r.metrics?.after.aspectRatio)}
+                    <p>
+                      {r.metrics?.before.status ?? 'unavailable'} →{' '}
+                      {r.metrics?.after.status ?? 'unavailable'}
+                    </p>
+                    {r.metrics?.after.note}
+                  </td>
+                  <td>
+                    Original {fmt(r.metrics?.originalCoveragePercent)}
+                    <p>Copper {fmt(r.metrics?.copperCoveragePercent)}</p>
+                    {r.metrics?.copperLabel ?? 'reference unavailable'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" disabled={!p} onClick={() => setPage(p - 1)}>
+          Previous report page
+        </button>
+        <span>
+          {' '}
+          {rows.length} filtered rows · page {p + 1}{' '}
+        </span>
+        <button type="button" disabled={(p + 1) * 25 >= rows.length} onClick={() => setPage(p + 1)}>
+          Next report page
+        </button>
+        <details>
+          <summary>Full-layer findings, thresholds and scope</summary>
+          {report.checks.map((c) => (
+            <section key={JSON.stringify(c.profile)}>
+              <p>
+                {c.profile.name} r{c.profile.revision}; {JSON.stringify(c.profile.limits)}
+              </p>
+              <p>
+                Before {c.before.findings.length} findings, complete {String(c.before.complete)};{' '}
+                after {c.after.findings.length}, complete {String(c.after.complete)}. {c.after.note}
+              </p>
+              {c.after.findings.map((f) => (
+                <p key={`${f.kind}-${f.ids.join(',')}-${f.point.x}-${f.point.y}`}>
+                  {f.severity}: {f.message}; resolved IDs {f.ids.join(', ')}; {f.value} versus{' '}
+                  {f.limit}; uncertainty ±{f.uncertainty}.
+                </p>
+              ))}
+            </section>
+          ))}
+        </details>
+        {report.skipped.map((n) => (
+          <p key={n}>Skipped / limit: {n}</p>
+        ))}
+        <p>Step-region notes: {report.manufacturing?.stepRegions || 'none'}</p>
+        <p>Wall-taper notes: {report.manufacturing?.wallTaper || 'none'}</p>
+        <p>
+          Uniform thickness only. Nominal volume does not predict transfer. No process
+          certification.
+        </p>
+      </div>
+      <footer>
+        <label>
+          Project/report label
+          <input
+            aria-label="Stencil report project label"
+            value={project}
+            maxLength={500}
+            disabled={busy}
+            onChange={(e) => setProject(e.target.value)}
+          />
+        </label>
+        <button type="button" disabled={busy} onClick={() => void download('csv')}>
+          Download stencil CSV report
+        </button>
+        <button type="button" disabled={busy} onClick={() => void download('pdf')}>
+          Download stencil PDF report
+        </button>
+        {busy && (
+          <button
+            type="button"
+            onClick={() => {
+              controller.current?.abort();
+              setBusy(false);
+            }}
+          >
+            Cancel report download
+          </button>
+        )}
+        <span role="status">{status}</span>
+        <span>Downloads contain all snapshot rows, irrespective of the table filter.</span>
+      </footer>
+    </>
+  );
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>
         Open detailed stencil report
       </button>
+      {open &&
+        docked &&
+        dock?.host &&
+        dock.active === titleId &&
+        createPortal(
+          <section className={`${styles.dialog} ${styles.docked}`} aria-labelledby={titleId}>
+            {content}
+          </section>,
+          dock.host,
+        )}
       <dialog
         ref={dialog}
         className={styles.dialog}
@@ -99,211 +331,7 @@ export function StencilReportPanel({
         onClose={() => setOpen(false)}
         aria-labelledby={titleId}
       >
-        <header>
-          <strong id={titleId}>
-            Stencil report ·{' '}
-            {report.complete ? 'bounded checks complete' : 'incomplete / unavailable scope'}
-          </strong>
-          <button type="button" onClick={() => setOpen(false)}>
-            Close stencil report
-          </button>
-        </header>
-        <div className={styles.body}>
-          <p>
-            {report.context.source} · {report.context.layerName}; snapshot {report.revision};{' '}
-            {report.created}. Units mm/mm²/mm³. Target operand metrics differ from whole-layer
-            Boolean material.
-          </p>
-          <p>
-            Layer area {fmt(report.beforeAreaMm2)} → {fmt(report.afterAreaMm2)} mm²; minimum gap{' '}
-            {fmt(report.gap.minimumGapMm)} mm; target-centre distance{' '}
-            {fmt(report.minimumTargetCentreDistanceMm)} mm (component pin pitch unavailable).
-          </p>
-          <div className={styles.controls}>
-            <label>
-              Filter targets/assignments
-              <input
-                aria-label="Filter stencil report"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </label>
-            <label>
-              Sort
-              <select
-                aria-label="Sort stencil report"
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="target">Target</option>
-                <option value="component">Component</option>
-                <option value="assignment">Assignment status</option>
-                <option value="area">After area</option>
-                <option value="ratio">After area ratio</option>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={descending}
-                onChange={(e) => setDescending(e.target.checked)}
-              />
-              Descending
-            </label>
-          </div>
-          <div className={styles.table}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Target / assignment</th>
-                  <th>Rule / parameters / profile</th>
-                  <th>Area mm² / perimeter mm</th>
-                  <th>Nominal volume mm³ / area ratio</th>
-                  <th>Aspect / release</th>
-                  <th>Coverage %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(p * 25, p * 25 + 25).map((r) => (
-                  <tr key={r.target}>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onTarget(r.target);
-                          setOpen(false);
-                        }}
-                      >
-                        Select/fit {r.target}
-                      </button>
-                      <p>
-                        {r.component || 'component unavailable'} /{' '}
-                        {r.family || 'package unavailable'}
-                      </p>
-                      {r.assignment}; {r.accepted ? 'accepted' : 'excluded'}
-                      <p>
-                        {r.note}; overrides {r.overrides.join(', ') || 'none'}
-                      </p>
-                    </td>
-                    <td>
-                      {r.rule}
-                      <details>
-                        <summary>Parameters and thresholds</summary>
-                        <pre>{r.parameters || 'unavailable'}</pre>
-                        <pre>{r.profile ? JSON.stringify(r.profile, null, 2) : 'unavailable'}</pre>
-                      </details>
-                    </td>
-                    <td>
-                      {fmt(r.metrics?.before.areaMm2)} → {fmt(r.metrics?.after.areaMm2)}
-                      <p>
-                        {fmt(r.metrics?.before.perimeterMm)} → {fmt(r.metrics?.after.perimeterMm)}
-                      </p>
-                    </td>
-                    <td>
-                      {fmt(r.metrics?.before.volumeMm3)} → {fmt(r.metrics?.after.volumeMm3)}
-                      <p>
-                        {fmt(r.metrics?.before.aggregateAreaRatio)} →{' '}
-                        {fmt(r.metrics?.after.aggregateAreaRatio)}
-                      </p>
-                      minimum opening {fmt(r.metrics?.after.release?.minimumAreaRatio)}
-                    </td>
-                    <td title={r.metrics?.after.aspectDefinition}>
-                      {fmt(r.metrics?.after.aspectRatio)}
-                      <p>
-                        {r.metrics?.before.status ?? 'unavailable'} →{' '}
-                        {r.metrics?.after.status ?? 'unavailable'}
-                      </p>
-                      {r.metrics?.after.note}
-                    </td>
-                    <td>
-                      Original {fmt(r.metrics?.originalCoveragePercent)}
-                      <p>Copper {fmt(r.metrics?.copperCoveragePercent)}</p>
-                      {r.metrics?.copperLabel ?? 'reference unavailable'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <button type="button" disabled={!p} onClick={() => setPage(p - 1)}>
-            Previous report page
-          </button>
-          <span>
-            {' '}
-            {rows.length} filtered rows · page {p + 1}{' '}
-          </span>
-          <button
-            type="button"
-            disabled={(p + 1) * 25 >= rows.length}
-            onClick={() => setPage(p + 1)}
-          >
-            Next report page
-          </button>
-          <details>
-            <summary>Full-layer findings, thresholds and scope</summary>
-            {report.checks.map((c) => (
-              <section key={JSON.stringify(c.profile)}>
-                <p>
-                  {c.profile.name} r{c.profile.revision}; {JSON.stringify(c.profile.limits)}
-                </p>
-                <p>
-                  Before {c.before.findings.length} findings, complete {String(c.before.complete)};{' '}
-                  after {c.after.findings.length}, complete {String(c.after.complete)}.{' '}
-                  {c.after.note}
-                </p>
-                {c.after.findings.map((f) => (
-                  <p key={`${f.kind}-${f.ids.join(',')}-${f.point.x}-${f.point.y}`}>
-                    {f.severity}: {f.message}; resolved IDs {f.ids.join(', ')}; {f.value} versus{' '}
-                    {f.limit}; uncertainty ±{f.uncertainty}.
-                  </p>
-                ))}
-              </section>
-            ))}
-          </details>
-          {report.skipped.map((n) => (
-            <p key={n}>Skipped / limit: {n}</p>
-          ))}
-          <p>Step-region notes: {report.manufacturing?.stepRegions || 'none'}</p>
-          <p>Wall-taper notes: {report.manufacturing?.wallTaper || 'none'}</p>
-          <p>
-            Uniform thickness only. Nominal volume does not predict transfer. No process
-            certification.
-          </p>
-        </div>
-        <footer>
-          <label>
-            Project/report label
-            <input
-              aria-label="Stencil report project label"
-              value={project}
-              maxLength={500}
-              disabled={busy}
-              onChange={(e) => setProject(e.target.value)}
-            />
-          </label>
-          <button type="button" disabled={busy} onClick={() => void download('csv')}>
-            Download stencil CSV report
-          </button>
-          <button type="button" disabled={busy} onClick={() => void download('pdf')}>
-            Download stencil PDF report
-          </button>
-          {busy && (
-            <button
-              type="button"
-              onClick={() => {
-                controller.current?.abort();
-                setBusy(false);
-              }}
-            >
-              Cancel report download
-            </button>
-          )}
-          <span role="status">{status}</span>
-          <span>Downloads contain all snapshot rows, irrespective of the table filter.</span>
-        </footer>
+        {!docked && content}
       </dialog>
     </>
   );

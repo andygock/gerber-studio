@@ -100,3 +100,22 @@
 .viewer canvas:focus-visible {
   outline-offset: -2px;
 }
+
+/* Docked findings take a real track; fit/zoom continue to use the remaining canvas dimensions. */
+.workspace {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.workspace > canvas {
+  grid-column: 1;
+  grid-row: 1;
+}
+.viewer .workspace > button,
+.workspace > section[aria-label="Tool panels"] {
+  grid-row: 1 / 3;
+}
+.workspace > section[aria-label="Tool panels"] {
+  grid-column: 3;
+}
+.viewer .workspace > button {
+  grid-column: 2;
+}
