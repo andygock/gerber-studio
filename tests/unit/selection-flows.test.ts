@@ -1371,7 +1371,7 @@ it('picks an alignment target on the canvas without changing the source selectio
       board: document,
       activeLayerId: 'paste',
       onInspect: vi.fn(),
-      editing: { onMove },
+      editing: { onMove, disabled: false, onAction: vi.fn() },
     }),
   );
   contextAction('Fit all');
