@@ -1202,3 +1202,8 @@ Array Apply, matching search, centre alignment, layer comparison and replacement
 ### Workspace UX follow-up: task-focused export settings — 17 October 2026
 
 Export settings starts with single-file/ZIP scope and format, showing only matching controls and ZIP arrangement when relevant. A persistent summary states style, units or PDF page/scale/margin and archive arrangement. Removed the redundant compound preset selector; direct format/style controls retain its settings. Single-file format browsing does not change ZIP format preferences; hidden format values persist in existing parent settings. The obsolete whole-dialog-scroll comment now describes the fixed summary/footer. Verification: 3 PDF/preferences integration cases and 1 format/scope retention regression passed; root TypeScript, scoped Biome and whole-project formatter pairs passed. Actual export contracts unchanged. Next: remove repeated inspection/layer information.
+
+
+### Workspace UX follow-up: remove repeated information — 17 October 2026
+
+Inspection keeps size/centroid in its immediate summary and removes their repeated detail rows; bounds/perimeter and specialised dimensions remain. Layer properties uses its existing named heading rather than another filename heading, and shows a separate source filename only when it differs from the display name. Source provenance remains available on renamed layers. Direct low-risk JSX review; no new tests required, scoped Biome/whole-project formatter pairs pass. Next: selectable/highlighted matching item rows.

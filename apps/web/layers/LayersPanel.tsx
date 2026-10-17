@@ -637,7 +637,10 @@ export function LayersPanel({
                 </label>
                 <p className={styles.source}>
                   {active.artworkEdited ? 'Edited artwork · ' : ''}
-                  {active.sourceName} · {active.sourceUnits ?? '—'} · {active.state}
+                  {active.sourceName !== active.displayName
+                    ? `Source: ${active.sourceName} · `
+                    : ''}
+                  {active.sourceUnits ?? '—'} · {active.state}
                 </p>
                 {details}
                 {active.diagnostics

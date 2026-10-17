@@ -1471,7 +1471,6 @@ export default function Home() {
             <section className={styles.inspector} aria-label="Layer inspector">
               {inspected ? (
                 <>
-                  <strong>{inspected.displayName}</strong>
                   {inspected.archivePath && <p>{inspected.archivePath}</p>}
                   {inspected.boundsMm && (
                     <dl>
