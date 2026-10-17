@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import { findPatternMatches, type MatchingResult } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { parseGerber } from '@gerber-studio/gerber-parser';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultPreferences } from '../../apps/web/preferences/settings';
 import { measureClearance } from '../../apps/web/viewer/clearance.js';
+import { dcodeHighlightColour } from '../../apps/web/viewer/dcode-highlight';
 import { defaultNavigation, type NavigationProfileId } from '../../apps/web/viewer/navigation';
 import { Viewer } from '../../apps/web/viewer/Viewer.js';
 
@@ -487,6 +489,36 @@ describe('selection and matching viewer flows', () => {
       before,
     );
     expect(canvas().dataset.selectedCount).toBe('0');
+  });
+  it('draws adaptive D-code highlights and refreshes them when layer colours change', () => {
+    const initial = board();
+    const layer = initial.layers[0];
+    if (!layer) throw new Error('Missing layer');
+    const source = readFileSync('tests/fixtures/selection/f045.gbr', 'utf8');
+    const populated = { ...initial, layers: [{ ...layer, parseResult: parseGerber(source) }] };
+    const props = { board: populated, activeLayerId: 'paste', onInspect: () => {} };
+    const view = render(createElement(Viewer, props));
+    fireEvent.change(screen.getByLabelText('Command:'), { target: { value: 'DCODES' } });
+    fireEvent.submit(screen.getByLabelText('Command:').closest('form') as HTMLFormElement);
+    drawing.strokes = [];
+    fireEvent.click(screen.getByRole('button', { name: 'D10' }));
+    const accent = dcodeHighlightColour([layer.colour]);
+    expect(drawing.strokes).toContain('#101518');
+    expect(drawing.strokes).toContain(accent);
+    drawing.strokes = [];
+    view.rerender(
+      createElement(Viewer, {
+        ...props,
+        board: {
+          ...populated,
+          layers: [{ ...layer, parseResult: parseGerber(source), colour: accent }],
+        },
+      }),
+    );
+    expect(drawing.strokes).toContain(dcodeHighlightColour([accent]));
+    drawing.strokes = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Clear highlight' }));
+    expect(drawing.strokes).not.toContain(dcodeHighlightColour([accent]));
   });
   it('highlights related source D-codes without starting geometry matching or moving the camera', () => {
     render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: () => {} }));

@@ -47,6 +47,7 @@ import { DrawingPanel } from './DrawingPanel';
 import { DrawingToolbar } from './DrawingToolbar';
 import { DrawingVertexGrips } from './DrawingVertexGrips';
 import { DynamicDrawingInput, type DynamicDrawingInputHandle } from './DynamicDrawingInput';
+import { dcodeHighlightColour, drawDcodeHighlights } from './dcode-highlight';
 import {
   constrainDrawingPoint,
   type DrawingInput,
@@ -1402,11 +1403,20 @@ export function Viewer({
         drawPairConnectors(context, session.items, [hoveredPair.ids], camera.pixelsPerMm, 'hover');
     }
     // Geometry ownership prevents historical highlights surviving an edit or layer switch.
-    for (const pick of dcodeHighlights)
-      if (pick.layer.id === activeLayerId && pick.layer.geometry === selectableGeometry) {
-        context.lineWidth = 2 / camera.pixelsPerMm;
-        strokeGeometry(context, pick.geometry, '#67e8f9');
-      }
+    drawDcodeHighlights(
+      context,
+      dcodeHighlights
+        .filter(
+          (pick) => pick.layer.id === activeLayerId && pick.layer.geometry === selectableGeometry,
+        )
+        .map((pick) => pick.geometry),
+      camera.pixelsPerMm,
+      dcodeHighlightColour(
+        board.layers
+          .filter((layer) => layer.visible && layer.opacity > 0 && layer.geometry)
+          .map((layer) => layer.colour),
+      ),
+    );
     if (mode === 'inspect' && relatedPicks.length) {
       context.lineWidth = 2 / camera.pixelsPerMm;
       context.setLineDash?.([4 / camera.pixelsPerMm, 3 / camera.pixelsPerMm]);
