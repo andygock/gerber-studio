@@ -73,7 +73,7 @@ export function ArrayPanel({
   );
   return (
     <form
-      className={styles.panel}
+      className={`${styles.panel} ${styles.editor}`}
       aria-label="Array settings"
       onSubmit={(event) => {
         event.preventDefault();
@@ -97,103 +97,113 @@ export function ArrayPanel({
         })();
       }}
     >
-      <label>
-        Type{' '}
-        <select
-          aria-label="Array type"
-          value={kind}
-          onChange={(event) => onKind(event.target.value as DrawingArray['kind'])}
-        >
-          <option value="rectangular">Rectangular</option>
-          <option value="polar">Polar</option>
-        </select>
-      </label>
-      <label>
-        Source{' '}
-        <select
-          aria-label="Array source"
-          value={source}
-          onChange={(event) => {
-            setChosen(event.target.value);
-            onDrawingSelected?.(event.target.value === 'material' ? null : event.target.value);
-          }}
-        >
-          {ids.length > 0 && <option value="material">Selected material ({ids.length})</option>}
-          {definitions.map((d, index) => (
-            <option key={d.id} value={d.id}>
-              {index + 1}. {d.primitive.kind} (editable)
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>
-        {source === 'material'
-          ? 'Copies selected material; bakes shape definitions.'
-          : 'Keeps shape dimensions and array settings editable.'}{' '}
-        Counts include the original.
-      </p>
-      {array.kind === 'rectangular' ? (
-        <>
-          {number('Rows', array.rows, (rows) => setArray({ ...array, rows }))}
-          {number('Columns', array.columns, (columns) => setArray({ ...array, columns }))}
-          {number('Row pitch (mm)', array.rowPitch, (rowPitch) => setArray({ ...array, rowPitch }))}
-          {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
-            setArray({ ...array, columnPitch }),
-          )}
-          {number('Angle (degrees)', array.angle, (angle) => setArray({ ...array, angle }))}
-        </>
-      ) : (
-        <>
-          {number('Count', array.count, (count) => setArray({ ...array, count }))}
-          {number('Centre X (world mm)', array.centre.x, (x) =>
-            setArray({ ...array, centre: { ...array.centre, x } }),
-          )}
-          {number('Centre Y (world mm)', array.centre.y, (y) =>
-            setArray({ ...array, centre: { ...array.centre, y } }),
-          )}
-          {number('Sweep (degrees)', array.sweep, (sweep) => setArray({ ...array, sweep }))}
-          <label>
-            <input
-              aria-label="Array Rotate items"
-              type="checkbox"
-              checked={array.rotateItems}
-              onChange={(event) => setArray({ ...array, rotateItems: event.target.checked })}
-            />{' '}
-            Rotate items
-          </label>
-        </>
-      )}
-      <div className={styles.actions}>
-        <button type="submit" disabled={disabled}>
-          Apply array
-        </button>
-        {definition?.array && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              if (layer?.geometry)
-                void editing?.onDrawings?.(
-                  layer.id,
-                  layer.geometry,
-                  definitions.map((d) => {
-                    if (d.id !== source) return d;
-                    const { array: _array, ...single } = d;
-                    return single;
-                  }),
-                );
+      <div className={styles.editorBody}>
+        <label>
+          Type{' '}
+          <select
+            aria-label="Array type"
+            value={kind}
+            onChange={(event) => onKind(event.target.value as DrawingArray['kind'])}
+          >
+            <option value="rectangular">Rectangular</option>
+            <option value="polar">Polar</option>
+          </select>
+        </label>
+        <label>
+          Source{' '}
+          <select
+            aria-label="Array source"
+            value={source}
+            onChange={(event) => {
+              setChosen(event.target.value);
+              onDrawingSelected?.(event.target.value === 'material' ? null : event.target.value);
             }}
           >
-            Remove array
-          </button>
+            {ids.length > 0 && <option value="material">Selected material ({ids.length})</option>}
+            {definitions.map((d, index) => (
+              <option key={d.id} value={d.id}>
+                {index + 1}. {d.primitive.kind} (editable)
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>
+          {source === 'material'
+            ? 'Copies selected material; bakes shape definitions.'
+            : 'Keeps shape dimensions and array settings editable.'}{' '}
+          Counts include the original.
+        </p>
+        {array.kind === 'rectangular' ? (
+          <>
+            <div className={styles.pair}>
+              {number('Rows', array.rows, (rows) => setArray({ ...array, rows }))}
+              {number('Columns', array.columns, (columns) => setArray({ ...array, columns }))}
+            </div>
+            <div className={styles.pair}>
+              {number('Row pitch (mm)', array.rowPitch, (rowPitch) =>
+                setArray({ ...array, rowPitch }),
+              )}
+              {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
+                setArray({ ...array, columnPitch }),
+              )}
+            </div>
+            {number('Angle (degrees)', array.angle, (angle) => setArray({ ...array, angle }))}
+          </>
+        ) : (
+          <>
+            {number('Count', array.count, (count) => setArray({ ...array, count }))}
+            {number('Centre X (world mm)', array.centre.x, (x) =>
+              setArray({ ...array, centre: { ...array.centre, x } }),
+            )}
+            {number('Centre Y (world mm)', array.centre.y, (y) =>
+              setArray({ ...array, centre: { ...array.centre, y } }),
+            )}
+            {number('Sweep (degrees)', array.sweep, (sweep) => setArray({ ...array, sweep }))}
+            <label>
+              <input
+                aria-label="Array Rotate items"
+                type="checkbox"
+                checked={array.rotateItems}
+                onChange={(event) => setArray({ ...array, rotateItems: event.target.checked })}
+              />{' '}
+              Rotate items
+            </label>
+          </>
         )}
       </div>
-      <p role="status">
-        {status ||
-          (kind === 'polar'
-            ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
-            : 'Rectangular array; negative pitches reverse direction.')}
-      </p>
+      <footer className={styles.editorFooter}>
+        <div className={styles.actions}>
+          <button type="submit" disabled={disabled}>
+            Apply array
+          </button>
+          {definition?.array && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                if (layer?.geometry)
+                  void editing?.onDrawings?.(
+                    layer.id,
+                    layer.geometry,
+                    definitions.map((d) => {
+                      if (d.id !== source) return d;
+                      const { array: _array, ...single } = d;
+                      return single;
+                    }),
+                  );
+              }}
+            >
+              Remove array
+            </button>
+          )}
+        </div>
+        <p role="status">
+          {status ||
+            (kind === 'polar'
+              ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
+              : 'Rectangular array; negative pitches reverse direction.')}
+        </p>
+      </footer>
     </form>
   );
 }

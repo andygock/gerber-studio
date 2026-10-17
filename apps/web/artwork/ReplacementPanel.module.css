@@ -1,5 +1,9 @@
 .panel {
-  padding: var(--spacing-2);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 .panel h3 {
   margin: 0 0 var(--spacing-2);
@@ -88,4 +92,20 @@
 }
 .added {
   color: #8ee1bf;
+}
+
+/* Settings and operation rows scroll independently of preview/apply/cancel feedback. */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-2);
+}
+.footer {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-top: 1px solid var(--colour-border);
+}
+.footer:empty {
+  display: none;
 }

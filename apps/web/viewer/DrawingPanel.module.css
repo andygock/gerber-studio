@@ -41,3 +41,31 @@
   object-fit: contain;
   background: white;
 }
+
+/* The editor owns the scroll track; primary actions remain reachable at the minimum desktop height. */
+.panel.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  gap: 0;
+}
+.editorBody {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding: 4px;
+}
+.editorFooter {
+  flex-shrink: 0;
+  border-top: 1px solid var(--colour-border);
+  padding: 4px;
+}
+.editorFooter p {
+  margin: 4px 0;
+}

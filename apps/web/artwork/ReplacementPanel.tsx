@@ -517,641 +517,672 @@ export function ReplacementPanel({
   const referenceIds = selection.result ? selection.sourceIds : selection.ids;
   return (
     <section className={styles.panel} aria-label="Pattern replacement">
-      <h3>Pattern replacement</h3>
-      {(librarySource || dcodeOperation) && (
-        <DcodeReplacementPanel
-          key={`${dcodeOperation?.id ?? librarySource?.id}:${layer.geometry === dcodeOperation?.inputGeometry}`}
-          layer={layer}
-          revision={librarySource ?? null}
-          operation={dcodeOperation}
-          rule={libraryRule ?? null}
-          editing={editing}
-          onOverlay={onOverlay}
-          onClose={() => {
-            setDcodeOperation(null);
-            close();
-          }}
-        />
-      )}
-      {libraryRule && !libraryRule.dcode && librarySource && (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            if (!layer.geometry) return;
-            invalidate();
-            const owner = layer.geometry;
-            // A placeholder draft captures ownership while the external-template Worker searches.
-            setDraft({
-              owner,
-              input: owner,
-              referenceIds: [],
-              matches: [],
-              included: [],
-              orientations: {},
-            });
-            void run(
-              (signal) =>
-                libraryInWorker(
-                  {
-                    kind: 'match',
-                    source: libraryRule.source,
-                    target: owner,
-                    toleranceMm: libraryRule.toleranceMm,
-                  },
-                  signal,
-                ),
-              (result) => {
-                const first = result.matches[0];
-                if (!first) {
-                  setDraft(null);
-                  setStatus(
-                    result.status === 'incomplete'
-                      ? `Incomplete search: ${result.reason}`
-                      : 'No source matches.',
-                  );
-                  return;
-                }
-                const relative = relativeLibraryMatches(result);
-                setDraft({
-                  owner,
-                  input: owner,
-                  referenceIds: first.correspondence,
-                  matches: relative.matches,
-                  included: relative.matches.map((_, i) => i),
-                  orientations: {},
-                });
-                setPattern(librarySource.geometry);
-                setLibraryPattern(librarySource.geometry);
-                setConfirmed(true);
-                setName(libraryRule.name);
-                setBoundary(null);
-                setSetPage(0);
-                setAlignment({
-                  ...defaultAlignment,
-                  mode: 'anchor',
-                  sourceA: librarySource.anchor,
-                  targetA: transformPoint(geometryCentre(libraryRule.source), first.transform),
-                  angleDegrees: (first.transform.angle * 180) / Math.PI,
-                });
-                setStatus(
-                  `${result.matches.length} matches${result.status === 'incomplete' ? `; INCOMPLETE: ${result.reason}` : ''}${result.uncertain ? `; ${result.uncertain} unverified` : ''}. Review occurrences and ambiguous orientations.`,
-                );
-              },
-            );
-          }}
-        >
-          Find saved source: {libraryRule.name}
-        </button>
-      )}
-      {!valid ? (
-        <>
-          {!selection.result && (
-            <label>
-              Replace selection as
-              <select
-                value={placement}
-                onChange={(e) => setPlacement(e.target.value as 'whole' | 'each')}
-              >
-                <option value="whole">One pattern</option>
-                <option value="each">Each item (same orientation)</option>
-              </select>
-            </label>
-          )}
-          <button type="button" disabled={editing.disabled || !referenceIds.length} onClick={start}>
-            Replace selected matches…
-          </button>
-        </>
-      ) : (
-        <>
-          <fieldset disabled={disabled} className={styles.fields}>
-            {librarySource && (
-              <button
-                type="button"
-                onClick={() => {
-                  invalidate();
-                  setPointPick(null);
-                  setCad(null);
-                  setLibraryPattern(librarySource.geometry);
+      <div className={styles.body}>
+        <h3>Pattern replacement</h3>
+        {(librarySource || dcodeOperation) && (
+          <DcodeReplacementPanel
+            key={`${dcodeOperation?.id ?? librarySource?.id}:${layer.geometry === dcodeOperation?.inputGeometry}`}
+            layer={layer}
+            revision={librarySource ?? null}
+            operation={dcodeOperation}
+            rule={libraryRule ?? null}
+            editing={editing}
+            onOverlay={onOverlay}
+            onClose={() => {
+              setDcodeOperation(null);
+              close();
+            }}
+          />
+        )}
+        {libraryRule && !libraryRule.dcode && librarySource && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              if (!layer.geometry) return;
+              invalidate();
+              const owner = layer.geometry;
+              // A placeholder draft captures ownership while the external-template Worker searches.
+              setDraft({
+                owner,
+                input: owner,
+                referenceIds: [],
+                matches: [],
+                included: [],
+                orientations: {},
+              });
+              void run(
+                (signal) =>
+                  libraryInWorker(
+                    {
+                      kind: 'match',
+                      source: libraryRule.source,
+                      target: owner,
+                      toleranceMm: libraryRule.toleranceMm,
+                    },
+                    signal,
+                  ),
+                (result) => {
+                  const first = result.matches[0];
+                  if (!first) {
+                    setDraft(null);
+                    setStatus(
+                      result.status === 'incomplete'
+                        ? `Incomplete search: ${result.reason}`
+                        : 'No source matches.',
+                    );
+                    return;
+                  }
+                  const relative = relativeLibraryMatches(result);
+                  setDraft({
+                    owner,
+                    input: owner,
+                    referenceIds: first.correspondence,
+                    matches: relative.matches,
+                    included: relative.matches.map((_, i) => i),
+                    orientations: {},
+                  });
                   setPattern(librarySource.geometry);
-                  setFormat('dxf');
-                  setText('');
-                  setFilename(librarySource.name);
-                  setName(`Replace with ${librarySource.name}`);
-                  setUnits('mm');
-                  setLayers([]);
+                  setLibraryPattern(librarySource.geometry);
                   setConfirmed(true);
-                  // Use the saved physical anchor, with explicit centre placement as the target default.
+                  setName(libraryRule.name);
+                  setBoundary(null);
+                  setSetPage(0);
                   setAlignment({
                     ...defaultAlignment,
                     mode: 'anchor',
                     sourceA: librarySource.anchor,
-                    targetA: geometryCentre(artworkSubset(draft.input, draft.referenceIds)),
+                    targetA: transformPoint(geometryCentre(libraryRule.source), first.transform),
+                    angleDegrees: (first.transform.angle * 180) / Math.PI,
                   });
-                }}
-              >
-                Use library shape: {librarySource.name}
-              </button>
+                  setStatus(
+                    `${result.matches.length} matches${result.status === 'incomplete' ? `; INCOMPLETE: ${result.reason}` : ''}${result.uncertain ? `; ${result.uncertain} unverified` : ''}. Review occurrences and ambiguous orientations.`,
+                  );
+                },
+              );
+            }}
+          >
+            Find saved source: {libraryRule.name}
+          </button>
+        )}
+        {!valid ? (
+          <>
+            {!selection.result && (
+              <label>
+                Replace selection as
+                <select
+                  value={placement}
+                  onChange={(e) => setPlacement(e.target.value as 'whole' | 'each')}
+                >
+                  <option value="whole">One pattern</option>
+                  <option value="each">Each item (same orientation)</option>
+                </select>
+              </label>
             )}
-            <label>
-              Name
-              <input
-                type="text"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Replacement artwork
-              <input
-                aria-label="Upload replacement artwork"
-                type="file"
-                accept=".dxf,.svg,.gbr,.ger,.gerber,.gbx,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gko,.gml,.gm1,.pho,.art"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (file) void read(file);
-                }}
-              />
-            </label>
-            {filename && <p>{filename}</p>}
-            {[
-              ...new Set(
-                cad?.diagnostics?.map(
-                  (diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`,
-                ) ?? [],
-              ),
-            ].map((message) => (
-              <p key={message}>{message}</p>
-            ))}
-            {cad && !cad.geometry && (
-              <>
-                <label>
-                  Drawing units
-                  <select
-                    aria-label="DXF drawing units"
-                    value={units}
-                    onChange={(e) => {
+            <button
+              type="button"
+              disabled={editing.disabled || !referenceIds.length}
+              onClick={start}
+            >
+              Replace selected matches…
+            </button>
+          </>
+        ) : (
+          <>
+            <fieldset disabled={disabled} className={styles.fields}>
+              {librarySource && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    invalidate();
+                    setPointPick(null);
+                    setCad(null);
+                    setLibraryPattern(librarySource.geometry);
+                    setPattern(librarySource.geometry);
+                    setFormat('dxf');
+                    setText('');
+                    setFilename(librarySource.name);
+                    setName(`Replace with ${librarySource.name}`);
+                    setUnits('mm');
+                    setLayers([]);
+                    setConfirmed(true);
+                    // Use the saved physical anchor, with explicit centre placement as the target default.
+                    setAlignment({
+                      ...defaultAlignment,
+                      mode: 'anchor',
+                      sourceA: librarySource.anchor,
+                      targetA: geometryCentre(artworkSubset(draft.input, draft.referenceIds)),
+                    });
+                  }}
+                >
+                  Use library shape: {librarySource.name}
+                </button>
+              )}
+              <label>
+                Name
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                Replacement artwork
+                <input
+                  aria-label="Upload replacement artwork"
+                  type="file"
+                  accept=".dxf,.svg,.gbr,.ger,.gerber,.gbx,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gko,.gml,.gm1,.pho,.art"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) void read(file);
+                  }}
+                />
+              </label>
+              {filename && <p>{filename}</p>}
+              {[
+                ...new Set(
+                  cad?.diagnostics?.map(
+                    (diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`,
+                  ) ?? [],
+                ),
+              ].map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+              {cad && !cad.geometry && (
+                <>
+                  <label>
+                    Drawing units
+                    <select
+                      aria-label="DXF drawing units"
+                      value={units}
+                      onChange={(e) => {
+                        invalidate();
+                        setUnits(e.target.value as 'mm' | 'in');
+                        setConfirmed(false);
+                        setPattern(null);
+                      }}
+                    >
+                      <option value="mm">Millimetres</option>
+                      <option value="in">Inches</option>
+                    </select>
+                  </label>
+                  <p>
+                    {cad.units
+                      ? `Header: ${cad.units}`
+                      : 'Header units missing or unsupported; choose units explicitly.'}
+                  </p>
+                  <PanelSection
+                    title={
+                      <>
+                        DXF layers ({layers.length}/{cad.layers.length})
+                      </>
+                    }
+                  >
+                    <div className={styles.list}>
+                      {cad.layers.map((name) => (
+                        <label key={name}>
+                          <input
+                            type="checkbox"
+                            checked={layers.includes(name)}
+                            onChange={() => {
+                              invalidate();
+                              setLayers(
+                                layers.includes(name)
+                                  ? layers.filter((v) => v !== name)
+                                  : [...layers, name],
+                              );
+                              setConfirmed(false);
+                              setPattern(null);
+                            }}
+                          />
+                          {name}
+                        </label>
+                      ))}
+                    </div>
+                  </PanelSection>
+                  <DxfImportFields
+                    pattern={cad}
+                    value={dxfSettings}
+                    onChange={(value) => {
                       invalidate();
-                      setUnits(e.target.value as 'mm' | 'in');
+                      setDxfSettings(value);
                       setConfirmed(false);
                       setPattern(null);
                     }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!layers.length || !dxfSettings.types.length}
+                    onClick={importPattern}
                   >
-                    <option value="mm">Millimetres</option>
-                    <option value="in">Inches</option>
-                  </select>
-                </label>
-                <p>
-                  {cad.units
-                    ? `Header: ${cad.units}`
-                    : 'Header units missing or unsupported; choose units explicitly.'}
-                </p>
-                <PanelSection
-                  title={
-                    <>
-                      DXF layers ({layers.length}/{cad.layers.length})
-                    </>
+                    Confirm units and layers
+                  </button>
+                </>
+              )}
+            </fieldset>
+            {confirmed && pattern && (
+              <>
+                <output>
+                  {((pattern.boundsMm?.max.x ?? 0) - (pattern.boundsMm?.min.x ?? 0)).toFixed(3)} ×{' '}
+                  {((pattern.boundsMm?.max.y ?? 0) - (pattern.boundsMm?.min.y ?? 0)).toFixed(3)} mm
+                  · {pattern.areaMm2.toFixed(3)} mm²
+                </output>
+                <PatternPreview
+                  geometry={pattern}
+                  anchors={
+                    alignment.mode === 'anchor' || alignment.mode === 'twoPoint'
+                      ? [
+                          alignment.sourceA,
+                          ...(alignment.mode === 'twoPoint' ? [alignment.sourceB] : []),
+                        ]
+                      : []
                   }
-                >
-                  <div className={styles.list}>
-                    {cad.layers.map((name) => (
-                      <label key={name}>
-                        <input
-                          type="checkbox"
-                          checked={layers.includes(name)}
-                          onChange={() => {
-                            invalidate();
-                            setLayers(
-                              layers.includes(name)
-                                ? layers.filter((v) => v !== name)
-                                : [...layers, name],
-                            );
-                            setConfirmed(false);
-                            setPattern(null);
-                          }}
-                        />
-                        {name}
-                      </label>
-                    ))}
-                  </div>
-                </PanelSection>
-                <DxfImportFields
-                  pattern={cad}
-                  value={dxfSettings}
-                  onChange={(value) => {
-                    invalidate();
-                    setDxfSettings(value);
-                    setConfirmed(false);
-                    setPattern(null);
+                  onPoint={(p) => {
+                    if (pointPick === 'sourceA' || pointPick === 'sourceB') {
+                      invalidate();
+                      setAlignment({ ...alignment, [pointPick]: p });
+                      setPointPick(null);
+                    }
                   }}
                 />
-                <button
-                  type="button"
-                  disabled={!layers.length || !dxfSettings.types.length}
-                  onClick={importPattern}
-                >
-                  Confirm units and layers
-                </button>
-              </>
-            )}
-          </fieldset>
-          {confirmed && pattern && (
-            <>
-              <output>
-                {((pattern.boundsMm?.max.x ?? 0) - (pattern.boundsMm?.min.x ?? 0)).toFixed(3)} ×{' '}
-                {((pattern.boundsMm?.max.y ?? 0) - (pattern.boundsMm?.min.y ?? 0)).toFixed(3)} mm ·{' '}
-                {pattern.areaMm2.toFixed(3)} mm²
-              </output>
-              <PatternPreview
-                geometry={pattern}
-                anchors={
-                  alignment.mode === 'anchor' || alignment.mode === 'twoPoint'
-                    ? [
-                        alignment.sourceA,
-                        ...(alignment.mode === 'twoPoint' ? [alignment.sourceB] : []),
-                      ]
-                    : []
-                }
-                onPoint={(p) => {
-                  if (pointPick === 'sourceA' || pointPick === 'sourceB') {
-                    invalidate();
-                    setAlignment({ ...alignment, [pointPick]: p });
-                    setPointPick(null);
-                  }
-                }}
-              />
-              <fieldset disabled={disabled} className={styles.fields}>
-                <label>
-                  Alignment
-                  <select
-                    aria-label="Replacement alignment"
-                    value={alignment.mode}
-                    onChange={(e) => {
-                      invalidate();
-                      const mode = e.target.value as Alignment['mode'];
-                      setAlignment({
-                        ...alignment,
-                        mode,
-                        targetA: geometryCentre(artworkSubset(draft.input, draft.referenceIds)),
-                      });
-                      setPointPick(null);
-                    }}
-                  >
-                    <option value="centre">Centre to centre</option>
-                    <option value="origin">Artwork origin to target</option>
-                    <option value="anchor">One anchor + angle</option>
-                    <option value="twoPoint">Two corresponding points</option>
-                  </select>
-                </label>
-                <label>
-                  Rotation (°)
-                  <input
-                    aria-label="Replacement rotation (degrees)"
-                    type="number"
-                    step="0.1"
-                    value={Number.isFinite(alignment.angleDegrees) ? alignment.angleDegrees : ''}
-                    onChange={(e) => {
-                      invalidate();
-                      setAlignment({
-                        ...alignment,
-                        angleDegrees: e.target.value === '' ? NaN : Number(e.target.value),
-                      });
-                    }}
-                  />
-                </label>
-                {(['x', 'y'] as const).map((axis) => (
-                  <label key={axis}>
-                    Offset {axis.toUpperCase()} (mm)
+                <fieldset disabled={disabled} className={styles.fields}>
+                  <label>
+                    Alignment
+                    <select
+                      aria-label="Replacement alignment"
+                      value={alignment.mode}
+                      onChange={(e) => {
+                        invalidate();
+                        const mode = e.target.value as Alignment['mode'];
+                        setAlignment({
+                          ...alignment,
+                          mode,
+                          targetA: geometryCentre(artworkSubset(draft.input, draft.referenceIds)),
+                        });
+                        setPointPick(null);
+                      }}
+                    >
+                      <option value="centre">Centre to centre</option>
+                      <option value="origin">Artwork origin to target</option>
+                      <option value="anchor">One anchor + angle</option>
+                      <option value="twoPoint">Two corresponding points</option>
+                    </select>
+                  </label>
+                  <label>
+                    Rotation (°)
                     <input
-                      aria-label={`Replacement offset ${axis.toUpperCase()} (mm)`}
+                      aria-label="Replacement rotation (degrees)"
                       type="number"
-                      step="0.001"
-                      value={Number.isFinite(alignment.offset[axis]) ? alignment.offset[axis] : ''}
+                      step="0.1"
+                      value={Number.isFinite(alignment.angleDegrees) ? alignment.angleDegrees : ''}
                       onChange={(e) => {
                         invalidate();
                         setAlignment({
                           ...alignment,
-                          offset: {
-                            ...alignment.offset,
-                            [axis]: e.target.value === '' ? NaN : Number(e.target.value),
-                          },
+                          angleDegrees: e.target.value === '' ? NaN : Number(e.target.value),
                         });
                       }}
                     />
                   </label>
-                ))}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={alignment.mirrorX}
-                    onChange={(e) => {
-                      invalidate();
-                      setAlignment({ ...alignment, mirrorX: e.target.checked });
-                    }}
-                  />
-                  Mirror X (before rotation)
-                </label>
-                {alignment.mode !== 'centre' && (
-                  <>
-                    {alignment.mode !== 'origin' && pointFields('sourceA', 'Artwork A')}
-                    {pointFields('targetA', 'Target A')}
-                    {alignment.mode === 'twoPoint' && (
-                      <>
-                        {pointFields('sourceB', 'Artwork B')}
-                        {pointFields('targetB', 'Target B')}
-                      </>
-                    )}
-                  </>
-                )}
-                <label>
-                  Remove
-                  <select
-                    aria-label="Replacement removal mode"
-                    value={boundary ? 'boundary' : 'selected'}
-                    onChange={(e) => {
-                      invalidate();
-                      const ids = new Set(draft.referenceIds);
-                      const b = selectionItems(draft.input)
-                        .filter((item) => ids.has(item.id))
-                        .map((item) => item.bounds);
-                      setBoundary(
-                        e.target.value === 'boundary'
-                          ? {
-                              min: {
-                                x: Math.min(...b.map((v) => v.min.x)),
-                                y: Math.min(...b.map((v) => v.min.y)),
-                              },
-                              max: {
-                                x: Math.max(...b.map((v) => v.max.x)),
-                                y: Math.max(...b.map((v) => v.max.y)),
-                              },
-                            }
-                          : null,
-                      );
-                    }}
-                  >
-                    <option value="selected">Selected openings only</option>
-                    <option value="boundary">Explicit clear rectangle</option>
-                  </select>
-                </label>
-                {boundary && (
-                  <>
-                    <p>Clear rectangle in reference-board coordinates; follows each match.</p>
-                    {(['min', 'max'] as const).flatMap((end) =>
-                      (['x', 'y'] as const).map((axis) => (
-                        <label key={`${end}${axis}`}>
-                          {end} {axis.toUpperCase()} (mm)
-                          <input
-                            aria-label={`Clear boundary ${end} ${axis.toUpperCase()} (mm)`}
-                            type="number"
-                            step="0.001"
-                            value={Number.isFinite(boundary[end][axis]) ? boundary[end][axis] : ''}
-                            onChange={(e) => {
-                              invalidate();
-                              setBoundary({
-                                ...boundary,
-                                [end]: {
-                                  ...boundary[end],
-                                  [axis]: e.target.value === '' ? NaN : Number(e.target.value),
-                                },
-                              });
-                            }}
-                          />
-                        </label>
-                      )),
-                    )}
-                  </>
-                )}
-                <label>
-                  Minimum web (mm)
-                  <input
-                    aria-label="Minimum web (mm)"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={minimumWeb}
-                    onChange={(e) => {
-                      invalidate();
-                      setMinimumWeb(e.target.value);
-                    }}
-                  />
-                </label>
-              </fieldset>
-            </>
-          )}
-          <PanelSection
-            defaultOpen
-            title={
-              <>
-                Replacement sets ({draft.included.length}/{draft.matches.length})
-              </>
-            }
-          >
-            <div className={styles.row}>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  invalidate();
-                  setDraft({ ...draft, included: draft.matches.map((_, i) => i) });
-                }}
-              >
-                Include all
-              </button>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  invalidate();
-                  setDraft({ ...draft, included: [] });
-                }}
-              >
-                Exclude all
-              </button>
-            </div>
-            <div className={styles.list}>
-              {draft.matches.slice(setPage * 100, (setPage + 1) * 100).map((match, localIndex) => {
-                const index = setPage * 100 + localIndex;
-                return (
-                  <label key={match.itemIds.join(',')}>
-                    <input
-                      aria-label={`Replace set ${index + 1}`}
-                      type="checkbox"
-                      disabled={disabled}
-                      checked={draft.included.includes(index)}
-                      onChange={() => {
-                        invalidate();
-                        setDraft({
-                          ...draft,
-                          included: draft.included.includes(index)
-                            ? draft.included.filter((i) => i !== index)
-                            : [...draft.included, index],
-                        });
-                      }}
-                    />
-                    Set {index + 1} {match.ambiguous ? '· ambiguous' : ''}
-                    <input
-                      aria-label={`Set ${index + 1} orientation (degrees)`}
-                      type="number"
-                      placeholder={
-                        match.ambiguous
-                          ? 'Required'
-                          : `${((match.transform.angle * 180) / Math.PI).toFixed(1)}°`
-                      }
-                      disabled={disabled}
-                      value={draft.orientations[index] ?? ''}
-                      onChange={(e) => {
-                        invalidate();
-                        setDraft({
-                          ...draft,
-                          orientations: { ...draft.orientations, [index]: e.target.value },
-                        });
-                      }}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-            <div className={styles.row}>
-              <button
-                type="button"
-                disabled={setPage === 0}
-                onClick={() => setSetPage(setPage - 1)}
-              >
-                Previous sets
-              </button>
-              <span>{setPage + 1}</span>
-              <button
-                type="button"
-                disabled={(setPage + 1) * 100 >= draft.matches.length}
-                onClick={() => setSetPage(setPage + 1)}
-              >
-                Next sets
-              </button>
-            </div>
-          </PanelSection>
-          {selection.result?.status === 'incomplete' && (
-            <p>Search incomplete; only the listed verified matches are available.</p>
-          )}
-          {pointPick && (
-            <p role="status">
-              Pick {pointPick.startsWith('source') ? 'in the artwork preview' : 'on the board'}.
-              Centres and boundaries snap. Numeric coordinates are also available.
-            </p>
-          )}
-          <div className={styles.row}>
-            <button
-              type="button"
-              disabled={disabled || !confirmed || !pattern || !draft.included.length}
-              onClick={showPreview}
-            >
-              Preview replacement
-            </button>
-            <button type="button" onClick={close} disabled={editing.disabled}>
-              Close replacement
-            </button>
-          </div>
-          {preview && (
-            <>
-              <p>
-                Web check measures boundary separation; narrow necks within a single boundary need
-                separate review.
-              </p>
-              <output aria-label="Replacement summary">
-                {preview.sets} sets · area {(layer.geometry?.areaMm2 ?? 0).toFixed(3)} →{' '}
-                {preview.geometry.areaMm2.toFixed(3)} mm²
-              </output>
-              <p>
-                <span className={styles.removed}>Red: removed</span> ·{' '}
-                <span className={styles.added}>Green: inserted</span> · grey: retained
-              </p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={view === 'result'}
-                  onChange={(e) => setView(e.target.checked ? 'result' : 'changes')}
-                />
-                Show final geometry
-              </label>
-              {onFit && (
-                <button type="button" onClick={() => onFit(preview.geometry)}>
-                  Fit preview
-                </button>
-              )}
-              {preview.warnings.length > 0 && (
-                <>
-                  <ul className={styles.warnings}>
-                    {preview.warnings.map((warning) => (
-                      <li key={warning}>{warning}</li>
-                    ))}
-                  </ul>
+                  {(['x', 'y'] as const).map((axis) => (
+                    <label key={axis}>
+                      Offset {axis.toUpperCase()} (mm)
+                      <input
+                        aria-label={`Replacement offset ${axis.toUpperCase()} (mm)`}
+                        type="number"
+                        step="0.001"
+                        value={
+                          Number.isFinite(alignment.offset[axis]) ? alignment.offset[axis] : ''
+                        }
+                        onChange={(e) => {
+                          invalidate();
+                          setAlignment({
+                            ...alignment,
+                            offset: {
+                              ...alignment.offset,
+                              [axis]: e.target.value === '' ? NaN : Number(e.target.value),
+                            },
+                          });
+                        }}
+                      />
+                    </label>
+                  ))}
                   <label>
                     <input
                       type="checkbox"
-                      checked={acknowledged}
-                      onChange={(e) => setAcknowledged(e.target.checked)}
+                      checked={alignment.mirrorX}
+                      onChange={(e) => {
+                        invalidate();
+                        setAlignment({ ...alignment, mirrorX: e.target.checked });
+                      }}
                     />
-                    Accept reported geometry warnings
+                    Mirror X (before rotation)
                   </label>
+                  {alignment.mode !== 'centre' && (
+                    <>
+                      {alignment.mode !== 'origin' && pointFields('sourceA', 'Artwork A')}
+                      {pointFields('targetA', 'Target A')}
+                      {alignment.mode === 'twoPoint' && (
+                        <>
+                          {pointFields('sourceB', 'Artwork B')}
+                          {pointFields('targetB', 'Target B')}
+                        </>
+                      )}
+                    </>
+                  )}
+                  <label>
+                    Remove
+                    <select
+                      aria-label="Replacement removal mode"
+                      value={boundary ? 'boundary' : 'selected'}
+                      onChange={(e) => {
+                        invalidate();
+                        const ids = new Set(draft.referenceIds);
+                        const b = selectionItems(draft.input)
+                          .filter((item) => ids.has(item.id))
+                          .map((item) => item.bounds);
+                        setBoundary(
+                          e.target.value === 'boundary'
+                            ? {
+                                min: {
+                                  x: Math.min(...b.map((v) => v.min.x)),
+                                  y: Math.min(...b.map((v) => v.min.y)),
+                                },
+                                max: {
+                                  x: Math.max(...b.map((v) => v.max.x)),
+                                  y: Math.max(...b.map((v) => v.max.y)),
+                                },
+                              }
+                            : null,
+                        );
+                      }}
+                    >
+                      <option value="selected">Selected openings only</option>
+                      <option value="boundary">Explicit clear rectangle</option>
+                    </select>
+                  </label>
+                  {boundary && (
+                    <>
+                      <p>Clear rectangle in reference-board coordinates; follows each match.</p>
+                      {(['min', 'max'] as const).flatMap((end) =>
+                        (['x', 'y'] as const).map((axis) => (
+                          <label key={`${end}${axis}`}>
+                            {end} {axis.toUpperCase()} (mm)
+                            <input
+                              aria-label={`Clear boundary ${end} ${axis.toUpperCase()} (mm)`}
+                              type="number"
+                              step="0.001"
+                              value={
+                                Number.isFinite(boundary[end][axis]) ? boundary[end][axis] : ''
+                              }
+                              onChange={(e) => {
+                                invalidate();
+                                setBoundary({
+                                  ...boundary,
+                                  [end]: {
+                                    ...boundary[end],
+                                    [axis]: e.target.value === '' ? NaN : Number(e.target.value),
+                                  },
+                                });
+                              }}
+                            />
+                          </label>
+                        )),
+                      )}
+                    </>
+                  )}
+                  <label>
+                    Minimum web (mm)
+                    <input
+                      aria-label="Minimum web (mm)"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={minimumWeb}
+                      onChange={(e) => {
+                        invalidate();
+                        setMinimumWeb(e.target.value);
+                      }}
+                    />
+                  </label>
+                </fieldset>
+              </>
+            )}
+            <PanelSection
+              defaultOpen
+              title={
+                <>
+                  Replacement sets ({draft.included.length}/{draft.matches.length})
                 </>
+              }
+            >
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    invalidate();
+                    setDraft({ ...draft, included: draft.matches.map((_, i) => i) });
+                  }}
+                >
+                  Include all
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    invalidate();
+                    setDraft({ ...draft, included: [] });
+                  }}
+                >
+                  Exclude all
+                </button>
+              </div>
+              <div className={styles.list}>
+                {draft.matches
+                  .slice(setPage * 100, (setPage + 1) * 100)
+                  .map((match, localIndex) => {
+                    const index = setPage * 100 + localIndex;
+                    return (
+                      <label key={match.itemIds.join(',')}>
+                        <input
+                          aria-label={`Replace set ${index + 1}`}
+                          type="checkbox"
+                          disabled={disabled}
+                          checked={draft.included.includes(index)}
+                          onChange={() => {
+                            invalidate();
+                            setDraft({
+                              ...draft,
+                              included: draft.included.includes(index)
+                                ? draft.included.filter((i) => i !== index)
+                                : [...draft.included, index],
+                            });
+                          }}
+                        />
+                        Set {index + 1} {match.ambiguous ? '· ambiguous' : ''}
+                        <input
+                          aria-label={`Set ${index + 1} orientation (degrees)`}
+                          type="number"
+                          placeholder={
+                            match.ambiguous
+                              ? 'Required'
+                              : `${((match.transform.angle * 180) / Math.PI).toFixed(1)}°`
+                          }
+                          disabled={disabled}
+                          value={draft.orientations[index] ?? ''}
+                          onChange={(e) => {
+                            invalidate();
+                            setDraft({
+                              ...draft,
+                              orientations: { ...draft.orientations, [index]: e.target.value },
+                            });
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+              </div>
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  disabled={setPage === 0}
+                  onClick={() => setSetPage(setPage - 1)}
+                >
+                  Previous sets
+                </button>
+                <span>{setPage + 1}</span>
+                <button
+                  type="button"
+                  disabled={(setPage + 1) * 100 >= draft.matches.length}
+                  onClick={() => setSetPage(setPage + 1)}
+                >
+                  Next sets
+                </button>
+              </div>
+            </PanelSection>
+            {selection.result?.status === 'incomplete' && (
+              <p>Search incomplete; only the listed verified matches are available.</p>
+            )}
+            {pointPick && (
+              <p role="status">
+                Pick {pointPick.startsWith('source') ? 'in the artwork preview' : 'on the board'}.
+                Centres and boundaries snap. Numeric coordinates are also available.
+              </p>
+            )}
+            {preview && (
+              <>
+                <p>
+                  Web check measures boundary separation; narrow necks within a single boundary need
+                  separate review.
+                </p>
+                <output aria-label="Replacement summary">
+                  {preview.sets} sets · area {(layer.geometry?.areaMm2 ?? 0).toFixed(3)} →{' '}
+                  {preview.geometry.areaMm2.toFixed(3)} mm²
+                </output>
+                <p>
+                  <span className={styles.removed}>Red: removed</span> ·{' '}
+                  <span className={styles.added}>Green: inserted</span> · grey: retained
+                </p>
+                {preview.warnings.length > 0 && (
+                  <>
+                    <ul className={styles.warnings}>
+                      {preview.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={acknowledged}
+                        onChange={(e) => setAcknowledged(e.target.checked)}
+                      />
+                      Accept reported geometry warnings
+                    </label>
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {!!layer.artworkReplacements?.length && (
+          <PanelSection defaultOpen title={<>Replacement operations</>}>
+            {layer.artworkReplacements
+              .filter((operation) => !JSON.parse(operation.recipe).stencil)
+              .map((operation) => (
+                <div key={operation.id} className={styles.row}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={`Enable ${operation.name}`}
+                      disabled={editing.disabled || working}
+                      checked={operation.enabled}
+                      onChange={() => {
+                        close();
+                        editing.onReplacementToggle?.(layer.id, operation.id);
+                      }}
+                    />
+                    {operation.name}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={editing.disabled || working}
+                    onClick={() => adjust(operation)}
+                  >
+                    Adjust
+                  </button>
+                </div>
+              ))}
+          </PanelSection>
+        )}
+      </div>
+      <footer className={styles.footer}>
+        {valid && draft && (
+          <>
+            <div className={styles.row}>
+              <button
+                type="button"
+                disabled={disabled || !confirmed || !pattern || !draft.included.length}
+                onClick={showPreview}
+                aria-label="Preview replacement"
+              >
+                Preview
+              </button>
+              {preview && (
+                <button
+                  type="button"
+                  disabled={
+                    disabled || !name.trim() || (preview.warnings.length > 0 && !acknowledged)
+                  }
+                  aria-label={draft.adjustId ? 'Apply adjustment' : 'Apply replacement'}
+                  onClick={() => void apply()}
+                >
+                  Apply
+                </button>
               )}
               <button
                 type="button"
-                disabled={
-                  disabled || !name.trim() || (preview.warnings.length > 0 && !acknowledged)
-                }
-                onClick={() => void apply()}
+                aria-label="Close replacement"
+                onClick={close}
+                disabled={editing.disabled}
               >
-                {draft.adjustId ? 'Apply adjustment' : 'Apply replacement'}
+                Discard
               </button>
-            </>
-          )}
-        </>
-      )}
-      {working && (
-        <button
-          type="button"
-          onClick={() => {
-            cancel();
-            setStatus('Cancelled.');
-          }}
-        >
-          Cancel pattern preview
-        </button>
-      )}
-      {status && <p role="status">{status}</p>}
-      {!!layer.artworkReplacements?.length && (
-        <PanelSection defaultOpen title={<>Replacement operations</>}>
-          {layer.artworkReplacements
-            .filter((operation) => !JSON.parse(operation.recipe).stencil)
-            .map((operation) => (
-              <div key={operation.id} className={styles.row}>
+            </div>
+            {preview && (
+              <div className={styles.row}>
                 <label>
                   <input
                     type="checkbox"
-                    aria-label={`Enable ${operation.name}`}
-                    disabled={editing.disabled || working}
-                    checked={operation.enabled}
-                    onChange={() => {
-                      close();
-                      editing.onReplacementToggle?.(layer.id, operation.id);
-                    }}
+                    checked={view === 'result'}
+                    onChange={(e) => setView(e.target.checked ? 'result' : 'changes')}
                   />
-                  {operation.name}
+                  Show final geometry
                 </label>
-                <button
-                  type="button"
-                  disabled={editing.disabled || working}
-                  onClick={() => adjust(operation)}
-                >
-                  Adjust
-                </button>
+                {onFit && (
+                  <button type="button" onClick={() => onFit(preview.geometry)}>
+                    Fit preview
+                  </button>
+                )}
               </div>
-            ))}
-        </PanelSection>
-      )}
+            )}
+          </>
+        )}
+        {working && (
+          <button
+            type="button"
+            onClick={() => {
+              cancel();
+              setStatus('Cancelled.');
+            }}
+          >
+            Cancel pattern preview
+          </button>
+        )}
+        {status && <p role="status">{status}</p>}
+      </footer>
     </section>
   );
 }
