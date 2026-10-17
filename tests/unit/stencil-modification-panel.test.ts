@@ -367,3 +367,43 @@ it('shows provisional geometry while Apply waits for final checks and clears can
     ).toBeNull(),
   );
 });
+
+it('reuses a completed setting and sends unchanged baseline checks for new geometry', async () => {
+  const overlay = vi.fn();
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      active: false,
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0'], nonce: 'cache' },
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+      onOverlay: overlay,
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Aperture modification'), {
+    target: { value: 'dimensions' },
+  });
+  const width = screen.getByLabelText('Modification retained width (%)');
+  const preview = async (percent: string) => {
+    fireEvent.change(width, { target: { value: percent } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
+      ).toBeTruthy(),
+    );
+  };
+  await preview('50');
+  const first = overlay.mock.calls.at(-1)?.[0].preview;
+  await preview('75');
+  const secondJob = vi.mocked(replacementInWorker).mock.calls.at(-1)?.[0];
+  expect(secondJob?.kind === 'stencilModification' && secondJob.baselineChecks?.report).toBe(
+    first.analysis.beforeChecks,
+  );
+  const calls = vi.mocked(replacementInWorker).mock.calls.length;
+  await preview('50');
+  expect(vi.mocked(replacementInWorker).mock.calls).toHaveLength(calls);
+  expect(overlay.mock.calls.at(-1)?.[0].preview).toBe(first);
+});

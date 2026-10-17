@@ -159,7 +159,8 @@ export function StencilModificationPanel({
     adjust?.inputGeometry ??
     (mode === 'flashes' ? (layer?.artworkReplacementBase ?? owner) : owner);
   const blocked = mode === 'flashes' && layer && !adjust ? flashEligibility(layer) : null;
-  const operations = layer?.artworkReplacements ?? [];
+  const baseline = layer?.artworkReplacementBase ?? owner;
+  const operations = useMemo(() => layer?.artworkReplacements ?? [], [layer?.artworkReplacements]);
   const directional = edit.kind === 'shape' && ['home', 'crown', 'v', 'u'].includes(edit.shape);
   // Only selected match members enter the edit. Search results provide grouping, never extra targets.
   const pairContext = useMemo(() => {
@@ -242,8 +243,13 @@ export function StencilModificationPanel({
     owner: GeometryDocument;
     input: GeometryDocument;
     key: string;
+    operations: typeof operations;
+    baseline: GeometryDocument | null | undefined;
     result: StencilModificationPreview;
   } | null>(null);
+  // Four completed settings cover common slider/backtrack edits without retaining an unbounded history.
+  // Owner, input and ordered operations scope every hit; report labels are included in the lookup key.
+  const completed = useRef(new Map<string, NonNullable<typeof cached.current>>());
   const requestPreview = useRef<() => void>(() => {});
   const publication = useRef('');
   publication.current = key;
@@ -264,7 +270,7 @@ export function StencilModificationPanel({
       controller.current?.abort();
       onOverlay(null);
     };
-  }, [key, owner, input, live, active, editing?.disabled, onOverlay]);
+  }, [key, owner, input, operations, baseline, live, active, editing?.disabled, onOverlay]);
   const selectionKey = JSON.stringify(ids);
   const previousSelection = useRef({ key: selectionKey, owner });
   // Selection IDs belong to this immutable owner. Source requests and saved adjustments keep their own scope.
@@ -381,44 +387,74 @@ export function StencilModificationPanel({
     setAck(false);
     onOverlay(null);
     setStatus('Calculating aperture preview…');
+    const matchesContext = (entry: NonNullable<typeof cached.current>) =>
+      entry.owner === owner &&
+      entry.input === input &&
+      entry.operations === operations &&
+      entry.baseline === baseline;
+    if (cached.current && !matchesContext(cached.current)) {
+      cached.current = null;
+      completed.current.clear();
+    }
     const reuse = cached.current;
     const reportContext = {
       source: layer.sourceName,
       layerId: layer.id,
       layerName: layer.displayName,
     };
-    void replacementInWorker(
-      reuse && reuse.owner === owner && reuse.input === input && reuse.key === physicalKey
-        ? { kind: 'stencilFeedback', current: owner, preview: reuse.result, recipe, reportContext }
-        : {
-            kind: 'stencilModification',
-            progressive: true,
-            reportContext: {
-              source: layer.sourceName,
-              layerId: layer.id,
-              layerName: layer.displayName,
-            },
-            current: owner,
-            input,
-            baseline: layer.artworkReplacementBase ?? owner,
-            operations,
-            recipe,
-            adjustId: adjust?.id ?? null,
+    const completeKey = JSON.stringify([key, reportContext]);
+    const hit = completed.current.get(completeKey);
+    const baselineChecks = reuse?.result.analysis
+      ? {
+          geometry: owner,
+          limitsKey: JSON.stringify(reuse.result.analysis.profile.limits),
+          maxCheckWork: 2000000,
+          report: reuse.result.analysis.beforeChecks,
+        }
+      : undefined;
+    const pending = hit
+      ? Promise.resolve(hit.result)
+      : replacementInWorker(
+          reuse && reuse.key === physicalKey
+            ? {
+                kind: 'stencilFeedback',
+                current: owner,
+                preview: reuse.result,
+                recipe,
+                reportContext,
+                ...(baselineChecks ? { baselineChecks } : {}),
+              }
+            : {
+                kind: 'stencilModification',
+                progressive: true,
+                ...(baselineChecks ? { baselineChecks } : {}),
+                reportContext: {
+                  source: layer.sourceName,
+                  layerId: layer.id,
+                  layerName: layer.displayName,
+                },
+                current: owner,
+                input,
+                baseline: baseline ?? owner,
+                operations,
+                recipe,
+                adjustId: adjust?.id ?? null,
+              },
+          task.signal,
+          undefined,
+          (visual) => {
+            if (
+              task.signal.aborted ||
+              controller.current !== task ||
+              publication.current !== requestKey
+            )
+              return;
+            // Display can advance while Apply stays unavailable until the final analysis succeeds.
+            onOverlay({ layerId: layer.id, owner, preview: visual, view: 'changes' });
+            setStatus('Preview visible. Calculating checks…');
           },
-      task.signal,
-      undefined,
-      (visual) => {
-        if (
-          task.signal.aborted ||
-          controller.current !== task ||
-          publication.current !== requestKey
-        )
-          return;
-        // Display can advance while Apply stays unavailable until the final analysis succeeds.
-        onOverlay({ layerId: layer.id, owner, preview: visual, view: 'changes' });
-        setStatus('Preview visible. Calculating checks…');
-      },
-    )
+        );
+    void pending
       .then((result) => {
         if (
           task.signal.aborted ||
@@ -426,7 +462,11 @@ export function StencilModificationPanel({
           publication.current !== requestKey
         )
           return;
-        cached.current = { owner, input, key: physicalKey, result };
+        cached.current = { owner, input, operations, baseline, key: physicalKey, result };
+        completed.current.delete(completeKey);
+        if (completed.current.size >= 4)
+          completed.current.delete(completed.current.keys().next().value as string);
+        completed.current.set(completeKey, cached.current);
         setPreview(result);
         setStatus('Preview ready.');
         onOverlay({ layerId: layer.id, owner, preview: result, view: 'changes' });

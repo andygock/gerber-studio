@@ -163,12 +163,21 @@ export interface StencilAnalysis {
   readonly skipped: readonly string[];
   readonly gaps: ReturnType<typeof gridMeasures>;
 }
+// Transport preserves shared geometry identity within a request. Reuse is valid only for the
+// same immutable baseline, limits and work budget, including deliberately incomplete results.
+export interface StencilBaselineChecks {
+  readonly geometry: GeometryDocument;
+  readonly limitsKey: string;
+  readonly maxCheckWork: number;
+  readonly report: StencilReport;
+}
 export function analyseModification(
   before: GeometryDocument,
   after: GeometryDocument,
   recipe: StencilModification,
   targets: readonly { id: string; input: GeometryDocument; output: GeometryDocument }[],
   maxCheckWork = 2000000,
+  baseline?: StencilBaselineChecks,
 ): StencilAnalysis {
   const profile = structuredClone(recipe.profile ?? defaultProfileSnapshot);
   validateProfileSnapshot(profile);
@@ -183,8 +192,13 @@ export function analyseModification(
       copperLabel: copper ? `${copper.layerName} / ${copper.itemId}` : null,
     };
   });
-  const beforeChecks = checkStencil(before, profile.limits, maxCheckWork),
-    afterChecks = checkStencil(after, profile.limits, maxCheckWork),
+  const beforeChecks =
+    baseline?.geometry === before &&
+    baseline.limitsKey === JSON.stringify(profile.limits) &&
+    baseline.maxCheckWork === maxCheckWork
+      ? baseline.report
+      : checkStencil(before, profile.limits, maxCheckWork);
+  const afterChecks = checkStencil(after, profile.limits, maxCheckWork),
     gaps = gridMeasures(after);
   const skipped = [
     ...(!profile.limits.blank ? ['Blank-edge checks skipped: no rectangular blank.'] : []),

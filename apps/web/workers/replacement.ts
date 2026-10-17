@@ -28,7 +28,7 @@ import {
   transformGeometry,
 } from '../artwork/replacement';
 import { previewStencil, type StencilEdit } from '../artwork/stencil';
-import { analyseModification } from '../artwork/stencil-analysis';
+import { analyseModification, type StencilBaselineChecks } from '../artwork/stencil-analysis';
 import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
 import { gridMeasures } from '../artwork/stencil-grid';
 import {
@@ -87,6 +87,7 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'stencilFeedback';
+      readonly baselineChecks?: StencilBaselineChecks;
       readonly current: GeometryDocument;
       readonly preview: StencilModificationPreview;
       readonly recipe: StencilModification;
@@ -95,6 +96,7 @@ export type ReplacementJob =
   | {
       readonly kind: 'stencilModification';
       readonly progressive?: boolean;
+      readonly baselineChecks?: StencilBaselineChecks;
       readonly reportContext?: StencilReportContext;
       readonly current: GeometryDocument;
       readonly input: GeometryDocument;
@@ -300,6 +302,8 @@ export function executeReplacementJob(
       job.preview.geometry,
       job.recipe,
       job.preview.targetRows,
+      2000000,
+      job.baselineChecks,
     );
     return {
       ...job.preview,
@@ -333,7 +337,14 @@ export function executeReplacementJob(
     // Publish exact canonical geometry before bounded manufacturing checks and report construction.
     // The provisional result is display-only; consumers must wait for the final response to apply.
     if (job.progressive) onPreview?.(visual);
-    const analysis = analyseModification(job.current, geometry, job.recipe, targetRows);
+    const analysis = analyseModification(
+      job.current,
+      geometry,
+      job.recipe,
+      targetRows,
+      2000000,
+      job.baselineChecks,
+    );
     return {
       ...visual,
       analysis,

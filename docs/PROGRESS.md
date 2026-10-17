@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil preview performance - completed previews and baseline checks, 17 October 2026
+
+Retain four completed settings scoped to immutable current/input/baseline geometry, ordered operations and report labels. Revisiting settings avoids Worker dispatch entirely. New geometry carries the prior baseline check report; analysis reuses it only when shared geometry identity, complete limits key and work budget match. Failed/cancelled requests never populate the cache. Operation/baseline changes invalidate active work. PASS19 focused analysis/panel/report cases, then PASS15 affected cases after context invalidation refinement; root TypeScript, scoped Biome and whole-project pnpm/Python formatter pairs pass. Initial exact-optional TypeScript failure corrected by omitting absent cache payloads. Existing geometry references/tolerances unchanged. No browser/build/full-suite run. Next: avoid repeated gap boundary extraction and unnecessary overlay work.
+
 ## Stencil preview performance - progressive display, 17 October 2026
 
 Worker publishes canonical visual geometry before manufacturing analysis/report generation. Provisional overlays remain display-only; Apply waits for the final response. Cancellation, failure and settings invalidation clear provisional output; late callbacks cannot publish. PASS17 focused Worker/panel/report tests, root TypeScript and scoped Biome. Whole-project pnpm and repository-venv Python formatter pairs pass before commit. No geometry algorithms or approved references changed. No browser/build/full-suite check run. Next: reuse completed previews and unchanged baseline checks across parameter changes.

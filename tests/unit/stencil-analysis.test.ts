@@ -101,3 +101,40 @@ it('recognises exact analytic obround width without using its axis-aligned bound
   ]);
   expect(regularWidth(shape)).toBeCloseTo(2, 9);
 });
+
+it('reuses baseline checks only for identical geometry, limits and work budget', () => {
+  const recipe: StencilModification = {
+    version: 1,
+    mode: 'resolved',
+    targets: selectionItems(square).map((i) => i.id),
+    flashesOnly: false,
+    edit: { kind: 'dimensions', widthPercent: 50, heightPercent: 100 },
+  };
+  const first = analyseModification(square, square, recipe, []);
+  const baseline = {
+    geometry: square,
+    limitsKey: JSON.stringify(first.profile.limits),
+    maxCheckWork: 2000000,
+    report: first.beforeChecks,
+  };
+  expect(analyseModification(square, square, recipe, [], 2000000, baseline).beforeChecks).toBe(
+    first.beforeChecks,
+  );
+  expect(
+    analyseModification(structuredClone(square), square, recipe, [], 2000000, baseline)
+      .beforeChecks,
+  ).not.toBe(first.beforeChecks);
+  expect(analyseModification(square, square, recipe, [], 1, baseline).beforeChecks).not.toBe(
+    first.beforeChecks,
+  );
+  const changed = {
+    ...recipe,
+    profile: {
+      ...defaultProfileSnapshot,
+      limits: { ...defaultProfileSnapshot.limits, minimumWebMm: 0.9 },
+    },
+  };
+  expect(analyseModification(square, square, changed, [], 2000000, baseline).beforeChecks).not.toBe(
+    first.beforeChecks,
+  );
+});
