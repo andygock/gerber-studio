@@ -6,7 +6,8 @@ import type {
   DrawingPrimitive,
   PointMm,
 } from '@gerber-studio/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { validateDrawing } from '../artwork/drawing';
 import type { ArtworkEditing } from '../artwork/types';
 import { DrawingBooleanTools } from './DrawingBooleanTools';
@@ -34,6 +35,7 @@ export function DrawingPanel({
     | undefined;
 }) {
   const [chosen, setChosen] = useState('');
+  const [actionHost, setActionHost] = useState<HTMLElement | null>(null);
   const definitions = layer?.drawings ?? [];
   const definition =
     definitions.find((item) => item.id === (selectedId ?? chosen)) ?? definitions.at(-1);
@@ -52,148 +54,155 @@ export function DrawingPanel({
       (p.kind === 'polyline' && p.points.length > 2));
   return (
     <section
-      className={styles.panel}
+      className={`${styles.panel} ${styles.editor}`}
       aria-label="Editable drawing shapes"
       onFocusCapture={() => onSelected?.(definition.id)}
     >
-      <label>
-        Shape{' '}
-        <select
-          aria-label="Editable drawing"
-          value={definition.id}
-          onChange={(event) => {
-            setChosen(event.target.value);
-            onSelected?.(event.target.value);
-          }}
-        >
-          {definitions.map((item, index) => (
-            <option key={item.id} value={item.id}>
-              {index + 1}. {item.boolean?.operation ?? item.primitive.kind} ·{' '}
-              {item.polarity === 'dark' ? 'add' : 'cut'}
-              {item.enabled ? '' : ' (off)'}
-            </option>
-          ))}
-        </select>
-      </label>
-      {editing?.onDrawings && !definition.boolean && (
-        <PanelSection key={`offset-section:${definition.id}`} title="Offset">
-          <DrawingOffsetTools
-            key={`offset:${definition.id}`}
-            definition={definition}
-            disabled={editing.disabled}
-            save={(value, copy) =>
-              editing.onDrawings?.(
-                layer.id,
-                layer.geometry as GeometryDocument,
-                copy
-                  ? [...definitions, value]
-                  : definitions.map((d) => (d.id === value.id ? value : d)),
-              ) ?? Promise.resolve(false)
-            }
-          />
-        </PanelSection>
-      )}
-      {editing?.onDrawings && openPath && (
-        <PanelSection key={`join-section:${definition.id}`} title="Join / Break">
-          <DrawingJoinTools
-            key={`join:${definition.id}`}
-            definitions={definitions}
-            selected={definition}
-            disabled={editing.disabled}
-            save={(values) =>
-              editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
-              Promise.resolve(false)
-            }
-          />
-        </PanelSection>
-      )}
-      {editing?.onDrawings && hasCorners && (
-        <PanelSection key={`chamfer-section:${definition.id}`} title="Chamfer">
-          <DrawingChamferTools
-            key={`chamfer:${definition.id}`}
-            definition={definition}
-            disabled={editing.disabled}
-            save={(value) =>
-              editing.onDrawings?.(
-                layer.id,
-                layer.geometry as GeometryDocument,
-                definitions.map((d) => (d.id === value.id ? value : d)),
-              ) ?? Promise.resolve(false)
-            }
-          />
-        </PanelSection>
-      )}
-      {onPathOperation && openPath && (
-        <PanelSection key={`path-section:${definition.id}`} title="Trim / Extend / Break">
-          <PathEditingTools
-            definitions={definitions}
-            selected={definition}
-            disabled={!!editing?.disabled}
-            start={onPathOperation}
-          />
-        </PanelSection>
-      )}
-      {editing?.onDrawings && definitions.length > 1 && (
-        <PanelSection
-          key={`boolean-section:${definition.id}`}
-          title="Booleans"
-          defaultOpen={!!definition.boolean}
-        >
-          <DrawingBooleanTools
-            key={definition.id}
-            definitions={definitions}
-            selected={definition}
-            disabled={editing.disabled}
-            save={(values) =>
-              editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
-              Promise.resolve(false)
-            }
-          />
-        </PanelSection>
-      )}
-      {!definition.boolean && (
-        <DrawingEditor
-          key={definition.id}
-          definition={definition}
-          owner={layer.geometry}
-          disabled={!editing?.onDrawings || editing.disabled}
-          onSave={async (value) => {
-            if (!editing?.onDrawings || !layer.geometry) return false;
-            return editing.onDrawings(
-              layer.id,
-              layer.geometry,
-              definitions.map((item) => (item.id === value.id ? value : item)),
-            );
-          }}
-          onDelete={async () =>
-            editing?.onDrawings && layer.geometry
-              ? editing.onDrawings(
+      <div className={styles.editorBody}>
+        <label>
+          Shape{' '}
+          <select
+            aria-label="Editable drawing"
+            value={definition.id}
+            onChange={(event) => {
+              setChosen(event.target.value);
+              onSelected?.(event.target.value);
+            }}
+          >
+            {definitions.map((item, index) => (
+              <option key={item.id} value={item.id}>
+                {index + 1}. {item.boolean?.operation ?? item.primitive.kind} ·{' '}
+                {item.polarity === 'dark' ? 'add' : 'cut'}
+                {item.enabled ? '' : ' (off)'}
+              </option>
+            ))}
+          </select>
+        </label>
+        {editing?.onDrawings && !definition.boolean && (
+          <PanelSection key={`offset-section:${definition.id}`} title="Offset">
+            <DrawingOffsetTools
+              key={`offset:${definition.id}`}
+              definition={definition}
+              disabled={editing.disabled}
+              save={(value, copy) =>
+                editing.onDrawings?.(
                   layer.id,
-                  layer.geometry,
-                  definitions.filter((item) => item.id !== definition.id),
-                )
-              : false
-          }
-        />
-      )}
+                  layer.geometry as GeometryDocument,
+                  copy
+                    ? [...definitions, value]
+                    : definitions.map((d) => (d.id === value.id ? value : d)),
+                ) ?? Promise.resolve(false)
+              }
+            />
+          </PanelSection>
+        )}
+        {editing?.onDrawings && openPath && (
+          <PanelSection key={`join-section:${definition.id}`} title="Join / Break">
+            <DrawingJoinTools
+              key={`join:${definition.id}`}
+              definitions={definitions}
+              selected={definition}
+              disabled={editing.disabled}
+              save={(values) =>
+                editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+                Promise.resolve(false)
+              }
+            />
+          </PanelSection>
+        )}
+        {editing?.onDrawings && hasCorners && (
+          <PanelSection key={`chamfer-section:${definition.id}`} title="Chamfer">
+            <DrawingChamferTools
+              key={`chamfer:${definition.id}`}
+              definition={definition}
+              disabled={editing.disabled}
+              save={(value) =>
+                editing.onDrawings?.(
+                  layer.id,
+                  layer.geometry as GeometryDocument,
+                  definitions.map((d) => (d.id === value.id ? value : d)),
+                ) ?? Promise.resolve(false)
+              }
+            />
+          </PanelSection>
+        )}
+        {onPathOperation && openPath && (
+          <PanelSection key={`path-section:${definition.id}`} title="Trim / Extend / Break">
+            <PathEditingTools
+              definitions={definitions}
+              selected={definition}
+              disabled={!!editing?.disabled}
+              start={onPathOperation}
+            />
+          </PanelSection>
+        )}
+        {editing?.onDrawings && definitions.length > 1 && (
+          <PanelSection
+            key={`boolean-section:${definition.id}`}
+            title="Booleans"
+            defaultOpen={!!definition.boolean}
+          >
+            <DrawingBooleanTools
+              key={definition.id}
+              definitions={definitions}
+              selected={definition}
+              disabled={editing.disabled}
+              save={(values) =>
+                editing.onDrawings?.(layer.id, layer.geometry as GeometryDocument, values) ??
+                Promise.resolve(false)
+              }
+            />
+          </PanelSection>
+        )}
+        {!definition.boolean && (
+          <DrawingEditor
+            key={definition.id}
+            definition={definition}
+            actionHost={actionHost}
+            owner={layer.geometry}
+            disabled={!editing?.onDrawings || editing.disabled}
+            onSave={async (value) => {
+              if (!editing?.onDrawings || !layer.geometry) return false;
+              return editing.onDrawings(
+                layer.id,
+                layer.geometry,
+                definitions.map((item) => (item.id === value.id ? value : item)),
+              );
+            }}
+            onDelete={async () =>
+              editing?.onDrawings && layer.geometry
+                ? editing.onDrawings(
+                    layer.id,
+                    layer.geometry,
+                    definitions.filter((item) => item.id !== definition.id),
+                  )
+                : false
+            }
+          />
+        )}
+      </div>
+      <footer className={styles.editorFooter} ref={setActionHost} hidden={!!definition.boolean} />
     </section>
   );
 }
 
 // The form captures the geometry owner as well as dimensions; a stale form never publishes to a new layer.
 function DrawingEditor({
+  actionHost,
   definition,
   owner,
   disabled,
   onSave,
   onDelete,
 }: {
+  actionHost: HTMLElement | null;
   definition: DrawingDefinition;
   owner: GeometryDocument;
   disabled: boolean;
   onSave: (value: DrawingDefinition) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
 }) {
+  const formId = useId();
   const [draft, setDraft] = useState(definition),
     [snapshot, setSnapshot] = useState(owner),
     [status, setStatus] = useState('');
@@ -235,6 +244,7 @@ function DrawingEditor({
   return (
     <form
       className={styles.form}
+      id={formId}
       onSubmit={(event) => {
         event.preventDefault();
         void (async () => {
@@ -335,21 +345,30 @@ function DrawingEditor({
           {number('Angle (degrees)', p.angle, (angle) => patch({ angle }))}
         </>
       )}
-      <div className={styles.actions}>
-        <button type="submit" disabled={disabled || stale}>
-          Apply dimensions
-        </button>
-        <button
-          type="button"
-          disabled={disabled || stale}
-          onClick={() => {
-            void onDelete().then((ok) => setStatus(ok ? 'Shape removed.' : 'Shape not removed.'));
-          }}
-        >
-          Delete shape
-        </button>
-      </div>
-      <p role="status">{status || 'Coordinates and dimensions in world mm.'}</p>
+      {/* Portal actions stay outside the scrolling form; the form attribute preserves native validation. */}
+      {actionHost &&
+        createPortal(
+          <>
+            <div className={styles.actions}>
+              <button type="submit" form={formId} disabled={disabled || stale}>
+                Apply dimensions
+              </button>
+              <button
+                type="button"
+                disabled={disabled || stale}
+                onClick={() => {
+                  void onDelete().then((ok) =>
+                    setStatus(ok ? 'Shape removed.' : 'Shape not removed.'),
+                  );
+                }}
+              >
+                Delete shape
+              </button>
+            </div>
+            <p role="status">{status || 'Coordinates and dimensions in world mm.'}</p>
+          </>,
+          actionHost,
+        )}
     </form>
   );
 }

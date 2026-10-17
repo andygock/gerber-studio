@@ -479,6 +479,7 @@ export function Viewer({
     )
       return;
     const target = { layerId: pick.layer.id, itemId: pick.item.id, owner: pick.layer.geometry };
+    setNavigationNotice('Alignment target selected.');
     setPickedAlignment(target);
     setAlignmentHighlight(target);
     setAlignmentPick(null);
@@ -2750,28 +2751,33 @@ export function Viewer({
                 label: 'Move',
                 content: (
                   <>
-                    {pickingAlignment && alignmentCandidates.length > 1 && (
-                      <section aria-label="Alignment target candidates">
-                        <p>Overlapping targets</p>
-                        {alignmentCandidates.map((pick, index) => (
-                          <button
-                            key={pick.key}
-                            type="button"
-                            onFocus={() => highlightAlignment(pick)}
-                            onMouseEnter={() => highlightAlignment(pick)}
-                            onClick={() => acceptAlignment(pick)}
-                          >
-                            {pick.layer.displayName} · object {index + 1} ·{' '}
-                            {pick.item?.centre.x.toFixed(3)}, {pick.item?.centre.y.toFixed(3)} mm
-                          </button>
-                        ))}
-                      </section>
-                    )}
                     <MovePanel
+                      candidates={
+                        pickingAlignment &&
+                        alignmentCandidates.length > 1 && (
+                          <section aria-label="Alignment target candidates">
+                            <p>Overlapping targets</p>
+                            {alignmentCandidates.map((pick, index) => (
+                              <button
+                                key={pick.key}
+                                type="button"
+                                onFocus={() => highlightAlignment(pick)}
+                                onMouseEnter={() => highlightAlignment(pick)}
+                                onClick={() => acceptAlignment(pick)}
+                              >
+                                Target {index + 1} · {pick.layer.displayName} ·{' '}
+                                {pick.item?.centre.x.toFixed(3)}, {pick.item?.centre.y.toFixed(3)}{' '}
+                                mm
+                              </button>
+                            ))}
+                          </section>
+                        )
+                      }
                       pickedTarget={pickedAlignment}
                       onHighlight={setAlignmentHighlight}
                       picking={pickingAlignment}
                       onCancelPick={() => {
+                        setNavigationNotice('Target pick cancelled.');
                         setAlignmentPick(null);
                         setAlignmentCandidates([]);
                       }}
