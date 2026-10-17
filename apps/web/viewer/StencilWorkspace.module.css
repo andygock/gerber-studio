@@ -99,3 +99,35 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 8px;
 }
+
+.thumbnail {
+  width: 48px;
+  height: 36px;
+  flex: none;
+  color: var(--colour-accent);
+}
+.presetList {
+  max-height: 240px;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.presetRow {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.presetRow > button:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+.presetRow small {
+  display: block;
+  color: var(--colour-muted);
+}
+.presetRow button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+}

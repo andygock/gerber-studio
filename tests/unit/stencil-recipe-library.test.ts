@@ -39,7 +39,6 @@ it('saves customer recipes and copies immutable revisions for explicit use', asy
       onUse: use,
     }),
   );
-  fireEvent.click(screen.getByText('Load stencil recipe library'));
   await waitFor(() =>
     expect(screen.getByText('Save current stencil recipe').hasAttribute('disabled')).toBe(false),
   );
@@ -47,6 +46,10 @@ it('saves customer recipes and copies immutable revisions for explicit use', asy
   fireEvent.change(screen.getByLabelText('Recipe package family'), { target: { value: 'QFN' } });
   fireEvent.click(screen.getByText('Save current stencil recipe'));
   await waitFor(() => expect(screen.getByText('Use saved stencil recipe')).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Favourite Stencil recipe' }));
+  expect(
+    screen.getByRole('button', { name: 'Favourite Stencil recipe' }).getAttribute('aria-pressed'),
+  ).toBe('true');
   fireEvent.click(screen.getByText('Use saved stencil recipe'));
   expect(use.mock.calls[0]?.[0].family).toBe('QFN');
   fireEvent.click(screen.getByText('Edit recipe details'));
