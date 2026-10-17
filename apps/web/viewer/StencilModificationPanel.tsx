@@ -11,6 +11,7 @@ import {
   type StencilModification,
   type StencilModificationPreview,
   stencilRecipe,
+  validateStencilModification,
 } from '../artwork/stencil-modifications';
 import {
   type StencilPairing,
@@ -404,6 +405,16 @@ export function StencilModificationPanel({
     };
     const completeKey = JSON.stringify([key, reportContext]);
     const hit = completed.current.get(completeKey);
+    if (hit) {
+      // A serialised-key hit saves geometry work but must never bypass current input admission.
+      try {
+        validateStencilModification(recipe, input);
+      } catch (error) {
+        setBusy(false);
+        setStatus(String(error));
+        return;
+      }
+    }
     const baselineChecks = reuse?.result.analysis
       ? {
           geometry: owner,

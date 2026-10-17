@@ -5,6 +5,7 @@ import { advancedGrid, defaultGrid, gridMeasures } from '../../apps/web/artwork/
 import {
   makeStencilOperation,
   type StencilModification,
+  stencilOperands,
 } from '../../apps/web/artwork/stencil-modifications';
 
 const truth = JSON.parse(readFileSync('tests/fixtures/stencil-grid/manifest.json', 'utf8'));
@@ -112,4 +113,21 @@ it('keeps diagonal and nested overlapping-box boundaries in the exact gap search
     })),
   );
   expect(gridMeasures(nested).minimumGapMm).toBeCloseTo(7, 9);
+});
+
+it('does not let non-finite coverage alias a cached null-coverage recipe', () => {
+  const recipe: StencilModification = {
+    version: 1,
+    mode: 'resolved',
+    targets: selectionItems(input).map((i) => i.id),
+    flashesOnly: false,
+    edit: defaultGrid,
+  };
+  stencilOperands(input, recipe);
+  expect(() =>
+    stencilOperands(input, { ...recipe, edit: { ...defaultGrid, coveragePercent: NaN } }),
+  ).toThrow();
+  expect(() =>
+    stencilOperands(input, { ...recipe, edit: { ...defaultGrid, coveragePercent: Infinity } }),
+  ).toThrow();
 });

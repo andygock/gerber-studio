@@ -39,6 +39,7 @@ import {
   stencilChanges,
   stencilOperands,
   stencilRecipe,
+  validateStencilModification,
 } from '../artwork/stencil-modifications';
 import {
   analyseStencilRelease,
@@ -286,6 +287,7 @@ export function executeReplacementJob(
     } as StencilModificationPreview;
   }
   if (job.kind === 'stencilFeedback') {
+    validateStencilModification(job.recipe, job.preview.operation.inputGeometry);
     const previous = stencilRecipe(job.preview.operation);
     // Cached geometry is admissible only when every physical recipe field is identical.
     const physical = (r: StencilModification) => {

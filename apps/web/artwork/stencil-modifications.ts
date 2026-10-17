@@ -241,7 +241,12 @@ export function stencilOperands(
   const key = JSON.stringify(recipe);
   const cache = operandCache.get(base);
   const previous = cache?.get(key);
-  if (previous) return previous;
+  if (previous) {
+    // JSON keys alone cannot validate input: NaN/Infinity serialise as null, which is valid for
+    // optional coverage. Repeat admission checks on a hit without recomputing target geometry.
+    validateStencilModification(recipe, base);
+    return previous;
+  }
   const result = Object.freeze(calculateStencilOperands(base, recipe));
   const entries = cache ?? new Map<string, StencilOperands>();
   // Bound slider history as well as layer lifetime; failed computations never enter the cache.
