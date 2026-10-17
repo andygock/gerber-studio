@@ -1,0 +1,51 @@
+{
+  "date": "2026-10-17",
+  "environment": "User-owned local development server, in-app browser; production webpack build verified separately",
+  "viewport": {
+    "height": 640,
+    "width": 1200
+  },
+  "firstImport": {
+    "fixture": "F005",
+    "height": 452,
+    "scale": 96.66666666666669,
+    "width": 628,
+    "x": 25.4,
+    "y": 12.7,
+    "expectedScale": 96.66666666666667
+  },
+  "laterImport": {
+    "fixture": "F006",
+    "camera": {
+      "scale": 96.66666666666669,
+      "x": 25.4,
+      "y": 12.7
+    },
+    "preserved": true
+  },
+  "workflows": [
+    "Labelled single-row tool selector",
+    "Keyboard selection of matching item rows",
+    "Array draft retained through Move and back: rows=7",
+    "Fixed Array Apply at minimum height",
+    "Explicit overlapping F005/F006 alignment candidates; target highlighting and enabled fixed Align",
+    "Fixed drawing footer submits native form: rectangle width 2 to 3, layer area 26 to 27 mm²",
+    "Replacement Gerber admission and preview: fixed Preview/Apply/Discard and display/fit controls",
+    "Export single PDF and ZIP DXF show only relevant controls and fixed summary",
+    "Export PDF artwork/actual-size and SVG ZIP defaults restored after review"
+  ],
+  "screenshots": [
+    "artifacts/ui/workspace-first-import.png",
+    "artifacts/ui/workspace-array.png",
+    "artifacts/ui/workspace-alignment.png",
+    "artifacts/ui/workspace-drawing.png",
+    "artifacts/ui/workspace-replacement.png",
+    "artifacts/ui/workspace-export.png"
+  ],
+  "logs": [],
+  "limits": [
+    "Development hot reload reset transient viewer state during implementation; final native checks repeated afterwards",
+    "Initial hidden input chooser attempt timed out; visible empty-workspace and File-menu imports succeeded",
+    "Native OS dragging, Firefox and new export download readbacks not exercised; affected DOM/serializer tests cover routing and PDF output"
+  ]
+}

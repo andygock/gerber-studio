@@ -36,8 +36,7 @@
 .fields select {
   max-width: 150px;
 }
-/* Wrap action/anchor controls within the fixed tool dock; long workflows scroll in the owning PatternPanel.
- */
+/* Action and anchor rows wrap within the replacement editor’s own scrolling and fixed tracks. */
 .row {
   display: flex;
   gap: var(--spacing-1);

@@ -46,9 +46,11 @@ it('uses a library snapshot for each selected item and embeds its independent ge
   );
   fireEvent.change(screen.getByLabelText('Replace selection as'), { target: { value: 'each' } });
   fireEvent.click(screen.getByText('Replace selected matches…'));
-  fireEvent.click(screen.getByText('Preview replacement'));
-  await waitFor(() => expect(screen.getByText('Apply replacement')).toBeTruthy());
-  fireEvent.click(screen.getByText('Apply replacement'));
+  fireEvent.click(screen.getByRole('button', { name: 'Preview replacement', exact: true }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Apply replacement', exact: true })).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Apply replacement', exact: true }));
   await waitFor(() => expect(onReplacement).toHaveBeenCalled());
   const operation = onReplacement.mock.calls[0]?.[2] as unknown as {
     recipe: string;
