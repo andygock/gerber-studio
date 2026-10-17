@@ -1437,3 +1437,45 @@ it('selects matching item rows by pointer and keyboard, with ranges and independ
   fireEvent.keyDown(first, { key: 'Enter', ctrlKey: true });
   expect(canvas().dataset.selectedCount).toBe('3');
 });
+
+it('fits the first loaded batch after an empty project, preserves later views and rearms after clearing', () => {
+  const loaded = board();
+  const empty = { ...loaded, layers: [], boundsMm: null };
+  const props = { board: empty, activeLayerId: null, onInspect: vi.fn() };
+  const view = render(createElement(Viewer, props));
+  const camera = () => [canvas().dataset.centreX, canvas().dataset.centreY, canvas().dataset.scale];
+  const before = camera();
+  const failed = {
+    ...loaded.layers[0],
+    id: 'bad',
+    geometry: null,
+    boundsMm: null,
+    state: 'error',
+  } as BoardLayer<GeometryDocument>;
+  view.rerender(createElement(Viewer, { ...props, board: { ...empty, layers: [failed] } }));
+  expect(camera()).toEqual(before);
+  view.rerender(createElement(Viewer, { ...props, board: loaded, activeLayerId: 'paste' }));
+  expect(Number(canvas().dataset.scale)).toBeGreaterThan(1);
+  expect(Number(canvas().dataset.centreX)).toBeCloseTo(
+    ((loaded.boundsMm?.min.x ?? 0) + (loaded.boundsMm?.max.x ?? 0)) / 2,
+  );
+  contextAction('Zoom in');
+  const navigated = camera();
+  view.rerender(
+    createElement(Viewer, {
+      ...props,
+      board: {
+        ...loaded,
+        layers: [
+          ...loaded.layers,
+          { ...loaded.layers[0], id: 'second' } as BoardLayer<GeometryDocument>,
+        ],
+      },
+    }),
+  );
+  expect(camera()).toEqual(navigated);
+  view.rerender(createElement(Viewer, props));
+  view.rerender(createElement(Viewer, { ...props, board: loaded }));
+  expect(camera()).not.toEqual(navigated);
+  expect(camera()).not.toEqual(before);
+});

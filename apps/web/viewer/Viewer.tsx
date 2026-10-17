@@ -252,6 +252,9 @@ export function Viewer({
   const libraryReturnTab = useRef('matching');
   const canvas = useRef<HTMLCanvasElement>(null);
   const [viewport, setViewport] = useState({ width: 800, height: 600 });
+  const viewportMeasured = useRef(false);
+  // Only an empty workspace arms automatic fitting. Existing/restored projects retain their camera.
+  const fitFirstArtwork = useRef(board.layers.length === 0);
   const {
     camera,
     setCamera,
@@ -1175,12 +1178,35 @@ export function Viewer({
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setViewport({ width: element.clientWidth, height: element.clientHeight }),
-    );
+    const observer = new ResizeObserver(() => {
+      viewportMeasured.current = true;
+      setViewport({ width: element.clientWidth, height: element.clientHeight });
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    if (!board.layers.length) {
+      fitFirstArtwork.current = true;
+      return;
+    }
+    if (
+      !fitFirstArtwork.current ||
+      !viewportMeasured.current ||
+      viewport.width <= 48 ||
+      viewport.height <= 48
+    )
+      return;
+    // Fit the complete settled batch in the shared world frame; failures/empty files do not consume it.
+    const loaded = unionBounds(
+      board.layers
+        .filter((layer) => layer.state === 'ready' && layer.geometry)
+        .map((layer) => layer.geometry?.boundsMm ?? null),
+    );
+    if (!loaded) return;
+    fitFirstArtwork.current = false;
+    setCamera(fitCamera(loaded, viewport));
+  }, [board, viewport, setCamera]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
