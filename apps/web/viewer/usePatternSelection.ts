@@ -1,5 +1,6 @@
 import type { MatchingResult, SelectionItem } from '@gerber-studio/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { defaultPreferences } from '../preferences/settings';
 import { type SelectionModifiers, selectOrdered } from '../selection/ordered';
 import { searchInWorker } from './matching-worker';
 import {
@@ -49,7 +50,8 @@ export function usePatternSelection(
     sourceSelected: false,
     pairFilters: defaultPairFilters,
   });
-  const [tolerance, setTolerance] = useState('0.10');
+  // Standalone viewers and missing/corrupt saved preferences share one default.
+  const [tolerance, setTolerance] = useState(String(defaultPreferences.matchingTolerance));
   const [attention, setAttention] = useState<{
     result: MatchingResult | null;
     hovered: number | null;

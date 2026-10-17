@@ -667,7 +667,7 @@ describe('selection and matching viewer flows', () => {
     contextAction('Select');
     marquee();
     expect((screen.getByLabelText('Matching tolerance (mm)') as HTMLInputElement).value).toBe(
-      '0.1',
+      '0.02',
     );
     fireEvent.change(screen.getByLabelText('Matching tolerance (mm)'), {
       target: { value: '0.010' },

@@ -1,5 +1,9 @@
 # Project progress
 
+## Matching default tolerance — 17 October 2026
+
+The default is now 0.02 mm in browser preferences, missing/invalid preference recovery, Reset preferences and the standalone selection hook. The hook reads the shared preference default instead of a separate literal; valid explicitly stored/user-entered tolerances remain unchanged. Added a focused fallback/preservation regression and updated the existing viewer default assertion. Checks: preference/real-viewer default cases PASS2 (55 unrelated cases skipped); full preferences plus pair-review and existing pair workflow follow-up PASS8. Root/application TypeScript and whole-project pnpm/Python format/check pairs PASS. No new geometry algorithm, fixture, browser cycle or production build required for this scalar follow-up; the preceding pair-review checkpoint retains its native screenshot and production-build evidence. Next: use the new default or Reset preferences where an existing explicit tolerance is retained.
+
 ## Overlapping matching pairs — 17 October 2026
 
 Pair searches retain every verified occurrence while the user accepts exclusive pair rows. The original pair starts selected; clicking/checking/keyboard activation toggles a pair and replaces only conflicting accepted pairs. Excluded alternatives remain inspectable and become available again on deselection. The deterministic non-overlapping proposal preserves selected pairs, then prefers fewer conflicts, lower residual and stable row order; it is a reviewable greedy proposal, not maximum matching or component identity. Single-item/larger-pattern row selection keeps its existing semantics.

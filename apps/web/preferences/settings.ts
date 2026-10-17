@@ -51,7 +51,7 @@ export const defaultPreferences: Preferences = {
   snapModes: ['geometric-center', 'center', 'endpoint', 'nearest'],
   leftWidth: 280,
   rightWidth: 280,
-  matchingTolerance: 0.1,
+  matchingTolerance: 0.02,
   exports: defaultExportSettings,
 };
 const object = (value: unknown): Record<string, unknown> =>
@@ -104,7 +104,12 @@ export function normalisePreferences(value: unknown): Preferences {
       : defaultPreferences.snapModes,
     leftWidth: number(input.leftWidth, 240, 480, 280),
     rightWidth: number(input.rightWidth, 240, 480, 280),
-    matchingTolerance: number(input.matchingTolerance, 0.000003, 1, 0.1),
+    matchingTolerance: number(
+      input.matchingTolerance,
+      0.000003,
+      1,
+      defaultPreferences.matchingTolerance,
+    ),
     exports: {
       svgMode: choice(exports.svgMode, ['artwork', 'outlines'], defaults.svgMode),
       svgUnits: choice(exports.svgUnits, ['mm', 'in'], defaults.svgUnits),
