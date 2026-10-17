@@ -14,9 +14,11 @@ export function PatternPanel({
   error,
   selection,
   onFocus,
+  onItemHighlight,
   actions = [],
 }: {
   items: readonly SelectionItem[];
+  onItemHighlight?: (id: string | null) => void;
   actions?: readonly MenuAction[];
   name: string | null;
   error: string | null;
@@ -26,6 +28,25 @@ export function PatternPanel({
   const [page, setPage] = useState(0),
     [resultPage, setResultPage] = useState(0);
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
+  const itemRows = useRef(new Map<number, HTMLTableRowElement>());
+  const itemAnchor = useRef<{ owner: readonly SelectionItem[]; index: number } | null>(null);
+  // Ranges are tied to the actual item list; old anchors cannot select unrelated replacement IDs.
+  const selectItem = (index: number, modifiers: SelectionModifiers) => {
+    const item = items[index];
+    if (!item) return;
+    const anchor = itemAnchor.current;
+    if (modifiers.shiftKey && anchor?.owner === items) {
+      selection.select(
+        items
+          .slice(Math.min(anchor.index, index), Math.max(anchor.index, index) + 1)
+          .map((value) => value.id),
+        modifiers.ctrlKey || modifiers.metaKey ? 'add' : 'replace',
+      );
+    } else {
+      selection.select([item.id], modifiers.ctrlKey || modifiers.metaKey ? 'toggle' : 'replace');
+      itemAnchor.current = { owner: items, index };
+    }
+  };
   const rows = useRef(new Map<number, HTMLTableRowElement>());
   const reasonId = useId();
   const busy = selection.status === 'Searching',
@@ -116,7 +137,13 @@ export function PatternPanel({
             Next
           </button>
         </div>
-        <table className={styles.items} aria-label="Items">
+        <table
+          className={styles.items}
+          // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: selectable rows form a keyboard-operable data grid.
+          role="grid"
+          aria-multiselectable="true"
+          aria-label="Items"
+        >
           <thead>
             <tr>
               <th scope="col" aria-label="Selection" />
@@ -127,13 +154,65 @@ export function PatternPanel({
           </thead>
           <tbody>
             {items.slice(itemPage * 100, (itemPage + 1) * 100).map((item, index) => (
-              <tr key={item.id} data-selected={selection.ids.includes(item.id)}>
+              <tr
+                key={item.id}
+                data-selected={selection.ids.includes(item.id)}
+                aria-selected={selection.ids.includes(item.id)}
+                aria-label={`Item ${itemPage * 100 + index + 1}`}
+                tabIndex={0}
+                ref={(row) => {
+                  const position = itemPage * 100 + index;
+                  if (row) itemRows.current.set(position, row);
+                  else itemRows.current.delete(position);
+                }}
+                onFocus={() => onItemHighlight?.(item.id)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) onItemHighlight?.(null);
+                }}
+                onMouseEnter={() => onItemHighlight?.(item.id)}
+                onMouseLeave={(event) => {
+                  if (!event.currentTarget.contains(document.activeElement))
+                    onItemHighlight?.(null);
+                }}
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  selectItem(itemPage * 100 + index, event);
+                }}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  const position = itemPage * 100 + index;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectItem(position, event);
+                  } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                    event.preventDefault();
+                    const next = Math.max(
+                      0,
+                      Math.min(
+                        items.length - 1,
+                        event.key === 'Home'
+                          ? 0
+                          : event.key === 'End'
+                            ? items.length - 1
+                            : position + (event.key === 'ArrowDown' ? 1 : -1),
+                      ),
+                    );
+                    setPage(Math.floor(next / 100));
+                    // Focus after pagination has mounted the destination row.
+                    requestAnimationFrame(() => itemRows.current.get(next)?.focus());
+                  }
+                }}
+              >
                 <td>
                   <input
                     type="checkbox"
                     aria-label={`Select ${item.id}`}
                     checked={selection.ids.includes(item.id)}
-                    onChange={() => selection.select([item.id], 'toggle')}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={() => {
+                      selection.select([item.id], 'toggle');
+                      itemAnchor.current = { owner: items, index: itemPage * 100 + index };
+                    }}
                   />
                 </td>
                 <td title={item.id}>{itemPage * 100 + index + 1}</td>

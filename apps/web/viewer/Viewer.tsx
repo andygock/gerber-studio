@@ -454,6 +454,10 @@ export function Viewer({
     clearMeasurement();
     activateTool('measure');
   };
+  const [itemHighlight, setItemHighlight] = useState<{
+    owner: GeometryDocument | null | undefined;
+    id: string;
+  } | null>(null);
   const [alignmentPick, setAlignmentPick] = useState<{
     owner: GeometryDocument;
     layerId: string;
@@ -1291,9 +1295,13 @@ export function Viewer({
     for (const item of replacementOverlay?.owner === selectableGeometry ? [] : session.items) {
       const chosen = selected.has(item.id),
         isSource = source.has(item.id),
-        hovered = focused.has(item.id),
+        hovered =
+          focused.has(item.id) ||
+          (dockTab === 'matching' &&
+            itemHighlight?.owner === selectableGeometry &&
+            itemHighlight?.id === item.id),
         flash = flashing.has(item.id);
-      if (!chosen && !isSource && !matches.has(item.id)) continue;
+      if (!chosen && !isSource && !matches.has(item.id) && !hovered) continue;
       context.setLineDash?.([]);
       if (chosen || hovered || flash) {
         context.lineWidth = (flash ? 7 : 5) / camera.pixelsPerMm;
@@ -1563,6 +1571,7 @@ export function Viewer({
     dynamicLock,
     selectableGeometry,
     alignmentHighlight,
+    itemHighlight,
     dockTab,
     activeLayerId,
     drawingPicks,
@@ -2800,6 +2809,9 @@ export function Viewer({
                     name={selectableGeometry ? (activeLayer?.displayName ?? null) : null}
                     error={session.error}
                     selection={selection}
+                    onItemHighlight={(id) =>
+                      setItemHighlight(id ? { owner: selectableGeometry, id } : null)
+                    }
                     actions={editActions}
                     onFocus={(index, modifiers) => {
                       const match = selection.result?.matches[index];

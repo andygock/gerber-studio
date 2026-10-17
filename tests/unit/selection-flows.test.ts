@@ -732,7 +732,7 @@ describe('selection and matching viewer flows', () => {
     );
     expect(screen.getByRole('grid', { name: 'Matches' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
-    expect(screen.getByRole('table', { name: 'Items' })).toBeTruthy();
+    expect(screen.getByRole('grid', { name: 'Items' })).toBeTruthy();
     expect(matchRow.querySelector('button')).toBeNull();
     expect(matchRow.querySelector('td')?.textContent).toBe('1');
     fireEvent.click(screen.getByRole('row', { name: 'Match 2' }), { ctrlKey: true });
@@ -1420,4 +1420,20 @@ it('explains disabled matching and array actions beside their controls', () => {
   ).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Array Rows'), { target: { value: '2' } });
   expect(apply.disabled).toBe(false);
+});
+
+it('selects matching item rows by pointer and keyboard, with ranges and independent checkbox toggling', () => {
+  render(createElement(Viewer, { board: board(), activeLayerId: 'paste', onInspect: vi.fn() }));
+  fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
+  const first = screen.getByRole('row', { name: 'Item 1' });
+  fireEvent.focus(first);
+  expect(drawing.strokes).toContain('#67e8f9');
+  fireEvent.click(first);
+  expect(canvas().dataset.selectedCount).toBe('1');
+  fireEvent.keyDown(screen.getByRole('row', { name: 'Item 3' }), { key: ' ', shiftKey: true });
+  expect(canvas().dataset.selectedCount).toBe('3');
+  fireEvent.click(screen.getByLabelText('Select item-0'));
+  expect(canvas().dataset.selectedCount).toBe('2');
+  fireEvent.keyDown(first, { key: 'Enter', ctrlKey: true });
+  expect(canvas().dataset.selectedCount).toBe('3');
 });
