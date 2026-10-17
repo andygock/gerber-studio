@@ -892,3 +892,59 @@ it('round-trips proportional grid settings and refuses a missing proportional ca
   });
   await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });
+
+it('round-trips automatic pair groups/facing and refuses missing pair capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const text = '%FSLAX66Y66*%\n%MOMM*%\n%ADD10R,4X2*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\nM02*';
+  const [layer] = await importFiles(
+    [{ name: 'pair.gbr', size: text.length, text: async () => text }],
+    () => 'pair-layer',
+  );
+  if (!layer?.geometry) throw new Error('Missing pair input');
+  const targets = selectionItems(layer.geometry).map((item) => item.id);
+  const a = targets[0],
+    b = targets[1];
+  if (!a || !b) throw new Error('Missing pair');
+  const recipe = {
+    version: 1 as const,
+    mode: 'resolved' as const,
+    targets,
+    flashesOnly: false,
+    pairing: { pairs: [[a, b] as const], facing: 'outward' as const },
+    edit: {
+      kind: 'shape' as const,
+      shape: 'home' as const,
+      dimensionUnits: 'percent' as const,
+      widthMm: 100,
+      heightMm: 100,
+      radiusMm: 0,
+      depth: 25,
+      mouth: 50,
+      parameterUnits: 'percent' as const,
+      splitGapMm: 0,
+      rotationDegrees: 0,
+      flipX: false,
+      directionConfirmed: true,
+      anchor: 'centre' as const,
+      offset: { x: 0, y: 0 },
+    },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Paired homes', 'pair-op');
+  const original = await snapshot();
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original),
+    reopened = await decodeProject(bytes),
+    saved = reopened.board.layers[0];
+  if (!saved?.artworkReplacementBase) throw new Error('Missing saved pair base');
+  expect(JSON.parse(saved.artworkReplacements?.[0]?.recipe ?? '{}').stencil).toEqual(recipe);
+  expect(
+    replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).areaMm2,
+  ).toBeCloseTo(15, 7);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter((f) => f !== 'stencil-pairs-v1');
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});

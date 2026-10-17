@@ -19,6 +19,7 @@ import {
   type StencilManufacturingNotes,
   validateManufacturingNotes,
 } from './stencil-manufacturing';
+import { type StencilPairing, stencilPairFrames } from './stencil-pairs';
 import {
   type ApertureEdit,
   type ApertureFrame,
@@ -39,6 +40,8 @@ export interface StencilModification {
   readonly frame?: ApertureFrame;
   // Overrides specify the physical world direction of the shaped +X end, independent of source mirroring.
   readonly directions?: readonly { readonly target: string; readonly worldDegrees: number }[];
+  // Automatic pair frames size and face each pad independently, including rotated matches.
+  readonly pairing?: StencilPairing;
   readonly flashesOnly: boolean;
   readonly profile?: StencilProfileSnapshot;
   readonly manufacturing?: StencilManufacturingNotes;
@@ -102,6 +105,17 @@ export function validateStencilModification(
     r.targets.some((t) => typeof t !== 'string')
   )
     throw new Error('Invalid stencil target recipe.');
+  if (r.pairing) {
+    const frames = stencilPairFrames(base, r.mode, r.pairing);
+    if (
+      frames.size !== r.targets.length ||
+      r.targets.some((id) => !frames.has(id)) ||
+      r.edit?.kind !== 'shape' ||
+      !['home', 'crown', 'v', 'u'].includes(r.edit.shape) ||
+      r.directions?.length
+    )
+      throw new Error('Pairing must cover every directional target without manual overrides.');
+  }
   const edit = r.edit;
   if (
     !edit ||
@@ -217,6 +231,7 @@ export function stencilOperands(
   output: GeometryDocument;
 }[] {
   validateStencilModification(recipe, base);
+  const pairFrames = recipe.pairing ? stencilPairFrames(base, recipe.mode, recipe.pairing) : null;
   return recipe.targets.map((id) => {
     const source = base.sourceOperations?.[Number(id)];
     const input =
@@ -228,21 +243,26 @@ export function stencilOperands(
               throw new Error('Missing flash placement provenance.');
             })();
     const flash = recipe.mode === 'flashes' ? source?.metadata.flash : undefined;
-    const local = recipe.frame?.axes === 'local' && recipe.edit.kind !== 'offset';
+    const pairFrame = pairFrames?.get(id);
+    const local = !pairFrame && recipe.frame?.axes === 'local' && recipe.edit.kind !== 'offset';
     const centre = input.boundsMm
       ? {
           x: (input.boundsMm.min.x + input.boundsMm.max.x) / 2,
           y: (input.boundsMm.min.y + input.boundsMm.max.y) / 2,
         }
       : { x: 0, y: 0 };
-    const inherited = local
-      ? apertureFrame(
-          flash?.origin ?? centre,
-          flash?.rotation ?? 0,
-          flash?.scale ?? 1,
-          flash?.mirror ?? 'N',
-        )
-      : apertureFrame(flash?.origin ?? { x: 0, y: 0 }, 0);
+    // Pair X follows the pad-centre axis before measuring proportions. Sizing in world bounds
+    // then rotating would swap/distort non-square pads in vertical and oblique matches.
+    const inherited = pairFrame
+      ? apertureFrame(centre, pairFrame.axisDegrees)
+      : local
+        ? apertureFrame(
+            flash?.origin ?? centre,
+            flash?.rotation ?? 0,
+            flash?.scale ?? 1,
+            flash?.mirror ?? 'N',
+          )
+        : apertureFrame(flash?.origin ?? { x: 0, y: 0 }, 0);
     const normalized = mapAperture(input, inverseFrame(inherited));
     const axes = apertureFrame({ x: 0, y: 0 }, local ? (recipe.frame?.angleDegrees ?? 0) : 0);
     const placement = {
@@ -253,7 +273,15 @@ export function stencilOperands(
       x: inherited.x,
       y: inherited.y,
     };
-    let edit = recipe.edit;
+    let edit =
+      pairFrame && recipe.edit.kind === 'shape'
+        ? {
+            ...recipe.edit,
+            rotationDegrees: pairFrame.rotationDegrees,
+            flipX: false,
+            directionConfirmed: true,
+          }
+        : recipe.edit;
     const direction = recipe.directions?.find((d) => d.target === id);
     if (direction && edit.kind === 'shape') {
       const inverse = inverseFrame(placement),

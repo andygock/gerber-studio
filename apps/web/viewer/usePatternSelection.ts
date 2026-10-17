@@ -189,6 +189,23 @@ export function usePatternSelection(session: SelectionSession) {
       setTolerance(value);
       setState({ ...current, result: null, status: '', focused: null });
     },
+    // Keep correspondence evidence while selecting a whole verified search; normal canvas
+    // selection invalidates the result and would lose the pair groups needed by stencil edits.
+    selectAllMatches: (includeSource = false) => {
+      if (current.result?.status !== 'complete') return;
+      const ids = [
+        ...new Set([
+          ...(includeSource ? current.sourceIds : []),
+          ...current.result.matches.flatMap((match) => match.itemIds),
+        ]),
+      ];
+      setState({
+        ...current,
+        ids,
+        matchIndices: current.result.matches.map((_, index) => index),
+        matchAnchor: 0,
+      });
+    },
     focus: (focused: number, modifiers: SelectionModifiers = {}) => {
       if (!current.result) return;
       const chosen = selectOrdered(

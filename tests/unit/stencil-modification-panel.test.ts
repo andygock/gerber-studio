@@ -139,7 +139,7 @@ it('previews numerical rounded replacement with explicit local axes and persists
   expect(saved.frame.axes).toBe('local');
 });
 
-it('requires explicit direction review and stores inward pair overrides in the applied recipe', async () => {
+it('automatically faces a selected pair inward and stores pair membership in the applied recipe', async () => {
   const apply = vi.fn(
     async (
       ..._args: Parameters<
@@ -161,15 +161,6 @@ it('requires explicit direction review and stores inward pair overrides in the a
   fireEvent.click(
     screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
   );
-  await waitFor(() => expect(screen.getByText(/Error: Review the directional end/)).toBeTruthy());
-  expect(
-    screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
-  ).toBeNull();
-  fireEvent.click(screen.getByLabelText('Pair axis reviewed'));
-  fireEvent.click(screen.getByText('Face pair inward'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
-  );
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
@@ -181,11 +172,10 @@ it('requires explicit direction review and stores inward pair overrides in the a
     screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
   );
   await waitFor(() => expect(apply).toHaveBeenCalledOnce());
-  expect(
-    JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.directions.map(
-      (d: { worldDegrees: number }) => d.worldDegrees,
-    ),
-  ).toEqual([0, 180]);
+  expect(JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.pairing).toEqual({
+    pairs: [['0', '1']],
+    facing: 'inward',
+  });
 });
 
 it('previews advanced grid fields and reports actual clipped coverage', async () => {
@@ -310,7 +300,6 @@ it('follows canvas selection and previews slider changes without a target review
   expect(screen.queryByRole('button', { name: 'Targets' })).toBeNull();
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
-  fireEvent.click(screen.getByLabelText('Directional end reviewed'));
   fireEvent.change(screen.getByLabelText('Shoulder / notch depth (%) slider'), {
     target: { value: '50' },
   });
@@ -324,9 +313,9 @@ it('follows canvas selection and previews slider changes without a target review
     createElement(StencilModificationPanel, { ...props, ids: selected.slice(0, 1) }),
   );
   expect(screen.queryByRole('button', { name: 'Apply aperture modification' })).toBeNull();
-  await waitFor(() =>
-    expect(overlay.mock.calls.at(-1)?.[0]?.preview.inserted.areaMm2).toBeCloseTo(7, 7),
-  );
+  expect(
+    screen.getByRole('button', { name: 'Preview aperture modification' }).hasAttribute('disabled'),
+  ).toBe(true);
   mounted.rerender(createElement(StencilModificationPanel, { ...props, ids: [] }));
   expect(
     screen.getByRole('button', { name: 'Preview aperture modification' }).hasAttribute('disabled'),

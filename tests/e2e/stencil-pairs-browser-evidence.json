@@ -1,0 +1,32 @@
+{
+  "date": "2026-10-17",
+  "browser": "Codex in-app browser",
+  "url": "http://localhost:3000/",
+  "viewportCssPixels": [1200, 640],
+  "sample": "artifacts/ui/stencil-pair-workflow.gbr",
+  "sampleSha256": "a9cf8c0a59d6ffff231b93c497c61d83f2e99f73a66975c83b9d97035b66f6ff",
+  "verified": [
+    "Select horizontal source pair using Items checkboxes",
+    "Find one rotated matching pair",
+    "Select all two pairs with one action",
+    "Automatic inward and outward live previews",
+    "Apply both pairs: 32 to 30 mm2, four components",
+    "Reopen saved operation: two pairs and outward facing retained",
+    "Creation and saved adjustment controls visible without form scrolling"
+  ],
+  "adjustmentLayout": {
+    "bodyClientHeight": 255,
+    "bodyScrollHeight": 255,
+    "depthBottom": 396.5625,
+    "footerTop": 429.4375,
+    "footerHeight": 81
+  },
+  "screenshot": "artifacts/ui/stencil-pairs-compact.png",
+  "screenshotSha256": "7d0900659b5d83f82896b45183a5590ab357fcffd7d6407e8379a535f31fcb6f",
+  "warningErrorLogs": [],
+  "limits": [
+    "Development server; no production build or Firefox run",
+    "No OS-native dragging, project download or exporter readback repeated",
+    "Independent geometry truth is recorded separately in docs/STENCIL_MODIFICATIONS_REFERENCE.md"
+  ]
+}

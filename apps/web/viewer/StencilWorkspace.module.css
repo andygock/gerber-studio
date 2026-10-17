@@ -189,3 +189,54 @@
   min-width: 0;
   width: 100%;
 }
+
+/* Pair decisions stay beside the shape, above the two compact rows of proportional controls. */
+.pairFacing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  padding: 0;
+  margin: var(--spacing-1) 0;
+  border: 0;
+}
+
+.pairFacing button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+
+.pairFacing span {
+  flex: 1;
+  font-size: 12px;
+}
+
+/* Two selectors and two parameter rows fit above the live-preview footer at 1200×640. */
+.shapeEditor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-1);
+}
+
+.shapeEditor > * {
+  grid-column: 1 / -1;
+}
+
+.shapeEditor > label:nth-child(-n + 2) {
+  grid-column: auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.workspace:has(.shapeEditor) .header {
+  padding-block: 4px;
+}
+
+.workspace:has(.shapeEditor) .scope {
+  margin-block: 4px;
+}
+
+/* Let preview display controls share the action rows rather than reserving a third footer row. */
+.footerActions > .tabs {
+  display: contents;
+}
