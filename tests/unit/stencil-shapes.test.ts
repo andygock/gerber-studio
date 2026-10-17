@@ -158,3 +158,52 @@ it.each(['home', 'crown', 'v', 'u'] as const)(
     expect(() => editAperture(rectangle, { ...edit, depth: 4 })).toThrow('fit');
   },
 );
+
+// Independent rectangle algebra: home removes two triangles, each 1 × 0.5 / 2.
+// Uniform doubling multiplies area by four; no production output supplies these expectations.
+it('scales percentage shapes and window webs independently with each original opening', () => {
+  const home: ShapeEdit = {
+    ...defaults,
+    shape: 'home',
+    dimensionUnits: 'percent',
+    widthMm: 100,
+    heightMm: 100,
+    radiusMm: 0,
+    depth: 25,
+    mouth: 50,
+    parameterUnits: 'percent',
+    splitGapMm: 0,
+    flipX: false,
+    directionConfirmed: true,
+  };
+  const larger = resolveExposures([
+    {
+      polarity: 'dark',
+      shape: {
+        kind: 'rectangle',
+        width: 8,
+        height: 4,
+        centre: { x: 10, y: 20 },
+      },
+    },
+  ]);
+  expect(editAperture(rectangle, home).areaMm2).toBeCloseTo(7.5, 9);
+  expect(editAperture(larger, home).areaMm2).toBeCloseTo(30, 9);
+  const grid = {
+    kind: 'grid' as const,
+    dimensionUnits: 'percent' as const,
+    rows: 2,
+    columns: 3,
+    webXmm: 5,
+    webYmm: 5,
+    marginXmm: 0,
+    marginYmm: 0,
+    radiusMm: 0,
+    rotationDegrees: 0,
+    coveragePercent: null,
+    coverageReference: 'original' as const,
+  };
+  // Total retained width is 90%, height 95%: 8 × .9 × .95 = 6.84 mm².
+  expect(editAperture(rectangle, grid).areaMm2).toBeCloseTo(6.84, 7);
+  expect(editAperture(larger, grid).areaMm2).toBeCloseTo(27.36, 7);
+});

@@ -1,7 +1,7 @@
 'use client';
-import { type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
+import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReplacementOverlay } from '../artwork/ReplacementPanel';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { defaultProfileSnapshot, type StencilProfileSnapshot } from '../artwork/stencil-analysis';
@@ -16,7 +16,6 @@ import {
 import type { ApertureEdit, ApertureFrame, ShapeEdit } from '../artwork/stencil-shapes';
 import type { StencilTemplate } from '../artwork/stencil-templates';
 import type { ArtworkEditing } from '../artwork/types';
-import { dcodeTargets } from '../library/dcodes';
 import type { LibraryRevision } from '../library/model';
 import { loadLibrary } from '../library/repository';
 import { StencilAnalysisPanel } from './StencilAnalysisPanel';
@@ -44,7 +43,7 @@ const drafts = new Map<
     adjust: ArtworkReplacement<GeometryDocument> | null;
   }
 >();
-// Reviewed indices/IDs belong to an immutable input snapshot; live selection never silently rebinds them.
+// Saved adjustments retain immutable inputs; new resolved edits follow the current canvas selection.
 export function StencilModificationPanel({
   layer,
   ids,
@@ -93,7 +92,6 @@ export function StencilModificationPanel({
   const [view, setView] = useState('edit');
   const [manufacturing, setManufacturing] = useState({ stepRegions: '', wallTaper: '' });
   const [mode, setMode] = useState<'resolved' | 'flashes'>('resolved');
-  const [definition, setDefinition] = useState('');
   const [targets, setTargets] = useState<readonly string[]>([]),
     [included, setIncluded] = useState<readonly string[]>([]);
   const [page, setPage] = useState(0),
@@ -101,7 +99,11 @@ export function StencilModificationPanel({
   const [copper, setCopper] = useState<NonNullable<StencilModification['copper']>>([]);
   const copperOwners = useRef(new Map<string, GeometryDocument>());
   const [preset, setPreset] = useState<StencilModification['preset']>();
-  const [edit, setEdit] = useState<ApertureEdit>({ kind: 'offset', distanceMm: -0.05 });
+  const [edit, setEdit] = useState<ApertureEdit>({
+    kind: 'dimensions',
+    widthPercent: 90,
+    heightPercent: 90,
+  });
   const [directions, setDirections] = useState<NonNullable<StencilModification['directions']>>([]);
   const [pairAxis, setPairAxis] = useState(0),
     [pairReviewed, setPairReviewed] = useState(false);
@@ -137,9 +139,7 @@ export function StencilModificationPanel({
     setDirections([]);
     setCopper([]);
     copperOwners.current.clear();
-    setStatus(
-      'Template copied. Review current targets, orientation and copper pairing before preview.',
-    );
+    setStatus('Template copied to the current selection. Review orientation and copper pairing.');
   };
   // A requested Library revision is copied once; later local library changes cannot alter this draft.
   // biome-ignore lint/correctness/useExhaustiveDependencies: request identity alone owns this explicit copy action.
@@ -151,9 +151,6 @@ export function StencilModificationPanel({
   const input =
     adjust?.inputGeometry ??
     (mode === 'flashes' ? (layer?.artworkReplacementBase ?? owner) : owner);
-  const definitions = useMemo(() => (input ? dcodeTargets(input) : []), [input]);
-  const items = useMemo(() => (input ? selectionItems(input) : []), [input]);
-  const selectedDefinition = definitions.find((t) => t.key === definition) ?? definitions[0];
   const blocked = mode === 'flashes' && layer && !adjust ? flashEligibility(layer) : null;
   const operations = layer?.artworkReplacements ?? [];
   const recipe: StencilModification = {
@@ -210,18 +207,26 @@ export function StencilModificationPanel({
     };
   }, [key, owner, input, live, active, editing?.disabled, onOverlay]);
   const selectionKey = JSON.stringify(ids);
-  const priorSelection = useRef(selectionKey);
-  const priorOwner = useRef(owner);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: live selection invalidates new drafts; saved adjustments retain their input snapshot.
+  const previousSelection = useRef({ key: selectionKey, owner });
+  // Selection IDs belong to this immutable owner. Source requests and saved adjustments keep their own scope.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: serialised IDs avoid restarting for equivalent arrays.
   useEffect(() => {
-    const changed = priorSelection.current !== selectionKey || priorOwner.current !== owner;
-    priorSelection.current = selectionKey;
-    priorOwner.current = owner;
-    if (!adjust && changed) {
-      setTargets([]);
-      setIncluded([]);
+    const changed =
+      previousSelection.current.key !== selectionKey || previousSelection.current.owner !== owner;
+    previousSelection.current = { key: selectionKey, owner };
+    if (adjust || (mode !== 'resolved' && !changed)) return;
+    if (mode !== 'resolved') {
+      setMode('resolved');
+      setFlashesOnly(false);
     }
-  }, [selectionKey, owner]);
+    const selected = [...new Set(ids)];
+    setTargets(selected);
+    setIncluded(selected);
+    setDirections([]);
+    setCopper([]);
+    copperOwners.current.clear();
+    setPairReviewed(false);
+  }, [selectionKey, owner, mode, adjust]);
   const review = (values: readonly string[]) => {
     const unique = [...new Set(values)];
     if (!unique.length || unique.length > 1000) {
@@ -235,7 +240,7 @@ export function StencilModificationPanel({
     setCopper([]);
     copperOwners.current.clear();
     setPairReviewed(false);
-    setStatus('Targets reviewed. Exclude unwanted occurrences.');
+    setStatus('Editing the selected source occurrences.');
   };
   const staleCopper = copper.some((p) => {
     const owner = copperOwners.current.get(p.layerId);
@@ -251,8 +256,26 @@ export function StencilModificationPanel({
     busy ||
     applying;
   const field = (label: string, value: number, set: (n: number) => void) => (
-    <label>
-      {label}
+    <div className={workspace.proportionField}>
+      <span>{label}</span>
+      {label.includes('%') && (
+        <input
+          aria-label={`${label} slider`}
+          type="range"
+          min={
+            label.includes('retained') ||
+            label.startsWith('Shape') ||
+            label.includes('depth') ||
+            label.includes('mouth')
+              ? 0.5
+              : 0
+          }
+          max={label.includes('retained') || label.startsWith('Shape') ? 200 : 99.5}
+          step="0.5"
+          value={Number.isFinite(value) ? value : 0}
+          onChange={(e) => set(Number(e.target.value))}
+        />
+      )}
       <input
         aria-label={label}
         type="number"
@@ -260,14 +283,15 @@ export function StencilModificationPanel({
         value={Number.isFinite(value) ? value : ''}
         onChange={(e) => set(e.target.value === '' ? Number.NaN : Number(e.target.value))}
       />
-    </label>
+    </div>
   );
   const defaultShape: ShapeEdit = {
     kind: 'shape',
     shape: 'rectangle',
-    widthMm: 4,
-    heightMm: 2,
-    radiusMm: 0.25,
+    dimensionUnits: 'percent',
+    widthMm: 100,
+    heightMm: 100,
+    radiusMm: 5,
     rotationDegrees: 0,
     anchor: 'centre',
     offset: { x: 0, y: 0 },
@@ -434,7 +458,7 @@ export function StencilModificationPanel({
       setTargets(saved.targets);
       setIncluded(r.targets);
       setName(saved.name);
-      setView(saved.view);
+      setView(saved.view === 'targets' ? 'edit' : saved.view);
       setEdit(r.edit);
       setFrame(r.frame ?? { axes: 'world', angleDegrees: 0 });
       setProfile(r.profile ?? structuredClone(defaultProfileSnapshot));
@@ -445,7 +469,11 @@ export function StencilModificationPanel({
       setPreset(r.preset);
       setFlashesOnly(r.flashesOnly);
       setAdjust(saved.adjust);
-      priorSelection.current = selectionKey;
+      // Restore parameters, but new edits always act on the current selection.
+      if (!saved.adjust && r.mode === 'resolved') {
+        setTargets([...ids]);
+        setIncluded([...ids]);
+      }
     }
     return () => {
       const current = latestDraft.current;
@@ -466,17 +494,15 @@ export function StencilModificationPanel({
     >
       <header className={workspace.header}>
         {adjust && <strong title={name}>Adjust: {name}</strong>}
+        {blocked && <p role="alert">{blocked}</p>}
         <div className={workspace.scope}>
           <span>
-            {included.length} / {targets.length} targets ·{' '}
+            {included.length} selected ·{' '}
             {mode === 'flashes' ? 'Source flashes' : 'Resolved openings'}
           </span>
-          <button type="button" onClick={() => setView('targets')}>
-            Change targets
-          </button>
         </div>
         <nav className={workspace.tabs} aria-label="Stencil workspace">
-          {['edit', 'targets', 'presets', 'rules'].map((tab) => (
+          {['edit', 'presets', 'rules'].map((tab) => (
             <button
               type="button"
               key={tab}
@@ -489,7 +515,7 @@ export function StencilModificationPanel({
           ))}
           <select
             aria-label="Stencil settings and review"
-            value={['edit', 'targets', 'presets', 'rules'].includes(view) ? '' : view}
+            value={['edit', 'presets', 'rules'].includes(view) ? '' : view}
             onChange={(e) => e.target.value && setView(e.target.value)}
           >
             <option value="">Settings</option>
@@ -530,7 +556,15 @@ export function StencilModificationPanel({
               onChange={(e) =>
                 setEdit(
                   e.target.value === 'grid'
-                    ? defaultGrid
+                    ? {
+                        ...defaultGrid,
+                        dimensionUnits: 'percent',
+                        webXmm: 5,
+                        webYmm: 5,
+                        marginXmm: 0,
+                        marginYmm: 0,
+                        radiusMm: 0,
+                      }
                     : e.target.value === 'shape'
                       ? defaultShape
                       : e.target.value === 'target'
@@ -591,9 +625,9 @@ export function StencilModificationPanel({
                       ...(e.target.value === 'circle' ? { heightMm: edit.widthMm } : {}),
                       ...(['home', 'crown', 'v', 'u'].includes(e.target.value)
                         ? {
-                            depth: 1,
-                            mouth: 1,
-                            parameterUnits: 'mm' as const,
+                            depth: 25,
+                            mouth: 50,
+                            parameterUnits: 'percent' as const,
                             splitGapMm: 0,
                             flipX: false,
                             directionConfirmed: false,
@@ -614,18 +648,37 @@ export function StencilModificationPanel({
                   <option value="u">U · rectangular notch</option>
                 </select>
               </label>
-              {field('Shape width / diameter (mm)', edit.widthMm, (n) =>
-                setEdit({
-                  ...edit,
-                  widthMm: n,
-                  ...(edit.shape === 'circle' ? { heightMm: n } : {}),
-                }),
+              {edit.dimensionUnits === 'percent' && (
+                <p>
+                  Size uses each original opening’s width and height; radius uses its shorter side.
+                  Depth and mouth use the resulting shape dimensions.
+                </p>
+              )}
+              {field(
+                edit.dimensionUnits === 'percent'
+                  ? 'Shape width / diameter (%)'
+                  : 'Shape width / diameter (mm)',
+                edit.widthMm,
+                (n) =>
+                  setEdit({
+                    ...edit,
+                    widthMm: n,
+                    ...(edit.shape === 'circle' ? { heightMm: n } : {}),
+                  }),
               )}
               {edit.shape !== 'circle' &&
-                field('Shape height (mm)', edit.heightMm, (n) => setEdit({ ...edit, heightMm: n }))}
+                field(
+                  edit.dimensionUnits === 'percent' ? 'Shape height (%)' : 'Shape height (mm)',
+                  edit.heightMm,
+                  (n) => setEdit({ ...edit, heightMm: n }),
+                )}
               {edit.shape === 'rounded' &&
-                field('Corner radius (mm)', edit.radiusMm, (n) =>
-                  setEdit({ ...edit, radiusMm: n }),
+                field(
+                  edit.dimensionUnits === 'percent'
+                    ? 'Corner radius (% of shorter side)'
+                    : 'Corner radius (mm)',
+                  edit.radiusMm,
+                  (n) => setEdit({ ...edit, radiusMm: n }),
                 )}
               {['home', 'crown', 'v', 'u'].includes(edit.shape) && (
                 <>
@@ -646,18 +699,34 @@ export function StencilModificationPanel({
                       <option value="percent">% of width / height</option>
                     </select>
                   </label>
-                  {field('Shoulder / notch depth', edit.depth ?? 1, (n) =>
-                    setEdit({ ...edit, depth: n }),
+                  {field(
+                    edit.parameterUnits === 'percent'
+                      ? 'Shoulder / notch depth (%)'
+                      : 'Shoulder / notch depth',
+                    edit.depth ?? 1,
+                    (n) => setEdit({ ...edit, depth: n }),
                   )}
                   {edit.shape !== 'crown' &&
-                    field('Nose / notch mouth height', edit.mouth ?? 1, (n) =>
-                      setEdit({ ...edit, mouth: n }),
+                    field(
+                      edit.parameterUnits === 'percent'
+                        ? 'Nose / notch mouth height (%)'
+                        : 'Nose / notch mouth height',
+                      edit.mouth ?? 1,
+                      (n) => setEdit({ ...edit, mouth: n }),
                     )}
-                  {field('Directional corner radius (mm)', edit.radiusMm, (n) =>
-                    setEdit({ ...edit, radiusMm: n }),
+                  {field(
+                    edit.dimensionUnits === 'percent'
+                      ? 'Directional corner radius (% of shorter side)'
+                      : 'Directional corner radius (mm)',
+                    edit.radiusMm,
+                    (n) => setEdit({ ...edit, radiusMm: n }),
                   )}
-                  {field('Split gap (mm; 0 disables)', edit.splitGapMm ?? 0, (n) =>
-                    setEdit({ ...edit, splitGapMm: n }),
+                  {field(
+                    edit.dimensionUnits === 'percent'
+                      ? 'Split gap (% of original width; 0 disables)'
+                      : 'Split gap (mm; 0 disables)',
+                    edit.splitGapMm ?? 0,
+                    (n) => setEdit({ ...edit, splitGapMm: n }),
                   )}
                   <label>
                     <input
@@ -799,166 +868,6 @@ export function StencilModificationPanel({
                 Replacement uses the generated shape; original holes may be removed. Review
                 topology.
               </p>
-            </>
-          )}
-        </div>
-        <div hidden={view !== 'targets'} data-stencil-view="targets">
-          <label>
-            Targets
-            <select
-              aria-label="Stencil target mode"
-              value={mode}
-              disabled={!!adjust}
-              onChange={(e) => {
-                setMode(e.target.value as typeof mode);
-                setTargets([]);
-                setIncluded([]);
-              }}
-            >
-              <option value="resolved">Resolved openings</option>
-              <option value="flashes">Source flashes</option>
-            </select>
-          </label>
-          {blocked && <p role="alert">{blocked}</p>}
-          {mode === 'flashes' ? (
-            <>
-              <label>
-                Definition
-                <select
-                  aria-label="Stencil aperture definition"
-                  value={selectedDefinition?.key ?? ''}
-                  disabled={!!adjust}
-                  onChange={(e) => {
-                    setDefinition(e.target.value);
-                    setTargets([]);
-                    setIncluded([]);
-                  }}
-                >
-                  {definitions.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      D{t.aperture} · {t.definition.template} · {t.indices.length} flashes · {t.key}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p>
-                {selectedDefinition?.unsupported ?? 0} draw/block uses excluded. Occurrences use
-                source indices and world-mm origins.
-              </p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={flashesOnly}
-                  onChange={(e) => setFlashesOnly(e.target.checked)}
-                />
-                Explicitly modify flashes only
-              </label>
-              <button
-                type="button"
-                disabled={disabled || !!adjust}
-                onClick={() => review(selectedDefinition?.indices.map(String) ?? [])}
-              >
-                Review matching definition flashes
-              </button>
-            </>
-          ) : (
-            <>
-              <p>
-                Complete connected openings with holes. Geometry matching is separate from
-                definition matching.
-              </p>
-              <button type="button" disabled={disabled || !!adjust} onClick={() => review(ids)}>
-                Review selected openings
-              </button>
-              <button
-                type="button"
-                disabled={disabled || !!adjust || selection?.result?.status !== 'complete'}
-                onClick={() => review(selection?.result?.matches.flatMap((m) => m.itemIds) ?? [])}
-              >
-                Review geometry matches
-              </button>
-              {selection?.result?.status === 'incomplete' && (
-                <p>Matching is incomplete; finish a complete search first.</p>
-              )}
-            </>
-          )}
-          {!!targets.length && (
-            <>
-              <p>
-                {included.length} / {targets.length} included targets.
-              </p>
-              <button type="button" onClick={() => setIncluded(targets)}>
-                Include all targets
-              </button>
-              <button type="button" onClick={() => setIncluded([])}>
-                Exclude all targets
-              </button>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Use</th>
-                    <th>Target</th>
-                    <th>Origin / centre (mm)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {targets.slice(visiblePage * 100, visiblePage * 100 + 100).map((id) => {
-                    const item = items.find((i) => i.id === id);
-                    const origin =
-                      mode === 'flashes'
-                        ? input?.sourceOperations?.[Number(id)]?.metadata.flash?.origin
-                        : item
-                          ? {
-                              x: (item.bounds.min.x + item.bounds.max.x) / 2,
-                              y: (item.bounds.min.y + item.bounds.max.y) / 2,
-                            }
-                          : null;
-                    return (
-                      <tr key={id}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={`Include stencil target ${id}`}
-                            checked={included.includes(id)}
-                            onChange={(e) =>
-                              setIncluded(
-                                e.target.checked
-                                  ? [...included, id]
-                                  : included.filter((t) => t !== id),
-                              )
-                            }
-                          />
-                        </td>
-                        <td>
-                          {mode === 'flashes'
-                            ? `Flash ${id} · ${input?.sourceOperations?.[Number(id)]?.polarity}`
-                            : id}
-                        </td>
-                        <td>
-                          {origin
-                            ? `${origin.x.toFixed(3)}, ${origin.y.toFixed(3)}`
-                            : 'Unavailable'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <button
-                type="button"
-                disabled={!visiblePage}
-                onClick={() => setPage(visiblePage - 1)}
-              >
-                Previous targets
-              </button>
-              <span> Page {visiblePage + 1} </span>
-              <button
-                type="button"
-                disabled={(visiblePage + 1) * 100 >= targets.length}
-                onClick={() => setPage(visiblePage + 1)}
-              >
-                Next targets
-              </button>
             </>
           )}
         </div>
@@ -1193,7 +1102,10 @@ export function StencilModificationPanel({
         <div ref={setFooterHost} hidden={view !== 'rules'} />
         <div className={workspace.footerActions} hidden={view === 'rules'}>
           <p role="status" hidden={!!preview && status === 'Preview ready.'}>
-            {status || 'Choose targets to start.'}
+            {status ||
+              (included.length
+                ? 'Editing the current selection.'
+                : 'Select openings on the canvas to start.')}
           </p>
           {preview && (
             <button type="button" onClick={() => setReportRequest((value) => value + 1)}>

@@ -13,7 +13,8 @@ import { type DirectionalShape, directionalAperture } from './stencil-directiona
 import { advancedGrid, type GridEdit, validateGrid } from './stencil-grid';
 import { roundedRectangle } from './stencil-primitives';
 
-// Shape dimensions are in the selected frame's mm; library snapshots carry all holes and their anchor.
+// Shape dimensions use frame mm for legacy recipes, or original-opening percentages when specified.
+// Library snapshots carry all holes and their anchor; offsets always remain frame mm.
 export type ApertureShape =
   | 'rectangle'
   | 'circle'
@@ -23,6 +24,9 @@ export type ApertureShape =
   | DirectionalShape;
 export interface ShapeEdit {
   readonly kind: 'shape';
+  // Percent mode reuses the dimension fields (including mm-suffixed names) as percentages.
+  // Width/height/split resolve against original frame bounds; radius uses the shorter original side.
+  readonly dimensionUnits?: 'percent' | 'mm';
   readonly shape: ApertureShape;
   readonly widthMm: number;
   readonly heightMm: number;
@@ -153,6 +157,8 @@ export function validateApertureEdit(edit: ApertureEdit): void {
     throw new Error('Target dimensions must be above 0 and at most 1000 mm.');
   if (edit.kind === 'grid') validateGrid(edit);
   if (edit.kind !== 'shape') return;
+  if (edit.dimensionUnits !== undefined && !['percent', 'mm'].includes(edit.dimensionUnits))
+    throw new Error('Invalid shape dimension units.');
   if (
     edit.patternPin &&
     ![edit.patternPin.entryId, edit.patternPin.revisionId].every(
@@ -191,11 +197,12 @@ export function validateApertureEdit(edit: ApertureEdit): void {
     const d = (edit.depth as number) * (edit.parameterUnits === 'percent' ? edit.widthMm / 100 : 1),
       n = (edit.mouth as number) * (edit.parameterUnits === 'percent' ? edit.heightMm / 100 : 1);
     if (
-      d <= 0 ||
-      d >= edit.widthMm ||
-      n <= 0 ||
-      n >= edit.heightMm ||
-      (edit.splitGapMm as number) >= edit.widthMm
+      edit.dimensionUnits !== 'percent' &&
+      (d <= 0 ||
+        d >= edit.widthMm ||
+        n <= 0 ||
+        n >= edit.heightMm ||
+        (edit.splitGapMm as number) >= edit.widthMm)
     )
       throw new Error('Depth/mouth/split dimensions do not fit the directional aperture.');
   }
@@ -203,7 +210,9 @@ export function validateApertureEdit(edit: ApertureEdit): void {
     throw new Error('Circle width and height must agree.');
   if (
     edit.shape === 'rounded' &&
-    (edit.radiusMm <= 0 || edit.radiusMm >= Math.min(edit.widthMm, edit.heightMm) / 2)
+    (edit.radiusMm <= 0 ||
+      (edit.dimensionUnits !== 'percent' &&
+        edit.radiusMm >= Math.min(edit.widthMm, edit.heightMm) / 2))
   )
     throw new Error(
       'Rounded radius must be positive and below half the shorter side; use obround at the limit.',
@@ -222,6 +231,25 @@ export function editAperture(
   edit: ApertureEdit,
   referenceAreaMm2?: number,
 ): GeometryDocument {
+  // Resolve proportions before physical validation; stored recipes keep their original percentages.
+  if (edit.kind === 'shape' && edit.dimensionUnits === 'percent') {
+    const b = input.boundsMm;
+    if (!b) throw new Error('Aperture has no bounds.');
+    const w = b.max.x - b.min.x,
+      h = b.max.y - b.min.y;
+    return editAperture(
+      input,
+      {
+        ...edit,
+        dimensionUnits: 'mm',
+        widthMm: (edit.widthMm * w) / 100,
+        heightMm: edit.shape === 'circle' ? (edit.widthMm * w) / 100 : (edit.heightMm * h) / 100,
+        radiusMm: (edit.radiusMm * Math.min(w, h)) / 100,
+        splitGapMm: ((edit.splitGapMm ?? 0) * w) / 100,
+      },
+      referenceAreaMm2,
+    );
+  }
   validateApertureEdit(edit);
   if (edit.kind === 'grid') return advancedGrid(input, edit, referenceAreaMm2);
   const bounds = input.boundsMm;

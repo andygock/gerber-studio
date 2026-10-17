@@ -106,3 +106,44 @@ it('preserves immutable revisions and embedded dependencies during conflict copy
   expect(merged.entries[0]?.revisions[0]?.notes).toBe('Reviewed process');
   expect(merged.entries[1]?.revisions[0]?.stencil).toEqual(template);
 });
+
+it('round-trips proportional templates and requires the proportional capability', async () => {
+  const proportional = {
+    ...library,
+    entries: [
+      {
+        id: 'percent',
+        current: revision.id,
+        revisions: [
+          {
+            ...revision,
+            stencil: {
+              ...template,
+              edit: {
+                kind: 'grid' as const,
+                dimensionUnits: 'percent' as const,
+                rows: 2,
+                columns: 2,
+                webXmm: 5,
+                webYmm: 5,
+                marginXmm: 0,
+                marginYmm: 0,
+                radiusMm: 0,
+                rotationDegrees: 0,
+                coveragePercent: null,
+                coverageReference: 'original' as const,
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const bytes = await encodeLibrary(proportional);
+  expect(await decodeLibrary(bytes)).toEqual(proportional);
+  const files = unzipSync(bytes),
+    manifest = JSON.parse(strFromU8(files['manifest.json'] ?? new Uint8Array()));
+  manifest.required = manifest.required.filter((c: string) => c !== 'stencil-proportions-v1');
+  files['manifest.json'] = strToU8(JSON.stringify(manifest));
+  await expect(decodeLibrary(zipSync(files))).rejects.toThrow('capability');
+});

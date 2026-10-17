@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -20,7 +21,7 @@ const geometry = interpretGerber(
 ).geometry;
 if (!geometry) throw new Error('Missing geometry');
 const layer = { id: 'layer', geometry } as BoardLayer<typeof geometry>;
-it('reviews individual source occurrences, applies one immutable recipe, and invalidates settings', async () => {
+it('uses selected source occurrences, applies one immutable recipe, and invalidates settings', async () => {
   const apply = vi.fn(
       async (
         ..._args: Parameters<
@@ -33,13 +34,11 @@ it('reviews individual source occurrences, applies one immutable recipe, and inv
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
       onOverlay: overlay,
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
-  fireEvent.click(screen.getByLabelText('Include stencil target 1'));
   fireEvent.change(screen.getByLabelText('Aperture modification'), {
     target: { value: 'dimensions' },
   });
@@ -57,21 +56,12 @@ it('reviews individual source occurrences, applies one immutable recipe, and inv
       screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
     ).toBeTruthy(),
   );
-  expect(overlay.mock.calls.at(-1)?.[0].preview.geometry.areaMm2).toBe(10);
+  expect(overlay.mock.calls.at(-1)?.[0].preview.geometry.areaMm2).toBe(8);
   fireEvent.click(
     screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
   );
   await waitFor(() => expect(apply).toHaveBeenCalledOnce());
-  expect(JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.targets).toEqual(['0']);
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Apply aperture modification', hidden: true }),
-    ).toBeTruthy(),
-  );
+  expect(JSON.parse(apply.mock.calls[0]?.[2]?.recipe ?? '{}').stencil.targets).toEqual(['0', '1']);
   fireEvent.change(screen.getByLabelText('Modification retained width (%)'), {
     target: { value: '60' },
   });
@@ -92,12 +82,11 @@ it('rejects late preview publication after cancellation', async () => {
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
       onOverlay: overlay,
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
   );
@@ -123,12 +112,11 @@ it('previews numerical rounded replacement with explicit local axes and persists
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
       onOverlay: vi.fn(),
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.change(screen.getByLabelText('Aperture axes'), { target: { value: 'local' } });
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'rounded' } });
@@ -163,12 +151,11 @@ it('requires explicit direction review and stores inward pair overrides in the a
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: apply },
       onOverlay: vi.fn(),
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
   fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
   fireEvent.click(
@@ -206,18 +193,17 @@ it('previews advanced grid fields and reports actual clipped coverage', async ()
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
       onOverlay: vi.fn(),
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'grid' } });
   fireEvent.change(screen.getByLabelText('Grid columns'), { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Horizontal edge margin (mm)'), {
+  fireEvent.change(screen.getByLabelText('Horizontal edge margin (%)'), {
     target: { value: '0.1' },
   });
-  fireEvent.change(screen.getByLabelText('Vertical edge margin (mm)'), {
+  fireEvent.change(screen.getByLabelText('Vertical edge margin (%)'), {
     target: { value: '0.1' },
   });
   fireEvent.click(
@@ -237,12 +223,11 @@ it('debounces live edits, retains preview for metadata, and reuses material for 
     createElement(StencilModificationPanel, {
       layer,
       ids: [],
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0', '1'], nonce: 'selected' },
       editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
       onOverlay: vi.fn(),
     }),
   );
-  fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
-  fireEvent.click(screen.getByText('Review matching definition flashes'));
   fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'offset' } });
   fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
     target: { value: '-0.1' },
@@ -303,6 +288,47 @@ it('retains a layer draft across remounts but gives an explicit canvas request p
       targetRequest: { owner: geometry, mode: 'flashes', targets: ['1'], nonce: 'explicit' },
     }),
   );
-  expect(screen.getByLabelText('Include stencil target 1')).toBeTruthy();
-  expect(screen.queryByLabelText('Include stencil target 0')).toBeNull();
+  expect(screen.getByText(/1 selected/)).toBeTruthy();
+  expect(screen.queryByText('Change targets')).toBeNull();
+});
+
+// Selection changes must invalidate Apply immediately and debounce a preview of the new immutable scope.
+it('follows canvas selection and previews slider changes without a target review step', async () => {
+  const separate = interpretGerber(
+    '%FSLAX26Y26*%\n%MOMM*%\n%ADD10R,4X2*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\nM02*',
+  ).geometry;
+  if (!separate) throw new Error('Missing independent openings');
+  const selected = selectionItems(separate).map((item) => item.id);
+  const overlay = vi.fn();
+  const props = {
+    layer: { ...layer, geometry: separate, id: 'selection-sliders' },
+    ids: selected,
+    editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+    onOverlay: overlay,
+  };
+  const mounted = render(createElement(StencilModificationPanel, props));
+  expect(screen.queryByRole('button', { name: 'Targets' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'shape' } });
+  fireEvent.change(screen.getByLabelText('Aperture shape'), { target: { value: 'home' } });
+  fireEvent.click(screen.getByLabelText('Directional end reviewed'));
+  fireEvent.change(screen.getByLabelText('Shoulder / notch depth (%) slider'), {
+    target: { value: '50' },
+  });
+  await waitFor(() =>
+    expect(overlay.mock.calls.at(-1)?.[0]?.preview.inserted.areaMm2).toBeCloseTo(14, 7),
+  );
+  expect((screen.getByLabelText('Shoulder / notch depth (%)') as HTMLInputElement).value).toBe(
+    '50',
+  );
+  mounted.rerender(
+    createElement(StencilModificationPanel, { ...props, ids: selected.slice(0, 1) }),
+  );
+  expect(screen.queryByRole('button', { name: 'Apply aperture modification' })).toBeNull();
+  await waitFor(() =>
+    expect(overlay.mock.calls.at(-1)?.[0]?.preview.inserted.areaMm2).toBeCloseTo(7, 7),
+  );
+  mounted.rerender(createElement(StencilModificationPanel, { ...props, ids: [] }));
+  expect(
+    screen.getByRole('button', { name: 'Preview aperture modification' }).hasAttribute('disabled'),
+  ).toBe(true);
 });

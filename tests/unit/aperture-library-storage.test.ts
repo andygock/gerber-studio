@@ -53,7 +53,7 @@ describe('transactional browser library', () => {
   });
 });
 
-it('migrates v1 stores in place and refuses older writers after the template-capable upgrade', async () => {
+it('migrates v1 stores in place and refuses older writers after the proportional-template upgrade', async () => {
   const empty = await import('../../apps/web/library/model').then((m) => m.emptyLibrary());
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open('gerber-studio-aperture-library', 1);
@@ -74,16 +74,18 @@ it('migrates v1 stores in place and refuses older writers after the template-cap
   });
   db.close();
   expect((await loadLibrary()).extensions).toEqual({ v1: 'retained' });
-  await expect(
-    new Promise((resolve, reject) => {
-      const r = indexedDB.open('gerber-studio-aperture-library', 1);
-      r.onerror = () => reject(r.error);
-      r.onsuccess = () => {
-        r.result.close();
-        resolve(true);
-      };
-    }),
-  ).rejects.toMatchObject({ name: 'VersionError' });
+  for (const version of [1, 2]) {
+    await expect(
+      new Promise((resolve, reject) => {
+        const r = indexedDB.open('gerber-studio-aperture-library', version);
+        r.onerror = () => reject(r.error);
+        r.onsuccess = () => {
+          r.result.close();
+          resolve(true);
+        };
+      }),
+    ).rejects.toMatchObject({ name: 'VersionError' });
+  }
 });
 
 it('refuses a blocked upgrade and recovers after the old connection closes', async () => {

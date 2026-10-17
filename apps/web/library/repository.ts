@@ -10,11 +10,11 @@ function openDatabase(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB is unavailable in this browser.'));
       return;
     }
-    const request = indexedDB.open(databaseName, 2);
+    const request = indexedDB.open(databaseName, 3);
     let blocked = false;
     request.onupgradeneeded = () => {
       const db = request.result;
-      // v2 adds parameterised records without rewriting v1 entries; older clients cannot reopen at v1.
+      // v3 preserves existing stores and blocks v1/v2 writers that would replay percentages as mm.
       if (!db.objectStoreNames.contains('metadata')) db.createObjectStore('metadata');
       if (!db.objectStoreNames.contains('entries'))
         db.createObjectStore('entries', { keyPath: 'id' });

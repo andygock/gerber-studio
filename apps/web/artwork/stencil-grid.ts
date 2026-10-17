@@ -11,6 +11,8 @@ import { roundedRectangle } from './stencil-primitives';
 // Margins bound the grid's local field; clipping still honours every actual hole and concavity.
 export interface GridEdit {
   readonly kind: 'grid';
+  // Percent webs/margins use the rotated original field axes; radius uses its shorter side.
+  readonly dimensionUnits?: 'percent' | 'mm';
   readonly rows: number;
   readonly columns: number;
   readonly webXmm: number;
@@ -37,6 +39,7 @@ export const defaultGrid: GridEdit = {
 };
 export function validateGrid(e: GridEdit): void {
   if (
+    (e.dimensionUnits !== undefined && !['percent', 'mm'].includes(e.dimensionUnits)) ||
     ![e.rows, e.columns].every((v) => Number.isInteger(v) && v > 0 && v <= 100) ||
     e.rows * e.columns > 1000 ||
     ![e.webXmm, e.webYmm, e.marginXmm, e.marginYmm, e.radiusMm].every(
@@ -67,6 +70,24 @@ export function advancedGrid(
     }),
     b = local.boundsMm;
   if (!b) throw new Error('Grid target has no bounds.');
+  if (e.dimensionUnits === 'percent') {
+    const width = b.max.x - b.min.x,
+      height = b.max.y - b.min.y;
+    // Re-enter with physical values so clipping, coverage and tolerances share the existing path.
+    return advancedGrid(
+      input,
+      {
+        ...e,
+        dimensionUnits: 'mm',
+        webXmm: (e.webXmm * width) / 100,
+        webYmm: (e.webYmm * height) / 100,
+        marginXmm: (e.marginXmm * width) / 100,
+        marginYmm: (e.marginYmm * height) / 100,
+        radiusMm: (e.radiusMm * Math.min(width, height)) / 100,
+      },
+      referenceAreaMm2,
+    );
+  }
   const w = (b.max.x - b.min.x - 2 * e.marginXmm - (e.columns - 1) * e.webXmm) / e.columns,
     h = (b.max.y - b.min.y - 2 * e.marginYmm - (e.rows - 1) * e.webYmm) / e.rows;
   if (Math.min(w, h) <= 1e-6 || e.radiusMm >= Math.min(w, h) / 2)

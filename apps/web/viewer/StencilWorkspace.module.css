@@ -171,3 +171,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Keep the range and exact value together without associating two controls with one label. */
+.proportionField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.proportionField > span,
+.proportionField input:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.proportionField input {
+  min-width: 0;
+  width: 100%;
+}

@@ -26,14 +26,13 @@ it('exposes routine controls directly and applies through the immutable replacem
       onOverlay: vi.fn(),
     }),
   );
-  for (const view of ['edit', 'targets', 'profile', 'copper', 'notes', 'orientation']) {
+  for (const view of ['edit', 'profile', 'copper', 'notes', 'orientation']) {
     expect(
       document.querySelector(`[data-stencil-view="${view}"]`)?.querySelector('details,summary'),
     ).toBeNull();
   }
   expect(screen.queryByLabelText('Stencil operation')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Targets' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Review selected openings' }));
+  expect(screen.queryByRole('button', { name: 'Targets' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Preview aperture modification' }));
   await waitFor(() =>

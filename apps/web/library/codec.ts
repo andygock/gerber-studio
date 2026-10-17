@@ -8,6 +8,7 @@ const capabilities = [
   'geometry-rules-v1',
   'dcode-rules-v1',
   'stencil-templates-v1',
+  'stencil-proportions-v1',
 ];
 async function hash(bytes: Uint8Array): Promise<string> {
   return Array.from(
@@ -28,6 +29,8 @@ export async function encodeLibrary(library: ApertureLibrary): Promise<Uint8Arra
     axis: 'Y-up',
     required: capabilities.filter(
       (c) =>
+        (c !== 'stencil-proportions-v1' ||
+          JSON.stringify(library).includes('"dimensionUnits":"percent"')) &&
         (c !== 'dcode-rules-v1' || library.rules.some((r) => r.dcode)) &&
         (c !== 'stencil-templates-v1' ||
           library.entries.some((e) => e.revisions.some((r) => r.stencil))),
@@ -72,5 +75,10 @@ export async function decodeLibrary(bytes: Uint8Array): Promise<ApertureLibrary>
     !manifest.required.includes('stencil-templates-v1')
   )
     throw new Error('Stencil templates require their capability flag.');
+  if (
+    JSON.stringify(library).includes('"dimensionUnits":"percent"') &&
+    !manifest.required.includes('stencil-proportions-v1')
+  )
+    throw new Error('Proportional stencil recipes require their capability flag.');
   return library;
 }

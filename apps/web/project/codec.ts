@@ -44,6 +44,7 @@ const features = [
   'dxf-boundary-selection-v1',
   'stencil-modifications-v1',
   'stencil-shapes-v1',
+  'stencil-proportions-v1',
   'stencil-directional-v1',
   'stencil-grids-v1',
   'stencil-analysis-profiles-v1',
@@ -355,6 +356,12 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
       (feature) =>
         (snapshot.board.layers.some((layer) => layer.drawings?.some((d) => d.boolean)) ||
           feature !== 'drawing-booleans-v1') &&
+        (snapshot.board.layers.some((layer) =>
+          layer.artworkReplacements?.some((op) =>
+            JSON.stringify(JSON.parse(op.recipe)).includes('"dimensionUnits":"percent"'),
+          ),
+        ) ||
+          feature !== 'stencil-proportions-v1') &&
         (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
         (libraryRecipes || feature !== 'library-pattern-snapshots-v1') &&
         (dcodeRecipes || feature !== 'dcode-flash-replay-v1') &&
@@ -525,6 +532,12 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
       if (textBytes.length > importLimits.bytes)
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const recipe = { ...persisted, text: decoder.decode(textBytes) };
+      // Refuse proportional recipes before an older reader can replay them as millimetres.
+      if (
+        JSON.stringify(recipe).includes('"dimensionUnits":"percent"') &&
+        !manifest.requiredFeatures.includes('stencil-proportions-v1')
+      )
+        fail('Proportional stencil recipes require their capability flag.');
       if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
       const notesRecipe = recipe as {
         stencil?: { manufacturing?: unknown };

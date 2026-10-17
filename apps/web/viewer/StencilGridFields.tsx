@@ -8,6 +8,7 @@ export function StencilGridFields({
   edit: GridEdit;
   onChange: (edit: GridEdit) => void;
 }) {
+  const proportional = edit.dimensionUnits === 'percent';
   const number = (
     label: string,
     key:
@@ -20,8 +21,19 @@ export function StencilGridFields({
       | 'radiusMm'
       | 'rotationDegrees',
   ) => (
-    <label>
-      {label}
+    <div className={styles.proportionField}>
+      <span>{label}</span>
+      {proportional && ['webXmm', 'webYmm', 'marginXmm', 'marginYmm', 'radiusMm'].includes(key) && (
+        <input
+          aria-label={`${label} slider`}
+          type="range"
+          min="0"
+          max="50"
+          step="0.5"
+          value={edit[key]}
+          onChange={(e) => onChange({ ...edit, [key]: Number(e.target.value) })}
+        />
+      )}
       <input
         aria-label={label}
         type="number"
@@ -31,18 +43,24 @@ export function StencilGridFields({
           onChange({ ...edit, [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) })
         }
       />
-    </label>
+    </div>
   );
   return (
     <>
       <div className={styles.pairs}>
         {number('Grid rows', 'rows')}
         {number('Grid columns', 'columns')}
-        {number('Horizontal web (mm)', 'webXmm')}
-        {number('Vertical web (mm)', 'webYmm')}
-        {number('Horizontal edge margin (mm)', 'marginXmm')}
-        {number('Vertical edge margin (mm)', 'marginYmm')}
-        {number('Cell corner radius (mm)', 'radiusMm')}
+        {number(proportional ? 'Horizontal web (%)' : 'Horizontal web (mm)', 'webXmm')}
+        {number(proportional ? 'Vertical web (%)' : 'Vertical web (mm)', 'webYmm')}
+        {number(
+          proportional ? 'Horizontal edge margin (%)' : 'Horizontal edge margin (mm)',
+          'marginXmm',
+        )}
+        {number(
+          proportional ? 'Vertical edge margin (%)' : 'Vertical edge margin (mm)',
+          'marginYmm',
+        )}
+        {number(proportional ? 'Cell corner radius (%)' : 'Cell corner radius (mm)', 'radiusMm')}
         {number('Grid rotation (degrees)', 'rotationDegrees')}
       </div>
       <label>
@@ -76,6 +94,12 @@ export function StencilGridFields({
           }
         />
       </label>
+      {proportional && (
+        <p>
+          Webs and margins use each original opening’s grid-axis width/height; radius uses its
+          shorter side.
+        </p>
+      )}
       <p>
         Margins bound the rotated grid field. Actual material clips cells around holes and
         concavities. Coverage shrinks cells and their corner radii about fixed centres.
