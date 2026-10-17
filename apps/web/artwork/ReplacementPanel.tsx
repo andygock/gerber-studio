@@ -33,12 +33,17 @@ import { svgTree } from './svg';
 import type { ArtworkEditing } from './types';
 
 // Overlay ownership is the exact layer geometry snapshot, not just a reusable layer ID.
-export interface ReplacementOverlay {
+export type ReplacementOverlay = {
   readonly layerId: string;
   readonly owner: GeometryDocument;
-  readonly preview: ReplacementPreview;
-  readonly view: 'changes' | 'result';
-}
+} & (
+  | { readonly view: 'changes'; readonly preview: ReplacementPreview }
+  // Result display needs only canonical geometry; difference masks can arrive afterwards.
+  | {
+      readonly view: 'result';
+      readonly preview: Pick<ReplacementPreview, 'geometry'> | ReplacementPreview;
+    }
+);
 type PointKey = 'sourceA' | 'sourceB' | 'targetA' | 'targetB';
 // Local edit settings are preserved by the project codec, which validates recipes before opening them.
 interface Recipe {

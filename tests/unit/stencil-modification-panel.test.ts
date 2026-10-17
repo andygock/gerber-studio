@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { replacementInWorker } from '../../apps/web/artwork/replacement-worker';
-import type { StencilModificationPreview } from '../../apps/web/artwork/stencil-modifications';
+import type { StencilVisualPreview } from '../../apps/web/artwork/stencil-modifications';
 import { StencilModificationPanel } from '../../apps/web/viewer/StencilModificationPanel';
 import { executeReplacementJob, type ReplacementJob } from '../../apps/web/workers/replacement';
 
@@ -16,7 +16,7 @@ vi.mock('../../apps/web/artwork/replacement-worker', () => ({
       job: ReplacementJob,
       _signal?: AbortSignal,
       _makeWorker?: unknown,
-      onPreview?: (preview: StencilModificationPreview) => void,
+      onPreview?: (preview: StencilVisualPreview) => void,
     ) => executeReplacementJob(job, onPreview),
   ),
 }));
@@ -358,6 +358,8 @@ it('shows provisional geometry while Apply waits for final checks and clears can
     screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
   ).toBeNull();
   expect(screen.getByText('Preview visible. Calculating checks…')).toBeTruthy();
+  expect(overlay.mock.calls.at(-1)?.[0].view).toBe('result');
+  expect(Object.keys(overlay.mock.calls.at(-1)?.[0].preview)).toEqual(['geometry']);
   fireEvent.click(screen.getByText('Cancel aperture preview'));
   expect(overlay.mock.calls.at(-1)?.[0]).toBeNull();
   finish(final);

@@ -20,7 +20,7 @@ export function replacementInWorker<T extends ReplacementJob>(
   signal: AbortSignal,
   makeWorker: () => ReplacementTransport = () =>
     new Worker(new URL('../workers/replacement.ts', import.meta.url), { type: 'module' }),
-  onPreview?: (preview: import('./stencil-modifications').StencilModificationPreview) => void,
+  onPreview?: (preview: import('./stencil-modifications').StencilVisualPreview) => void,
 ): Promise<ReplacementResult<T>> {
   if (signal.aborted) return Promise.reject(aborted());
   return new Promise((resolve, reject) => {
@@ -64,6 +64,7 @@ export function replacementInWorker<T extends ReplacementJob>(
       }
       const result = response.result;
       // Structured clone removes freezing; restore canonical immutability at the adapter boundary.
+      if (response.kind === 'preview') freezeGeometry(response.result.geometry);
       if ('contours' in result) freezeGeometry(result as GeometryDocument);
       else if ('entities' in result && result.geometry) freezeGeometry(result.geometry);
       else if ('removed' in result)

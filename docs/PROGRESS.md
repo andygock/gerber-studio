@@ -1,5 +1,9 @@
 # Project progress
 
+## Stencil preview performance - result before difference masks, 17 October 2026
+
+Initial Worker progress now carries only canonical result geometry before coloured Boolean difference masks, checks and report construction. Result overlays explicitly accept geometry-only display data; Changes requires complete masks. This avoids cloning target operands/history twice and cannot expose an applyable provisional operation. Final result retains full Changes/analysis behaviour. PASS22 focused Worker/panel/viewer/library-panel cases; root TypeScript and browser-API policy pass after correcting the overlay union to accept existing full Result objects. Scoped Biome and whole-project pnpm/Python formatter pairs pass. The previous progress comment was updated because publication now precedes difference-mask calculation as well as analysis. No geometry algorithm/fixture changes or browser/build/full-suite run. Next: final cache-key safety review and handover.
+
 ## Stencil preview performance - bounded exact gap sweep, 17 October 2026
 
 Precompute each component's hole-inclusive edges once, sort by minimum X and prune only conservative box-distance lower bounds. Weak geometry cache reuses immutable measurements. Independent proof/rectangle-circle expectations were recorded in M16 before implementation. PASS15 focused grid/analysis/report tests (including300-square, diagonal and nested island cases), root TypeScript, scoped Biome and whole-project pnpm/Python formatter pairs. Same local300-square ESM benchmark improves294.9656 ms/incomplete to22.3591 ms/complete gap9 mm; cached repeat0.0131 ms. Single-run synthetic timings only. Temporary benchmark removed. Existing analytic distance code, work cap and approved fixtures remain unchanged; pruning can now finish formerly budget-limited sparse boards. No browser/build/full-suite run. Next: publish Result before coloured Boolean differences.

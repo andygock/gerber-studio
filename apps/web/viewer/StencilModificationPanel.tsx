@@ -450,7 +450,7 @@ export function StencilModificationPanel({
             )
               return;
             // Display can advance while Apply stays unavailable until the final analysis succeeds.
-            onOverlay({ layerId: layer.id, owner, preview: visual, view: 'changes' });
+            onOverlay({ layerId: layer.id, owner, preview: visual, view: 'result' });
             setStatus('Preview visible. Calculating checks…');
           },
         );

@@ -35,6 +35,7 @@ import {
   makeStencilOperation,
   type StencilModification,
   type StencilModificationPreview,
+  type StencilVisualPreview,
   stencilChanges,
   stencilOperands,
   stencilRecipe,
@@ -218,7 +219,7 @@ export type ReplacementResponse =
   | {
       readonly requestId: number;
       readonly kind: 'preview';
-      readonly result: StencilModificationPreview;
+      readonly result: StencilVisualPreview;
     }
   | {
       readonly requestId: number;
@@ -235,7 +236,7 @@ export type ReplacementResponse =
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
-  onPreview?: (preview: StencilModificationPreview) => void,
+  onPreview?: (preview: StencilVisualPreview) => void,
 ):
   | DxfPattern
   | DxfSimplification
@@ -333,10 +334,10 @@ export function executeReplacementJob(
       : [...job.operations, operation];
     const geometry = replayReplacements(job.baseline, operations),
       targetRows = stencilOperands(job.input, job.recipe);
+    // Publish only canonical result geometry before Boolean difference masks and analysis.
+    // Smaller progress messages avoid cloning operands/history twice; Apply still waits for completion.
+    if (job.progressive) onPreview?.({ geometry });
     const visual = { ...stencilChanges(job.current, geometry, operation), operation, targetRows };
-    // Publish exact canonical geometry before bounded manufacturing checks and report construction.
-    // The provisional result is display-only; consumers must wait for the final response to apply.
-    if (job.progressive) onPreview?.(visual);
     const analysis = analyseModification(
       job.current,
       geometry,

@@ -59,6 +59,10 @@ export interface StencilModification {
     readonly geometry: GeometryDocument;
   }[];
 }
+// Display-only progress intentionally excludes masks, analysis and any applyable operation.
+export interface StencilVisualPreview {
+  readonly geometry: GeometryDocument;
+}
 export interface StencilModificationPreview extends ReplacementPreview {
   readonly operation: ArtworkReplacement<GeometryDocument>;
   readonly targetRows?: ReturnType<typeof stencilOperands>;
