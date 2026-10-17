@@ -89,6 +89,11 @@ export default function Home() {
   const [projectInterpretationOptions, setProjectInterpretationOptions] =
     useState<InterpretationOptions>(gerberOptions);
   const [projectKind, setProjectKind] = useState<'open' | 'save' | null>(null);
+  const [stencilOperationRequest, setStencilOperationRequest] = useState<{
+    layerId: string;
+    operationId: string;
+    nonce: string;
+  } | null>(null);
   const viewerCommands = useRef<ViewerCommands>(null);
   const projectController = useRef<AbortController | null>(null);
   const projectInput = useRef<HTMLInputElement>(null);
@@ -1436,6 +1441,12 @@ export default function Home() {
       )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <LayersPanel
+          onStencilEdit={(layerId, operationId) => {
+            selectLayer(layerId);
+            setStencilOperationRequest({ layerId, operationId, nonce: crypto.randomUUID() });
+          }}
+          onStencilToggle={toggleReplacement}
+          stencilDisabled={busy || exporting || replacementApplying}
           ratio={preferences.layerSplit}
           onRatio={(ratio) => updatePreferences({ layerSplit: ratio })}
           layers={board.layers}
@@ -1558,6 +1569,7 @@ export default function Home() {
         }}
       >
         <Viewer
+          stencilOperationRequest={stencilOperationRequest}
           preferences={preferences}
           onPreferences={updatePreferences}
           onShowPreferences={() => setPreferencesOpen(true)}

@@ -131,3 +131,24 @@
 .presetRow button[aria-pressed="true"] {
   border-color: var(--colour-accent);
 }
+
+.operationStack {
+  border-bottom: 1px solid var(--colour-border);
+  padding: 2px 4px 4px 24px;
+}
+.operationRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.operationRow button {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  text-align: left;
+}
+.operationRow small {
+  display: block;
+  color: var(--colour-muted);
+  font-size: 11px;
+}

@@ -31,6 +31,19 @@ import workspace from './StencilWorkspace.module.css';
 import styles from './ToolsPanel.module.css';
 import type { PatternSelection } from './usePatternSelection';
 
+// Session-only drafts retain immutable owners and are bounded to avoid retaining unlimited board geometry.
+const drafts = new Map<
+  string,
+  {
+    owner: GeometryDocument;
+    copperOwners: Map<string, GeometryDocument>;
+    recipe: StencilModification;
+    targets: readonly string[];
+    name: string;
+    view: string;
+    adjust: ArtworkReplacement<GeometryDocument> | null;
+  }
+>();
 // Reviewed indices/IDs belong to an immutable input snapshot; live selection never silently rebinds them.
 export function StencilModificationPanel({
   layer,
@@ -43,7 +56,25 @@ export function StencilModificationPanel({
   templateRequest,
   legacy,
   active = true,
+  targetRequest,
+  operationRequest,
+  candidates = [],
+  onCandidate,
+  onCandidateHover,
 }: {
+  targetRequest?:
+    | {
+        owner: GeometryDocument;
+        mode: 'resolved' | 'flashes';
+        targets: readonly string[];
+        nonce: string;
+      }
+    | null
+    | undefined;
+  operationRequest?: { operationId: string; nonce: string } | null | undefined;
+  candidates?: readonly import('./inspection').InspectPick[] | undefined;
+  onCandidate?: ((pick: import('./inspection').InspectPick) => void) | undefined;
+  onCandidateHover?: ((pick: import('./inspection').InspectPick | null) => void) | undefined;
   active?: boolean | undefined;
   legacy?: import('react').ReactNode;
   layer: BoardLayer<GeometryDocument> | undefined;
@@ -179,13 +210,18 @@ export function StencilModificationPanel({
     };
   }, [key, owner, input, live, active, editing?.disabled, onOverlay]);
   const selectionKey = JSON.stringify(ids);
+  const priorSelection = useRef(selectionKey);
+  const priorOwner = useRef(owner);
   // biome-ignore lint/correctness/useExhaustiveDependencies: live selection invalidates new drafts; saved adjustments retain their input snapshot.
   useEffect(() => {
-    if (!adjust) {
+    const changed = priorSelection.current !== selectionKey || priorOwner.current !== owner;
+    priorSelection.current = selectionKey;
+    priorOwner.current = owner;
+    if (!adjust && changed) {
       setTargets([]);
       setIncluded([]);
     }
-  }, [selectionKey, owner, mode, definition]);
+  }, [selectionKey, owner]);
   const review = (values: readonly string[]) => {
     const unique = [...new Set(values)];
     if (!unique.length || unique.length > 1000) {
@@ -315,6 +351,96 @@ export function StencilModificationPanel({
         ...(preview.report ? { report: { ...preview.report, manufacturing } } : {}),
       }
     : null;
+  const loadOperation = (op: ArtworkReplacement<GeometryDocument>) => {
+    const saved = stencilRecipe(op);
+    if (!saved) return;
+    setView('edit');
+    setAdjust(op);
+    setMode(saved.mode);
+    setTargets(saved.targets);
+    setIncluded(saved.targets);
+    setFlashesOnly(saved.flashesOnly);
+    setName(op.name);
+    setEdit(saved.edit);
+    setProfile(saved.profile ?? structuredClone(defaultProfileSnapshot));
+    setPreset(saved.preset);
+    setManufacturing(saved.manufacturing ?? { stepRegions: '', wallTaper: '' });
+    setDirections(saved.directions ?? []);
+    setCopper(saved.copper ?? []);
+    copperOwners.current.clear();
+    setPairReviewed(false);
+    setFrame(saved.frame ?? { axes: 'world', angleDegrees: 0 });
+    setPage(0);
+  };
+  // Explicit canvas requests carry their immutable owner; source overlap candidates are never inferred from resolved IDs.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each request nonce is a deliberate user action.
+  useEffect(() => {
+    if (!targetRequest || targetRequest.owner !== owner) return;
+    setAdjust(null);
+    setMode(targetRequest.mode);
+    setFlashesOnly(targetRequest.mode === 'flashes');
+    review(targetRequest.targets);
+    setView('edit');
+  }, [targetRequest]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a layer-stack request must be handled once, after its owner is selected.
+  useEffect(() => {
+    if (!operationRequest) return;
+    const operation = operations.find((op) => op.id === operationRequest.operationId);
+    if (!operation) return;
+    if (stencilRecipe(operation)) loadOperation(operation);
+    else setView('rules');
+  }, [operationRequest]);
+  const latestDraft = useRef<{
+    id: string;
+    value: NonNullable<ReturnType<typeof drafts.get>>;
+  } | null>(null);
+  if (owner && layer)
+    latestDraft.current = {
+      id: layer.id,
+      value: {
+        owner,
+        copperOwners: new Map(copperOwners.current),
+        recipe,
+        targets,
+        name,
+        view,
+        adjust,
+      },
+    };
+  // Remounting for another layer restores parameters, never a preview or an acknowledgement.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the layer-keyed component restores a session draft only once.
+  useEffect(() => {
+    const saved = layer ? drafts.get(layer.id) : null;
+    if (saved && saved.owner === owner && !operationRequest && targetRequest?.owner !== owner) {
+      const r = saved.recipe;
+      setMode(r.mode);
+      setTargets(saved.targets);
+      setIncluded(r.targets);
+      setName(saved.name);
+      setView(saved.view);
+      setEdit(r.edit);
+      setFrame(r.frame ?? { axes: 'world', angleDegrees: 0 });
+      setProfile(r.profile ?? structuredClone(defaultProfileSnapshot));
+      setManufacturing(r.manufacturing ?? { stepRegions: '', wallTaper: '' });
+      setCopper(r.copper ?? []);
+      copperOwners.current = new Map(saved.copperOwners);
+      setDirections(r.directions ?? []);
+      setPreset(r.preset);
+      setFlashesOnly(r.flashesOnly);
+      setAdjust(saved.adjust);
+      priorSelection.current = selectionKey;
+    }
+    return () => {
+      const current = latestDraft.current;
+      if (!current) return;
+      drafts.delete(current.id);
+      drafts.set(current.id, current.value);
+      while (drafts.size > 12) {
+        const oldest = drafts.keys().next().value;
+        if (oldest) drafts.delete(oldest);
+      }
+    };
+  }, []);
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(targets.length / 100) - 1));
   return (
     <section
@@ -359,6 +485,25 @@ export function StencilModificationPanel({
         </nav>
       </header>
       <div className={workspace.body}>
+        {!!candidates.length && (
+          <section aria-label="Overlapping source flashes">
+            <strong>Choose a source flash</strong>
+            <p>Each source occurrence is independent, including covered or overlapping material.</p>
+            {candidates.map((pick) => (
+              <button
+                key={pick.key}
+                type="button"
+                onMouseEnter={() => onCandidateHover?.(pick)}
+                onMouseLeave={() => onCandidateHover?.(null)}
+                onFocus={() => onCandidateHover?.(pick)}
+                onBlur={() => onCandidateHover?.(null)}
+                onClick={() => onCandidate?.(pick)}
+              >
+                {pick.label}
+              </button>
+            ))}
+          </section>
+        )}
         <div hidden={view !== 'edit'} data-stencil-view="edit">
           <label>
             Modification
@@ -691,7 +836,11 @@ export function StencilModificationPanel({
               aria-label="Stencil target mode"
               value={mode}
               disabled={!!adjust}
-              onChange={(e) => setMode(e.target.value as typeof mode)}
+              onChange={(e) => {
+                setMode(e.target.value as typeof mode);
+                setTargets([]);
+                setIncluded([]);
+              }}
             >
               <option value="resolved">Resolved openings</option>
               <option value="flashes">Source flashes</option>
@@ -706,7 +855,11 @@ export function StencilModificationPanel({
                   aria-label="Stencil aperture definition"
                   value={selectedDefinition?.key ?? ''}
                   disabled={!!adjust}
-                  onChange={(e) => setDefinition(e.target.value)}
+                  onChange={(e) => {
+                    setDefinition(e.target.value);
+                    setTargets([]);
+                    setIncluded([]);
+                  }}
                 >
                   {definitions.map((t) => (
                     <option key={t.key} value={t.key}>
@@ -941,25 +1094,7 @@ export function StencilModificationPanel({
                     type="button"
                     disabled={editing?.disabled || busy || applying || !owner}
                     onClick={() => {
-                      const saved = stencilRecipe(op);
-                      if (!saved) return;
-                      setView('edit');
-                      setAdjust(op);
-                      setMode(saved.mode);
-                      setTargets(saved.targets);
-                      setIncluded(saved.targets);
-                      setFlashesOnly(saved.flashesOnly);
-                      setName(op.name);
-                      setEdit(saved.edit);
-                      setProfile(saved.profile ?? structuredClone(defaultProfileSnapshot));
-                      setPreset(saved.preset);
-                      setManufacturing(saved.manufacturing ?? { stepRegions: '', wallTaper: '' });
-                      setDirections(saved.directions ?? []);
-                      setCopper(saved.copper ?? []);
-                      copperOwners.current.clear();
-                      setPairReviewed(false);
-                      setFrame(saved.frame ?? { axes: 'world', angleDegrees: 0 });
-                      setPage(0);
+                      loadOperation(op);
                     }}
                   >
                     Adjust {op.name}
@@ -1049,6 +1184,7 @@ export function StencilModificationPanel({
         <div hidden={view !== 'rules'} data-stencil-view="rules">
           {layer && (
             <StencilRulesPanel
+              operationRequest={operationRequest}
               layer={layer}
               mode={mode}
               template={recipe}

@@ -149,7 +149,9 @@ export function Viewer({
   initialProjectView,
   onProjectView,
   handleRef,
+  stencilOperationRequest,
 }: {
+  stencilOperationRequest?: { layerId: string; operationId: string; nonce: string } | null;
   handleRef?: Ref<ViewerCommands>;
   board: BoardDocument<GeometryDocument>;
   preferences?: Preferences;
@@ -328,6 +330,16 @@ export function Viewer({
   const [replacementOverlay, setReplacementOverlay] = useState<ReplacementOverlay | null>(null);
   const [stencilTemplateRequest, setStencilTemplateRequest] =
     useState<Parameters<typeof StencilPanel>[0]['templateRequest']>(null);
+  const [stencilTargetRequest, setStencilTargetRequest] = useState<{
+    owner: GeometryDocument;
+    mode: 'resolved' | 'flashes';
+    targets: readonly string[];
+    nonce: string;
+  } | null>(null);
+  const [stencilCandidates, setStencilCandidates] = useState<InspectPick[]>([]);
+  useEffect(() => {
+    if (stencilOperationRequest) setDockTab('stencil');
+  }, [stencilOperationRequest]);
   const [librarySource, setLibrarySource] = useState<LibraryRevision | null>(null);
   const [libraryRule, setLibraryRule] = useState<LibraryRule | null>(null);
   const [replacementPick, setReplacementPick] = useState<((point: PointMm) => void) | null>(null);
@@ -1841,6 +1853,27 @@ export function Viewer({
               overrideMenu
                 ? overrideActions
                 : [
+                    {
+                      label: 'Modify stencil',
+                      disabled: !selection.ids.length || !editing?.onReplacement,
+                      run: () => {
+                        if (!activeLayer?.geometry) return;
+                        setStencilTargetRequest({
+                          owner: activeLayer.geometry,
+                          mode: 'resolved',
+                          targets: [...selection.ids],
+                          nonce: crypto.randomUUID(),
+                        });
+                        setDockTab('stencil');
+                      },
+                    },
+                    {
+                      label: 'Choose source flash for stencil…',
+                      disabled: !stencilCandidates.length || !editing?.onReplacement,
+                      run: () => {
+                        setDockTab('stencil');
+                      },
+                    },
                     ...editActions,
                     {
                       label: 'Fit all',
@@ -1975,6 +2008,16 @@ export function Viewer({
                 const hit = selectionIndex.hit(screenToWorld(screen(event), camera, viewport));
                 if (hit && !selection.ids.includes(hit.id)) selection.select([hit.id], 'replace');
               }
+              const point = screenToWorld(screen(event), camera, viewport);
+              setStencilCandidates(
+                inspectionHits(inspection, point).filter(
+                  (p) =>
+                    p.layer.id === activeLayerId &&
+                    p.sourceIndex !== null &&
+                    !!p.metadata?.flash &&
+                    p.operandPolarity === 'dark',
+                ),
+              );
               setContextMenu({ x: event.clientX, y: event.clientY });
             }}
             onPointerDown={(event) => {
@@ -2459,6 +2502,45 @@ export function Viewer({
                 content: (
                   <StencilPanel
                     active={dockTab === 'stencil'}
+                    targetRequest={stencilTargetRequest}
+                    operationRequest={
+                      stencilOperationRequest?.layerId === activeLayerId
+                        ? stencilOperationRequest
+                        : null
+                    }
+                    candidates={stencilCandidates}
+                    onCandidate={(pick) => {
+                      if (!pick.layer.geometry || pick.sourceIndex === null) return;
+                      setStencilTargetRequest({
+                        owner: pick.layer.geometry,
+                        mode: 'flashes',
+                        targets: [String(pick.sourceIndex)],
+                        nonce: crypto.randomUUID(),
+                      });
+                      setStencilCandidates([]);
+                    }}
+                    onCandidateHover={(pick) => {
+                      if (!pick?.layer.geometry) {
+                        setReplacementOverlay(null);
+                        return;
+                      }
+                      const geometry = pick.geometry;
+                      setReplacementOverlay({
+                        layerId: pick.layer.id,
+                        owner: pick.layer.geometry,
+                        view: 'result',
+                        preview: {
+                          geometry,
+                          removed: geometry,
+                          inserted: geometry,
+                          unchanged: geometry,
+                          removalMask: geometry,
+                          sets: 1,
+                          warnings: [],
+                          minimumGapMm: null,
+                        },
+                      });
+                    }}
                     templateRequest={stencilTemplateRequest}
                     layers={board.layers}
                     onFit={(geometry) => setCamera(fitCamera(geometry.boundsMm, viewport))}

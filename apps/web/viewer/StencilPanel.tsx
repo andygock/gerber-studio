@@ -22,7 +22,17 @@ export function StencilPanel({
   onFit,
   templateRequest,
   active,
+  targetRequest,
+  operationRequest,
+  candidates,
+  onCandidate,
+  onCandidateHover,
 }: {
+  targetRequest?: Parameters<typeof StencilModificationPanel>[0]['targetRequest'];
+  operationRequest?: Parameters<typeof StencilModificationPanel>[0]['operationRequest'];
+  candidates?: Parameters<typeof StencilModificationPanel>[0]['candidates'];
+  onCandidate?: Parameters<typeof StencilModificationPanel>[0]['onCandidate'];
+  onCandidateHover?: Parameters<typeof StencilModificationPanel>[0]['onCandidateHover'];
   active?: boolean;
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -107,6 +117,11 @@ export function StencilPanel({
         layers={layers}
         onFit={onFit}
         active={active}
+        targetRequest={targetRequest}
+        operationRequest={operationRequest}
+        candidates={candidates}
+        onCandidate={onCandidate}
+        onCandidateHover={onCandidateHover}
         templateRequest={templateRequest}
         legacy={
           <>

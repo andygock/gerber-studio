@@ -195,6 +195,7 @@ it('debounces live edits, retains preview for metadata, and reuses material for 
   );
   fireEvent.change(screen.getByLabelText('Stencil target mode'), { target: { value: 'flashes' } });
   fireEvent.click(screen.getByText('Review matching definition flashes'));
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'offset' } });
   fireEvent.change(screen.getByLabelText('Modification offset (world mm)'), {
     target: { value: '-0.1' },
   });
@@ -220,4 +221,34 @@ it('debounces live edits, retains preview for metadata, and reuses material for 
   await waitFor(() =>
     expect(vi.mocked(replacementInWorker).mock.calls.at(-1)?.[0].kind).toBe('stencilFeedback'),
   );
+});
+
+it('retains a layer draft across remounts but gives an explicit canvas request priority', async () => {
+  const ownLayer = { ...layer, id: 'draft-retention' };
+  const props = {
+    layer: ownLayer,
+    ids: [],
+    active: false,
+    editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+    onOverlay: vi.fn(),
+  };
+  const first = render(createElement(StencilModificationPanel, props));
+  fireEvent.change(screen.getByLabelText('Aperture modification'), { target: { value: 'area' } });
+  fireEvent.change(screen.getByLabelText('Modification area reduction (%)'), {
+    target: { value: '25' },
+  });
+  first.unmount();
+  const restored = render(createElement(StencilModificationPanel, props));
+  expect((screen.getByLabelText('Modification area reduction (%)') as HTMLInputElement).value).toBe(
+    '25',
+  );
+  restored.unmount();
+  render(
+    createElement(StencilModificationPanel, {
+      ...props,
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['1'], nonce: 'explicit' },
+    }),
+  );
+  expect(screen.getByLabelText('Include stencil target 1')).toBeTruthy();
+  expect(screen.queryByLabelText('Include stencil target 0')).toBeNull();
 });

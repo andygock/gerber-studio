@@ -108,7 +108,7 @@ it('loads saved batches cheaply and preserves exclusions through a fresh Worker 
       onFit: undefined,
     }),
   );
-  fireEvent.click(screen.getByText('Adjust rule batch saved-batch'));
+  fireEvent.click(screen.getByText('Adjust rule batch Stencil rule batch'));
   expect(screen.getByText('Preview accepted rule batch').hasAttribute('disabled')).toBe(true);
   fireEvent.click(screen.getByText('Dry-run rule assignments'));
   await waitFor(() => expect(screen.getByLabelText('Accept batch 1')).toBeTruthy());

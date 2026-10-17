@@ -31,7 +31,9 @@ export function StencilRulesPanel({
   editing,
   onOverlay,
   onFit,
+  operationRequest,
 }: {
+  operationRequest?: { operationId: string; nonce: string } | null | undefined;
   layer: BoardLayer<GeometryDocument>;
   mode: 'flashes' | 'resolved';
   template: StencilModification;
@@ -85,6 +87,26 @@ export function StencilRulesPanel({
     [page, setPage] = useState(0);
   const controller = useRef<AbortController | null>(null),
     draftOwner = useRef(input);
+  const loadBatch = (op: ArtworkReplacement<GeometryDocument>) => {
+    const batch = JSON.parse(op.recipe).stencilBatch;
+    draftOwner.current = op.inputGeometry;
+    setAssignmentReport(null);
+    setSavedNotes(batch.manufacturing);
+    setAdjust(op);
+    setSetup(batch.setup);
+    setAccepted(batch.accepted);
+    // Restoring IDs is cheap; bounded cancellable dry-run performs geometry admission off-thread.
+    setRows([]);
+    setStatus(
+      'Saved batch loaded. Dry-run assignments before preview; previously excluded targets stay excluded.',
+    );
+  };
+  // A stack action restores the saved accepted subset and still requires a fresh cancellable dry-run.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: requests are explicit nonce-scoped user actions.
+  useEffect(() => {
+    const op = layer.artworkReplacements?.find((op) => op.id === operationRequest?.operationId);
+    if (op && JSON.parse(op.recipe).stencilBatch) loadBatch(op);
+  }, [operationRequest]);
   const key = JSON.stringify([setup, accepted, adjust?.id, manufacturing]);
   // An owner change cancels work; old IDs may only be reused through an explicit saved-batch adjustment.
   // biome-ignore lint/correctness/useExhaustiveDependencies: key and owner describe the complete preview contract.
@@ -634,21 +656,10 @@ export function StencilRulesPanel({
               type="button"
               disabled={busy}
               onClick={() => {
-                const batch = JSON.parse(op.recipe).stencilBatch;
-                draftOwner.current = op.inputGeometry;
-                setAssignmentReport(null);
-                setSavedNotes(batch.manufacturing);
-                setAdjust(op);
-                setSetup(batch.setup);
-                setAccepted(batch.accepted);
-                // Restoring IDs is cheap; bounded cancellable dry-run performs geometry admission off-thread.
-                setRows([]);
-                setStatus(
-                  'Saved batch loaded. Dry-run assignments before preview; previously excluded targets stay excluded.',
-                );
+                loadBatch(op);
               }}
             >
-              Adjust rule batch {op.id}
+              Adjust rule batch {op.name}
             </button>
           </p>
         ))}
