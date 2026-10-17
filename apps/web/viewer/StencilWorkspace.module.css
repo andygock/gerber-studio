@@ -1,0 +1,101 @@
+/* Only the inspector body scrolls; scope and commit actions remain reachable at 640 px height. */
+.workspace {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.header,
+.footer {
+  flex: none;
+  padding: 8px;
+  background: var(--colour-surface);
+}
+.header {
+  border-bottom: 1px solid var(--colour-border);
+}
+.scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-block: 6px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+.tabs select {
+  flex: 1;
+  width: auto;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+.body [hidden] {
+  display: none;
+}
+.footer {
+  border-top: 1px solid var(--colour-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.footer p {
+  width: 100%;
+  margin: 0;
+  max-height: 56px;
+  overflow: auto;
+}
+.workspace button,
+.workspace select,
+.workspace input:not([type="checkbox"]) {
+  min-height: 30px;
+}
+.workspace summary {
+  min-height: 32px;
+  cursor: pointer;
+  padding: 5px 2px;
+}
+.workspace label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  cursor: pointer;
+  margin: 0;
+}
+.workspace button:hover:not(:disabled),
+.workspace summary:hover {
+  background: var(--colour-border);
+}
+.workspace textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+}
+.section {
+  border-top: 1px solid var(--colour-border);
+  margin-block: 8px;
+}
+.sectionHeader {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 8px;
+}

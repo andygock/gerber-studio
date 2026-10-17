@@ -37,3 +37,10 @@
   margin-left: 0;
   overflow-wrap: anywhere;
 }
+
+/* The stencil inspector owns its internal scroll container and fixed actions. */
+.stencilHost {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}

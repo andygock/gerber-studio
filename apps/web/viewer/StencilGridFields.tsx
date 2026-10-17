@@ -1,3 +1,4 @@
+import styles from './StencilWorkspace.module.css';
 import type { GridEdit } from '../artwork/stencil-grid';
 // Cells shrink homothetically for target coverage, including their corner radius; margins and pitches stay fixed.
 export function StencilGridFields({
@@ -34,14 +35,16 @@ export function StencilGridFields({
   );
   return (
     <>
-      {number('Grid rows', 'rows')}
-      {number('Grid columns', 'columns')}
-      {number('Horizontal web (mm)', 'webXmm')}
-      {number('Vertical web (mm)', 'webYmm')}
-      {number('Horizontal edge margin (mm)', 'marginXmm')}
-      {number('Vertical edge margin (mm)', 'marginYmm')}
-      {number('Cell corner radius (mm)', 'radiusMm')}
-      {number('Grid rotation (degrees)', 'rotationDegrees')}
+      <div className={styles.pairs}>
+        {number('Grid rows', 'rows')}
+        {number('Grid columns', 'columns')}
+        {number('Horizontal web (mm)', 'webXmm')}
+        {number('Vertical web (mm)', 'webYmm')}
+        {number('Horizontal edge margin (mm)', 'marginXmm')}
+        {number('Vertical edge margin (mm)', 'marginYmm')}
+        {number('Cell corner radius (mm)', 'radiusMm')}
+        {number('Grid rotation (degrees)', 'rotationDegrees')}
+      </div>
       <label>
         Coverage reference
         <select
