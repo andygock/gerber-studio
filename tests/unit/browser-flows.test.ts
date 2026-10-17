@@ -677,10 +677,14 @@ describe('DOM picker/drop and desktop controls', () => {
     render(createElement(Home));
     picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
     await screen.findByRole('button', { name: /Select layer 1: hole.gbr/ });
-    fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tool panels' }), {
+      target: { value: 'matching' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
     fireEvent.click(screen.getByLabelText('Select item-0'));
-    fireEvent.click(screen.getByRole('tab', { name: /^Move$/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tool panels' }), {
+      target: { value: 'move' },
+    });
     fireEvent.change(screen.getByLabelText('Move X offset (mm)'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Move Y offset (mm)'), { target: { value: '-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move by offset' }));

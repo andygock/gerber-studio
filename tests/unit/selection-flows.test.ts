@@ -221,7 +221,9 @@ it('edits saved shape dimensions through the Draw dock with immutable owner call
       editing: { disabled: false, onAction: vi.fn(), onDrawings },
     }),
   );
-  fireEvent.click(screen.getByRole('tab', { name: 'Draw' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tool panels' }), {
+    target: { value: 'drawing' },
+  });
   fireEvent.change(screen.getByLabelText('Shape Radius (mm)'), { target: { value: '2' } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply dimensions' })));
   expect(onDrawings.mock.calls[0]?.[0]).toBe('paste');
@@ -282,8 +284,8 @@ it('shows selection tools only while material is selected', () => {
     true,
   );
   fireEvent.click(screen.getByLabelText('Select item-0'));
-  expect(screen.getByRole('tab', { name: 'Array' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Inspect' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: 'Array' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: 'Inspect' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
   expect(screen.queryByRole('tab', { name: 'Array' })).toBeNull();
   expect(screen.queryByRole('tab', { name: 'Inspect' })).toBeNull();

@@ -2472,6 +2472,7 @@ export function Viewer({
           )}
           <PanelGroup
             label="Tool panels"
+            navigation="selector"
             active={dockTab}
             available={availablePanels}
             onActive={(tab) => {

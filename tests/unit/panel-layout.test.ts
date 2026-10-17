@@ -127,3 +127,37 @@ it('uses an explicit section button and retains section contents when collapsed'
   fireEvent.click(toggle);
   expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('43');
 });
+
+it('switches the compact tool selector without losing drafts or publishing fallback actions', () => {
+  const onActive = vi.fn();
+  const props = {
+    label: 'Tool panels',
+    navigation: 'selector' as const,
+    active: 'a',
+    onActive,
+    tabs: [
+      {
+        id: 'a',
+        label: 'Move',
+        content: createElement('input', { 'aria-label': 'Offset', defaultValue: '2' }),
+      },
+      { id: 'b', label: 'Inspect', content: 'Properties' },
+    ],
+  };
+  const view = render(createElement(PanelGroup, props));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Offset' }), { target: { value: '7' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tool panels' }), {
+    target: { value: 'b' },
+  });
+  expect(onActive).toHaveBeenLastCalledWith('b');
+  view.rerender(createElement(PanelGroup, { ...props, active: 'b' }));
+  expect(screen.queryByRole('textbox', { name: 'Offset' })).toBeNull();
+  view.rerender(createElement(PanelGroup, props));
+  expect((screen.getByRole('textbox', { name: 'Offset' }) as HTMLInputElement).value).toBe('7');
+  onActive.mockClear();
+  view.rerender(createElement(PanelGroup, { ...props, available: ['b'] }));
+  expect((screen.getByRole('combobox', { name: 'Tool panels' }) as HTMLSelectElement).value).toBe(
+    'b',
+  );
+  expect(onActive).not.toHaveBeenCalled();
+});

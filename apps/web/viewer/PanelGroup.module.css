@@ -62,3 +62,18 @@
   border-block: 1px solid var(--colour-border);
   font-weight: 600;
 }
+
+/* A stable single-row tool selector leaves task navigation to the active editor. */
+.selector {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: 4px 8px;
+  min-width: 0;
+}
+.selector select {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+}
