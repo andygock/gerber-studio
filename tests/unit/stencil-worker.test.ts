@@ -1,6 +1,6 @@
 // The transport mock retains late handlers deliberately; dispatcher maths and thread lifecycle are checked separately.
 import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   emptyArtworkHistory,
   recordArtworkEdit,
@@ -117,4 +117,60 @@ describe('stencil Worker and named operation history', () => {
     const redo = undo && replayArtworkEdit(undo.history, undo.layers, 'redo');
     expect(redo?.layers[0]?.artworkReplacements?.[0]?.name).toBe('Window');
   });
+});
+
+it('keeps a progressive Worker alive until completion and ignores progress after abort', async () => {
+  const base = square(2);
+  const job: ReplacementJob = {
+    kind: 'stencilModification',
+    progressive: true,
+    current: base,
+    input: base,
+    baseline: base,
+    operations: [],
+    adjustId: null,
+    recipe: {
+      version: 1,
+      mode: 'resolved',
+      targets: selectionItems(base).map((i) => i.id),
+      flashesOnly: false,
+      edit: { kind: 'dimensions', widthPercent: 50, heightPercent: 100 },
+    },
+  };
+  let requestId = 0;
+  const worker: ReplacementTransport = {
+    onmessage: null,
+    onerror: null,
+    terminate: vi.fn(),
+    postMessage: (request) => {
+      requestId = request.requestId;
+    },
+  };
+  const controller = new AbortController(),
+    onPreview = vi.fn();
+  const pending = replacementInWorker(job, controller.signal, () => worker, onPreview);
+  let visual: unknown;
+  const final = executeReplacementJob(job, (value) => {
+    visual = value;
+  });
+  const handler = worker.onmessage;
+  handler?.({
+    data: { requestId, kind: 'preview', result: structuredClone(visual) },
+  } as MessageEvent);
+  expect(onPreview).toHaveBeenCalledOnce();
+  expect(Object.isFrozen(onPreview.mock.calls[0]?.[0].geometry)).toBe(true);
+  expect(worker.terminate).not.toHaveBeenCalled();
+  handler?.({
+    data: { requestId, kind: 'result', result: structuredClone(final) },
+  } as MessageEvent);
+  await expect(pending).resolves.toMatchObject({ analysis: expect.any(Object) });
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  handler?.({ data: { requestId, kind: 'preview', result: visual } } as MessageEvent);
+  expect(onPreview).toHaveBeenCalledOnce();
+  const cancelled = replacementInWorker(job, controller.signal, () => worker, onPreview);
+  const late = worker.onmessage;
+  controller.abort();
+  await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  late?.({ data: { requestId, kind: 'preview', result: visual } } as MessageEvent);
+  expect(onPreview).toHaveBeenCalledOnce();
 });

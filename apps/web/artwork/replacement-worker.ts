@@ -20,6 +20,7 @@ export function replacementInWorker<T extends ReplacementJob>(
   signal: AbortSignal,
   makeWorker: () => ReplacementTransport = () =>
     new Worker(new URL('../workers/replacement.ts', import.meta.url), { type: 'module' }),
+  onPreview?: (preview: import('./stencil-modifications').StencilModificationPreview) => void,
 ): Promise<ReplacementResult<T>> {
   if (signal.aborted) return Promise.reject(aborted());
   return new Promise((resolve, reject) => {
@@ -56,7 +57,7 @@ export function replacementInWorker<T extends ReplacementJob>(
       // Captured handlers can run after termination; clearing onmessage alone cannot reject those late callbacks.
       if (settled || event.data.requestId !== requestId) return;
       const response = event.data;
-      clean();
+      if (response.kind !== 'preview') clean();
       if (response.kind === 'error') {
         reject(new Error(response.message));
         return;
@@ -79,6 +80,11 @@ export function replacementInWorker<T extends ReplacementJob>(
           freezeGeometry(row.input);
           freezeGeometry(row.output);
         }
+      }
+      if (response.kind === 'preview') {
+        // A preview message neither settles nor disables cancellation of the remaining analysis.
+        onPreview?.(response.result);
+        return;
       }
       resolve(result as ReplacementResult<T>);
     };

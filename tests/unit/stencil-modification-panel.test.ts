@@ -6,11 +6,19 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { replacementInWorker } from '../../apps/web/artwork/replacement-worker';
+import type { StencilModificationPreview } from '../../apps/web/artwork/stencil-modifications';
 import { StencilModificationPanel } from '../../apps/web/viewer/StencilModificationPanel';
-import { executeReplacementJob } from '../../apps/web/workers/replacement';
+import { executeReplacementJob, type ReplacementJob } from '../../apps/web/workers/replacement';
 
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
-  replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
+  replacementInWorker: vi.fn(
+    async (
+      job: ReplacementJob,
+      _signal?: AbortSignal,
+      _makeWorker?: unknown,
+      onPreview?: (preview: StencilModificationPreview) => void,
+    ) => executeReplacementJob(job, onPreview),
+  ),
 }));
 afterEach(() => {
   cleanup();
@@ -320,4 +328,42 @@ it('follows canvas selection and previews slider changes without a target review
   expect(
     screen.getByRole('button', { name: 'Preview aperture modification' }).hasAttribute('disabled'),
   ).toBe(true);
+});
+
+it('shows provisional geometry while Apply waits for final checks and clears cancelled results', async () => {
+  let finish: (value: unknown) => void = () => {};
+  let final: unknown;
+  vi.mocked(replacementInWorker).mockImplementationOnce((job, _signal, _factory, onPreview) => {
+    final = executeReplacementJob(job, onPreview);
+    return new Promise((resolve) => {
+      finish = resolve;
+    }) as never;
+  });
+  const overlay = vi.fn();
+  render(
+    createElement(StencilModificationPanel, {
+      layer,
+      ids: [],
+      active: false,
+      targetRequest: { owner: geometry, mode: 'flashes', targets: ['0'], nonce: 'progressive' },
+      editing: { disabled: false, onAction: vi.fn(), onReplacement: vi.fn(async () => true) },
+      onOverlay: overlay,
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Preview aperture modification', hidden: true }),
+  );
+  expect(overlay.mock.calls.at(-1)?.[0]?.preview.geometry).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
+  ).toBeNull();
+  expect(screen.getByText('Preview visible. Calculating checks…')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancel aperture preview'));
+  expect(overlay.mock.calls.at(-1)?.[0]).toBeNull();
+  finish(final);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Apply aperture modification', hidden: true }),
+    ).toBeNull(),
+  );
 });

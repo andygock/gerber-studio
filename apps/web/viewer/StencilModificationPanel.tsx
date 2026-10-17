@@ -392,6 +392,7 @@ export function StencilModificationPanel({
         ? { kind: 'stencilFeedback', current: owner, preview: reuse.result, recipe, reportContext }
         : {
             kind: 'stencilModification',
+            progressive: true,
             reportContext: {
               source: layer.sourceName,
               layerId: layer.id,
@@ -405,6 +406,18 @@ export function StencilModificationPanel({
             adjustId: adjust?.id ?? null,
           },
       task.signal,
+      undefined,
+      (visual) => {
+        if (
+          task.signal.aborted ||
+          controller.current !== task ||
+          publication.current !== requestKey
+        )
+          return;
+        // Display can advance while Apply stays unavailable until the final analysis succeeds.
+        onOverlay({ layerId: layer.id, owner, preview: visual, view: 'changes' });
+        setStatus('Preview visible. Calculating checks…');
+      },
     )
       .then((result) => {
         if (
@@ -419,7 +432,10 @@ export function StencilModificationPanel({
         onOverlay({ layerId: layer.id, owner, preview: result, view: 'changes' });
       })
       .catch((error) => {
-        if (!task.signal.aborted) setStatus(String(error));
+        if (!task.signal.aborted) {
+          onOverlay(null);
+          setStatus(String(error));
+        }
       })
       .finally(() => {
         if (controller.current === task) setBusy(false);
@@ -1246,6 +1262,7 @@ export function StencilModificationPanel({
                 controller.current?.abort();
                 setBusy(false);
                 setLive(false);
+                onOverlay(null);
                 setStatus('Cancelled. Automatic preview paused.');
               }}
             >

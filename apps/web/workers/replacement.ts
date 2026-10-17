@@ -94,6 +94,7 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'stencilModification';
+      readonly progressive?: boolean;
       readonly reportContext?: StencilReportContext;
       readonly current: GeometryDocument;
       readonly input: GeometryDocument;
@@ -214,6 +215,11 @@ export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
       readonly requestId: number;
+      readonly kind: 'preview';
+      readonly result: StencilModificationPreview;
+    }
+  | {
+      readonly requestId: number;
       readonly kind: 'result';
       readonly result:
         | DxfPattern
@@ -227,6 +233,7 @@ export type ReplacementResponse =
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
+  onPreview?: (preview: StencilModificationPreview) => void,
 ):
   | DxfPattern
   | DxfSimplification
@@ -322,11 +329,13 @@ export function executeReplacementJob(
       : [...job.operations, operation];
     const geometry = replayReplacements(job.baseline, operations),
       targetRows = stencilOperands(job.input, job.recipe);
+    const visual = { ...stencilChanges(job.current, geometry, operation), operation, targetRows };
+    // Publish exact canonical geometry before bounded manufacturing checks and report construction.
+    // The provisional result is display-only; consumers must wait for the final response to apply.
+    if (job.progressive) onPreview?.(visual);
     const analysis = analyseModification(job.current, geometry, job.recipe, targetRows);
     return {
-      ...stencilChanges(job.current, geometry, operation),
-      operation,
-      targetRows,
+      ...visual,
       analysis,
       report: portableStencilReport(
         job.current,
@@ -487,7 +496,9 @@ if (typeof self !== 'undefined')
       self.postMessage({
         requestId,
         kind: 'result',
-        result: executeReplacementJob(job),
+        result: executeReplacementJob(job, (result) => {
+          self.postMessage({ requestId, kind: 'preview', result } satisfies ReplacementResponse);
+        }),
       } satisfies ReplacementResponse);
     } catch (error) {
       self.postMessage({
