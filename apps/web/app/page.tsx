@@ -7,6 +7,7 @@ import {
   type GeometryDocument,
   type ProcessingProgress,
   selectionItems,
+  unionBounds,
 } from '@gerber-studio/geometry';
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
@@ -1381,6 +1382,41 @@ export default function Home() {
           onClose={() => {
             setDxfOpen(false);
             setDxfFile(null);
+          }}
+          onGerberImport={async (files, signal) => {
+            if (
+              busy ||
+              exporting ||
+              replacementApplying ||
+              layerCount.current + files.length > importLimits.files
+            )
+              throw new Error('Cannot import Gerber layers while busy or at the layer limit.');
+            const layers = await importFiles(
+              files.map((file) => ({
+                name: file.name,
+                size: file.text.length,
+                text: async () => file.text,
+              })),
+              () => crypto.randomUUID(),
+              layerCount.current,
+              {
+                signal,
+                process: (source) => processInWorker(source, signal, () => {}),
+              },
+            );
+            if (signal.aborted) return;
+            // One transaction: an unsupported generated aperture or cancelled outline must never
+            // leave only half the requested stencil import in the board or undo history.
+            const failed = layers.find((layer) => layer.state !== 'ready');
+            if (failed) throw new Error(failed.diagnostics.map((d) => d.message).join('; '));
+            publishArtworkEdit(
+              'Import DXF as Gerber',
+              [...board.layers, ...layers],
+              layers[0]?.id ?? null,
+            );
+            const bounds = unionBounds(layers.map((layer) => layer.boundsMm));
+            if (bounds) viewerCommands.current?.fit(bounds);
+            setStatus(`Imported ${layers.length} Gerber layers from DXF with shared apertures.`);
           }}
           onImport={(geometry, name) => {
             if (

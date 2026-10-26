@@ -2,12 +2,14 @@
 
 import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
 import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { strToU8, zipSync } from 'fflate';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ImportFile } from '../import/board';
-import type { DxfSimplification } from '../workers/replacement';
+import type { DxfSimplification, ReplacementJob } from '../workers/replacement';
 import { DxfImportFields } from './DxfImportFields';
 import styles from './DxfSimplifyDialog.module.css';
 import type { DxfImportSettings, DxfPattern } from './dxf';
+import type { DxfGerber } from './dxf/gerber';
 import { replacementInWorker } from './replacement-worker';
 
 // SVG uses a camera-only Y flip; the authoritative primitives and downloaded coordinates stay Y up.
@@ -37,15 +39,27 @@ export function dxfPath(p: DxfPrimitive): string {
 export function DxfSimplifyDialog({
   onClose,
   onImport,
+  onGerberImport,
   initialFile,
 }: {
   initialFile?: ImportFile | undefined;
   onClose: () => void;
   onImport: (geometry: GeometryDocument, name: string) => boolean;
+  onGerberImport?: (
+    files: readonly { readonly name: string; readonly text: string }[],
+    signal: AbortSignal,
+  ) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null),
     title = useId();
+  const [separateFrames, setSeparateFrames] = useState(true);
+  const [lineWidthMm, setLineWidthMm] = useState(0.05);
+  const [recognised, setRecognised] = useState<{ job: ReplacementJob; result: DxfGerber } | null>(
+    null,
+  );
+  const [gerberFailure, setGerberFailure] = useState('');
+  const [unitsConfirmed, setUnitsConfirmed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [failure, setFailure] = useState<{ operation: string; details: string } | null>(null);
   const [mergeOuter, setMergeOuter] = useState(true);
@@ -124,6 +138,7 @@ export function DxfSimplifyDialog({
         setPage(0);
         setName(file.name.replace(/\.dxf$/i, ''));
         setUnits(next.units ?? 'mm');
+        setUnitsConfirmed(next.units !== null);
         setLayers(next.layers);
         const types = [...new Set(next.entities.map((e) => e.type))];
         setSettings({ mode: 'nested', types });
@@ -156,7 +171,47 @@ export function DxfSimplifyDialog({
   useEffect(() => {
     if (initialFile) load(initialFile);
   }, [initialFile, load]);
+  const supportsGerber = !!onGerberImport;
+  // Object identity ties a completed review to the exact inputs synchronously, before effects
+  // run. A changed unit/selection can never enable importing an earlier reviewed source.
+  const gerberJob = useMemo(
+    () =>
+      pattern && unitsConfirmed
+        ? {
+            kind: 'dxfGerber' as const,
+            pattern,
+            units,
+            layers,
+            settings: { ...settings, indices },
+            separateFrames,
+            lineWidthMm,
+          }
+        : null,
+    [pattern, unitsConfirmed, units, layers, settings, indices, separateFrames, lineWidthMm],
+  );
+  const gerberReview = recognised?.job === gerberJob ? recognised.result : null;
+  useEffect(() => {
+    if (!supportsGerber || !gerberJob) {
+      setGerberFailure('Choose drawing units, then preview.');
+      return;
+    }
+    // Recognition has its own cancellable Worker. Failed material admission leaves ordinary
+    // DXF linework export available, and a cancelled/replaced job cannot publish a late result.
+    const owner = new AbortController();
+    setGerberFailure('');
+    void replacementInWorker(gerberJob, owner.signal).then(
+      (result) => {
+        if (!owner.signal.aborted) setRecognised({ job: gerberJob, result });
+      },
+      (error: unknown) => {
+        if (!owner.signal.aborted)
+          setGerberFailure(error instanceof Error ? error.message : String(error));
+      },
+    );
+    return () => owner.abort();
+  }, [supportsGerber, gerberJob]);
   const preview = () => {
+    setUnitsConfirmed(true);
     if (pattern)
       void run(async (signal) => {
         const next = await replacementInWorker(
@@ -211,6 +266,18 @@ export function DxfSimplifyDialog({
         }
       }, 'Add DXF material as new layer');
   };
+  // Generated sources enter the ordinary Gerber importer atomically, retaining selectable D-codes.
+  // Only the current reviewed sources enter interpretation; its owner signal prevents late publication.
+  const importGerber = () => {
+    if (!gerberReview || !onGerberImport) return;
+    void run(async (signal) => {
+      await onGerberImport(
+        gerberReview.files.map((file) => ({ name: `${name}-${file.suffix}.gbr`, text: file.text })),
+        signal,
+      );
+      if (!signal.aborted) onClose();
+    }, 'Import DXF as Gerber');
+  };
   const save = () => {
     if (!result) return;
     void run(async () => {
@@ -225,6 +292,30 @@ export function DxfSimplifyDialog({
       }
       setStatus('Download requested.');
     }, 'Download simplified DXF');
+  };
+  const saveGerber = () => {
+    if (!gerberReview) return;
+    void run(async () => {
+      // Store without compression to bound main-thread work. Fixed suffixes and a sanitised base
+      // prevent a crafted input filename from introducing paths into the downloadable archive.
+      const base = name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'drawing';
+      const files = Object.fromEntries(
+        gerberReview.files.map((file) => [`${base}-${file.suffix}.gbr`, strToU8(file.text)]),
+      );
+      const bytes = zipSync(files, { level: 0 });
+      const url = URL.createObjectURL(
+        new Blob([Uint8Array.from(bytes).buffer], { type: 'application/zip' }),
+      );
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `${base}-gerber.zip`;
+        anchor.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatus('Gerber ZIP download requested.');
+    }, 'Download recognised Gerber');
   };
   const bounds = result?.drawing.bounds,
     w = bounds ? bounds.max.x - bounds.min.x : 1,
@@ -485,7 +576,58 @@ export function DxfSimplifyDialog({
           </p>
         </div>
       </div>
+      {onGerberImport && (
+        <div className={styles.gerber}>
+          <label>
+            <input
+              type="checkbox"
+              checked={separateFrames}
+              onChange={(event) => {
+                invalidate();
+                setSeparateFrames(event.target.checked);
+              }}
+            />{' '}
+            Separate enclosing rectangular frame as outline
+          </label>{' '}
+          <label>
+            Outline line width (mm){' '}
+            <input
+              aria-label="Outline line width (mm)"
+              type="number"
+              min="0.001"
+              max="10"
+              step="0.01"
+              value={lineWidthMm}
+              onChange={(event) => {
+                invalidate();
+                setLineWidthMm(Number(event.target.value));
+              }}
+            />
+          </label>
+          <p>
+            Gerber import recognises shared circle and translated boundary apertures. Closed
+            boundaries use the chosen material interpretation; open linework becomes a separate
+            outline layer.
+          </p>
+          <output aria-label="Gerber recognition">
+            {gerberReview?.summary ??
+              (gerberFailure
+                ? `Gerber recognition: ${gerberFailure}`
+                : 'Recognising Gerber apertures…')}
+          </output>
+        </div>
+      )}
       <footer>
+        {onGerberImport && (
+          <button type="button" disabled={busy || !gerberReview} onClick={importGerber}>
+            Import as Gerber
+          </button>
+        )}
+        {onGerberImport && (
+          <button type="button" disabled={busy || !gerberReview} onClick={saveGerber}>
+            Download Gerber ZIP
+          </button>
+        )}
         {busy && (
           <button
             type="button"

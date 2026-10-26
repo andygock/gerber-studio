@@ -10,6 +10,7 @@ import {
   resolveDxf,
   resolveMergedDxf,
 } from '../artwork/dxf';
+import { type DxfGerber, dxfToGerber } from '../artwork/dxf/gerber';
 import {
   type DxfLinework,
   dxfLinework,
@@ -70,6 +71,15 @@ export interface StencilAssignmentPreview {
   readonly report: import('../artwork/stencil-report').PortableStencilReport;
 }
 export type ReplacementJob =
+  | {
+      readonly kind: 'dxfGerber';
+      readonly pattern: DxfPattern;
+      readonly units: 'mm' | 'in';
+      readonly layers: readonly string[];
+      readonly settings: DxfImportSettings;
+      readonly separateFrames: boolean;
+      readonly lineWidthMm: number;
+    }
   | {
       readonly kind: 'stencilAssignments';
       readonly current: GeometryDocument;
@@ -200,21 +210,23 @@ export type ReplacementJob =
       readonly base: GeometryDocument;
       readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
     };
-export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'stencilAssignments' }
-  ? StencilAssignmentPreview
-  : T extends { kind: 'read' }
-    ? DxfPattern
-    : T extends { kind: 'stencilModification' | 'stencilBatch' | 'stencilFeedback' }
-      ? StencilModificationPreview
-      : T extends { kind: 'simplifyDxf' }
-        ? DxfSimplification
-        : T extends { kind: 'stencilRelease' }
-          ? StencilReleaseReport
-          : T extends { kind: 'stencilCheck' }
-            ? StencilReport
-            : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
-              ? ReplacementPreview
-              : GeometryDocument;
+export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'dxfGerber' }
+  ? DxfGerber
+  : T extends { kind: 'stencilAssignments' }
+    ? StencilAssignmentPreview
+    : T extends { kind: 'read' }
+      ? DxfPattern
+      : T extends { kind: 'stencilModification' | 'stencilBatch' | 'stencilFeedback' }
+        ? StencilModificationPreview
+        : T extends { kind: 'simplifyDxf' }
+          ? DxfSimplification
+          : T extends { kind: 'stencilRelease' }
+            ? StencilReleaseReport
+            : T extends { kind: 'stencilCheck' }
+              ? StencilReport
+              : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
+                ? ReplacementPreview
+                : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
@@ -226,6 +238,7 @@ export type ReplacementResponse =
       readonly requestId: number;
       readonly kind: 'result';
       readonly result:
+        | DxfGerber
         | DxfPattern
         | DxfSimplification
         | GeometryDocument
@@ -239,6 +252,7 @@ export function executeReplacementJob(
   job: ReplacementJob,
   onPreview?: (preview: StencilVisualPreview) => void,
 ):
+  | DxfGerber
   | DxfPattern
   | DxfSimplification
   | GeometryDocument
@@ -246,6 +260,15 @@ export function executeReplacementJob(
   | StencilReport
   | StencilReleaseReport
   | StencilAssignmentPreview {
+  if (job.kind === 'dxfGerber')
+    return dxfToGerber(
+      job.pattern,
+      job.units,
+      job.layers,
+      job.settings,
+      job.separateFrames,
+      job.lineWidthMm,
+    );
   if (job.kind === 'stencilAssignments') {
     const assignmentRows = assignStencil(job.input, job.setup);
     return {

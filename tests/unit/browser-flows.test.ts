@@ -397,6 +397,26 @@ describe('project menus, drops and atomic session replacement', () => {
 });
 
 describe('DXF review drop routing', () => {
+  it('imports recognised DXF flashes and outline as one undoable Gerber transaction', async () => {
+    render(createElement(Home));
+    // Two radius-1 disks and an enclosing 12 × 8 rectangle, specified independently.
+    const text =
+      '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n' +
+      [0, 4].map((x) => `0\nCIRCLE\n8\n0\n10\n${x}\n20\n2\n40\n1\n`).join('') +
+      '0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n-2\n20\n-2\n10\n10\n20\n-2\n10\n10\n20\n6\n10\n-2\n20\n6\n0\nENDSEC\n0\nEOF\n';
+    picker([{ name: 'stencil.dxf', size: text.length, text: async () => text }]);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Gerber recognition').textContent).toContain('Flashes: 2'),
+    );
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import as Gerber' }));
+    await screen.findByRole('heading', { name: 'Layers (2)' });
+    expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
+    expect(screen.getByLabelText('Import status').textContent).toContain('shared apertures');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Undo/ }));
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+  });
   it.each(['canvas', 'layers', 'workspace'] as const)(
     'routes a DXF from the %s into review without a rejected Gerber layer',
     async (surface) => {

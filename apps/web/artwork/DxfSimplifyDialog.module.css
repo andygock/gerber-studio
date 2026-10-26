@@ -94,9 +94,26 @@
 }
 .dialog footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--spacing-2);
   margin-top: var(--spacing-3);
+}
+
+/* Keep recognition compact and bounded so long diagnostics cannot displace the fixed actions. */
+.gerber {
+  flex-shrink: 0;
+  max-height: 140px;
+  overflow: auto;
+  margin-top: var(--spacing-2);
+}
+
+.gerber input[type="number"] {
+  width: 70px;
+}
+
+.gerber output {
+  display: block;
 }
 
 /* Error details stay outside the independently scrolling preview and remain readable after busy ends. */

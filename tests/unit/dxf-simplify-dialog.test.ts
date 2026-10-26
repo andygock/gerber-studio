@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import type { GeometryDocument } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { strFromU8, unzipSync } from 'fflate';
 import { createElement } from 'react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { DxfSimplifyDialog } from '../../apps/web/artwork/DxfSimplifyDialog';
@@ -41,6 +43,109 @@ async function load() {
     expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(false),
   );
 }
+
+it('automatically reviews shared apertures and imports ordinary Gerber sources with cancellation ownership', async () => {
+  const text = readFileSync('tests/fixtures/stencil/units-mm.dxf', 'utf8');
+  const imported = vi.fn(
+    async (_files: readonly { name: string; text: string }[], _signal: AbortSignal) => {},
+  );
+  const close = vi.fn();
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'source.dxf', size: text.length, text: async () => text },
+      onClose: close,
+      onImport: vi.fn(() => true),
+      onGerberImport: imported,
+    }),
+  );
+  await waitFor(() =>
+    expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.getByLabelText('Gerber recognition').textContent).toContain('Flashes:');
+  fireEvent.click(screen.getByText('Import as Gerber'));
+  await waitFor(() => expect(imported).toHaveBeenCalledTimes(1));
+  const [files, signal] = imported.mock.calls[0] ?? [];
+  expect(signal?.aborted).toBe(false);
+  expect(files?.every((f) => f.name.endsWith('.gbr'))).toBe(true);
+  for (const file of files ?? [])
+    expect(interpretGerber(file.text).geometry?.boundsMm).toBeTruthy();
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it('disables stale Gerber recognition immediately and discards a late unit review', async () => {
+  const text = readFileSync('tests/fixtures/stencil/units-mm.dxf', 'utf8');
+  const imported = vi.fn(async () => {});
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'source.dxf', size: text.length, text: async () => text },
+      onClose: vi.fn(),
+      onImport: vi.fn(() => true),
+      onGerberImport: imported,
+    }),
+  );
+  await waitFor(() =>
+    expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(false),
+  );
+  delayed.hold = true;
+  fireEvent.change(screen.getByLabelText('DXF drawing units'), { target: { value: 'in' } });
+  expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(true);
+  await waitFor(() => expect(delayed.release).not.toBeNull());
+  const oldRelease = delayed.release;
+  fireEvent.change(screen.getByLabelText('DXF drawing units'), { target: { value: 'mm' } });
+  await act(async () => oldRelease?.());
+  expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(true);
+  expect(imported).not.toHaveBeenCalled();
+});
+
+it('downloads recognised flashes and outline draws together without changing the board', async () => {
+  const text =
+    '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n10\n0\n20\n2\n40\n1\n0\nLINE\n10\n-2\n20\n0\n11\n2\n21\n0\n0\nENDSEC\n0\nEOF\n';
+  let downloaded: Blob | null = null;
+  let filename = '';
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: (blob: Blob) => {
+      downloaded = blob;
+      return 'blob:gerber';
+    },
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    filename = this.download;
+  });
+  const imported = vi.fn(async () => {});
+  try {
+    render(
+      createElement(DxfSimplifyDialog, {
+        initialFile: { name: '../stencil.dxf', size: text.length, text: async () => text },
+        onClose: vi.fn(),
+        onImport: vi.fn(() => true),
+        onGerberImport: imported,
+      }),
+    );
+    await waitFor(() =>
+      expect((screen.getByText('Download Gerber ZIP') as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByText('Download Gerber ZIP'));
+    await screen.findByText('Gerber ZIP download requested.');
+    if (!downloaded) throw new Error('Missing Gerber ZIP Blob.');
+    const bytes = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(downloaded as Blob);
+    });
+    const files = unzipSync(new Uint8Array(bytes));
+    expect(Object.keys(files)).toEqual(['___stencil-openings.gbr', '___stencil-outline.gbr']);
+    expect(strFromU8(files['___stencil-openings.gbr'] ?? new Uint8Array())).toContain('D03*');
+    expect(strFromU8(files['___stencil-outline.gbr'] ?? new Uint8Array())).toContain('D01*');
+    expect(filename).toBe('___stencil-gerber.zip');
+    expect(imported).not.toHaveBeenCalled();
+  } finally {
+    click.mockRestore();
+  }
+});
 it('previews independent linework and invalidates downloads on changed settings', async () => {
   render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: vi.fn(() => true) }));
   await load();
@@ -137,12 +242,17 @@ it('requires an explicit preview when the source has no physical units', async (
       initialFile: { name: 'unitless.dxf', size: text.length, text: async () => text },
       onClose: vi.fn(),
       onImport: vi.fn(() => true),
+      onGerberImport: vi.fn(async () => {}),
     }),
   );
   await screen.findByText('Choose drawing units, then preview.');
   expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByText('Preview simplified DXF'));
   await screen.findByText(/1 entities · 2.000 × 2.000/);
+  await waitFor(() =>
+    expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(false),
+  );
 });
 
 // The primary action must admit adjacent plates while retaining each strictly internal cutout.
