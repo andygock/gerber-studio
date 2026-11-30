@@ -100,6 +100,7 @@ import {
 import { ProjectDialog, type ProjectQuestion } from '../project/ProjectDialog';
 import { projectStateKey } from '../project/state';
 import { projectInWorker } from '../project/worker';
+import { AboutDialog, gerberStudioSourceUrl } from '../ui/AboutDialog';
 import { TipsEnabled, Tooltip } from '../ui/Tooltip';
 import { commandInputId } from '../viewer/CommandLine';
 import { initialCamera } from '../viewer/camera';
@@ -124,6 +125,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [dxfOpen, setDxfOpen] = useState(false);
   const [dxfFile, setDxfFile] = useState<ImportFile | null>(null);
   const leftWidth = preferences.leftWidth;
@@ -1668,7 +1670,7 @@ export default function Home() {
       }}
     >
       <header className={styles.header}>
-        <h1>Gerber Studio</h1>
+        <h1>Gerber Studio (Alpha)</h1>
         <div ref={setMenuHost} className={styles.menuHost} />
         <Tooltip asChild description={projectName}>
           <output className={styles.projectName} aria-label="Project filename">
@@ -1785,6 +1787,7 @@ export default function Home() {
           }}
         />
       )}
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       {preferencesOpen && (
         <PreferencesDialog
           preferences={preferences}
@@ -2143,6 +2146,10 @@ export default function Home() {
                     replacementApplying ||
                     layerCount.current >= importLimits.files,
                 },
+                {
+                  label: 'About',
+                  run: () => setAboutOpen(true),
+                },
               ],
             },
             {
@@ -2307,6 +2314,16 @@ export default function Home() {
             </button>
           </Tooltip>
         </TipsEnabled.Provider>
+        <Tooltip asChild description="View the Gerber Studio source on GitHub">
+          <a
+            className={styles.sourceLink}
+            href={gerberStudioSourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </Tooltip>
       </footer>
     </main>
   );

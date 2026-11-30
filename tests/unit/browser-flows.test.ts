@@ -901,6 +901,33 @@ describe('DXF review drop routing', () => {
 });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('links to the GitHub source from the workspace footer', () => {
+    render(createElement(Home));
+    const source = screen.getByRole('link', { name: 'GitHub' });
+    expect(source.closest('footer')).not.toBeNull();
+    expect(source.getAttribute('href')).toBe('https://github.com/andygock/gerber-studio');
+    expect(source.getAttribute('target')).toBe('_blank');
+  });
+
+  it('shows About from the File menu before artwork is loaded and restores menu focus on close', () => {
+    render(createElement(Home));
+    expect(screen.getByRole('heading', { level: 1, name: 'Gerber Studio (Alpha)' })).toBeTruthy();
+    const fileMenu = screen.getByRole('button', { name: 'File menu' });
+    fireEvent.click(fileMenu);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'About' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'About Gerber Studio' });
+    expect(within(dialog).getByText(/preparing solder paste stencils/)).toBeTruthy();
+    expect(within(dialog).getByRole('heading', { name: 'Alpha release' })).toBeTruthy();
+    expect(within(dialog).getByText(/independently verify exports/)).toBeTruthy();
+    const source = within(dialog).getByRole('link', { name: 'View source on GitHub' });
+    expect(source.getAttribute('href')).toBe('https://github.com/andygock/gerber-studio');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'About Gerber Studio' })).toBeNull();
+    expect(document.activeElement).toBe(fileMenu);
+  });
+
   it('shares PDF settings with hidden per-layer exports and main visible PDF exports', async () => {
     render(createElement(Home));
     picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Gerber Studio',
+  title: 'Gerber Studio (Alpha)',
   description: 'Gerber import, preview and SVG/DXF/PDF export workspace.',
 };
 
