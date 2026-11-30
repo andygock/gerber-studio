@@ -13,9 +13,12 @@ import { StencilRecipeParameters } from '../../apps/web/library/StencilRecipePar
 
 afterEach(cleanup);
 
-it.each([radiusInvertedHomePlateShape, radiusInvertedHomePlateThreeArcShape])(
-  'shows effective profile percentages for %s with and without overrides',
-  (shape) => {
+it.each([
+  { shape: radiusInvertedHomePlateShape },
+  { shape: radiusInvertedHomePlateThreeArcShape },
+] as const)(
+  'shows effective profile percentages for $shape with and without overrides',
+  ({ shape }) => {
     const template = {
       version: 1,
       edit: {

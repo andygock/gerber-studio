@@ -21,7 +21,7 @@
     "test:parser-package": "tsx scripts/check-parser-package.ts",
     "start": "pnpm --filter @gerber-studio/web start",
     "test": "pnpm test:unit",
-    "test:reference": "tsx scripts/reference/verify.ts",
+    "test:reference": "tsx scripts/reference/verify.ts --require-approved",
     "test:svg": "pnpm build:packages && tsx scripts/check-exports.ts svg",
     "test:dxf": "pnpm build:packages && python scripts/reference/validate_dxf.py && tsx scripts/check-exports.ts dxf && tsx scripts/check-dxf-production.ts"
   },
@@ -35,7 +35,6 @@
     "@gerber-studio/gerber-parser": "workspace:*",
     "@gerber-studio/renderer": "workspace:*",
     "@gerber-studio/shared": "workspace:*",
-    "@playwright/test": "1.63.0",
     "@testing-library/react": "16.3.0",
     "@types/jsdom": "27.0.0",
     "@types/node": "26.6.4",
@@ -56,5 +55,6 @@
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.0.3"
-  }
+  },
+  "license": "MIT"
 }

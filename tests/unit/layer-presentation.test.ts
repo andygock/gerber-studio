@@ -18,6 +18,8 @@ test('eye and square synchronise mixed selected groups to the clicked row new st
       selected: 'a',
       selectedIds: ['a', 'b'],
       details: 'Properties',
+      hasObjectSelection: false,
+      onSelectObjects: () => {},
       onSelect: () => {},
       onRemove: () => {},
       onReorder: () => {},

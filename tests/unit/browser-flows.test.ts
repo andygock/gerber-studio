@@ -4,7 +4,16 @@ import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -123,6 +132,8 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
 });
 // jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
+  // The Worker stubs run real hashing, compression and geometry in this process.
+  configure({ asyncUtilTimeout: 10_000 });
   vi.stubGlobal('PointerEvent', MouseEvent);
   HTMLCanvasElement.prototype.setPointerCapture = () => {};
   HTMLCanvasElement.prototype.hasPointerCapture = () => false;
@@ -160,6 +171,7 @@ beforeAll(() => {
           this,
         );
       }
+      unobserve() {}
       disconnect() {}
     },
   );
