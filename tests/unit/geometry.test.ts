@@ -6,10 +6,19 @@ import {
   type Shape,
   scaledCoordinate,
   tessellate,
+  unionBounds,
 } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
+it('unions large bounds collections and skips absent boxes', () => {
+  const box = { min: { x: -2, y: -1 }, max: { x: 1, y: 3 } };
+  expect(unionBounds([null])).toBeNull();
+  expect(
+    unionBounds([...Array(200000).fill(box), null, { min: { x: -3, y: 1 }, max: { x: 4, y: 2 } }]),
+  ).toEqual({ min: { x: -3, y: -1 }, max: { x: 4, y: 3 } });
+});
 
 describe('M03 approved independent geometry', () => {
   it('retains the source full-circle radius without inventing microscopic holes', () => {

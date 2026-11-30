@@ -1,4 +1,3 @@
-import Ajv from 'ajv';
 import { gerberOptions, importLimits } from '../import/config';
 import { centroidLimits } from '../pick-and-place/model';
 
@@ -365,8 +364,6 @@ const recipe = object({
   anchor: point,
   flashesOnly: boolean,
 });
-const ajv = new Ajv({ strict: false, allErrors: false });
-const compile = (schema: Schema) => ajv.compile({ ...schema, $defs: { metadata } });
 const centroidText = { type: 'string', minLength: 1, maxLength: centroidLimits.fieldLength };
 const centroidCoordinate = {
   type: 'number',
@@ -406,6 +403,8 @@ const manifest = object({
 });
 // Older manifests omit centroids. The codec checks the capability when a saved set is present.
 (manifest.properties as Record<string, Schema>).centroidSets = centroidSets;
-export const validGeometry = compile(geometry);
-export const validRecipe = compile(recipe);
-export const validManifest = compile(manifest);
+export const projectSchemas = {
+  validGeometry: { ...geometry, $defs: { metadata } },
+  validRecipe: { ...recipe, $defs: { metadata } },
+  validManifest: { ...manifest, $defs: { metadata } },
+};

@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 22.14 or later, pnpm 12.3.4 and Python 3.12. Keep the workspace's pnpm minimum release age policy enabled. Install JavaScript dependencies with `pnpm install --frozen-lockfile`. For independent export checks, install the Python dependencies with `python -m pip install -r scripts/reference/requirements.txt`.
+Use Node.js 22.x (22.14 or later), 24.x or 26+, pnpm 12.3.4 and Python 3.12. Keep the workspace's pnpm minimum release age policy enabled. Install JavaScript dependencies with `pnpm install --frozen-lockfile`. For independent export checks, install the Python dependencies with `python -m pip install -r scripts/reference/requirements.txt`.
 
 ```sh
 pnpm format:check

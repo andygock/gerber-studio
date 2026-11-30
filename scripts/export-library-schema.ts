@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { validGeometry } from '../apps/web/project/schema';
+import { projectSchemas } from '../apps/web/project/schema';
 
 // Publish the same geometry structure admitted by projects, while keeping archive/storage versions separate.
 // Numerical topology and reference integrity still require the runtime validator; JSON Schema is structural.
@@ -18,7 +18,7 @@ const array = (items: unknown, maxItems: number, minItems = 0) => ({
   maxItems,
   minItems,
 });
-const geometry = structuredClone(validGeometry.schema) as Record<string, unknown>;
+const geometry = structuredClone(projectSchemas.validGeometry) as Record<string, unknown>;
 const defs = geometry.$defs as Record<string, unknown>;
 delete geometry.$defs;
 const properties = geometry.properties as Record<string, unknown>;

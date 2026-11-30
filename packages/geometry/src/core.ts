@@ -205,18 +205,18 @@ export function offsetGeometry(document: GeometryDocument, distanceMm: number): 
   });
 }
 export function unionBounds(bounds: readonly (BoundsMm | null)[]): BoundsMm | null {
-  const present = bounds.filter((b): b is BoundsMm => b !== null);
-  if (!present.length) return null;
-  return {
-    min: {
-      x: Math.min(...present.map((b) => b.min.x)),
-      y: Math.min(...present.map((b) => b.min.y)),
-    },
-    max: {
-      x: Math.max(...present.map((b) => b.max.x)),
-      y: Math.max(...present.map((b) => b.max.y)),
-    },
-  };
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const box of bounds) {
+    if (!box) continue;
+    minX = Math.min(minX, box.min.x);
+    minY = Math.min(minY, box.min.y);
+    maxX = Math.max(maxX, box.max.x);
+    maxY = Math.max(maxY, box.max.y);
+  }
+  return minX === Infinity ? null : { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
 }
 /** A bulge is tan(signed sweep/4), measured in the physical Y-up plane. */
 export function bulgeArc(a: Vertex, b: Vertex) {

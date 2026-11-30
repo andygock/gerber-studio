@@ -75,7 +75,7 @@ function pathName(bytes: Uint8Array, utf8: boolean): string {
     throw new ZipError('Archive path traversal or ambiguous name.');
   return name;
 }
-function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
+export function inspectZip(bytes: Uint8Array, limits: ZipLimits): Member[] {
   if (bytes.length > limits.compressed)
     throw new ZipError(
       `Archive size is ${bytes.length} bytes (compressed size limit ${limits.compressed} bytes).`,
@@ -139,6 +139,7 @@ function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
     if (/\.zip$/i.test(name)) throw new ZipError('Nested archives are unsupported.');
     const mode = u32(cursor + 38) >>> 16;
     if ((mode & 0xf000) === 0xa000) throw new ZipError('Symbolic links are unsupported.');
+    if (method === 0 && compressed !== original) throw new ZipError('Stored ZIP length mismatch.');
     total += original;
     if (original > limits.entry)
       throw new ZipError(
@@ -213,13 +214,12 @@ export function extractZip(
   onProgress: (name: string, index: number, total: number) => void = () => {},
   limits: ZipLimits = zipLimits,
 ): ZipEntry[] {
-  const members = inspect(bytes, limits),
+  const members = inspectZip(bytes, limits),
     result: ZipEntry[] = [];
   for (const [index, member] of members.entries()) {
     onProgress(member.name, index, members.length);
     let data: Uint8Array;
     if (member.method === 0) {
-      if (member.compressed !== member.size) throw new ZipError('Stored ZIP length mismatch.');
       data = bytes.slice(member.start, member.end);
     } else {
       data = new Uint8Array(member.size);

@@ -60,7 +60,7 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
-import { gerberOptions } from '../import/config';
+import { gerberOptions, projectLimits } from '../import/config';
 import { progressPercent } from '../import/progress';
 import { processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
@@ -91,12 +91,7 @@ import {
 import { PreferencesDialog } from '../preferences/PreferencesDialog';
 import { defaultExportSettings } from '../preferences/settings';
 import { usePreferences } from '../preferences/usePreferences';
-import {
-  type ProjectSettings,
-  type ProjectSnapshot,
-  type ProjectView,
-  projectLimits,
-} from '../project/codec';
+import type { ProjectSettings, ProjectSnapshot, ProjectView } from '../project/codec';
 import { ProjectDialog, type ProjectQuestion } from '../project/ProjectDialog';
 import { projectStateKey } from '../project/state';
 import { projectInWorker } from '../project/worker';

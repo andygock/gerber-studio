@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { containsPoint } from '@gerber-studio/geometry';
 import { describe, expect, it } from 'vitest';
 import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
+import { validateDocument } from '../../apps/web/project/geometry-admission';
 import manifest from '../fixtures/stencil/manifest.json';
 
 const drawing = (name: string) => readFileSync(`tests/fixtures/stencil/${name}.dxf`, 'utf8');
@@ -26,6 +27,21 @@ describe('independent S001 DXF stencil boundaries', () => {
       expect(Object.isFrozen(geometry.contours)).toBe(true);
     }
   });
+  it('admits concentric circles in either source order', () => {
+    for (const radii of [
+      [1, 2],
+      [2, 1],
+    ]) {
+      const input = readDxf(
+        minimal(radii.map((r) => `0\nCIRCLE\n10\n0\n20\n0\n40\n${r}\n`).join('')),
+      );
+      const ring = validateDocument(resolveDxf(input, 'mm', input.layers));
+      expect(ring.areaMm2).toBeCloseTo(3 * Math.PI, 10);
+      expect(ring.contourParents).toEqual([null, 0]);
+      expect(containsPoint(ring, { x: 0, y: 0 })).toBe(false);
+    }
+  });
+
   it('retains all three nested windows and their solid webs', () => {
     const input = readDxf(drawing('windows')),
       geometry = resolveDxf(input, 'mm', input.layers);

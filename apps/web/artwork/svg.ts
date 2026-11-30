@@ -6,7 +6,7 @@ import {
   unionBounds,
 } from '@gerber-studio/geometry';
 import type { Interpretation } from '@gerber-studio/gerber-interpreter';
-import { type DxfEntity, type DxfPattern, resolveDxf } from './dxf';
+import { type DxfEntity, type DxfPattern, resolveDxf, resolveNestedDxf } from './dxf';
 import { combineArtwork } from './replacement';
 
 // Non-Gerber layers have canonical artwork but no Gerber AST or aperture/source-operation metadata.
@@ -344,10 +344,15 @@ function filled(contours: Point[][], rule: string): GeometryDocument {
       ]),
     ],
   }));
-  const geometry = resolveDxf({ entities, units: 'mm', layers: ['Artwork'] }, 'mm', ['Artwork']);
+  const { geometry, sourceIndices } = resolveNestedDxf(
+    { entities, units: 'mm', layers: ['Artwork'] },
+    'mm',
+    ['Artwork'],
+  );
   if (rule === 'evenodd') return geometry;
   if (rule !== 'nonzero') throw new Error('Unsupported SVG fill rule.');
-  const signs = contours.map((points) => {
+  const signs = sourceIndices.map((source) => {
+    const points = contours[source] as Point[];
     const origin = points[0] ?? [0, 0];
     return Math.sign(
       points.reduce((sum, p, i) => {
@@ -384,6 +389,53 @@ function filled(contours: Point[][], rule: string): GeometryDocument {
     holes: selected.filter((c) => c.depth % 2 === 1).length,
     components: selected.filter((c) => c.depth % 2 === 0).length,
   });
+}
+
+// Named SVG colours are opaque; system and context-dependent keywords require source conversion.
+const namedColours = new Set(
+  `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond
+blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan
+darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange
+darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet
+deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite
+gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush
+lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey
+lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime
+limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin
+navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise
+palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue
+saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow
+springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen`.split(
+    /\s+/,
+  ),
+);
+
+// Only the presence of opaque material matters. Alpha and contextual paints require source conversion.
+function hasMaterialFill(value = 'black'): boolean {
+  const fill = value.trim().toLowerCase();
+  if (fill === 'none' || fill === 'transparent') return false;
+  if (fill.startsWith('url(')) throw new Error('SVG paint servers are unsupported.');
+  if (/^#[\da-f]{3}$|^#[\da-f]{6}$/.test(fill)) return true;
+  if (namedColours.has(fill)) return true;
+  // Legacy comma-separated and modern space-separated RGB/HSL each carry three opaque channels.
+  const colour = /^(rgb|hsl)\(([^()]*)\)$/.exec(fill);
+  const channels = colour?.[2]?.trim();
+  if (channels) {
+    const parts = channels.includes(',') ? channels.split(/\s*,\s*/) : channels.split(/\s+/);
+    if (
+      parts.length === 3 &&
+      parts.every((part, index) => {
+        const channel = /^([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(%|deg|grad|rad|turn)?$/.exec(part);
+        if (!channel || !Number.isFinite(Number(channel[1]))) return false;
+        const unit = channel[2] ?? '';
+        if (colour?.[1] === 'rgb') return unit === '' || unit === '%';
+        return index === 0 ? unit !== '%' : unit === '%' || unit === '';
+      })
+    )
+      return true;
+  }
+  throw new Error('Resolve SVG alpha/context-dependent or unsupported colours before import.');
 }
 
 // Resolve one filled SVG viewport to physical artwork, keeping the DXF editor's transport contract.
@@ -490,15 +542,7 @@ export function readSvg(root: SvgNode): DxfPattern {
     if (paint.visibility === 'hidden' || paint.visibility === 'collapse') return;
     if (paint.stroke && paint.stroke !== 'none' && paint['stroke-width'] !== '0')
       throw new Error('SVG strokes must be converted to filled paths before import.');
-    if (
-      paint.fill === 'none' ||
-      paint.fill === 'transparent' ||
-      Number(paint['fill-opacity']) === 0
-    )
-      return;
-    if (/rgba\(|hsla\(|var\(|currentColor/i.test(paint.fill ?? ''))
-      throw new Error('Resolve SVG alpha/context-dependent colours before import.');
-    if ((paint.fill ?? '').includes('url(')) throw new Error('SVG paint servers are unsupported.');
+    if (Number(paint['fill-opacity']) === 0 || !hasMaterialFill(paint.fill)) return;
     const value = (key: string, fallback = 0) => {
       const raw = attributes[key];
       if (raw === undefined) return fallback;
