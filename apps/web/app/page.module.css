@@ -163,6 +163,16 @@
   color: var(--colour-muted);
 }
 
+.sourceLink {
+  flex: none;
+  padding: var(--spacing-1);
+}
+
+.sourceLink:hover,
+.sourceLink:focus-visible {
+  color: var(--colour-foreground);
+}
+
 .menuHost {
   flex: 1;
 }
