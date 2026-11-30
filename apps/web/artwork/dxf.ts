@@ -246,6 +246,15 @@ export function resolveDxf(
       );
     return resolveDxf(selected, units, layers);
   }
+  return resolveNestedDxf(pattern, units, layers).geometry;
+}
+
+// SVG nonzero fills need the original winding for each boundary after parent-first ordering.
+export function resolveNestedDxf(
+  pattern: DxfPattern,
+  units: 'mm' | 'in',
+  layers: readonly string[],
+) {
   const factor = units === 'in' ? 25.4 : 1;
   if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
     throw new Error('Choose available DXF layers.');
@@ -397,10 +406,17 @@ export function resolveDxf(
         signed > 0 === (depth % 2 === 0) ? contour.vertices : reverseVertices(contour.vertices),
     };
   });
-  return freezeGeometry({
+  const sourceIndices = resolved.map((_, index) => index);
+  if (parents.some((parent, index) => parent !== null && parent > index))
+    sourceIndices.sort((a, b) => (resolved[a]?.depth ?? 0) - (resolved[b]?.depth ?? 0));
+  const orderedIndex = new Map(sourceIndices.map((source, index) => [source, index]));
+  const geometry = freezeGeometry({
     shapes: [],
-    contours: resolved,
-    contourParents: parents,
+    contours: sourceIndices.map((source) => resolved[source] as Contour),
+    contourParents: sourceIndices.map((source) => {
+      const parent = parents[source];
+      return parent == null ? null : (orderedIndex.get(parent) as number);
+    }),
     boundsMm: unionBounds(resolved.map(contourBounds)),
     areaMm2: resolved.reduce((sum, c) => sum + (c.depth % 2 ? -1 : 1) * contourArea(c), 0),
     holes: resolved.filter((c) => c.depth % 2 === 1).length,
@@ -408,6 +424,7 @@ export function resolveDxf(
     toleranceMm: 0.000001,
     approximated: false,
   });
+  return { geometry, sourceIndices };
 }
 
 // Workspace material admission first resolves each strict nesting tree, then unions its material with

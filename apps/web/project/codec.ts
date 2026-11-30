@@ -4,7 +4,7 @@ import {
   validateInterpretationOptions,
 } from '@gerber-studio/gerber-interpreter';
 import { parseGerber } from '@gerber-studio/gerber-parser';
-import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@gerber-studio/shared';
+import type { ArtworkReplacement, BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
 import { freezeDrawings } from '../artwork/drawing';
 import {
@@ -18,22 +18,19 @@ import type { ApertureEdit } from '../artwork/stencil-shapes';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
-import { extractZip } from '../import/zip';
+import { extractZip, inspectZip } from '../import/zip';
 import { type DcodeSettings, dcodeTargets } from '../library/dcodes';
 import type { CentroidSet } from '../pick-and-place/model';
-import type { Camera } from '../viewer/camera';
-import type { ClearanceResult } from '../viewer/clearance';
-import { inspectionLayers } from '../viewer/inspection';
-import type { MeasurementKind } from '../viewer/MeasurementPanel';
-import type { PinnedMeasurement } from '../viewer/pinned-measurements';
+import { validManifest, validRecipe } from './dist/validators.cjs';
 import { validateDocument } from './geometry-admission';
-import { validManifest, validRecipe } from './schema';
+import { type ProjectView, restorePins } from './pins';
 
 // Expanded byte/node budgets, rather than compression ratio alone, bound highly repetitive artwork.
 // Limits apply symmetrically so every successfully saved project can be opened by this codec.
 // Archive policy is configured in gerber.config.ts; original sources share import admission limits.
 export { projectLimits } from '../import/config';
 export { validateDocument } from './geometry-admission';
+export type { ProjectPin, ProjectView } from './pins';
 
 const features = [
   'canonical-geometry-v1',
@@ -76,18 +73,6 @@ export interface ProjectSettings {
   pdf: PdfPrintSettings;
   batchFormat: 'svg' | 'dxf' | 'pdf' | 'gbr';
   arrangement: 'individual' | 'grouped';
-}
-// Pick keys reference the saved layer/item identity, never an entire cyclic runtime pick/board graph.
-export interface ProjectPin {
-  id: number;
-  label: string;
-  kind: MeasurementKind;
-  targets: readonly { point: PointMm; label: string; pickKey: string | null }[];
-  clearance: ClearanceResult | null;
-}
-export interface ProjectView {
-  camera: Camera;
-  pins: readonly ProjectPin[];
 }
 export interface ProjectSnapshot {
   board: BoardDocument<GeometryDocument>;
@@ -284,38 +269,6 @@ function inspectRecipe(
   };
 }
 
-export function serialisePins(pins: readonly PinnedMeasurement[]): readonly ProjectPin[] {
-  return pins.map((pin) => ({
-    ...pin,
-    targets: pin.targets.map((target) => {
-      const { pick, ...data } = target;
-      return { ...data, pickKey: pick?.key ?? null };
-    }),
-  }));
-}
-// Rebuild pin ownership using the reopened immutable layer geometries so subsequent edits invalidate
-// measurements just as they do in a newly imported session. Missing owners must never become free points.
-export function restorePins(
-  view: ProjectView,
-  board: BoardDocument<GeometryDocument>,
-): readonly PinnedMeasurement[] {
-  if (!view.pins.length) return [];
-  const picks = new Map(
-    inspectionLayers(board)
-      .flatMap((layer) => [...layer.artwork, ...layer.sources])
-      .map((pick) => [pick.key, pick]),
-  );
-  return view.pins.map((pin) => ({
-    ...pin,
-    targets: pin.targets.map((target) => ({
-      ...target,
-      pick:
-        target.pickKey === null
-          ? null
-          : (picks.get(target.pickKey) ?? fail('Saved measurement owner is unavailable.')),
-    })),
-  }));
-}
 // Compression and hashing run in the project Worker. Only durable data enters the manifest; runtime
 // parser ASTs, timings, history, selection/search indexes and preview caches are intentionally excluded.
 export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Array> {
@@ -485,7 +438,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   const result = zipSync(files, { level: 6 });
   if (result.length > projectLimits.compressed)
     fail(`Compressed project exceeds ${projectLimits.compressed} bytes.`);
-  extractZip(result, () => {}, projectLimits);
+  inspectZip(result, projectLimits);
   return result;
 }
 export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot> {

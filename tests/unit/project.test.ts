@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { containsPoint, type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -25,9 +26,8 @@ import {
   encodeProject,
   type ProjectSnapshot,
   projectLimits,
-  restorePins,
-  serialisePins,
 } from '../../apps/web/project/codec';
+import { restorePins, serialisePins } from '../../apps/web/project/pins';
 import { initialCamera } from '../../apps/web/viewer/camera';
 import { inspectionLayers } from '../../apps/web/viewer/inspection';
 import configuration from '../../gerber.config';
@@ -81,6 +81,14 @@ async function modifyManifest(
   files['project.json'] = strToU8(JSON.stringify(manifest));
   return zipSync(files, { level: 6 });
 }
+it('loads and runs all generated validators with string compilation disabled', () => {
+  execFileSync(process.execPath, [
+    '--disallow-code-generation-from-strings',
+    '-e',
+    "const {validManifest, validRecipe, validGeometry} = require('./apps/web/project/dist/validators.cjs'); for (const validate of [validManifest, validRecipe, validGeometry]) if (validate({}) || !validate.errors?.length) throw Error('Expected validation errors');",
+  ]);
+});
+
 describe('versioned compressed project persistence', () => {
   it('retains a custom Gerber reference in a saved project', async () => {
     const original = await snapshot();

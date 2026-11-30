@@ -1,5 +1,9 @@
 # Independently verified reference fixtures
 
+## Child-first vector boundaries — 2026-12-01
+
+Codex checked the synthetic cases in the DXF and SVG unit tests by independent area arithmetic. Two concentric circles of radii 1 mm and 2 mm retain one hole and area 3π mm² in either source order (absolute tolerance 1 × 10⁻¹⁰ mm²). For the SVG path `M2 2V8H8V2Z M4 4H6V6H4Z M0 0H10V10H0Z`, the outer square, hole and island give 100 − 36 + 4 = 68 mm² exactly under either fill rule. SHA-256 of the UTF-8 path data without a trailing newline is `8a6e72775d56bd6cf89c9a2d53e889990e9a5dbca644b1406b287cfa0263affe`. Alpha-bearing hex fills require an import diagnostic before any artwork is published.
+
 ## Gerber flash reference points — 2026-12-01
 
 Codex checked the [flash coordinates and centroid reference](reference-fixtures/GERBER-FLASH-REFERENCES.md) with standalone Python fractions and coordinate arithmetic before implementation. Reference SHA-256 `47524bb20ea1910cea3356315b793d31715e53d612822ee464b1fd4b1f420346`. Independent gerbv renders of the source and export containing a singleton rectangle, two vertical obrounds and an off-centre outline macro produced identical 1200 dpi PNGs, SHA-256 `524e0be6c8ed9c98d93d53b31f358d14f9d85b1ecaa1c5eef1e3a20a879f785d`.

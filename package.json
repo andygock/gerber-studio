@@ -5,12 +5,13 @@
   "type": "module",
   "packageManager": "pnpm@12.3.4",
   "engines": {
-    "node": ">=22.14"
+    "node": "^22.14.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "pnpm --filter @gerber-studio/web dev",
     "build": "pnpm -r build",
-    "build:packages": "pnpm -r --filter \"./packages/**\" build",
+    "build:packages": "pnpm -r --filter \"./packages/**\" build && pnpm build:validators",
+    "build:validators": "tsx scripts/build-project-validators.ts",
     "typecheck": "pnpm -r --filter \"./packages/**\" build && pnpm -r typecheck && tsc -p tsconfig.json --noEmit",
     "lint": "biome check . --error-on-warnings && pnpm check:styles && pnpm check:browser-apis",
     "format": "biome format . --write",

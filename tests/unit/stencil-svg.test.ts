@@ -54,6 +54,37 @@ describe('SVG replacement physical artwork', () => {
     expect(data[(500 * info.width + 500) * 4 + 3]).toBe(0);
     expect(data[(200 * info.width + 200) * 4 + 3]).toBe(255);
   });
+  it('preserves winding and hole ownership for child-first subpaths', () => {
+    const path = 'M2 2V8H8V2Z M4 4H6V6H4Z M0 0H10V10H0Z';
+    for (const rule of ['evenodd', 'nonzero']) {
+      const document = read(svg(`<path fill-rule="${rule}" d="${path}"/>`));
+      expect(document.areaMm2).toBe(68);
+      expect(containsPoint(document, { x: 3, y: -3 })).toBe(false);
+      expect(containsPoint(document, { x: 5, y: -5 })).toBe(true);
+    }
+  });
+
+  it('retains opaque paint in named, hex, RGB and HSL forms', () => {
+    for (const fill of [
+      'DarkSlateGrey',
+      '#AbC',
+      '#abcdef',
+      'rgb(20%,30%,40%)',
+      'hsl(30deg 40% 50%)',
+    ]) {
+      expect(read(svg(`<rect width="2" height="2" fill="${fill}"/>`)).areaMm2).toBe(4);
+    }
+  });
+
+  it('rejects alpha-bearing paint in attributes and inline styles', () => {
+    for (const fill of ['#0000', '#00000000', 'rgb(0 0 0 / 0)', 'rgba(0,0,0,0)']) {
+      for (const paint of [`fill="${fill}"`, `style="fill: ${fill}"`])
+        expect(() =>
+          read(svg(`<rect width="1" height="1"/><rect x="4" width="2" height="2" ${paint}/>`)),
+        ).toThrow('colours');
+    }
+  });
+
   it('distinguishes nonzero winding from evenodd nesting', () => {
     expect(read(svg('<path d="M0 0H10V10H0Z M2 2H8V8H2Z"/>')).areaMm2).toBe(100);
     const nested = read(svg('<path d="M0 0H10V10H0Z M2 2V8H8V2Z M4 4H6V6H4Z"/>'));

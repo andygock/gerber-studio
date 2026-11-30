@@ -93,7 +93,7 @@ import {
   suggestCentroidUnit,
 } from '../pick-and-place/units';
 import type { Preferences } from '../preferences/settings';
-import { type ProjectView, restorePins, serialisePins } from '../project/codec';
+import { type ProjectView, restorePins, serialisePins } from '../project/pins';
 import { TipsEnabled, Tooltip } from '../ui/Tooltip';
 import { type TooltipPoint, tooltipHoverDelay } from '../ui/tooltip-placement';
 import { ArrayPanel } from './ArrayPanel';

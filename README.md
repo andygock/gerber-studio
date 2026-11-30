@@ -4,7 +4,7 @@ Gerber Studio is a desktop browser workspace for inspecting and editing PCB artw
 
 ## Run locally
 
-Use Node.js 22.14 or later and pnpm 12.3.4. The workspace requires at least 1200 × 640 CSS pixels.
+Use Node.js 22.x (22.14 or later), 24.x or 26+ and pnpm 12.3.4. The workspace requires at least 1200 × 640 CSS pixels.
 
 ```sh
 pnpm install --frozen-lockfile
