@@ -1,6 +1,6 @@
 .viewer {
   display: grid;
-  grid-template-rows: 26px 30px minmax(0, 1fr) auto 28px;
+  grid-template-rows: 26px 30px minmax(0, 1fr) auto auto;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -8,7 +8,7 @@
 /* Disable native touch gestures on the canvas so captured pointer pan/selection remains under viewer
  * control.
  */
-.viewer canvas {
+.workspace > canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -17,36 +17,35 @@
   touch-action: none;
 }
 .workspace {
+  position: relative;
   display: grid;
   /* User-sized docks retain a flexible canvas between the two boundary grips. */
   grid-template-columns: minmax(0, 1fr) 6px 280px;
   min-height: 0;
   min-width: 0;
 }
-/* Fixed tracks prevent toggle labels, coordinate digits and measurement/latency text from moving
- * neighbouring fields. The expandable measurement track clips long results with a full-text tooltip. */
+/* Keep complete fields together when a wider dock reduces the available viewer width. */
 .readout {
   min-width: 0;
   margin: 0;
   border: 0;
-  display: grid;
-  grid-template-columns: 56px 76px 92px 218px minmax(180px, 1fr) 184px;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 0 4px;
+  gap: 2px 6px;
+  min-height: 28px;
+  padding: 1px 4px;
   color: var(--colour-muted);
   border-top: 1px solid var(--colour-border);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
 }
 
 /* When menus are portalled into the application header, remove their local grid row without shrinking the
  * canvas.
  */
 .viewer[data-external-menus="true"] {
-  grid-template-rows: 30px minmax(0, 1fr) auto 28px;
+  grid-template-rows: 30px minmax(0, 1fr) auto auto;
 }
 
 .emptyPanel {
@@ -54,8 +53,53 @@
   color: var(--colour-muted);
 }
 
-/* Compact status switches fit the fixed readout row without creating a vertical scrollbar. */
-.viewer .readout button {
+/* The active form fills the dock so embedded editors keep their own scrolling bodies and footers. */
+.propertyViews {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.propertyViews > h2 {
+  flex-shrink: 0;
+  font-size: 13px;
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-bottom: 1px solid var(--colour-border);
+}
+.propertyView {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.drawingProperties {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: var(--spacing-2);
+  border: 0;
+}
+.drawingProperties label {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.selectionStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 1px 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Compact controls keep each readout row shallow, including selection in the app footer. */
+.viewer .readout button,
+.selectionScope select {
   padding: 1px 6px;
   font-size: 12px;
   line-height: 20px;
@@ -63,31 +107,52 @@
   flex-shrink: 0;
 }
 
-.readoutField,
-.coordinates > span,
-.renderStats > span {
+.selectionScope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.selectionScope select {
   min-width: 0;
-  white-space: nowrap;
+  color: var(--colour-foreground);
+  background: var(--colour-background);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+}
+
+.readoutField {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.readoutField[aria-label="Displayed grid spacing"] {
+  min-width: 92px;
+}
+
+.readoutField[aria-label="Measured distance"] {
+  flex: 1 1 150px;
+}
+
+.coordinates,
+.renderStats {
+  display: grid;
+  grid-template-columns: minmax(max-content, 110px) minmax(max-content, 124px);
+  gap: 6px;
+}
+
 .coordinates {
   margin: 0;
   padding: 0;
   border: 0;
-  display: grid;
-  grid-template-columns: 100px 112px;
-  gap: 6px;
-  min-width: 0;
-}
-.renderStats {
-  display: grid;
-  grid-template-columns: 92px 86px;
-  gap: 6px;
-  min-width: 0;
 }
 
-/* Toggle feedback changes paint only; border thickness and button tracks stay constant. */
+.renderStats {
+  grid-template-columns: minmax(max-content, 92px) minmax(max-content, 86px);
+}
+
+/* Toggle feedback changes paint only; border thickness stays constant. */
 .viewer .readout button[aria-pressed="true"] {
   border-color: var(--colour-accent);
 }
@@ -96,6 +161,43 @@
 }
 
 /* Keep canvas keyboard focus inside its own pixels, clear of the adjoining command history. */
-.viewer canvas:focus-visible {
+.workspace > canvas:focus-visible {
   outline-offset: -2px;
+}
+
+/* Docked findings take a real track; fit/zoom continue to use the remaining canvas dimensions. */
+.workspace {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.workspace > canvas {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+/* Callouts share the artwork track in CSS pixels without participating in layout or canvas picking. */
+.centroidMap {
+  /* An absolutely positioned grid item with an automatic end uses the workspace edge. */
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.centroidMap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer .workspace > button,
+.workspace > section[aria-label="Tool panels"] {
+  grid-row: 1 / 3;
+}
+.workspace > section[aria-label="Tool panels"] {
+  grid-column: 3;
+}
+.viewer .workspace > button {
+  grid-column: 2;
 }

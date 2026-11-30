@@ -1,0 +1,157 @@
+/* Full-window engineering report keeps review/navigation and download controls outside the scrolling rows. */
+.dialog {
+  width: calc(100vw - 24px);
+  height: calc(100vh - 24px);
+  max-width: none;
+  max-height: none;
+  min-width: 1176px;
+  min-height: 616px;
+  padding: 0;
+  background: var(--colour-surface);
+  color: var(--colour-foreground);
+  border: 1px solid var(--colour-border);
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+/* The full report portals outside the application grid, so its controls own the shared-token styling. */
+.dialog button,
+.dialog select,
+.dialog input {
+  font: inherit;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+.dialog button {
+  min-height: 30px;
+  cursor: pointer;
+}
+.dialog header,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.dialog header {
+  justify-content: space-between;
+}
+.dialog footer {
+  border-top: 1px solid var(--colour-border);
+  border-bottom: 0;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+.body p {
+  margin: 4px 0;
+}
+
+/* Treat Locate as an inline action while the diagnostic remains selectable. */
+button.locate {
+  margin-inline-start: 6px;
+  min-height: 24px;
+  padding: 1px 5px;
+}
+
+.findingsHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.table {
+  max-width: 100%;
+  overflow: auto;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table td,
+.table th {
+  padding: 5px;
+  border: 1px solid var(--colour-border);
+  text-align: left;
+  vertical-align: top;
+}
+.table td {
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+.table pre {
+  white-space: pre-wrap;
+  max-width: 380px;
+}
+
+.dock {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+  background: var(--colour-surface);
+  display: flex;
+  flex-direction: column;
+}
+.dock[hidden] {
+  display: none;
+}
+.host {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.docked {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+}
+.docked header,
+.docked footer {
+  padding: 4px 8px;
+  gap: 4px;
+}
+.docked .body {
+  padding: 4px 8px;
+}
+.docked footer > span:last-child {
+  display: none;
+}
+.docked footer label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The dock prioritises rows. The full report retains source context, limits and manufacturing prose. */
+.docked .body > p {
+  display: none;
+}
+.docked .table table {
+  min-width: 900px;
+}
+.docked footer label {
+  flex: 1;
+  min-width: 0;
+}
+.docked footer label input {
+  width: 100%;
+  min-width: 0;
+}

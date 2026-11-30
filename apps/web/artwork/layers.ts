@@ -1,8 +1,11 @@
 import { type GeometryDocument, resolveExposures, selectionItems } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { importLimits } from '../import/config';
+import { availableLayerColour } from '../layers/colour';
 import { artworkSubset, pasteArtwork } from './geometry';
+import { mergeArtworkSubsets } from './move';
 import { bakeReplacements } from './operations';
+import type { ArtworkSelection } from './types';
 
 export function nextArtworkLayerName(layers: readonly BoardLayer<GeometryDocument>[]): string {
   let number = 1;
@@ -16,6 +19,7 @@ export function newArtworkLayer(
   id: string,
   name: string,
   geometry: GeometryDocument = resolveExposures([]),
+  layers: readonly BoardLayer<GeometryDocument>[] = [],
 ): BoardLayer<GeometryDocument> {
   return {
     id,
@@ -31,57 +35,61 @@ export function newArtworkLayer(
     boundsMm: geometry.boundsMm,
     visible: true,
     viewMode: 'filled',
-    colour: '#8ee1bf',
+    colour: availableLayerColour(layers),
     opacity: 1,
     artworkEdited: true,
   };
 }
 
-/** Prepare both sides first; callers publish this complete layer set in one state update. */
+// Prepare all affected layers together. Referenced transfers can supply the Worker-resolved destination.
 export function transferToNewLayer(
   layers: readonly BoardLayer<GeometryDocument>[],
-  sourceId: string,
-  expectedGeometry: GeometryDocument,
-  ids: readonly string[],
+  targets: readonly ArtworkSelection[],
   newId: string,
   move: boolean,
   maxLayers = importLimits.files,
+  placed?: GeometryDocument,
 ): readonly BoardLayer<GeometryDocument>[] {
   if (layers.length >= maxLayers)
     throw new Error(`${maxLayers} layer limit reached; remove layers before creating a layer.`);
   if (layers.some((layer) => layer.id === newId)) throw new Error('New layer ID already exists.');
-  const source = layers.find((layer) => layer.id === sourceId);
-  if (source?.state !== 'ready' || source.geometry !== expectedGeometry)
+  const source = layers.find((layer) => layer.id === targets[0]?.layerId);
+  if (
+    !source ||
+    targets.some(
+      ({ layerId, geometry }) =>
+        !layers.some(
+          (layer) => layer.id === layerId && layer.state === 'ready' && layer.geometry === geometry,
+        ),
+    )
+  )
     throw new Error('Selected artwork is no longer available.');
-  const copied = artworkSubset(expectedGeometry, ids);
+  const copied = placed ?? mergeArtworkSubsets(targets);
   if (!copied.contours.length) throw new Error('Select artwork before transferring it.');
-  const selected = new Set(ids);
-  const remaining = move
-    ? artworkSubset(
-        expectedGeometry,
-        selectionItems(expectedGeometry)
-          .filter((item) => !selected.has(item.id))
-          .map((item) => item.id),
-      )
-    : null;
+  const selected = new Map(targets.map(({ layerId, ids }) => [layerId, new Set(ids)]));
   // Transfers create an independent resolved snapshot; moved source geometry bakes any enabled replacements.
   const destination = {
-    ...newArtworkLayer(newId, nextArtworkLayerName(layers), copied),
-    colour: source.colour,
+    ...newArtworkLayer(newId, nextArtworkLayerName(layers), copied, layers),
     viewMode: source.viewMode ?? 'filled',
   };
   return [
-    ...layers.map((layer) =>
-      layer.id === sourceId && remaining
-        ? {
-            ...bakeReplacements(layer),
-            geometry: remaining,
-            boundsMm: remaining.boundsMm,
-            artworkEdited: true,
-            objectMetadata: [],
-          }
-        : layer,
-    ),
+    ...layers.map((layer) => {
+      const ids = selected.get(layer.id);
+      if (!move || !ids || !layer.geometry) return layer;
+      const remaining = artworkSubset(
+        layer.geometry,
+        selectionItems(layer.geometry)
+          .filter((item) => !ids.has(item.id))
+          .map((item) => item.id),
+      );
+      return {
+        ...bakeReplacements(layer),
+        geometry: remaining,
+        boundsMm: remaining.boundsMm,
+        artworkEdited: true,
+        objectMetadata: [],
+      };
+    }),
     destination,
   ];
 }
@@ -118,8 +126,7 @@ export function copySelectedLayers(
       for (let number = 2; result.some((existing) => existing.displayName === name); number++)
         name = `${base} ${number}`;
       result.push({
-        ...newArtworkLayer(id, name, geometry),
-        colour: layer.colour,
+        ...newArtworkLayer(id, name, geometry, result),
         viewMode: layer.viewMode ?? 'filled',
         opacity: layer.opacity,
       });
@@ -129,7 +136,7 @@ export function copySelectedLayers(
     const id = makeId();
     if (result.some((existing) => existing.id === id))
       throw new Error('New layer ID already exists.');
-    result.push(newArtworkLayer(id, nextArtworkLayerName(result), combined));
+    result.push(newArtworkLayer(id, nextArtworkLayerName(result), combined, result));
   }
   return result;
 }

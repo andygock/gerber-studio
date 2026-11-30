@@ -1,12 +1,4 @@
-import {
-  contourArea,
-  contourBounds,
-  freezeGeometry,
-  type GeometryDocument,
-  scaledCoordinate,
-  unionBounds,
-  validateContourParents,
-} from '@gerber-studio/geometry';
+import type { GeometryDocument } from '@gerber-studio/geometry';
 import {
   type InterpretationOptions,
   validateInterpretationOptions,
@@ -15,21 +7,33 @@ import { parseGerber } from '@gerber-studio/gerber-parser';
 import type { ArtworkReplacement, BoardDocument, BoardLayer, PointMm } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
 import { freezeDrawings } from '../artwork/drawing';
+import {
+  isDirectionalShape,
+  radiusInvertedHomePlateShape,
+  radiusInvertedHomePlateThreeArcShape,
+} from '../artwork/stencil-directional';
+import { validateStencilModification } from '../artwork/stencil-modifications';
+import { validateStencilBatch } from '../artwork/stencil-rules';
+import type { ApertureEdit } from '../artwork/stencil-shapes';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import { withLayers } from '../import/board';
 import { gerberOptions, importLimits, projectLimits } from '../import/config';
 import { extractZip } from '../import/zip';
+import { type DcodeSettings, dcodeTargets } from '../library/dcodes';
+import type { CentroidSet } from '../pick-and-place/model';
 import type { Camera } from '../viewer/camera';
 import type { ClearanceResult } from '../viewer/clearance';
 import { inspectionLayers } from '../viewer/inspection';
 import type { MeasurementKind } from '../viewer/MeasurementPanel';
 import type { PinnedMeasurement } from '../viewer/pinned-measurements';
-import { validGeometry, validManifest, validRecipe } from './schema';
+import { validateDocument } from './geometry-admission';
+import { validManifest, validRecipe } from './schema';
 
 // Expanded byte/node budgets, rather than compression ratio alone, bound highly repetitive artwork.
 // Limits apply symmetrically so every successfully saved project can be opened by this codec.
 // Archive policy is configured in gerber.config.ts; original sources share import admission limits.
 export { projectLimits } from '../import/config';
+export { validateDocument } from './geometry-admission';
 
 const features = [
   'canonical-geometry-v1',
@@ -39,6 +43,29 @@ const features = [
   'editable-drawings-v1',
   'rectangular-arrays-v1',
   'polar-arrays-v1',
+  'drawing-booleans-v1',
+  'library-pattern-snapshots-v1',
+  'dcode-flash-replay-v1',
+  'dxf-boundary-selection-v1',
+  'stencil-modifications-v1',
+  'stencil-shapes-v1',
+  'stencil-proportions-v1',
+  'stencil-mixed-units-v1',
+  'stencil-pairs-v1',
+  'stencil-directional-v1',
+  'stencil-radius-inverted-home-plate-v1',
+  'stencil-radius-inverted-home-plate-3-arcs-v1',
+  'stencil-radius-inverted-parameters-v1',
+  'stencil-shape-reduction-first-v1',
+  'stencil-shape-target-coverage-v1',
+  'stencil-pane-coverage-lock-v1',
+  'stencil-grid-coverage-solve-v1',
+  'stencil-grids-v1',
+  'stencil-analysis-profiles-v1',
+  'stencil-template-snapshots-v1',
+  'stencil-rule-batches-v1',
+  'stencil-manufacturing-notes-v1',
+  'pick-and-place-centroids-v1',
 ];
 type Layer = BoardLayer<GeometryDocument>;
 export interface ProjectSettings {
@@ -67,6 +94,7 @@ export interface ProjectSnapshot {
   selected: string | null;
   settings: ProjectSettings;
   viewer: ProjectView;
+  centroidSets?: readonly CentroidSet[];
   interpretationOptions: InterpretationOptions;
   // Retain extension fields from an opened v1 manifest on subsequent saves, without using them as state.
   extras?: Record<string, unknown>;
@@ -102,6 +130,7 @@ interface Manifest {
   selected: string | null;
   settings: ProjectSettings;
   viewer: ProjectView;
+  centroidSets?: readonly CentroidSet[];
   interpretationOptions: InterpretationOptions;
   extensions: Record<string, unknown>;
 }
@@ -131,6 +160,14 @@ function readJson(bytes: Uint8Array): unknown {
   boundedJson(value);
   return value;
 }
+// A JavaScript string uses at most two bytes per UTF-16 code unit. Use the same conservative
+// charge on save and open, independent of the engine's string compression and the ZIP ratio.
+function chargeRecipe(previous: number, serialised: string): number {
+  const total = previous + 2 * serialised.length;
+  if (total > projectLimits.total)
+    fail('Hydrated replacement recipes exceed the project memory limit.');
+  return total;
+}
 async function digest(bytes: Uint8Array): Promise<string> {
   const result = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes));
   return Array.from(new Uint8Array(result), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -148,49 +185,105 @@ function validateHeader(value: unknown): asserts value is Manifest {
     );
   if (header.requiredFeatures?.some((feature) => !features.includes(feature)))
     fail('Project requires features this application does not support.');
+  if (header.centroidSets?.length) {
+    if (!header.requiredFeatures?.includes('pick-and-place-centroids-v1'))
+      fail('Pick and place files require their capability flag.');
+    if (new Set(header.centroidSets.map(({ id }) => id)).size !== header.centroidSets.length)
+      fail('Duplicate saved centroid file ID.');
+  }
   validateInterpretationOptions(header.interpretationOptions);
 }
-function validateDocument(value: unknown): GeometryDocument {
-  if (!validGeometry(value))
-    fail(
-      `Invalid saved geometry: ${validGeometry.errors?.[0]?.instancePath || '/'} ${validGeometry.errors?.[0]?.message}.`,
-    );
-  const document = value as GeometryDocument;
-  validateContourParents(document);
-  // Recompute cheap analytic summaries to catch inconsistent bounds/topology before preview/export.
-  // This is structural admission, not a general self-intersection or independent fixture approval.
-  const bounds = unionBounds(document.contours.map(contourBounds));
-  if (bounds)
-    for (const point of [bounds.min, bounds.max]) {
-      scaledCoordinate(point.x);
-      scaledCoordinate(point.y);
-    }
-  // Allow floating-point evaluation noise, not a world-coordinate-relative physical repair budget.
-  const close = (a: number, b: number) =>
-    Math.abs(a - b) <= 1e-9 + 32 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+// Saved override indices are meaningful only against their embedded original source-operation baseline.
+function validateDcodeRecipe(value: unknown, base: GeometryDocument): void {
+  const settings = value as DcodeSettings;
+  const target = dcodeTargets(base).find((t) => t.key === settings.key);
+  const available = new Set(target?.indices);
   if (
-    bounds
-      ? !document.boundsMm ||
-        !(['min', 'max'] as const).every((side) =>
-          (['x', 'y'] as const).every((axis) =>
-            close(bounds[side][axis], document.boundsMm?.[side][axis] ?? Number.NaN),
-          ),
-        )
-      : document.boundsMm !== null
+    base.negativeImage ||
+    !target ||
+    settings.indices.some((i) => !available.has(i)) ||
+    new Set(settings.indices).size !== settings.indices.length ||
+    (target.unsupported && !settings.flashesOnly)
   )
-    fail('Saved geometry bounds do not match its contours.');
-  const area = document.contours.reduce(
-    (sum, contour) => sum + (contour.depth % 2 ? -1 : 1) * contourArea(contour),
-    0,
-  );
-  if (
-    !close(area, document.areaMm2) ||
-    document.holes !== document.contours.filter((contour) => contour.depth % 2 === 1).length ||
-    document.components !== document.contours.filter((contour) => contour.depth % 2 === 0).length
-  )
-    fail('Saved geometry area or topology is inconsistent.');
-  return freezeGeometry(document);
+    fail('Invalid saved D-code occurrence references.');
 }
+// Batch templates carry the same edit parameters as single operations. Only the edit itself can
+// require these flags; extension fields and embedded source text have no replay semantics.
+function collectEditFeatures(edit: ApertureEdit, required: Set<string>): void {
+  if ('dimensionUnits' in edit && edit.dimensionUnits === 'percent')
+    required.add('stencil-proportions-v1');
+  if (edit.mixedUnits) required.add('stencil-mixed-units-v1');
+  if (edit.kind === 'panes' && edit.coverageLock) required.add('stencil-pane-coverage-lock-v1');
+  if (edit.kind === 'grid' && edit.coverageSolve) required.add('stencil-grid-coverage-solve-v1');
+  if (edit.kind !== 'shape') return;
+  if (edit.shape === radiusInvertedHomePlateShape)
+    required.add('stencil-radius-inverted-home-plate-v1');
+  if (edit.shape === radiusInvertedHomePlateThreeArcShape)
+    required.add('stencil-radius-inverted-home-plate-3-arcs-v1');
+  if (edit.radiusInverted) required.add('stencil-radius-inverted-parameters-v1');
+  if (edit.reductionFirstPercent !== undefined) required.add('stencil-shape-reduction-first-v1');
+  if (edit.shapeCoverage) required.add('stencil-shape-target-coverage-v1');
+}
+
+// The source asset and edit parameters can be shared, but occurrence IDs belong to each operation's
+// input geometry. Keep ownership validation available on cache hits without retaining the source.
+function inspectRecipe(
+  recipe: Record<string, unknown>,
+  base: GeometryDocument,
+  required: Set<string>,
+) {
+  if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
+  const { stencil, stencilBatch, libraryDcode } = recipe;
+  if (stencil !== undefined) {
+    validateStencilModification(stencil, base);
+    required.add('stencil-modifications-v1');
+    collectEditFeatures(stencil.edit, required);
+    if (stencil.pairing) required.add('stencil-pairs-v1');
+    if (stencil.frame || ['shape', 'target'].includes(stencil.edit.kind))
+      required.add('stencil-shapes-v1');
+    if (
+      stencil.directions ||
+      (stencil.edit.kind === 'shape' &&
+        (stencil.edit.flipX || isDirectionalShape(stencil.edit.shape)))
+    )
+      required.add('stencil-directional-v1');
+    if (stencil.copper || stencil.edit.kind === 'grid') required.add('stencil-grids-v1');
+    if (stencil.profile) required.add('stencil-analysis-profiles-v1');
+    if (stencil.preset) required.add('stencil-template-snapshots-v1');
+    if (stencil.manufacturing) required.add('stencil-manufacturing-notes-v1');
+    for (const pair of stencil.copper ?? []) validateDocument(pair.geometry);
+    if (stencil.edit.kind === 'shape' && stencil.edit.pattern)
+      validateDocument(stencil.edit.pattern);
+  }
+  if (stencilBatch !== undefined) {
+    validateStencilBatch(stencilBatch, base);
+    required.add('stencil-rule-batches-v1');
+    if (stencilBatch.manufacturing) required.add('stencil-manufacturing-notes-v1');
+    for (const rule of stencilBatch.setup.rules) collectEditFeatures(rule.template.edit, required);
+  }
+  if (recipe.format && recipe.format !== 'dxf') required.add('vector-replacement-sources-v1');
+  if (recipe.dxfSettings) {
+    if (recipe.format !== 'dxf') fail('DXF settings require a DXF source.');
+    required.add('dxf-boundary-selection-v1');
+  }
+  if (recipe.libraryPattern) {
+    validateDocument(recipe.libraryPattern);
+    required.add('library-pattern-snapshots-v1');
+  }
+  if (libraryDcode) {
+    if (!recipe.libraryPattern) fail('D-code replacement needs its embedded pattern.');
+    validateDcodeRecipe(libraryDcode, base);
+    required.add('dcode-flash-replay-v1');
+  }
+  if (recipe.interpretationOptions !== undefined)
+    validateInterpretationOptions(recipe.interpretationOptions);
+  return (other: GeometryDocument) => {
+    if (stencil !== undefined) validateStencilModification(stencil, other);
+    if (stencilBatch !== undefined) validateStencilBatch(stencilBatch, other);
+    if (libraryDcode) validateDcodeRecipe(libraryDcode, other);
+  };
+}
+
 export function serialisePins(pins: readonly PinnedMeasurement[]): readonly ProjectPin[] {
   return pins.map((pin) => ({
     ...pin,
@@ -226,8 +319,10 @@ export function restorePins(
 // Compression and hashing run in the project Worker. Only durable data enters the manifest; runtime
 // parser ASTs, timings, history, selection/search indexes and preview caches are intentionally excluded.
 export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Array> {
-  let vectorRecipes = false;
-  const vectorLayers = snapshot.board.layers.some((layer) => layer.sourceFormat === 'svg');
+  const required = new Set(['canonical-geometry-v1', 'replacement-recipes-v1']);
+  if (snapshot.centroidSets?.length) required.add('pick-and-place-centroids-v1');
+  const chargedRecipes = new Set<string>();
+  let recipeBytes = 0;
   const files: Record<string, Uint8Array> = {};
   let total = 0;
   const add = (path: string, bytes: Uint8Array) => {
@@ -276,6 +371,13 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     } = layer;
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
     freezeDrawings(layer.drawings ?? []);
+    if (layer.sourceFormat === 'svg') required.add('vector-layer-sources-v1');
+    for (const drawing of layer.drawings ?? []) {
+      required.add('editable-drawings-v1');
+      if (drawing.boolean) required.add('drawing-booleans-v1');
+      if (drawing.array)
+        required.add(drawing.array.kind === 'polar' ? 'polar-arrays-v1' : 'rectangular-arrays-v1');
+    }
     if (layer.drawings?.length && (!drawingBase || layer.artworkReplacements?.length))
       fail('Editable drawings require an exclusive saved baseline.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
@@ -300,22 +402,23 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     const replacements: StoredReplacement[] = [];
     for (const operation of artworkReplacements) {
       const recipe = readJson(strToU8(operation.recipe)) as Record<string, unknown>;
-      if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
-      if (recipe.interpretationOptions !== undefined)
-        validateInterpretationOptions(recipe.interpretationOptions);
+      inspectRecipe(recipe, operation.inputGeometry, required);
       // Different placements commonly reuse the same vector text. Hash it independently of alignment so
       // repeated adjustment recipes do not duplicate a large source inside each compressed member.
       const textBytes = strToU8(recipe.text as string);
       if (textBytes.length > importLimits.bytes)
         fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
       const format = (recipe.format as string | undefined) ?? 'dxf';
-      if (format !== 'dxf') vectorRecipes = true;
       const textReference = await asset('sources', textBytes, format);
       const recipeReference = await asset(
         'recipes',
         strToU8(JSON.stringify({ ...recipe, text: textReference })),
         'json',
       );
+      if (!chargedRecipes.has(recipeReference)) {
+        recipeBytes = chargeRecipe(recipeBytes, JSON.stringify(recipe));
+        chargedRecipes.add(recipeReference);
+      }
       replacements.push({
         ...operation,
         recipe: recipeReference,
@@ -344,22 +447,10 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     version: 1,
     worldUnits: 'mm',
     axis: 'Y-up',
+    // Write over the preserved manifest field so removing all files cannot restore stale centroids.
+    centroidSets: snapshot.centroidSets?.length ? snapshot.centroidSets : undefined,
     // Older applications must refuse unsupported adjustment sources before publishing a project.
-    requiredFeatures: features.filter(
-      (feature) =>
-        (vectorRecipes || feature !== 'vector-replacement-sources-v1') &&
-        (vectorLayers || feature !== 'vector-layer-sources-v1') &&
-        (snapshot.board.layers.some((layer) => layer.drawings?.length) ||
-          feature !== 'editable-drawings-v1') &&
-        (snapshot.board.layers.some((layer) =>
-          layer.drawings?.some((d) => d.array?.kind === 'rectangular'),
-        ) ||
-          feature !== 'rectangular-arrays-v1') &&
-        (snapshot.board.layers.some((layer) =>
-          layer.drawings?.some((d) => d.array?.kind === 'polar'),
-        ) ||
-          feature !== 'polar-arrays-v1'),
-    ),
+    requiredFeatures: features.filter((feature) => required.has(feature)),
     layers,
     selected: snapshot.selected,
     settings: {
@@ -428,6 +519,44 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     geometries.set(reference, result);
     return result;
   };
+  // Geometry is cached separately. Charge the retained, fully hydrated recipe once per asset,
+  // including source text shared by different recipes and JSON escaping in the final string.
+  let recipeBytes = 0;
+  const recipes = new Map<
+    string,
+    { serialised: string; checkOwner: (base: GeometryDocument) => void }
+  >();
+  const hydrateRecipe = (path: string, base: GeometryDocument) => {
+    const cached = recipes.get(path);
+    if (cached) {
+      cached.checkOwner(base);
+      return cached.serialised;
+    }
+    const persisted = readJson(files.get(path) ?? fail('Missing replacement recipe.'));
+    if (!persisted || typeof persisted !== 'object' || Array.isArray(persisted))
+      fail('Invalid saved replacement recipe.');
+    const reference = (persisted as Record<string, unknown>).text;
+    if (
+      typeof reference !== 'string' ||
+      !/^sources\/[a-f0-9]{64}\.(dxf|svg|gbr)$/.test(reference) ||
+      !reference.endsWith(`.${(persisted as Record<string, unknown>).format ?? 'dxf'}`)
+    )
+      fail('Invalid replacement source reference.');
+    const textBytes = files.get(reference) ?? fail('Missing replacement source.');
+    if (textBytes.length > importLimits.bytes)
+      fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
+    const recipe: Record<string, unknown> = { ...persisted, text: decoder.decode(textBytes) };
+    const serialised = JSON.stringify(recipe);
+    recipeBytes = chargeRecipe(recipeBytes, serialised);
+    const required = new Set<string>();
+    const checkOwner = inspectRecipe(recipe, base, required);
+    for (const feature of required) {
+      if (!manifest.requiredFeatures.includes(feature))
+        fail(`Missing recipe capability: ${feature}.`);
+    }
+    recipes.set(path, { serialised, checkOwner });
+    return serialised;
+  };
   const ids = new Set<string>();
   const layers = manifest.layers.map((stored): Layer => {
     if (ids.has(stored.id)) fail('Duplicate project layer ID.');
@@ -449,31 +578,15 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if ((stored.state === 'ready') !== !!current)
       fail('Layer readiness disagrees with saved artwork.');
     const operations = stored.artworkReplacements.map((operation) => {
-      const persisted = readJson(
-        files.get(operation.recipe) ?? fail('Missing replacement recipe.'),
-      );
-      if (!persisted || typeof persisted !== 'object' || Array.isArray(persisted))
-        fail('Invalid saved replacement recipe.');
-      const reference = (persisted as Record<string, unknown>).text;
-      if (
-        typeof reference !== 'string' ||
-        !/^sources\/[a-f0-9]{64}\.(dxf|svg|gbr)$/.test(reference) ||
-        !reference.endsWith(`.${(persisted as Record<string, unknown>).format ?? 'dxf'}`)
-      )
-        fail('Invalid replacement source reference.');
-      const textBytes = files.get(reference) ?? fail('Missing replacement source.');
-      if (textBytes.length > importLimits.bytes)
-        fail(`Replacement source exceeds ${importLimits.bytes} bytes.`);
-      const recipe = { ...persisted, text: decoder.decode(textBytes) };
-      if (!validRecipe(recipe)) fail('Invalid saved replacement recipe.');
-      if ('interpretationOptions' in recipe)
-        validateInterpretationOptions(recipe.interpretationOptions);
+      const inputGeometry =
+        geometry(operation.inputGeometry) ?? fail('Missing replacement input geometry.');
+      const recipe = hydrateRecipe(operation.recipe, inputGeometry);
       return {
         ...operation,
-        recipe: JSON.stringify(recipe),
+        recipe,
         removalMask: geometry(operation.removalMask) as GeometryDocument,
         inserted: geometry(operation.inserted) as GeometryDocument,
-        inputGeometry: geometry(operation.inputGeometry) as GeometryDocument,
+        inputGeometry,
       };
     });
     if (new Set(operations.map((operation) => operation.id)).size !== operations.length)
@@ -481,6 +594,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     const base = geometry(stored.artworkReplacementBase);
     const drawingBase = geometry(stored.drawingBase),
       drawings = freezeDrawings(stored.drawings ?? []);
+    if (
+      drawings.some((d) => d.boolean) &&
+      !manifest.requiredFeatures.includes('drawing-booleans-v1')
+    )
+      fail('Boolean drawings require their capability flag.');
     if (
       drawings.some((d) => d.array?.kind === 'rectangular') &&
       !manifest.requiredFeatures.includes('rectangular-arrays-v1')
@@ -499,10 +617,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     )
       fail('Editable drawings require an exclusive baseline and capability flag.');
     if (operations.length && !base) fail('Replacement operations require a saved base.');
+    // Rejected layers retain their original diagnostics and have no usable provenance to rebuild.
     // Retain canonical artwork, but never publish truncated syntax/provenance when the current
     // installation has lower command/diagnostic budgets than the project was saved with.
     const parseResult =
-      sourceBytes.length && stored.sourceFormat !== 'svg'
+      stored.state === 'ready' && sourceBytes.length && stored.sourceFormat !== 'svg'
         ? parseGerber(source, {
             maxSourceLength: gerberOptions.maxSourceLength,
             maxCommands: gerberOptions.maxCommands,
@@ -538,6 +657,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     selected: manifest.selected,
     settings: manifest.settings,
     viewer: manifest.viewer,
+    ...(manifest.centroidSets?.length && { centroidSets: manifest.centroidSets }),
     interpretationOptions: manifest.interpretationOptions,
     extras: manifest as unknown as Record<string, unknown>,
   };

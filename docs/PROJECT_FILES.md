@@ -1,5 +1,7 @@
 # Local project files
 
+DXF replacement recipes may include `dxfSettings` (nested/openings interpretation, entity types and optional expanded-source indices). These require `dxf-boundary-selection-v1`; absent settings retain historical strict nesting. Canonical material remains self-contained and authoritative.
+
 Gerber Studio saves a self-contained `.gerberstudio` file: a ZIP32 archive with DEFLATE compression, a versioned JSON manifest and SHA-256-addressed assets. Processing is local in a terminable Worker; projects are never uploaded. Save downloads a file using the project name; Save As chooses another name. Browser download preferences control the destination and whether an existing file is overwritten.
 
 ## Commands
@@ -25,13 +27,21 @@ Manifest identity is `gerber-studio-project`, version `1`, world units `mm`, axi
 
 Layer presentation, classification, source units/attributes/diagnostics, per-source interpretation configuration, object metadata and source-operation provenance are saved alongside authoritative resolved geometry. Preview/export use that saved geometry; reopening only reconstructs the syntax AST, never silently reinterprets source with a newer geometry engine. Analytical circles and signed bulge arcs, contour ownership, approximation flags and uncertainty budgets retain their numeric precision. JSON normalises signed zero, which has no physical distinction for coordinates/straight-edge bulges.
 
+Resolved Gerber reference points travel with the saved geometry, including points assigned through the canvas context menu. Older projects can derive reference points from the source flash placements their saved geometry retained.
+
 Copied/merged/artwork-only layers do not need fabricated source Gerber files. Editable replacements retain their first base, each operation's input, insertion/removal masks, enabled state and adjustment recipe, independently of undo. Identical source/geometry/recipe assets are stored once; repeated DXF input is deduplicated independently of placement settings. Current geometry is saved for every layer to protect saved artwork from later interpreter changes.
 
+Rejected Gerber layers retain their source and saved diagnostics, including parser budget failures. Only ready Gerber layers rebuild parser provenance.
+
 Camera position/zoom, named measurements and active layer are restored. Measurement pick owners are referenced by stable layer/item keys and reconstructed against reopened immutable geometry; edits retain existing measurement invalidation behaviour. SVG/DXF/PDF/ZIP export settings are restored. Dock widths, temporary tool forms/selections/search results, clipboard, undo/redo, parser ASTs, timings and renderer/spatial caches are excluded.
+
+Projects with pick and place files declare `pick-and-place-centroids-v1` and save their names, visibility, aligned world-mm points, headings and imported fields in the manifest. [Import and alignment](IMPORT_AND_LAYERS.md#pick-and-place-centroids)
 
 ## Admission and resource policy
 
 Projects are bounded to 32 MB compressed, 128 MB expanded, 32 MB per member, 4096 members and a 2000:1 declared expansion ratio. Historical Gerber and replacement DXF sources remain bounded to 1 MB each. Existing Gerber ZIP import keeps its separate smaller limits. ZIP structural/local/central/overlap/path/CRC checks run before schema admission; inflation checks actual output against declared bounds. Duplicate entries, missing references and asset SHA-256 mismatches fail. Hashes detect corruption; they are not signatures or authenticity guarantees.
+
+The codec limits the combined size of distinct reconstructed recipe strings to the configured project total, charging two bytes per UTF-16 code unit on save and open. Operations sharing a recipe asset reuse its string. Different recipes that embed the same source each count towards the limit. Occurrence references are checked against each operation’s input geometry.
 
 JSON is bounded to depth 64 and two million visited nodes per document; unsafe prototype keys and non-finite numbers fail. Schemas bound layers, operations (32/layer), measurements (100), geometry/provenance and recipes. Analytic bounds, area summaries and contour parent ownership are checked before publication. This is structural admission, not general geometric self-intersection proof or independent fixture approval. Existing geometry/export resource guards continue to apply when opened artwork is queried or edited. Save applies the same schema/resource policy and archive admission without allocating another fully decoded project.
 

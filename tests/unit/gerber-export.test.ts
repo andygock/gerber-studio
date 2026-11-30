@@ -1,16 +1,161 @@
 import { readFileSync } from 'node:fs';
-import { resolveShapes } from '@gerber-studio/geometry';
+import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { strFromU8, unzipSync } from 'fflate';
 import gerberToSvg from 'gerber-to-svg';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
 import { newArtworkLayer } from '../../apps/web/artwork/layers';
+import { mirrorArtwork } from '../../apps/web/artwork/mirror';
+import { combineArtwork, transformGeometry } from '../../apps/web/artwork/replacement';
 import { exportBatch } from '../../apps/web/export/batch';
 import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
 
+const flashedPads = (commands: string) => {
+  const geometry = interpretGerber(`%FSLAX66Y66*%\n%MOMM*%\n${commands}\nM02*\n`).geometry;
+  if (!geometry) throw new Error('Missing Gerber reference fixture geometry.');
+  return geometry;
+};
+const offCentreFlash = () =>
+  flashedPads(
+    '%AMOFFSET*4,1,4,1,-1,5,-1,5,1,1,1,1,-1,0*%\n%ADD10OFFSET*%\nD10*\nX4000000Y5000000D03*',
+  );
+
 // Approved independent source fixtures supply numerical truth; the unrelated reader also checks output.
 describe('resolved Gerber export', () => {
+  it('preserves centred and off-centre source flashes, including singleton apertures', async () => {
+    const rectangle = flashedPads('%ADD10R,4X2*%\nD10*\nX10000000Y20000000D03*');
+    const source = offCentreFlash();
+    const output = exportGerber(source);
+    expect(exportGerber(rectangle)).toContain('X10000000Y20000000D03*');
+    expect(output).toContain('X4000000Y5000000D03*');
+    const bounds = { min: { x: 5, y: 4 }, max: { x: 9, y: 6 } };
+    expect(interpretGerber(output).geometry?.boundsMm).toEqual(bounds);
+    const reader = gerberToSvg(output);
+    const svg: string[] = [];
+    const warnings: unknown[] = [];
+    reader.on('warning', (warning: unknown) => warnings.push(warning));
+    for await (const part of reader) svg.push(String(part));
+    expect(warnings).toEqual([]);
+    expect(svg.join('')).toContain('width="4mm" height="2mm" viewBox="5000 4000 4000 2000"');
+  });
+
+  it('keeps a vertical obround as a standard centred flash', () => {
+    const source = flashedPads('%ADD10O,2X6*%\nD10*\nX10000000Y20000000D03*');
+    const output = exportGerber(source);
+    expect(output).toContain('O,2.000000X6.000000*%');
+    expect(output).toContain('X10000000Y20000000D03*');
+    expect(interpretGerber(output).geometry?.boundsMm).toEqual({
+      min: { x: 9, y: 17 },
+      max: { x: 11, y: 23 },
+    });
+  });
+
+  it('moves, rotates and mirrors a reference with its pad', () => {
+    const source = offCentreFlash();
+    const [pad] = selectionItems(source);
+    if (!pad) throw new Error('Missing source pad.');
+    const mirrored = mirrorArtwork(
+      source,
+      [pad.id],
+      [
+        { x: 10, y: 0 },
+        { x: 10, y: 1 },
+      ],
+      false,
+    );
+    const moved = transformGeometry(mirrored, { angle: 0, translation: { x: 2, y: -3 } });
+    expect(exportGerber(moved)).toContain('X18000000Y2000000D03*');
+    const rotated = transformGeometry(source, { angle: Math.PI / 2, translation: { x: 0, y: 0 } });
+    expect(exportGerber(rotated)).toContain('X-5000000Y4000000D03*');
+  });
+
+  it('uses the area centroid of edited pads with holes and preserves unrelated flashes', () => {
+    const outer = flashedPads(
+      '%ADD10R,6X4*%\nD10*\nX3000000Y2000000D03*\n%ADD11R,1X1*%\nD11*\nX10000000Y10000000D03*',
+    );
+    const hole = resolveShapes([
+      { kind: 'rectangle', centre: { x: 4, y: 2 }, width: 2, height: 2 },
+    ]);
+    const edited = combineArtwork([
+      { geometry: outer, polarity: 'dark' },
+      { geometry: hole, polarity: 'clear' },
+    ]);
+    const output = exportGerberLayers([{ geometry: edited, visible: true, artworkEdited: true }]);
+    expect(output).toContain('X2800000Y2000000D03*');
+    expect(output).toContain('X10000000Y10000000D03*');
+    expect(output).not.toContain('X3000000Y2000000D03*');
+    const restored = interpretGerber(output).geometry;
+    expect(restored?.areaMm2).toBe(21);
+    expect(restored?.holes).toBe(1);
+    expect(restored && exportGerber(restored)).toContain('X2800000Y2000000D03*');
+  });
+
+  it('uses separate centroids after splitting and one centroid after merging', () => {
+    const original = offCentreFlash();
+    const cutter = resolveShapes([
+      { kind: 'rectangle', centre: { x: 7, y: 5 }, width: 2, height: 4 },
+    ]);
+    const split = combineArtwork([
+      { geometry: original, polarity: 'dark' },
+      { geometry: cutter, polarity: 'clear' },
+    ]);
+    const splitText = exportGerber(split, true);
+    expect(splitText).toContain('X5500000Y5000000D03*');
+    expect(splitText).toContain('X8500000Y5000000D03*');
+    const extension = resolveShapes([
+      { kind: 'rectangle', centre: { x: 9, y: 5 }, width: 2, height: 2 },
+    ]);
+    const merged = combineArtwork([
+      { geometry: original, polarity: 'dark' },
+      { geometry: extension, polarity: 'dark' },
+    ]);
+    const mergedText = exportGerber(merged, true);
+    expect(mergedText.match(/D03\*/g)).toHaveLength(1);
+    expect(mergedText).toContain('X7500000Y5000000D03*');
+  });
+
+  it('exports a custom curved pad reference and preserves it across an aperture-block re-import', () => {
+    const source = resolveShapes([
+      {
+        kind: 'capsule',
+        start: { x: 3, y: 4 },
+        end: { x: 3, y: 6 },
+        radius: 1,
+      },
+    ]);
+    const edited = setGerberAnchor(source, 0, { x: 2, y: 5 });
+    const output = exportGerber(edited);
+    expect(output).toContain('%ABD');
+    expect(output).toContain('X2000000Y5000000D03*');
+    const restored = interpretGerber(output).geometry;
+    expect(restored?.boundsMm).toEqual(source.boundsMm);
+    expect(restored && exportGerber(restored)).toContain('X2000000Y5000000D03*');
+  });
+
+  it('centres a newly drawn triangle and preserves a custom circular flash point', () => {
+    const triangle = resolveShapes([
+      {
+        kind: 'region',
+        contours: [
+          [
+            [20, 0, 0],
+            [26, 0, 0],
+            [20, 3, 0],
+          ],
+        ],
+      },
+    ]);
+    expect(exportGerberLayers([{ geometry: triangle, visible: true }])).toContain(
+      'X22000000Y1000000D03*',
+    );
+    const circle = resolveShapes([{ kind: 'circle', centre: { x: 3, y: 5 }, radius: 1 }]);
+    const output = exportGerber(setGerberAnchor(circle, 0, { x: 2, y: 4 }));
+    expect(output).toContain('X2000000Y4000000D03*');
+    expect(interpretGerber(output).geometry?.boundsMm).toEqual(circle.boundsMm);
+  });
+
   it('restores a nested island after clear-hole regions', () => {
     const original = interpretGerber(readFileSync('tests/fixtures/m03/f014.gbr', 'utf8')).geometry;
     if (!original) throw new Error('Missing approved F014 geometry.');

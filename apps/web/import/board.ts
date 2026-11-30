@@ -2,6 +2,7 @@ import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-stud
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { type ImportInterpretation, interpretSvgTree, svgTree } from '../artwork/svg';
+import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
 import { gerberOptions, importLimits } from './config';
 import { abortError } from './worker';
@@ -21,7 +22,6 @@ export const emptyBoard: BoardDocument<GeometryDocument> = {
   layers: [],
   boundsMm: null,
 };
-const colours = ['#8ee1bf', '#e5bc74', '#8ab6ed', '#e49bc8', '#c6b7ed'];
 
 // Admission policy lives in root gerber.config.ts and is validated by import/config.ts.
 export { importLimits } from './config';
@@ -79,7 +79,7 @@ export async function importFiles(
       displayName: file.name,
       visible: true,
       opacity: 1,
-      colour: colours[(firstIndex + index) % colours.length] ?? '#8ee1bf',
+      colour: layerPalette[(firstIndex + index) % layerPalette.length] ?? '#8ee1bf',
       attributes: {},
       ...classifyLayer(file.name, {}),
       source: '',
@@ -96,16 +96,22 @@ export async function importFiles(
       diagnostics: [{ severity: 'error', code, message }],
     });
     if (file.failure) return reject('ARCHIVE_FAILED', file.failure);
-    else if (
-      firstIndex + index >= importLimits.files ||
-      file.size > importLimits.bytes ||
-      totalBytes > importLimits.totalBytes
-    )
+    if (firstIndex + index >= importLimits.files)
       return reject(
         'RESOURCE_LIMIT',
-        `Limit: ${importLimits.files} layers, ${importLimits.bytes} bytes per file, ${importLimits.totalBytes} bytes per batch.`,
+        `This file would occupy layer ${firstIndex + index + 1} (layer limit ${importLimits.files}).`,
       );
-    else if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
+    if (file.size > importLimits.bytes)
+      return reject(
+        'RESOURCE_LIMIT',
+        `File size is ${file.size} bytes (per-file limit ${importLimits.bytes} bytes).`,
+      );
+    if (totalBytes > importLimits.totalBytes)
+      return reject(
+        'RESOURCE_LIMIT',
+        `Batch size through this file is ${totalBytes} bytes (batch limit ${importLimits.totalBytes} bytes).`,
+      );
+    if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
       return reject(
         'UNSUPPORTED_FILE',
         /\.zip$/i.test(file.name)
@@ -117,9 +123,13 @@ export async function importFiles(
         const source = await file.text();
         if (options.signal?.aborted) throw abortError();
         // Recheck actual content after reading: declared file size and extension are insufficient validation.
-        if (source.length > importLimits.bytes || source.startsWith('PK\x03\x04')) {
-          return reject('UNSUPPORTED_FILE', 'Oversized input or ZIP archive.');
-        }
+        if (source.length > importLimits.bytes)
+          return reject(
+            'RESOURCE_LIMIT',
+            `Decoded source length is ${source.length} UTF-16 code units (limit ${importLimits.bytes}).`,
+          );
+        if (source.startsWith('PK\x03\x04'))
+          return reject('UNSUPPORTED_FILE', 'Expand ZIP archives before Gerber interpretation.');
         const interpreted = options.process
           ? await options.process(source, file, index)
           : file.name.toLowerCase().endsWith('.svg')

@@ -5,7 +5,7 @@ import { type GeometryDocument, resolveShapes, selectionItems } from '@gerber-st
 import type { ArtworkReplacement } from '@gerber-studio/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newArtworkLayer } from '../../apps/web/artwork/layers';
 import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
 import { ReplacementPanel } from '../../apps/web/artwork/ReplacementPanel';
@@ -28,6 +28,13 @@ vi.mock('../../apps/web/artwork/replacement-worker', () => ({
   }),
 }));
 beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () =>
       ({
@@ -44,8 +51,10 @@ beforeAll(() => {
       }) as unknown as CanvasRenderingContext2D,
   );
 });
+afterAll(() => vi.unstubAllGlobals());
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   delayed.hold = false;
   delayed.resolve = null;
   delayed.signal = null;
@@ -87,6 +96,56 @@ async function upload() {
   await waitFor(() => expect(screen.getByLabelText('Replacement pattern preview')).toBeTruthy());
 }
 describe('pattern replacement user workflow', () => {
+  it('retains selected DXF opening semantics when adjusting an applied operation', async () => {
+    const ui = setup();
+    fireEvent.click(screen.getByText('Replace selected matches…'));
+    const source = readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8');
+    const file = new File([source], 'grid.dxf');
+    Object.defineProperty(file, 'text', { value: async () => source });
+    fireEvent.change(screen.getByLabelText('Upload replacement artwork'), {
+      target: { files: [file] },
+    });
+    await screen.findByText('Confirm units and layers');
+    fireEvent.click(screen.getByLabelText('LWPOLYLINE (4)'));
+    fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
+      target: { value: 'openings' },
+    });
+    fireEvent.click(screen.getByText('Confirm units and layers'));
+    await screen.findByLabelText('Replacement pattern preview');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    await screen.findByRole('button', { name: 'Apply replacement' });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply replacement' }));
+    await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
+    const operation = (
+      ui.apply.mock.calls[0] as unknown as [
+        string,
+        GeometryDocument,
+        ArtworkReplacement<GeometryDocument>,
+      ]
+    )[2];
+    expect(JSON.parse(operation.recipe).dxfSettings).toEqual({
+      mode: 'openings',
+      types: ['CIRCLE'],
+    });
+    expect(operation.inserted.areaMm2).toBeCloseTo(Math.PI, 8);
+    ui.rerender(
+      createElement(ReplacementPanel, {
+        layer: replacementLayer(layer, [operation], replayReplacements(base, [operation])),
+        selection,
+        editing: ui.editing,
+        onOverlay: ui.onOverlay,
+        onPick: ui.onPick,
+      }),
+    );
+    fireEvent.click(screen.getByText('Adjust'));
+    await screen.findByLabelText('DXF boundary interpretation');
+    expect((screen.getByLabelText('DXF boundary interpretation') as HTMLSelectElement).value).toBe(
+      'openings',
+    );
+    expect((screen.getByLabelText('LWPOLYLINE (4)') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByText('Confirm units and layers'));
+    await screen.findByLabelText('Replacement pattern preview');
+  });
   it.each(['svg', 'gbr'] as const)(
     'imports physical %s, applies it and restores its format during adjustment',
     async (format) => {
@@ -103,9 +162,9 @@ describe('pattern replacement user workflow', () => {
       });
       await screen.findByLabelText('Replacement pattern preview');
       expect(screen.queryByLabelText('DXF drawing units')).toBeNull();
-      fireEvent.click(screen.getByText('Preview replacement'));
-      await screen.findByText('Apply replacement');
-      fireEvent.click(screen.getByText('Apply replacement'));
+      fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+      await screen.findByRole('button', { name: 'Apply replacement' });
+      fireEvent.click(screen.getByRole('button', { name: 'Apply replacement' }));
       await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
       const operation = (
         ui.apply.mock.calls[0] as unknown as [
@@ -129,25 +188,25 @@ describe('pattern replacement user workflow', () => {
       );
       fireEvent.click(screen.getByText('Adjust'));
       await screen.findByLabelText('Replacement pattern preview');
-      fireEvent.click(screen.getByText('Preview replacement'));
-      await screen.findByText('Apply adjustment');
+      fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+      await screen.findByRole('button', { name: 'Apply adjustment' });
     },
   );
   it('requires acceptance of reported web warnings and resets acceptance after geometry changes', async () => {
     setup();
     await upload();
     fireEvent.change(screen.getByLabelText('Minimum web (mm)'), { target: { value: '2' } });
-    fireEvent.click(screen.getByText('Preview replacement'));
-    const apply = await screen.findByText('Apply replacement');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    const apply = await screen.findByRole('button', { name: 'Apply replacement' });
     expect((apply as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Accept reported geometry warnings'));
     expect((apply as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(screen.getByLabelText('Replacement offset X (mm)'), {
       target: { value: '1' },
     });
-    expect(screen.queryByText('Apply replacement')).toBeNull();
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply replacement');
+    expect(screen.queryByRole('button', { name: 'Apply replacement' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    await screen.findByRole('button', { name: 'Apply replacement' });
     expect(
       (screen.getByLabelText('Accept reported geometry warnings') as HTMLInputElement).checked,
     ).toBe(false);
@@ -155,9 +214,9 @@ describe('pattern replacement user workflow', () => {
   it('restores an applied operation for adjustment and replays its changed geometry', async () => {
     const ui = setup();
     await upload();
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply replacement');
-    fireEvent.click(screen.getByText('Apply replacement'));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    await screen.findByRole('button', { name: 'Apply replacement' });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply replacement' }));
     await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
     const operation = (
       ui.apply.mock.calls[0] as unknown as [
@@ -183,20 +242,26 @@ describe('pattern replacement user workflow', () => {
     fireEvent.change(screen.getByLabelText('Replacement offset X (mm)'), {
       target: { value: '2' },
     });
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply adjustment');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    await screen.findByRole('button', { name: 'Apply adjustment' });
     const overlay = ui.onOverlay.mock.calls.at(-1)?.[0];
     expect(overlay.preview.geometry.boundsMm.min.x).toBe(-4);
     expect(overlay.preview.geometry.boundsMm.max.x).toBe(8);
-    fireEvent.click(screen.getByText('Apply adjustment'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply adjustment' }));
     await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(2));
     expect((ui.apply.mock.calls[1] as unknown as unknown[])[3]).toBe(operation.id);
   });
   it('requires explicit import confirmation, previews canonical changes and applies one named operation', async () => {
     const ui = setup();
     await upload();
-    expect((screen.getByText('Preview replacement') as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByText('Preview replacement'));
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Preview replacement',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Replacement summary').textContent).toContain(
         '100.000 → 48.000',
@@ -205,7 +270,7 @@ describe('pattern replacement user workflow', () => {
     await waitFor(() =>
       expect(ui.onOverlay.mock.calls.at(-1)?.[0]?.preview.geometry.areaMm2).toBe(48),
     );
-    fireEvent.click(screen.getByText('Apply replacement'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply replacement' }));
     await waitFor(() => expect(ui.apply).toHaveBeenCalledTimes(1));
     const [id, owner, operation] = ui.apply.mock.calls[0] as unknown as [
       string,
@@ -221,16 +286,22 @@ describe('pattern replacement user workflow', () => {
   it('invalidates preview after offsets, unit changes and layer geometry changes', async () => {
     const ui = setup();
     await upload();
-    fireEvent.click(screen.getByText('Preview replacement'));
-    await screen.findByText('Apply replacement');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
+    await screen.findByRole('button', { name: 'Apply replacement' });
     fireEvent.change(screen.getByLabelText('Replacement offset X (mm)'), {
       target: { value: '2' },
     });
-    expect(screen.queryByText('Apply replacement')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply replacement' })).toBeNull();
     expect(ui.onOverlay.mock.calls.at(-1)?.[0]).toBeNull();
     fireEvent.change(screen.getByLabelText('DXF drawing units'), { target: { value: 'in' } });
     expect(screen.queryByLabelText('Replacement pattern preview')).toBeNull();
-    expect((screen.getByText('Preview replacement') as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Preview replacement',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
     ui.rerender(
       createElement(ReplacementPanel, {
         layer: { ...layer, geometry: resolveShapes([]) },
@@ -255,21 +326,21 @@ describe('pattern replacement user workflow', () => {
     await act(async () => callback({ x: 5, y: 6 }));
     expect((screen.getByLabelText('Target A X (mm)') as HTMLInputElement).value).toBe('5');
     fireEvent.change(screen.getByLabelText('Target B X (mm)'), { target: { value: '50' } });
-    fireEvent.click(screen.getByText('Preview replacement'));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
     await screen.findByText(/Anchor distances differ/);
-    expect(screen.queryByText('Apply replacement')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply replacement' })).toBeNull();
   });
   it('cancels pending work and cannot restore a late preview', async () => {
     const ui = setup();
     await upload();
     delayed.hold = true;
-    fireEvent.click(screen.getByText('Preview replacement'));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview replacement' }));
     await screen.findByText('Cancel pattern preview');
     const late = delayed.resolve;
     fireEvent.click(screen.getByText('Cancel pattern preview'));
     expect(delayed.signal?.aborted).toBe(true);
     await act(async () => late?.());
-    expect(screen.queryByText('Apply replacement')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply replacement' })).toBeNull();
     expect(ui.onOverlay.mock.calls.at(-1)?.[0]).toBeNull();
   });
 });

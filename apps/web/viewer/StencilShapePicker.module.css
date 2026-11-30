@@ -1,0 +1,70 @@
+.picker {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.picker > label[for] {
+  margin: 0;
+}
+
+.trigger,
+.options > [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.trigger svg,
+.options svg {
+  flex: none;
+}
+
+.trigger::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: auto;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.trigger[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+/* Keep all options reachable within the inspector's independently scrolling body. */
+.options {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-background);
+}
+
+.options > [role="option"] {
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.options > [aria-selected="true"] {
+  color: var(--colour-accent);
+}
+
+.options > [data-active="true"],
+.options > [aria-disabled="false"]:hover {
+  background: var(--colour-border);
+}
+
+.options > [aria-disabled="true"] {
+  color: var(--colour-muted);
+  cursor: default;
+}
+
+.unavailableReason {
+  display: block;
+  font-size: inherit;
+}

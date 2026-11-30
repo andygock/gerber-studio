@@ -11,16 +11,20 @@ export interface Camera {
   readonly pixelsPerMm: number;
 }
 export const initialCamera: Camera = { centre: { x: 0, y: 0 }, pixelsPerMm: 1 };
-export function fitCamera(bounds: BoundsMm | null, viewport: Viewport): Camera {
+export function fitCamera(bounds: BoundsMm | null, viewport: Viewport, padding = 24): Camera {
   if (!bounds) return initialCamera;
-  // Reserve 24 CSS pixels on each side; protect empty extents and clamp extreme zoom scales.
+  // Reserve padding in CSS pixels on each side, protect empty extents and clamp extreme zoom scales.
   const width = Math.max(bounds.max.x - bounds.min.x, 0.000001),
     height = Math.max(bounds.max.y - bounds.min.y, 0.000001);
   return {
     centre: { x: (bounds.min.x + bounds.max.x) / 2, y: (bounds.min.y + bounds.max.y) / 2 },
     pixelsPerMm: Math.max(
       1e-6,
-      Math.min(1e6, (viewport.width - 48) / width, (viewport.height - 48) / height),
+      Math.min(
+        1e6,
+        (viewport.width - 2 * padding) / width,
+        (viewport.height - 2 * padding) / height,
+      ),
     ),
   };
 }

@@ -67,7 +67,9 @@ export function coordinateRegion(
       } else
         vertices.push([point.x, point.y, similarity ? v[2] * Math.sign(scale.x * scale.y) : 0]);
       if (vertices.length > limits.maxRegionVertices)
-        throw new Error(`Transformed region exceeds ${limits.maxRegionVertices} vertices.`);
+        throw new Error(
+          `Transformed region has ${vertices.length} vertices and exceeds the limit of ${limits.maxRegionVertices}.`,
+        );
     }
     result.push(vertices);
   }
@@ -78,7 +80,11 @@ export function coordinateRegion(
     undefined,
     { maxVertices: limits.maxGeometryVertices },
   );
-  return { kind: 'compound', contours: resolved.contours, approximated: true };
+  return {
+    kind: 'compound',
+    contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
+    approximated: true,
+  };
 }
 
 function hull(points: readonly PointMm[]): Vertex[] {
@@ -124,6 +130,7 @@ function fineBoundary(shape: Shape, maxVertices: number): Shape {
       (c): Contour => ({
         kind: 'path',
         depth: c.depth,
+        approximated: true,
         vertices: tessellate(c, 0.001, maxVertices).map((p): Vertex => [p.x, p.y, 0]),
       }),
     ),
@@ -191,5 +198,9 @@ export function apertureSweep(
   const resolved = resolveExposures(exposures, options.maxExpandedExposures, undefined, {
     maxVertices: limits.maxGeometryVertices,
   });
-  return { kind: 'compound', contours: resolved.contours, approximated: true };
+  return {
+    kind: 'compound',
+    contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
+    approximated: true,
+  };
 }

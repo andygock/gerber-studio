@@ -63,10 +63,26 @@ export interface DrawingDefinition {
   readonly polarity: 'dark' | 'clear';
   readonly primitive: DrawingPrimitive;
   readonly array?: DrawingArray;
+  // References retain editable operands; each source contributes through its result instead of twice.
+  readonly boolean?: {
+    readonly operation: 'union' | 'subtract' | 'intersect' | 'xor';
+    readonly operands: readonly [string, string];
+  };
 }
 // Capture definition, attributes and transform at command execution; later modal changes must not mutate
 // provenance.
 export interface ObjectAttributeSnapshot {
+  // D03 placement datum; absent for sweeps, regions and aperture blocks. Replay uses only resolved
+  // sourceOperations snapshots, whose origins include repeat/image placement in final world mm.
+  // Historical object snapshots may precede that placement; aperture transforms remain local to the origin.
+  readonly flash?: {
+    readonly origin: PointMm;
+    readonly mirror: 'N' | 'X' | 'Y' | 'XY';
+    readonly rotation: number;
+    readonly scale: number;
+  };
+  // Blocks have a D03 placement for export but do not support single-aperture stencil replay.
+  readonly blockFlashOrigin?: PointMm;
   readonly span: SourceSpan;
   readonly polarity: 'dark' | 'clear';
   readonly aperture: number | null;

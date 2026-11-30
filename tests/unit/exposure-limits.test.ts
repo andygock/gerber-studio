@@ -29,7 +29,7 @@ describe('configurable expanded exposure limits', () => {
       expect.arrayContaining([
         expect.objectContaining({
           code: 'RESOURCE_LIMIT',
-          message: 'Expanded exposure limit exceeded (10000).',
+          message: 'This command would bring the expanded exposure count to 10001 (limit 10000).',
         }),
       ]),
     );
@@ -54,13 +54,19 @@ describe('configurable expanded exposure limits', () => {
       maxExpandedExposures: 6,
     });
     expect(cumulative.geometry).toBeNull();
-    expect(cumulative.diagnostics.some((d) => d.message.includes('limit exceeded (6)'))).toBe(true);
+    expect(cumulative.diagnostics.some((d) => d.message.includes('count to 7 (limit 6)'))).toBe(
+      true,
+    );
     const expanded = interpretGerber(`${header}%SRX3Y1I4J0*%X0Y0D03*X2000000Y0D03*%SR*%M02*`, {
       maxExpandedExposures: 5,
     });
     expect(expanded.geometry).toBeNull();
     expect(
-      expanded.diagnostics.some((d) => d.message === 'Expanded repeat exceeds 5 exposures.'),
+      expanded.diagnostics.some(
+        (d) =>
+          d.message ===
+          'Step-and-repeat would produce 6 exposures (limit 5) from 2 exposures repeated 3 × 1.',
+      ),
     ).toBe(true);
   });
 
@@ -77,7 +83,7 @@ describe('configurable expanded exposure limits', () => {
     expect(interpretGerber(block, { maxExpandedExposures: 4 }).geometry?.areaMm2).toBe(4);
     const overflow = interpretGerber(block, { maxExpandedExposures: 3 });
     expect(overflow.geometry).toBeNull();
-    expect(overflow.diagnostics.some((d) => d.message.includes('limit exceeded (3)'))).toBe(true);
+    expect(overflow.diagnostics.some((d) => d.message.includes('count to 4 (limit 3)'))).toBe(true);
   });
 
   it('imports more than 1000 operations using the bundled TypeScript configuration', async () => {

@@ -200,29 +200,46 @@ describe('macro tokenisation and parser robustness', () => {
     expect(errors(source).length).toBeGreaterThan(0);
   });
   it('limits oversized source, commands, warning floods and malformed bytes', () => {
-    expect(parseGerber('M02*', { maxSourceLength: 3 }).diagnostics[0]?.code).toBe('RESOURCE_LIMIT');
-    expect(
-      parseGerber('G01*G01*M02*', { maxCommands: 1 }).diagnostics.some(
-        (d) => d.code === 'RESOURCE_LIMIT',
-      ),
-    ).toBe(true);
+    expect(parseGerber('M02*', { maxSourceLength: 3 }).diagnostics[0]).toMatchObject({
+      code: 'RESOURCE_LIMIT',
+      message: 'Gerber source length is 4 UTF-16 code units (limit 3). Parsing did not start.',
+    });
+    expect(parseGerber('G01*\n  G01*M02*', { maxCommands: 1 }).diagnostics[0]).toMatchObject({
+      code: 'RESOURCE_LIMIT',
+      message: expect.stringContaining('Parsed 1 Gerber commands (limit 1).'),
+      span: { startLine: 2, startColumn: 3 },
+    });
+    expect(parseGerber('M02*\n', { maxCommands: 1 }).diagnostics).toEqual([]);
     expect(
       parseGerber('bad*bad*M02*', { strict: false, maxDiagnostics: 1 }).diagnostics,
-    ).toMatchObject([{ severity: 'error', code: 'RESOURCE_LIMIT' }]);
+    ).toMatchObject([
+      {
+        severity: 'error',
+        code: 'RESOURCE_LIMIT',
+        message: expect.stringContaining(
+          'Recorded 1 parser diagnostics (limit 1, error count 0, warning count 1). Last recorded diagnostic was LEGACY_SYNTAX at line 1, column 1.',
+        ),
+      },
+    ]);
     expect(
       parseGerber(new Uint8Array([255])).diagnostics.some((d) => d.code === 'INVALID_ENCODING'),
     ).toBe(true);
     expect(() => parseGerber('', { maxSourceLength: 0 })).toThrow(RangeError);
     expect(
-      parseGerber('%MOMM*LPD*%M02*', { maxCommands: 1 }).diagnostics.some(
+      parseGerber('%MOMM*LPD*%M02*', { maxCommands: 1 }).diagnostics.filter(
         (d) => d.code === 'RESOURCE_LIMIT',
       ),
-    ).toBe(true);
+    ).toMatchObject([{ span: { startLine: 1, startColumn: 7 } }]);
     expect(
-      parseGerber('%AMdisk*0 one*0 two*%M02*', { maxCommands: 1 }).diagnostics.some(
+      parseGerber('%AMdisk*0 one*0 two*%M02*', { maxCommands: 1 }).diagnostics.filter(
         (d) => d.code === 'RESOURCE_LIMIT',
       ),
-    ).toBe(true);
+    ).toMatchObject([
+      {
+        message: expect.stringContaining('Parsed 1 statements in aperture macro "disk" (limit 1).'),
+        span: { startLine: 1, startColumn: 15 },
+      },
+    ]);
     expect(
       parseGerber('%ZZone*ZZtwo*%', { strict: false, maxDiagnostics: 1 }).diagnostics,
     ).toMatchObject([{ severity: 'error', code: 'RESOURCE_LIMIT' }]);

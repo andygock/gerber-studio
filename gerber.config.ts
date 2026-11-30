@@ -1,4 +1,4 @@
-// Application resource and Gerber compatibility policy. Edit this file, then rebuild/restart
+// Application policy. Edit this file, then rebuild/restart
 // the app: Next.js bundles it into the UI and Workers; it is not read from imported files.
 // See docs/GERBER_CONFIGURATION.md for enforcement points and standalone package options.
 export default {
@@ -60,6 +60,8 @@ export default {
   maxArcDeviationMm: 0.005,
   // Hide known compatibility warnings in the panel; retain reports/errors.
   hideDeprecationWarnings: true,
+  // Include recorded geometry uncertainty when comparing stencil measurements with limits.
+  stencilChecksUseGeometryTolerance: false,
   // Accept documented historical forms with warnings.
   allowLegacySyntax: true,
   // Allow assignments to existing macro variables with warnings.

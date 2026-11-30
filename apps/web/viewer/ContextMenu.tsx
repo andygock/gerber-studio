@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Tooltip } from '../ui/Tooltip';
 import styles from './ContextMenu.module.css';
 import { type MenuAction, menuActionText } from './MenuBar';
 
@@ -60,6 +61,15 @@ export function ContextMenu({
           if (event.key === 'Escape') event.preventDefault();
           onClose(event.key === 'Escape');
         }
+        if (
+          event.key === 'ArrowRight' &&
+          event.target instanceof HTMLButtonElement &&
+          event.target.getAttribute('aria-haspopup') === 'menu'
+        ) {
+          event.preventDefault();
+          event.target.click();
+          return;
+        }
         if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
           event.preventDefault();
           const buttons = Array.from(
@@ -77,23 +87,28 @@ export function ContextMenu({
       }}
     >
       {actions.map((action) => (
-        // biome-ignore lint/a11y/useAriaPropsSupportedByRole: checked actions use menuitemcheckbox; ordinary actions omit aria-checked.
-        <button
-          key={action.label}
-          type="button"
-          aria-label={action.label}
-          role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-          aria-checked={action.checked}
-          disabled={action.disabled}
-          title={menuActionText(action, shortcutFor)}
-          onClick={() => {
-            onClose(true);
-            action.run();
-          }}
+        <Tooltip
+          asChild
+          key={action.id ?? action.label}
+          description={menuActionText(action, shortcutFor)}
         >
-          <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
-          {menuActionText(action, shortcutFor)}
-        </button>
+          {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: checked actions use menuitemcheckbox; ordinary actions omit aria-checked. */}
+          <button
+            type="button"
+            aria-label={action.label}
+            role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+            aria-checked={action.checked}
+            aria-haspopup={action.submenu ? 'menu' : undefined}
+            disabled={action.disabled}
+            onClick={() => {
+              onClose(true);
+              action.run();
+            }}
+          >
+            <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
+            {menuActionText(action, shortcutFor)}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );

@@ -1,0 +1,19 @@
+{
+  "reviewer": "Codex",
+  "date": "2026-10-15",
+  "status": "approved analytic DXF references",
+  "evidence": "Independent rectangle algebra, Python arithmetic and unrelated ezdxf readback/AUDIT. Not a Gerber-source golden approval.",
+  "ezdxf": "1.4.3",
+  "cases": [
+    {
+      "file": "overlap.dxf",
+      "areaMm2": 10.0,
+      "sha256": "44e1b6fcf107d8190f558bc52aeb4534f59f25586f435b048dd76829eb8f394b"
+    },
+    {
+      "file": "transformed.dxf",
+      "areaMm2": 8.0,
+      "sha256": "f8f2962a992d4f7f78ffffa241d6ceaa823e65a291f56faa2af0b289dc4f4a5b"
+    }
+  ]
+}

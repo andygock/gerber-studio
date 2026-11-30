@@ -67,7 +67,9 @@ describe('bounded ZIP inspection and inflation', () => {
       }
     expect(central).toBeGreaterThan(0);
     view.setUint32(central + 24, 100, true);
-    expect(() => extractZip(data)).toThrow(/Actual ZIP expansion/);
+    expect(() => extractZip(data)).toThrow(
+      /Actual ZIP expansion of "lie\.gbr" reached 200000 bytes \(declared 100 bytes/,
+    );
   });
 });
 
@@ -173,6 +175,6 @@ it('rejects excessive archive roots before reading or starting extraction', asyn
       return new ArrayBuffer(22);
     },
   }));
-  await expect(expandArchives(files)).rejects.toThrow(/32 input files/);
+  await expect(expandArchives(files)).rejects.toThrow('Selected 33 input files (batch limit 32).');
   expect(reads).toBe(0);
 });

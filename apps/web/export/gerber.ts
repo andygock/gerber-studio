@@ -1,9 +1,23 @@
-import { bulgeArc, type GeometryDocument, type Vertex } from '@gerber-studio/geometry';
+import {
+  bulgeArc,
+  type Contour,
+  contourBounds,
+  type GeometryDocument,
+  reverseVertices,
+  shapeContours,
+  type Vertex,
+} from '@gerber-studio/geometry';
+import type { PointMm } from '@gerber-studio/shared';
+import { gerberAnchors, gerberPadCentre, gerberPadHoles } from '../artwork/gerber-anchors';
 import { combineArtwork } from '../artwork/replacement';
 
 // A Gerber file describes one physical image; union complete layers before emitting clear holes.
 export function exportGerberLayers(
-  layers: readonly { readonly geometry: GeometryDocument | null; readonly visible: boolean }[],
+  layers: readonly {
+    readonly geometry: GeometryDocument | null;
+    readonly visible: boolean;
+    readonly artworkEdited?: boolean | undefined;
+  }[],
 ): string {
   const selected = layers.flatMap((layer) =>
     layer.visible && layer.geometry?.boundsMm ? [layer.geometry] : [],
@@ -14,11 +28,16 @@ export function exportGerberLayers(
       ? selected[0]
       : combineArtwork(selected.map((geometry) => ({ geometry, polarity: 'dark' })));
   if (!geometry) throw new Error('No resolved artwork.');
-  return exportGerber(geometry);
+  // An imported region has no source flash point. Edited and newly drawn material can
+  // use centroid flashes even when there is only one pad of a particular shape.
+  return exportGerber(
+    geometry,
+    !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+  );
 }
 
 // FS66 uses millimetres and 1 nm integer words. Do not silently wrap, clamp or collapse tiny edges.
-export function exportGerber(geometry: GeometryDocument): string {
+export function exportGerber(geometry: GeometryDocument, flashSingletons = false): string {
   const coordinate = (value: number) => {
     const integer = Math.round(value * 1_000_000);
     if (!Number.isSafeInteger(integer) || Math.abs(integer) >= 1_000_000_000_000)
@@ -30,29 +49,146 @@ export function exportGerber(geometry: GeometryDocument): string {
     'G04 Gerber Studio resolved artwork; millimetres; 1 nm grid*',
     '%FSLAX66Y66*%',
     '%MOMM*%',
-    '%ADD10C,0.001*%',
-    'D10*',
     'G75*',
   ];
   let edges = 0,
-    bytes = 0;
+    bytes = lines.reduce((sum, line) => sum + line.length + 1, 0);
   const append = (line: string) => {
     bytes += line.length + 1;
     if (bytes > 8_000_000) throw new Error('Gerber export exceeds 8 MB.');
     lines.push(line);
   };
-  // Sibling material boundaries have disjoint interiors. Depth order restores islands after clear holes.
-  for (const contour of [...geometry.contours].sort((a, b) => a.depth - b.depth)) {
-    const vertices: readonly Vertex[] =
-      contour.kind === 'circle'
-        ? [
-            [contour.centre.x + contour.radius, contour.centre.y, 1],
-            [contour.centre.x - contour.radius, contour.centre.y, 1],
-          ]
-        : contour.vertices;
+  // Translation keys are evaluated on the same 1 nm grid as output, never on the viewer's
+  // matching tolerance. Reversed traversal and cyclic start vertices describe the same boundary;
+  // reflection, rotation, scale and different bulges deliberately remain different apertures.
+  const normalise = (contour: Extract<Contour, { kind: 'path' }>, point: PointMm) => {
+    const world = contour.vertices.map(
+      ([x, y, bulge]) => [Number(coordinate(x)), Number(coordinate(y)), bulge] as const,
+    );
+    if (
+      world.length < 2 ||
+      world.some((a, i) => {
+        const b = world[(i + 1) % world.length];
+        return !b || (a[0] === b[0] && a[1] === b[1]);
+      })
+    )
+      throw new Error('Gerber boundary collapses on the 1 nm output grid.');
+    const x = Number(coordinate(point.x));
+    const y = Number(coordinate(point.y));
+    // Subtract rounded world coordinates from the rounded flash point. This reconstructs
+    // the very same grid vertices when the local outline is translated back at D03.
+    const relative = world.map(
+      ([vx, vy, bulge]) => [(vx - x) / 1e6, (vy - y) / 1e6, bulge] as const,
+    );
+    const rotate = (vertices: readonly Vertex[]) => {
+      let index = 0;
+      for (const [i, [vx, vy]] of vertices.entries()) {
+        const start = vertices[index];
+        if (start && (vx < start[0] || (vx === start[0] && vy < start[1]))) index = i;
+      }
+      return [...vertices.slice(index), ...vertices.slice(0, index)];
+    };
+    const a = rotate(relative),
+      b = rotate(reverseVertices(relative));
+    const keyA = JSON.stringify(a),
+      keyB = JSON.stringify(b);
+    return {
+      key: keyA < keyB ? keyA : keyB,
+      vertices: keyA < keyB ? a : b,
+    };
+  };
+  // Bound recognition before allocating keys/definitions as well as during region emission.
+  if (
+    geometry.contours.reduce((n, c) => n + (c.kind === 'circle' ? 2 : c.vertices.length), 0) >
+    200000
+  )
+    throw new Error('Gerber export exceeds 200000 edges.');
+  const anchors = new Map(gerberAnchors(geometry).map(({ contour, point }) => [contour, point]));
+  const holes = geometry.contours.some((c) => c.depth % 2) ? gerberPadHoles(geometry) : undefined;
+  const entries = geometry.contours
+    .map((contour, index) => {
+      const anchor = anchors.get(index);
+      const point = anchor ?? gerberPadCentre(contour, holes?.get(index) ?? []);
+      const path = contour.kind === 'path' ? normalise(contour, point) : null;
+      if (contour.kind === 'circle') {
+        const diameter = Math.round(contour.radius * 2e6) / 1e6;
+        if (!(diameter > 0) || !Number.isFinite(diameter))
+          throw new Error('Gerber circle collapses on the 1 nm output grid.');
+        const dx = (Number(coordinate(contour.centre.x)) - Number(coordinate(point.x))) / 1e6;
+        const dy = (Number(coordinate(contour.centre.y)) - Number(coordinate(point.y))) / 1e6;
+        return {
+          contour,
+          point,
+          path,
+          anchor,
+          circle: { diameter, dx, dy },
+          obround: null,
+          key: JSON.stringify(['circle', diameter, dx, dy]),
+        };
+      }
+      // Centred horizontal/vertical capsules can use the standard obround aperture. This
+      // keeps the common stencil-pad case readable by software without aperture-block support.
+      const { min, max } = contourBounds(contour);
+      const width = (Number(coordinate(max.x)) - Number(coordinate(min.x))) / 1e6;
+      const height = (Number(coordinate(max.y)) - Number(coordinate(min.y))) / 1e6;
+      let obround: { width: number; height: number } | null = null;
+      if (
+        contour.vertices.length === 4 &&
+        width > 0 &&
+        height > 0 &&
+        width !== height &&
+        contour.vertices.filter((v) => Math.abs(v[2]) === 1).length === 2
+      ) {
+        const centre = { x: min.x + (max.x - min.x) / 2, y: min.y + (max.y - min.y) / 2 };
+        const travel = Math.abs(width - height) / 2;
+        const dx = width > height ? travel : 0;
+        const dy = height > width ? travel : 0;
+        const capsule = shapeContours({
+          kind: 'capsule',
+          start: { x: centre.x - dx, y: centre.y - dy },
+          end: { x: centre.x + dx, y: centre.y + dy },
+          radius: Math.min(width, height) / 2,
+        })[0];
+        // Standard apertures are centred on their flash. Compare the candidate placed at
+        // the rounded reference point, including the effect of half-grid dimensions.
+        if (
+          capsule?.kind === 'path' &&
+          Math.abs(centre.x * 1e6 - Number(coordinate(point.x))) < 1e-6 &&
+          Math.abs(centre.y * 1e6 - Number(coordinate(point.y))) < 1e-6 &&
+          normalise(capsule, point).key === path?.key
+        )
+          obround = { width, height };
+      }
+      return { contour, point, path, anchor, circle: null, obround, key: path?.key };
+    })
+    .sort((a, b) => a.contour.depth - b.contour.depth);
+  const counts = new Map<string, number>();
+  for (const { path } of entries) if (path) counts.set(path.key, (counts.get(path.key) ?? 0) + 1);
+  const writesFlash = ({ path, contour, anchor }: (typeof entries)[number]) =>
+    !path ||
+    !!anchor ||
+    (flashSingletons && contour.depth % 2 === 0) ||
+    (counts.get(path.key) ?? 0) > 1;
+  const fitsOutlineMacro = ({ path, obround }: (typeof entries)[number]) =>
+    path &&
+    !obround &&
+    path.vertices.length >= 3 &&
+    path.vertices.length <= 5000 &&
+    path.vertices.every((v) => v[2] === 0);
+  const usesRegions = entries.some(
+    (entry) => entry.path && (!writesFlash(entry) || (!entry.obround && !fitsOutlineMacro(entry))),
+  );
+  // Pure flash images need no spare drawing aperture. Region/block output selects a small
+  // circular tool only to satisfy readers that require a selected aperture inside regions.
+  if (usesRegions) {
+    append('%ADD10C,0.001*%');
+    append('D10*');
+  }
+  const apertures = new Map<string, number>();
+  let nextDcode = usesRegions ? 11 : 10;
+  const region = (vertices: readonly Vertex[]) => {
     const first = vertices[0];
     if (!first || vertices.length < 2) throw new Error('Gerber region has no closed boundary.');
-    append(contour.depth % 2 ? '%LPC*%' : '%LPD*%');
     append('G36*');
     append(`${position(first[0], first[1])}D02*`);
     for (const [index, start] of vertices.entries()) {
@@ -69,6 +205,61 @@ export function exportGerber(geometry: GeometryDocument): string {
       } else append(`G01${position(end[0], end[1])}D01*`);
     }
     append('G37*');
+  };
+  // Definitions precede image objects. A block contains one dark boundary; the image polarity
+  // at each flash supplies its material/hole role, preserving depth-ordered island restoration.
+  for (const entry of entries) {
+    const { contour, path, key, circle, obround } = entry;
+    if (contour.kind === 'circle') {
+      // A flash validates its full footprint, not only its placement centre.
+      for (const value of [
+        contour.centre.x - contour.radius,
+        contour.centre.x + contour.radius,
+        contour.centre.y - contour.radius,
+        contour.centre.y + contour.radius,
+      ])
+        coordinate(value);
+    }
+    if (!writesFlash(entry) || key === undefined || apertures.has(key)) continue;
+    const dcode = nextDcode++;
+    apertures.set(key, dcode);
+    if (circle) {
+      const { diameter, dx, dy } = circle;
+      if (dx || dy) {
+        append(`%AMSHAPE${dcode}*1,1,${diameter.toFixed(6)},${dx.toFixed(6)},${dy.toFixed(6)},0*%`);
+        append(`%ADD${dcode}SHAPE${dcode}*%`);
+      } else append(`%ADD${dcode}C,${diameter.toFixed(6)}*%`);
+    } else if (obround) {
+      append(`%ADD${dcode}O,${obround.width.toFixed(6)}X${obround.height.toFixed(6)}*%`);
+    } else if (path && fitsOutlineMacro(entry)) {
+      // Outline macros have wider reader support than aperture blocks. The repeated first vertex
+      // closes the macro explicitly; signed winding does not create an implicit hole.
+      const closed = [...path.vertices, path.vertices[0] as Vertex];
+      append(
+        `%AMSHAPE${dcode}*4,1,${path.vertices.length},${closed.flatMap(([x, y]) => [x.toFixed(6), y.toFixed(6)]).join(',')},0*%`,
+      );
+      append(`%ADD${dcode}SHAPE${dcode}*%`);
+    } else if (path) {
+      append(`%ABD${dcode}*%`);
+      append('%LPD*%');
+      append('D10*');
+      region(path.vertices);
+      append('%AB*%');
+    }
+  }
+  // Sibling material boundaries have disjoint interiors. Depth order restores islands after clear holes.
+  // This applies to regions and flashes alike; historical source commands are never reused after edits.
+  for (const entry of entries) {
+    const { contour, point, key } = entry;
+    append(contour.depth % 2 ? '%LPC*%' : '%LPD*%');
+    const dcode = writesFlash(entry) && key !== undefined ? apertures.get(key) : undefined;
+    if (dcode !== undefined) {
+      append(`D${dcode}*`);
+      append(`${position(point.x, point.y)}D03*`);
+    } else if (contour.kind === 'path') {
+      append('D10*');
+      region(contour.vertices);
+    }
   }
   append('M02*');
   return `${lines.join('\n')}\n`;

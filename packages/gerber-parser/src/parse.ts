@@ -83,7 +83,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         {
           severity: 'error',
           code: 'RESOURCE_LIMIT',
-          message: `Source exceeds ${limits.source} characters/bytes.`,
+          message: `Gerber source length is ${source.length} ${typeof source === 'string' ? 'UTF-16 code units' : 'bytes'} (limit ${limits.source}). Parsing did not start.`,
         },
       ],
       sourceInfo: { encoding: 'ascii-compatible', length: source.length },
@@ -153,7 +153,33 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   let region = false;
   let block = 0;
   let repeat = false;
-  let truncated = false;
+  let stoppedAtLimit = false;
+  const checkBudget = (start: number, count = commands.length, unit = 'Gerber commands') => {
+    if (count < limits.commands && diagnostics.length < limits.diagnostics) return false;
+    const reasons: string[] = [];
+    if (count >= limits.commands)
+      reasons.push(`Parsed ${count} ${unit} (limit ${limits.commands}).`);
+    if (diagnostics.length >= limits.diagnostics) {
+      const errors = diagnostics.filter(({ severity }) => severity === 'error').length;
+      const warnings = diagnostics.filter(({ severity }) => severity === 'warning').length;
+      reasons.push(
+        `Recorded ${diagnostics.length} parser diagnostics (limit ${limits.diagnostics}, error count ${errors}, warning count ${warnings}).`,
+      );
+      // Reserve a slot for the limit error while retaining the location and kind of the displaced diagnostic.
+      const last = diagnostics.pop();
+      if (last?.span)
+        reasons.push(
+          `Last recorded diagnostic was ${last.code} at line ${last.span.startLine}, column ${last.span.startColumn}.`,
+        );
+    }
+    report(
+      'RESOURCE_LIMIT',
+      `${reasons.join(' ')} Parsing stopped here. The remaining input was not parsed.`,
+      span(start, start),
+    );
+    stoppedAtLimit = true;
+    return true;
+  };
   for (let n = 0; n < text.length; n++) {
     const code = text.charCodeAt(n);
     if (![9, 10, 13].includes(code) && (code < 32 || code > 126)) {
@@ -324,16 +350,14 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     const first = body.indexOf('*');
     const name = body.slice(2, first).trim();
     const statements: MacroStatement[] = [];
+    const budgetUnit = `statements in aperture macro "${name}"`;
     if (!/^[A-Za-z_.$][A-Za-z0-9_.$]*$/.test(name))
       report('INVALID_MACRO', 'Invalid macro name.', location);
     let cursor = first + 1;
     while (cursor < body.length) {
       while (/[\r\n\t ]/.test(body[cursor] ?? '') && cursor < body.length) cursor++;
       if (cursor >= body.length) break;
-      if (statements.length >= limits.commands || diagnostics.length >= limits.diagnostics) {
-        truncated = true;
-        break;
-      }
+      if (checkBudget(start + 1 + cursor, statements.length, budgetUnit)) break;
       const end = body.indexOf('*', cursor);
       if (end < 0) {
         report('INVALID_MACRO', 'Macro statement terminator missing.', location);
@@ -388,25 +412,12 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       parameter: { code: 'AM', name, statements },
     });
   };
-  while (offset < text.length) {
-    if (
-      truncated ||
-      commands.length >= limits.commands ||
-      diagnostics.length >= limits.diagnostics
-    ) {
-      // Reserve the last diagnostic for an error so a warning flood cannot appear successful.
-      if (diagnostics.length >= limits.diagnostics) diagnostics.pop();
-      report(
-        'RESOURCE_LIMIT',
-        'Command or diagnostic limit reached; input is incomplete.',
-        span(offset, text.length),
-      );
-      break;
-    }
+  while (!stoppedAtLimit && offset < text.length) {
     if (/[\r\n\t ]/.test(text[offset] ?? '')) {
       offset++;
       continue;
     }
+    if (checkBudget(offset)) break;
     const start = offset;
     const extended = text[offset] === '%';
     const end = text.indexOf(extended ? '%' : '*', offset + (extended ? 1 : 0));
@@ -440,10 +451,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       while (cursor < body.length) {
         while (/[\r\n\t ]/.test(body[cursor] ?? '') && cursor < body.length) cursor++;
         if (cursor >= body.length) break;
-        if (commands.length >= limits.commands || diagnostics.length >= limits.diagnostics) {
-          truncated = true;
-          break;
-        }
+        if (checkBudget(start + 1 + cursor)) break;
         const terminator = body.indexOf('*', cursor);
         if (terminator < 0) break;
         const value = body.slice(cursor, terminator);
@@ -575,25 +583,18 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
     }
   }
-  // Nested macro/extended-block limits arrive here too; emit a final incomplete-input error even if the
-  // parser stopped before the outer command loop hit its cap.
-  if (truncated) {
-    if (diagnostics.length >= limits.diagnostics) diagnostics.pop();
-    report(
-      'RESOURCE_LIMIT',
-      'Extended block exceeds command/diagnostic limits; input is incomplete.',
-      span(offset, text.length),
-    );
+  // EOF and closure checks require the unread suffix when parsing has stopped early.
+  if (!stoppedAtLimit) {
+    if (!ended) report('MISSING_EOF', 'Missing mandatory M02.', span(text.length, text.length));
+    if (repeat && ended && legacy)
+      compatibility('End-of-file implicitly closes historical SR.', span(text.length, text.length));
+    if (region || block || (repeat && !legacy))
+      report(
+        'UNCLOSED_BLOCK',
+        'Region, aperture block or repeat was not closed.',
+        span(text.length, text.length),
+      );
   }
-  if (!ended) report('MISSING_EOF', 'Missing mandatory M02.', span(text.length, text.length));
-  if (repeat && ended && legacy)
-    compatibility('End-of-file implicitly closes historical SR.', span(text.length, text.length));
-  if (region || block || (repeat && !legacy))
-    report(
-      'UNCLOSED_BLOCK',
-      'Region, aperture block or repeat was not closed.',
-      span(text.length, text.length),
-    );
   return {
     commands,
     diagnostics,

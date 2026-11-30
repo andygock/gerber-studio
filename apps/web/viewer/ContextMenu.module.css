@@ -32,3 +32,12 @@
   color: var(--colour-muted);
   opacity: 0.5;
 }
+
+.menu button[aria-haspopup="menu"]::after {
+  content: "";
+  align-self: center;
+  flex: none;
+  margin-inline-start: auto;
+  border-block: 4px solid transparent;
+  border-inline-start: 5px solid currentColor;
+}

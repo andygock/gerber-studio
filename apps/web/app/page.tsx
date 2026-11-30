@@ -7,28 +7,48 @@ import {
   type GeometryDocument,
   type ProcessingProgress,
   selectionItems,
+  unionBounds,
 } from '@gerber-studio/geometry';
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
-import type { ArtworkReplacement, BoardLayer } from '@gerber-studio/shared';
+import type { ArtworkReplacement, BoardLayer, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DxfSimplifyDialog } from '../artwork/DxfSimplifyDialog';
 import { freezeDrawings } from '../artwork/drawing';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
-import { emptyArtworkHistory, recordArtworkEdit, replayArtworkEdit } from '../artwork/history';
+import { restoreCustomGerberAnchors, setGerberAnchor } from '../artwork/gerber-anchors';
+import {
+  describeArtworkHistory,
+  emptyArtworkHistory,
+  recordArtworkEdit,
+  replayArtworkEdit,
+} from '../artwork/history';
 import {
   copySelectedLayers,
   newArtworkLayer,
   nextArtworkLayerName,
   transferToNewLayer,
 } from '../artwork/layers';
+import type { MirrorAxis } from '../artwork/mirror';
+import { mergeArtworkSubsets } from '../artwork/move';
 import { bakeReplacements, replacementLayer } from '../artwork/operations';
 import { replacementInWorker } from '../artwork/replacement-worker';
-import { type ArtworkAction, isEditingText } from '../artwork/types';
+import {
+  type ArtworkAction,
+  type ArtworkSelection,
+  isEditingText,
+  type PlacementKind,
+} from '../artwork/types';
 import type { BatchOptions } from '../export/batch';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportGerberLayers } from '../export/gerber';
 import { PdfExportDialog } from '../export/PdfExportDialog';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
-import { exportInWorker, exportPdfInWorker } from '../export/worker';
+import {
+  exportInWorker,
+  exportMapInWorker,
+  exportPdfInWorker,
+  type MapExportRequest,
+} from '../export/worker';
 import { expandArchives } from '../import/archive';
 import { extractInWorker } from '../import/archive-worker';
 import {
@@ -45,6 +65,29 @@ import { progressPercent } from '../import/progress';
 import { processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
+import {
+  CentroidImportErrors,
+  type CentroidImportIssue,
+} from '../pick-and-place/CentroidImportErrors';
+import {
+  centroidCandidate,
+  centroidFileExtensions,
+  readCentroidFile,
+} from '../pick-and-place/import';
+import {
+  type Centroid,
+  type CentroidSet,
+  centroidBounds,
+  centroidLimits,
+  noCentroidSets,
+} from '../pick-and-place/model';
+import {
+  type CentroidUnit,
+  type CentroidUnitSource,
+  centroidGerberBounds,
+  convertCentroidUnits,
+  suggestCentroidUnit,
+} from '../pick-and-place/units';
 import { PreferencesDialog } from '../preferences/PreferencesDialog';
 import { defaultExportSettings } from '../preferences/settings';
 import { usePreferences } from '../preferences/usePreferences';
@@ -57,10 +100,16 @@ import {
 import { ProjectDialog, type ProjectQuestion } from '../project/ProjectDialog';
 import { projectStateKey } from '../project/state';
 import { projectInWorker } from '../project/worker';
+import { TipsEnabled, Tooltip } from '../ui/Tooltip';
+import { commandInputId } from '../viewer/CommandLine';
 import { initialCamera } from '../viewer/camera';
+import { effectiveBindings } from '../viewer/navigation';
 import { PaneBoundary } from '../viewer/PaneBoundary';
 import { Viewer, type ViewerCommands } from '../viewer/Viewer';
 import styles from './page.module.css';
+
+const doubleTabIntervalMs = 400;
+const importPrompt = 'Choose or drop artwork or pick and place files, or open a project.';
 
 function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -71,14 +120,39 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
   // Give the browser time to start consuming the Blob before releasing its session URL.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// Owns session data and publishes board edits; the viewer owns transient camera/tool state.
+// Owns the board and publishes edits. The viewer owns camera state and tab-local tool settings.
 export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [dxfOpen, setDxfOpen] = useState(false);
+  const [dxfFile, setDxfFile] = useState<ImportFile | null>(null);
   const leftWidth = preferences.leftWidth;
   const setLeftWidth = (width: number) => updatePreferences({ leftWidth: width });
-  const [board, setBoard] = useState(emptyBoard);
-  const [projectName, setProjectName] = useState('Untitled.gerberstudio');
+  const [board, setBoardState] = useState(emptyBoard);
+  // Consecutive import batches can settle before React renders the updated artwork.
+  const currentBoard = useRef(emptyBoard);
+  const setBoard = (
+    update: typeof emptyBoard | ((current: typeof emptyBoard) => typeof emptyBoard),
+  ) => {
+    const next = typeof update === 'function' ? update(currentBoard.current) : update;
+    currentBoard.current = next;
+    setBoardState(next);
+  };
+  const [centroidSets, setCentroidSets] = useState(noCentroidSets);
+  const [centroidImportIssues, setCentroidImportIssues] = useState<readonly CentroidImportIssue[]>(
+    [],
+  );
+  // The queued importer needs the last published set list even before React renders it.
+  const currentCentroids = useRef(noCentroidSets);
+  // Key by the point array so visibility changes preserve the source and alignment invalidates it.
+  const centroidUnitSources = useRef(new WeakMap<readonly Centroid[], CentroidUnitSource>());
+  const publishCentroids = (sets: readonly CentroidSet[]) => {
+    currentCentroids.current = sets;
+    setCentroidSets(sets);
+  };
+  // The suggested first filename is also a valid name for an established project.
+  const [savedFilename, setSavedFilename] = useState<string | null>(null);
+  const projectName = savedFilename ?? 'Untitled.gerberstudio';
   const [projectEpoch, setProjectEpoch] = useState(0);
   const [initialProjectView, setInitialProjectView] = useState<ProjectView | undefined>();
   const [projectView, setProjectView] = useState<ProjectView>({ camera: initialCamera, pins: [] });
@@ -86,7 +160,14 @@ export default function Home() {
   const [projectInterpretationOptions, setProjectInterpretationOptions] =
     useState<InterpretationOptions>(gerberOptions);
   const [projectKind, setProjectKind] = useState<'open' | 'save' | null>(null);
+  const [stencilOperationRequest, setStencilOperationRequest] = useState<{
+    layerId: string;
+    operationId: string;
+    nonce: string;
+  } | null>(null);
   const viewerCommands = useRef<ViewerCommands>(null);
+  const lastTab = useRef<{ time: number; from: HTMLElement; returnTo: HTMLElement | null }>(null);
+  const commandReturnFocus = useRef<HTMLElement | null>(null);
   const projectController = useRef<AbortController | null>(null);
   const projectInput = useRef<HTMLInputElement>(null);
   const [projectQuestion, setProjectQuestion] = useState<ProjectQuestion | null>(null);
@@ -107,7 +188,14 @@ export default function Home() {
     settings: string | null;
     viewer: string | null;
     selected: string | null;
-  }>({ board: emptyBoard, settings: null, viewer: null, selected: null });
+    centroidSets: readonly CentroidSet[];
+  }>({
+    board: emptyBoard,
+    settings: null,
+    viewer: null,
+    selected: null,
+    centroidSets: noCentroidSets,
+  });
   const captureProjectView = useCallback((view: ProjectView) => {
     setProjectView((current) =>
       projectStateKey(current) === projectStateKey(view) ? current : view,
@@ -118,7 +206,11 @@ export default function Home() {
   // Active inspection is separate from the layer group selected for bulk actions.
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  const [hasObjectSelection, setHasObjectSelection] = useState(false);
+  // Queued imports capture the selection at publication, including preceding batches in the same render.
+  const currentSelection = useRef({ active: selected, ids: selectedIds });
   const selectLayer = (id: string | null, ids: readonly string[] = id ? [id] : []) => {
+    currentSelection.current = { active: id, ids };
     setSelected(id);
     setSelectedIds(ids);
   };
@@ -127,7 +219,7 @@ export default function Home() {
   const [replacementApplying, setReplacementApplying] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
   const [importPercent, setImportPercent] = useState<number | undefined>();
-  const [status, setStatus] = useState('Choose or drop Gerber/SVG files, or open a project.');
+  const [status, setStatus] = useState(importPrompt);
   const {
     svgMode,
     svgUnits,
@@ -159,12 +251,14 @@ export default function Home() {
       },
     }));
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
+  const [selectionStatusHost, setSelectionStatusHost] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   // A pending modal owns the clicked layer snapshot; confirming later cannot export a different board.
   const [pdfExport, setPdfExport] = useState<
     | { kind: 'file'; layers: readonly BoardLayer<GeometryDocument>[]; name: string | null }
     | { kind: 'zip'; layers: readonly BoardLayer<GeometryDocument>[]; options: BatchOptions }
+    | { kind: 'map'; name: string; request: Omit<MapExportRequest, 'kind' | 'pdf'> }
     | null
   >(null);
   const projectSettings = {
@@ -180,21 +274,25 @@ export default function Home() {
   const viewerJson = projectStateKey(projectView);
   const projectDirty =
     board !== savedProject.board ||
+    centroidSets !== savedProject.centroidSets ||
     viewerJson !== (savedProject.viewer ?? projectStateKey({ camera: initialCamera, pins: [] })) ||
     selected !== savedProject.selected;
   const dirtyRef = useRef(projectDirty);
   dirtyRef.current = projectDirty;
   useEffect(() => {
-    if (!projectDirty) return;
+    // Even a clean board may have an undelivered download or an unpublished import.
+    if (!projectDirty && !busy && !exporting && !replacementApplying) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [projectDirty]);
+  }, [projectDirty, busy, exporting, replacementApplying]);
   const exportController = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const centroidInput = useRef<HTMLInputElement>(null);
+  const chooseCentroidFiles = () => centroidInput.current?.click();
   // Serialise batches so capacity reservations see earlier imports; files within a batch run in parallel.
   const queue = useRef(Promise.resolve());
   const layerCount = useRef(0),
@@ -222,7 +320,7 @@ export default function Home() {
     },
     [],
   );
-  const importBatch = (files: readonly ImportFile[]) => {
+  const importBatch = (files: readonly ImportFile[], placementsOnly = false) => {
     if (projectController.current || questionAnswer.current) return;
     if (replacementController.current) {
       setStatus('Wait for the pattern operation before importing.');
@@ -237,12 +335,14 @@ export default function Home() {
       .then(async () => {
         if (token !== generation.current) return;
         const capacity = Math.max(0, importLimits.files - layerCount.current);
-        if (!capacity) {
+        const mayContainCentroids =
+          placementsOnly || files.some((file) => centroidCandidate(file.name));
+        if (!capacity && !mayContainCentroids) {
           setStatus(`${importLimits.files} layer limit reached; remove layers before importing.`);
           return;
         }
-        // Every input yields at least one entry or failure row, so later roots cannot fit.
-        const candidates = files.slice(0, capacity);
+        // Artwork-only roots can be capped immediately. Mixed batches need content classification first.
+        const candidates = files.slice(0, mayContainCentroids ? importLimits.files : capacity);
         const abort = new AbortController();
         controller.current = abort;
         setImportPercent(undefined);
@@ -259,8 +359,100 @@ export default function Home() {
             });
           },
         });
-        const chosen = expanded.slice(0, capacity),
-          omitted = expanded.length - chosen.length + files.length - candidates.length;
+        const artwork: ImportFile[] = [];
+        const centroids: { set: CentroidSet; declaredUnit: CentroidUnit | null }[] = [];
+        const centroidIssues: CentroidImportIssue[] = [];
+        const omittedPlacements = files
+          .slice(candidates.length)
+          .filter((file) => placementsOnly || centroidCandidate(file.name, false));
+        if (omittedPlacements.length)
+          centroidIssues.push({
+            name: omittedPlacements[0]?.name ?? 'Pick and place files',
+            detail: `${omittedPlacements.length} placement file(s) were skipped from this point in the selection. Import the remaining files in a new batch of up to ${importLimits.files} inputs.`,
+          });
+        let skippedRows = 0;
+        // Split by admitted content after archive expansion, before applying the artwork layer limit.
+        for (const file of expanded) {
+          if (token !== generation.current) return;
+          if (placementsOnly || centroidCandidate(file.name)) {
+            try {
+              const parsed = await readCentroidFile(file, placementsOnly);
+              if (parsed) {
+                if (currentCentroids.current.length + centroids.length >= centroidLimits.files)
+                  throw new Error(
+                    `The workspace already has ${centroidLimits.files} pick and place files. Remove one before importing this file.`,
+                  );
+                centroids.push({
+                  set: {
+                    id: crypto.randomUUID(),
+                    name: (file.archivePath ?? file.name).slice(0, centroidLimits.fieldLength),
+                    visible: true,
+                    points: parsed.points,
+                  },
+                  declaredUnit: parsed.unit,
+                });
+                skippedRows += parsed.rejected;
+                continue;
+              }
+            } catch (error) {
+              centroidIssues.push({
+                name: file.archivePath ?? file.name,
+                ...(file.failure ? {} : { bytes: file.size }),
+                detail: error instanceof Error ? error.message : String(error),
+              });
+              continue;
+            }
+          }
+          artwork.push(file);
+        }
+        const publishCentroidImports = () => {
+          if (centroids.length) {
+            // In a mixed batch the Gerber layers have already settled and joined the board.
+            const bounds = centroidGerberBounds(currentBoard.current.layers);
+            const imports = centroids.map(({ set, declaredUnit }) => {
+              const detected = declaredUnit
+                ? null
+                : suggestCentroidUnit(centroidBounds(set.points), bounds);
+              const converted = detected && convertCentroidUnits(set.points, detected);
+              const points = converted || set.points;
+              centroidUnitSources.current.set(points, {
+                points: set.points,
+                declaredUnit,
+                chosenUnit: converted ? detected : null,
+              });
+              return { ...set, points };
+            });
+            publishCentroids([...currentCentroids.current, ...imports]);
+          }
+          // Queued batches can finish while a report is open. Keep each failure until dismissal.
+          if (centroidIssues.length)
+            setCentroidImportIssues((current) => [...current, ...centroidIssues]);
+          const points = centroids.reduce((total, { set }) => total + set.points.length, 0);
+          return [
+            centroids.length
+              ? `${centroids.length} pick and place file${centroids.length === 1 ? '' : 's'}, ${points} centroid${points === 1 ? '' : 's'}`
+              : '',
+            skippedRows ? `${skippedRows} invalid centroid row(s) skipped` : '',
+            centroidIssues.length ? 'Pick and place files rejected' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+        };
+        const chosen = artwork.slice(0, capacity),
+          omitted = artwork.length - chosen.length + files.length - candidates.length;
+        if (token !== generation.current) return;
+        if (!chosen.length) {
+          setStatus(
+            [
+              publishCentroidImports(),
+              omitted ? `${omitted} inputs/entries exceed the import or artwork layer limit` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'No files to import.',
+          );
+          if (controller.current === abort) controller.current = null;
+          return;
+        }
         const active = new Map<
           number,
           { name: string; message: string; progress?: ProcessingProgress }
@@ -274,7 +466,7 @@ export default function Home() {
           setImportPercent(progressPercent(current?.progress));
           if (current)
             setStatus(
-              `File ${index + 1}/${chosen.length} · ${current.name} · ${current.message} · ${completedFiles}/${chosen.length} files complete · ${active.size} active`,
+              `File ${index + 1}/${chosen.length} · ${current.name} · ${completedFiles}/${chosen.length} files complete · ${active.size} active · ${current.message}`,
             );
         };
         const duplicate = chosen.filter(
@@ -310,15 +502,18 @@ export default function Home() {
           });
           if (token !== generation.current) return;
           // Append only a fully settled batch; partial cancelled work must never enter the board/history.
-          setArtworkHistory(emptyArtworkHistory);
-          layerCount.current += layers.length;
-          names.current = [...names.current, ...layers.map((l) => l.sourceName)];
-          setBoard((current) => withLayers([...current.layers, ...layers]));
-          selectLayer(layers.find((l) => l.state === 'ready')?.id ?? layers[0]?.id ?? null);
+          const importedLayer =
+            layers.find((layer) => layer.state === 'ready')?.id ?? layers[0]?.id;
+          if (importedLayer)
+            publishArtworkEdit(
+              'Import layers',
+              [...currentBoard.current.layers, ...layers],
+              importedLayer,
+            );
           const rejected = layers.filter((l) => l.state === 'error').length + omitted;
-          setStatus(
-            `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} inputs/entries exceed the layer limit` : ''}.`,
-          );
+          const summary = `${layers.length - (rejected - omitted)} imported, ${rejected} rejected, ${duplicate} duplicate names retained${omitted ? ` · ${omitted} inputs/entries exceed the layer limit` : ''}.`;
+          const centroidSummary = publishCentroidImports();
+          setStatus(centroidSummary ? `${summary} · ${centroidSummary}` : summary);
         } catch (error) {
           if (token === generation.current)
             setStatus(
@@ -360,40 +555,46 @@ export default function Home() {
       withLayers(current.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer))),
     );
   };
-  // Removing a layer breaks artwork-history ownership, so discard transactions before changing membership.
   const removeLayers = (ids: readonly string[]) => {
     if (replacementController.current || projectController.current) return;
-    setArtworkHistory(emptyArtworkHistory);
-    const remaining = board.layers.filter((layer) => !ids.includes(layer.id));
-    if (selected && ids.includes(selected)) {
-      const next = remaining.at(-1)?.id ?? null;
-      selectLayer(next);
-    } else {
-      setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
-    }
-    setBoard((current) => {
-      const layers = current.layers.filter((layer) => !ids.includes(layer.id));
-      layerCount.current = layers.length;
-      names.current = layers.map((layer) => layer.sourceName);
-      return withLayers(layers);
-    });
+    const remaining = currentBoard.current.layers.filter((layer) => !ids.includes(layer.id));
+    const removedActive = selected !== null && ids.includes(selected);
+    const active = removedActive ? (remaining.at(-1)?.id ?? null) : selected;
+    publishArtworkEdit(
+      'Remove layers',
+      remaining,
+      active,
+      removedActive ? undefined : selectedIds.filter((id) => !ids.includes(id)),
+    );
   };
   // Publish multi-layer edits and their history together, including the active-layer destination.
   const publishArtworkEdit = (
     label: string,
     layers: readonly BoardLayer<GeometryDocument>[],
     active: string | null,
+    layerSelection?: readonly string[],
   ) => {
+    const before = currentBoard.current.layers;
+    const selection = currentSelection.current;
     setArtworkHistory((current) =>
-      recordArtworkEdit(current, label, board.layers, layers, selected, active),
+      recordArtworkEdit(
+        current,
+        label,
+        before,
+        layers,
+        selection.active,
+        active,
+        selection.ids,
+        layerSelection,
+      ),
     );
     layerCount.current = layers.length;
     names.current = layers.map((layer) => layer.sourceName);
     setBoard(withLayers(layers));
-    selectLayer(active);
+    selectLayer(active, layerSelection);
   };
   const replayArtwork = (direction: 'undo' | 'redo') => {
-    if (busy || exporting || replacementApplying) return;
+    if (busy || exporting || replacementApplying || replacementController.current) return;
     try {
       const restored = replayArtworkEdit(artworkHistory, board.layers, direction);
       if (!restored) return;
@@ -401,7 +602,7 @@ export default function Home() {
       layerCount.current = restored.layers.length;
       names.current = restored.layers.map((layer) => layer.sourceName);
       setBoard(withLayers(restored.layers));
-      selectLayer(restored.active);
+      selectLayer(restored.active, restored.selection);
       setStatus(`${direction === 'undo' ? 'Undid' : 'Redid'} ${restored.label.toLowerCase()}.`);
     } catch (error) {
       setStatus(
@@ -417,17 +618,22 @@ export default function Home() {
       );
       return;
     }
-    const layer = newArtworkLayer(crypto.randomUUID(), nextArtworkLayerName(board.layers));
+    const layer = newArtworkLayer(
+      crypto.randomUUID(),
+      nextArtworkLayerName(board.layers),
+      undefined,
+      board.layers,
+    );
     publishArtworkEdit('New layer', [...board.layers, layer], layer.id);
     setStatus(`Created ${layer.displayName}.`);
   };
   // Prepare all copies before publishing: a failed union/capacity check leaves originals untouched.
-  const copyLayers = (merge: boolean) => {
+  const copyLayers = (merge: boolean, ids: readonly string[]) => {
     if (busy || exporting || replacementApplying) return;
     try {
       const layers = copySelectedLayers(
         board.layers,
-        selectedIds,
+        ids,
         merge,
         () => crypto.randomUUID(),
         importLimits.files,
@@ -437,11 +643,11 @@ export default function Home() {
         merge ? 'Merge layer copies' : 'Duplicate layers',
         layers,
         copies.at(-1)?.id ?? null,
+        copies.map((layer) => layer.id),
       );
-      setSelectedIds(copies.map((layer) => layer.id));
       setStatus(
         merge
-          ? `Merged ${selectedIds.length} layer copies into ${copies[0]?.displayName}. Originals retained.`
+          ? `Merged ${ids.length} layer copies into ${copies[0]?.displayName}. Originals retained.`
           : `Duplicated ${copies.length} layers.`,
       );
     } catch (error) {
@@ -557,27 +763,6 @@ export default function Home() {
       return;
     }
     try {
-      if (action === 'copyToNew' || action === 'moveToNew') {
-        const id = crypto.randomUUID();
-        const layers = transferToNewLayer(
-          board.layers,
-          layerId,
-          geometry,
-          ids,
-          id,
-          action === 'moveToNew',
-          importLimits.files,
-        );
-        publishArtworkEdit(
-          action === 'moveToNew' ? 'Move to new layer' : 'Copy to new layer',
-          layers,
-          id,
-        );
-        setStatus(
-          `${action === 'moveToNew' ? 'Moved' : 'Copied'} ${new Set(ids).size} artwork items to ${layers.at(-1)?.displayName}.`,
-        );
-        return;
-      }
       const chosen = new Set(ids);
       const copied = artworkSubset(geometry, ids);
       const remaining =
@@ -637,11 +822,12 @@ export default function Home() {
     try {
       const base = layer.drawingBase ?? expected;
       const definitions = freezeDrawings(drawings);
-      const geometry = await replacementInWorker(
+      const resolved = await replacementInWorker(
         { kind: 'drawing', base, drawings: definitions },
         owner.signal,
       );
       if (owner.signal.aborted) return false;
+      const geometry = restoreCustomGerberAnchors(resolved, expected);
       publishArtworkEdit(
         'Draw artwork',
         board.layers.map((entry) =>
@@ -722,47 +908,138 @@ export default function Home() {
       }
     }
   };
-  const placeSelection = async (
-    kind: 'move' | 'copy',
+  const applyStencil = async (
     layerId: string,
     expected: GeometryDocument,
-    ids: readonly string[],
-    offset: { x: number; y: number },
-    copied?: GeometryDocument,
+    geometry: GeometryDocument,
+    name: string,
+  ) => {
+    if (
+      busy ||
+      exporting ||
+      replacementApplying ||
+      replacementController.current ||
+      board.layers.find((l) => l.id === layerId)?.geometry !== expected
+    )
+      return false;
+    // The preview Worker already resolves canonical geometry. Bake definitions to prevent later replay overwriting this edit.
+    publishArtworkEdit(
+      name,
+      board.layers.map((entry) =>
+        entry.id === layerId
+          ? {
+              ...bakeReplacements(entry),
+              geometry: freezeGeometry(geometry),
+              boundsMm: geometry.boundsMm,
+              artworkEdited: true,
+              objectMetadata: [],
+            }
+          : entry,
+      ),
+      layerId,
+    );
+    setStatus(`${name} applied; undo available.`);
+    return true;
+  };
+  const selectionIsCurrent = (targets: readonly ArtworkSelection[]) =>
+    targets.length > 0 &&
+    targets.every(
+      ({ layerId, geometry, ids }) =>
+        ids.length > 0 &&
+        board.layers.some(
+          (layer) => layer.id === layerId && layer.state === 'ready' && layer.geometry === geometry,
+        ),
+    );
+
+  const placeSelection = async (
+    kind: PlacementKind | 'mirror',
+    targets: readonly ArtworkSelection[],
+    placement?: PointMm | { axis: MirrorAxis; keepOriginals: boolean },
+    copied?: readonly GeometryDocument[],
   ) => {
     if (busy || exporting || replacementApplying || replacementController.current) return;
-    const layer = board.layers.find((entry) => entry.id === layerId);
-    if (layer?.geometry !== expected) {
+    if (!selectionIsCurrent(targets)) {
       setStatus('Selection is stale.');
       return;
     }
-    if (kind === 'move' && offset.x === 0 && offset.y === 0) {
+    const reflection = placement && 'axis' in placement ? placement : undefined;
+    const offset = placement && 'x' in placement ? placement : undefined;
+    const toNew = kind === 'moveToNew' || kind === 'copyToNew';
+    const moving = kind === 'move' || kind === 'moveToNew';
+    const verb = moving ? 'Move' : 'Copy';
+    const count = targets.reduce((total, { ids }) => total + ids.length, 0);
+    const label = reflection
+      ? reflection.keepOriginals
+        ? 'Mirror artwork with originals'
+        : 'Flip artwork'
+      : toNew
+        ? `${verb} to new layer${offset ? ' with reference' : ''}`
+        : `${verb} artwork`;
+    if (toNew && layerCount.current >= importLimits.files) {
+      setStatus(
+        `${importLimits.files} layer limit reached; remove layers before creating a layer.`,
+      );
+      return;
+    }
+    if (kind === 'move' && offset?.x === 0 && offset.y === 0) {
       setStatus('Objects are already at the requested position.');
       return;
     }
-    // The original COPY offset admission also applies when subsequent copies reuse an immutable subset.
+    // Bound all world-mm placement offsets, including repeated copies of the original subsets.
     if (
-      ![offset.x, offset.y].every(Number.isFinite) ||
-      Math.max(Math.abs(offset.x), Math.abs(offset.y)) > 1000000
+      offset &&
+      (![offset.x, offset.y].every(Number.isFinite) ||
+        Math.max(Math.abs(offset.x), Math.abs(offset.y)) > 1000000)
     ) {
       setStatus('Placement offsets must be finite and within 1000000 mm.');
       return;
     }
     const owner = new AbortController();
     replacementController.current = owner;
-    setReplacementApplying(true);
+    if (placement) setReplacementApplying(true);
     try {
-      const geometry = await replacementInWorker(
-        kind === 'copy' && copied
-          ? { kind: 'paste', target: expected, copied, offset }
-          : { kind, geometry: expected, ids, offset },
-        owner.signal,
-      );
-      if (owner.signal.aborted) return;
+      if (toNew) {
+        const destination = offset
+          ? await replacementInWorker({ kind: 'transfer', targets, offset }, owner.signal)
+          : undefined;
+        if (owner.signal.aborted) return;
+        const id = crypto.randomUUID();
+        const layers = transferToNewLayer(
+          board.layers,
+          targets,
+          id,
+          moving,
+          importLimits.files,
+          destination,
+        );
+        publishArtworkEdit(label, layers, id);
+        setStatus(
+          `${moving ? 'Moved' : 'Copied'} ${count} artwork items to ${layers.at(-1)?.displayName}.`,
+        );
+        return;
+      }
+      // Resolve one layer at a time to bound Worker memory. Publish only if every layer succeeds.
+      const results = new Map<string, GeometryDocument>();
+      for (const [index, { layerId, geometry, ids }] of targets.entries()) {
+        const original = copied?.[index];
+        const job =
+          kind === 'mirror' && reflection
+            ? { kind, geometry, ids, ...reflection }
+            : (kind === 'copy' || kind === 'move') && offset
+              ? kind === 'copy' && original
+                ? { kind: 'paste' as const, target: geometry, copied: original, offset }
+                : { kind, geometry, ids, offset }
+              : null;
+        if (!job) return;
+        const result = await replacementInWorker(job, owner.signal);
+        if (owner.signal.aborted) return;
+        results.set(layerId, result);
+      }
       publishArtworkEdit(
-        kind === 'move' ? 'Move artwork' : 'Copy artwork',
-        board.layers.map((entry) =>
-          entry.id === layerId
+        label,
+        board.layers.map((entry) => {
+          const geometry = results.get(entry.id);
+          return geometry
             ? {
                 ...bakeReplacements(entry),
                 geometry,
@@ -770,21 +1047,24 @@ export default function Home() {
                 artworkEdited: true,
                 objectMetadata: [],
               }
-            : entry,
-        ),
-        layerId,
+            : entry;
+        }),
+        selected,
+        selectedIds,
       );
       setStatus(
-        `${kind === 'move' ? 'Moved' : 'Copied'} ${ids.length} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`,
+        offset
+          ? `${moving ? 'Moved' : 'Copied'} ${count} objects by (${offset.x.toFixed(3)}, ${offset.y.toFixed(3)}) mm.`
+          : `${reflection?.keepOriginals ? 'Mirrored' : 'Flipped'} ${count} objects.`,
       );
-      return geometry;
+      return [...results.values()];
     } catch (error) {
       if (!owner.signal.aborted)
-        setStatus(`Move failed: ${error instanceof Error ? error.message : String(error)}`);
+        setStatus(`${label} failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       if (replacementController.current === owner) {
         replacementController.current = null;
-        setReplacementApplying(false);
+        if (placement) setReplacementApplying(false);
       }
     }
   };
@@ -810,11 +1090,12 @@ export default function Home() {
     setReplacementApplying(true);
     setStatus('Applying pattern operation…');
     try {
-      const geometry = await replacementInWorker(
+      const resolved = await replacementInWorker(
         { kind: 'replay', base: layer.artworkReplacementBase ?? layer.geometry, operations },
         controller.signal,
       );
       if (controller.signal.aborted) return false;
+      const geometry = restoreCustomGerberAnchors(resolved, layer.geometry);
       publishArtworkEdit(
         label,
         board.layers.map((candidate) =>
@@ -989,6 +1270,19 @@ export default function Home() {
       : (pdfExport?.name ?? `board-${pdfSettings.mode}.pdf`);
   const confirmPdfExport = () => {
     if (!pdfExport) return;
+    if (pdfExport.kind === 'map') {
+      const request = {
+        ...pdfExport.request,
+        pdf: { strokeWidthMm: pdfSettings.strokeWidthMm, arrowheads: preferences.mapPdfArrowheads },
+      };
+      void runExport(
+        (signal) => exportMapInWorker(request, signal),
+        pdfName,
+        'application/pdf',
+        `Map exported: ${pdfName}`,
+      );
+      return;
+    }
     // Black is a printing contract, not a saved appearance choice; enforce it for both file and ZIP jobs.
     const options = { ...pdfSettings, appearance: 'black' as const };
     if (pdfExport.kind === 'file') {
@@ -1032,6 +1326,7 @@ export default function Home() {
     layerCount.current = 0;
     names.current = [];
     setBoard(emptyBoard);
+    publishCentroids(noCentroidSets);
     selectLayer(null);
     setArtworkHistory(emptyArtworkHistory);
     setArtworkClipboard(null);
@@ -1041,14 +1336,15 @@ export default function Home() {
     setProjectEpoch((epoch) => epoch + 1);
     setProjectExtras({});
     setProjectInterpretationOptions(gerberOptions);
-    setProjectName('Untitled.gerberstudio');
+    setSavedFilename(null);
     setSavedProject({
       board: emptyBoard,
       settings: projectStateKey(defaultExportSettings),
       viewer: projectStateKey(view),
       selected: null,
+      centroidSets: noCentroidSets,
     });
-    setStatus('New project. Choose or drop Gerber/SVG files, or open a project.');
+    setStatus(`New project. ${importPrompt}`);
   };
   const saveProject = async (saveAs = false) => {
     if (
@@ -1060,25 +1356,17 @@ export default function Home() {
     )
       return;
     let name = projectName;
-    if (saveAs || name === 'Untitled.gerberstudio') {
+    if (saveAs || savedFilename === null) {
       const answer = await askProjectQuestion({ kind: 'filename', initial: name });
       if (answer === null) return;
-      name = Array.from(answer.trim(), (character) =>
-        character.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(character) ? '-' : character,
-      )
-        .join('')
-        .slice(0, 180);
-      if (!name || /^\.+$/.test(name)) {
-        setStatus('Enter a project filename.');
-        return;
-      }
-      if (!/\.gerberstudio$/i.test(name)) name += '.gerberstudio';
+      name = answer;
     }
     const snapshot: ProjectSnapshot = {
       board,
       selected,
       settings: projectSettings,
       viewer: projectView,
+      centroidSets,
       extras: projectExtras,
       interpretationOptions: projectInterpretationOptions,
     };
@@ -1092,13 +1380,14 @@ export default function Home() {
       const result = await projectInWorker({ kind: 'save', snapshot }, abort.signal);
       if (abort.signal.aborted || result.kind !== 'saved') return;
       download(Uint8Array.from(result.bytes), name, 'application/zip');
-      setProjectName(name);
+      setSavedFilename(name);
       // Mark the captured snapshot saved, not any camera/selection changes made during compression.
       setSavedProject({
         board: snapshot.board,
         settings: projectStateKey(snapshot.settings),
         viewer: projectStateKey(snapshot.viewer),
         selected: snapshot.selected,
+        centroidSets,
       });
       setStatus(`Project saved: ${name} · ${(result.bytes.length / 1024).toFixed(1)} KiB`);
     } catch (error) {
@@ -1165,6 +1454,8 @@ export default function Home() {
       layerCount.current = snapshot.board.layers.length;
       names.current = snapshot.board.layers.map((layer) => layer.sourceName);
       setBoard(snapshot.board);
+      const restoredCentroids = snapshot.centroidSets ?? noCentroidSets;
+      publishCentroids(restoredCentroids);
       selectLayer(snapshot.selected);
       setArtworkHistory(emptyArtworkHistory);
       setArtworkClipboard(null);
@@ -1173,7 +1464,7 @@ export default function Home() {
       setProjectView(snapshot.viewer);
       setInitialProjectView(snapshot.viewer);
       setProjectEpoch((epoch) => epoch + 1);
-      setProjectName(file.name);
+      setSavedFilename(file.name);
       setSettingsOpen(false);
       setPdfExport(null);
       setSavedProject({
@@ -1181,6 +1472,7 @@ export default function Home() {
         settings: projectStateKey(snapshot.settings),
         viewer: projectStateKey(snapshot.viewer),
         selected: snapshot.selected,
+        centroidSets: restoredCentroids,
       });
       setStatus(`Project opened: ${file.name} · ${snapshot.board.layers.length} layers`);
     } catch (error) {
@@ -1196,8 +1488,29 @@ export default function Home() {
     }
   };
   // Picker, layer drop and canvas drop share this routing. Projects replace a whole session, whereas
-  // Gerber/SVG/ZIP imports append layers; mixing these in one drop would have ambiguous replacement order.
+  // Artwork and centroid imports append to the session. DXF opens a separate review before publication.
+  // Mixing session replacement or DXF review with other files would make publication order ambiguous.
   const receiveFiles = (files: readonly ImportFile[]) => {
+    const dxfs = files.filter((file) => /\.dxf$/i.test(file.name));
+    if (dxfs.length) {
+      if (files.length !== 1) {
+        setStatus('Open one DXF at a time, separately from other files.');
+        return;
+      }
+      if (
+        busy ||
+        exporting ||
+        replacementApplying ||
+        projectController.current ||
+        questionAnswer.current
+      ) {
+        setStatus('Wait for the current operation before opening a DXF.');
+        return;
+      }
+      setDxfFile(dxfs[0] ?? null);
+      setDxfOpen(true);
+      return;
+    }
     const projects = files.filter((file) => /\.gerberstudio$/i.test(file.name));
     if (projects.length) {
       if (files.length !== 1) {
@@ -1223,17 +1536,105 @@ export default function Home() {
         ),
     ).entries(),
   ];
-  return (
+  const snapShortcut = effectiveBindings(preferences.navigation).snap;
+
+  // Nested drop zones prevent default; the workspace handles only unclaimed drops to avoid duplicate jobs.
+  const workspace = (
     <main
       className={styles.workspace}
+      onDragOver={(event) => {
+        if (!event.defaultPrevented && Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(event) => {
+        if (!event.defaultPrevented && event.dataTransfer.files.length) {
+          event.preventDefault();
+          receiveFiles(selectedFiles(event.dataTransfer.files));
+        }
+      }}
       style={{ gridTemplateColumns: `${leftWidth}px 6px minmax(0, 1fr)` }}
+      onFocusCapture={(event) => {
+        // Both the menu and the keyboard shortcut can enter the command line.
+        if (
+          event.target.id === commandInputId &&
+          event.relatedTarget instanceof HTMLElement &&
+          event.currentTarget.contains(event.relatedTarget) &&
+          !event.relatedTarget.closest('[data-command-line]')
+        )
+          commandReturnFocus.current = event.relatedTarget;
+      }}
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+          lastTab.current = null;
+          commandReturnFocus.current = null;
+        } else if (
+          commandReturnFocus.current &&
+          event.target.closest('[data-command-line]') &&
+          !(next instanceof Element && next.closest('[data-command-line]'))
+        ) {
+          // Normal navigation out of the command panel ends the shortcut's focus session.
+          commandReturnFocus.current = null;
+        }
+      }}
+      onPointerDownCapture={() => {
+        lastTab.current = null;
+      }}
+      onKeyDownCapture={(event) => {
+        const previous = lastTab.current;
+        lastTab.current = null;
+        if (
+          event.defaultPrevented ||
+          event.key !== 'Tab' ||
+          event.repeat ||
+          event.nativeEvent.isComposing ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          !(event.target instanceof HTMLElement) ||
+          event.target.closest('dialog, [role="menu"]')
+        )
+          return;
+        const now = performance.now();
+        const inCommandInput = event.target.id === commandInputId;
+        if (!previous || now - previous.time > doubleTabIntervalMs) {
+          // The first Tab keeps normal traversal. Hold its return target even if focus leaves the panel.
+          const returnTo = inCommandInput ? commandReturnFocus.current : null;
+          if (!inCommandInput || returnTo)
+            lastTab.current = { time: now, from: event.target, returnTo };
+          return;
+        }
+
+        const viewer = viewerCommands.current;
+        if (!viewer) return;
+        if (previous.returnTo) {
+          const destination = previous.returnTo;
+          commandReturnFocus.current = null;
+          // Edits can remove or disable the original control while the command line owns focus.
+          if (!event.currentTarget.contains(destination)) return;
+          destination.focus();
+          if (document.activeElement !== destination) return;
+        } else {
+          viewer.focusCommandLine();
+          // Focus capture sees the intermediate control reached by the first Tab.
+          commandReturnFocus.current = previous.from;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onPasteCapture={(event) => {
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
         if (!isEditingText(event.target) && canPaste) {
           event.preventDefault();
           requestPaste();
         }
       }}
       onKeyDown={(event) => {
+        // A modal owns its keyboard input, including when a bulk deletion is awaiting confirmation.
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
         if ((event.ctrlKey || event.metaKey) && !event.altKey && !isEditingText(event.target)) {
           const key = event.key.toLowerCase();
           if (key === 's' || key === 'o') {
@@ -1269,13 +1670,16 @@ export default function Home() {
       <header className={styles.header}>
         <h1>Gerber Studio</h1>
         <div ref={setMenuHost} className={styles.menuHost} />
-        <output className={styles.projectName} title={projectName} aria-label="Project filename">
-          {projectName}
-          {projectDirty ? ' *' : ''}
-        </output>
+        <Tooltip asChild description={projectName}>
+          <output className={styles.projectName} aria-label="Project filename">
+            {projectName}
+            {projectDirty ? ' *' : ''}
+          </output>
+        </Tooltip>
         <input
           ref={projectInput}
           className={styles.fileInput}
+          tabIndex={-1}
           aria-label="Open project file"
           type="file"
           accept=".gerberstudio"
@@ -1288,7 +1692,8 @@ export default function Home() {
         <input
           ref={input}
           className={styles.fileInput}
-          aria-label="Choose Gerber or SVG files"
+          tabIndex={-1}
+          aria-label="Choose Gerber, SVG or DXF files"
           type="file"
           multiple
           onChange={(event) => {
@@ -1296,9 +1701,89 @@ export default function Home() {
             event.target.value = '';
           }}
         />
+        <input
+          ref={centroidInput}
+          className={styles.fileInput}
+          tabIndex={-1}
+          aria-label="Choose pick and place files"
+          type="file"
+          accept={centroidFileExtensions}
+          multiple
+          onChange={(event) => {
+            if (event.target.files) importBatch(selectedFiles(event.target.files), true);
+            event.target.value = '';
+          }}
+        />
       </header>
+      {centroidImportIssues.length > 0 && (
+        <CentroidImportErrors
+          issues={centroidImportIssues}
+          onClose={() => setCentroidImportIssues([])}
+        />
+      )}
       {projectQuestion && (
         <ProjectDialog question={projectQuestion} onAnswer={answerProjectQuestion} />
+      )}
+      {dxfOpen && (
+        <DxfSimplifyDialog
+          initialFile={dxfFile ?? undefined}
+          onClose={() => {
+            setDxfOpen(false);
+            setDxfFile(null);
+          }}
+          onGerberImport={async (files, signal) => {
+            if (
+              busy ||
+              exporting ||
+              replacementApplying ||
+              layerCount.current + files.length > importLimits.files
+            )
+              throw new Error('Cannot import Gerber layers while busy or at the layer limit.');
+            const layers = await importFiles(
+              files.map((file) => ({
+                name: file.name,
+                size: file.text.length,
+                text: async () => file.text,
+              })),
+              () => crypto.randomUUID(),
+              layerCount.current,
+              {
+                signal,
+                process: (source) => processInWorker(source, signal, () => {}),
+              },
+            );
+            if (signal.aborted) return;
+            // One transaction: an unsupported generated aperture or cancelled outline must never
+            // leave only half the requested stencil import in the board or undo history.
+            const failed = layers.find((layer) => layer.state !== 'ready');
+            if (failed) throw new Error(failed.diagnostics.map((d) => d.message).join('; '));
+            publishArtworkEdit(
+              'Import DXF as Gerber',
+              [...board.layers, ...layers],
+              layers[0]?.id ?? null,
+            );
+            const bounds = unionBounds(layers.map((layer) => layer.boundsMm));
+            if (bounds) viewerCommands.current?.fit(bounds);
+            setStatus(`Imported ${layers.length} Gerber layers from DXF with shared apertures.`);
+          }}
+          onImport={(geometry, name) => {
+            if (
+              busy ||
+              exporting ||
+              replacementApplying ||
+              layerCount.current >= importLimits.files
+            ) {
+              setStatus('Cannot add a layer while busy or at the layer limit.');
+              return false;
+            }
+            const layer = newArtworkLayer(crypto.randomUUID(), name, geometry, board.layers);
+            publishArtworkEdit('Import DXF material', [...board.layers, layer], layer.id);
+            // Fit the imported physical bounds so remote source coordinates and small apertures are immediately readable.
+            if (geometry.boundsMm) viewerCommands.current?.fit(geometry.boundsMm);
+            setStatus('Imported DXF material.');
+            return true;
+          }}
+        />
       )}
       {preferencesOpen && (
         <PreferencesDialog
@@ -1332,20 +1817,34 @@ export default function Home() {
         <PdfExportDialog
           pdf={pdfSettings}
           setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
+          mapArrowheads={preferences.mapPdfArrowheads}
+          setMapArrowheads={(patch) =>
+            updatePreferences((current) => ({
+              mapPdfArrowheads: { ...current.mapPdfArrowheads, ...patch },
+            }))
+          }
           name={pdfName}
-          zip={pdfExport.kind === 'zip'}
+          kind={pdfExport.kind}
           onClose={() => setPdfExport(null)}
           onExport={confirmPdfExport}
         />
       )}
       <aside className={styles.sidebar} aria-label="Layers and inspector">
         <LayersPanel
+          onStencilEdit={(layerId, operationId) => {
+            selectLayer(layerId);
+            setStencilOperationRequest({ layerId, operationId, nonce: crypto.randomUUID() });
+          }}
+          onStencilToggle={toggleReplacement}
+          stencilDisabled={busy || exporting || replacementApplying}
           ratio={preferences.layerSplit}
           onRatio={(ratio) => updatePreferences({ layerSplit: ratio })}
           layers={board.layers}
           selected={selected}
           selectedIds={selectedIds}
           onSelect={selectLayer}
+          hasObjectSelection={hasObjectSelection}
+          onSelectObjects={(id) => viewerCommands.current?.selectLayerObjects(id)}
           onUpdate={updateLayer}
           onRemove={removeLayers}
           onReorder={reorder}
@@ -1364,7 +1863,6 @@ export default function Home() {
             <section className={styles.inspector} aria-label="Layer inspector">
               {inspected ? (
                 <>
-                  <strong>{inspected.displayName}</strong>
                   {inspected.archivePath && <p>{inspected.archivePath}</p>}
                   {inspected.boundsMm && (
                     <dl>
@@ -1440,7 +1938,7 @@ export default function Home() {
           }
         />
       </aside>
-      <PaneBoundary label="Resize left pane" side="left" width={leftWidth} onWidth={setLeftWidth} />
+      <PaneBoundary label="Resize left pane" edge="left" size={leftWidth} onSize={setLeftWidth} />
       <section
         aria-label="Aligned Gerber preview"
         className={`${styles.preview} ${dragActive ? styles.dragActive : ''}`}
@@ -1462,38 +1960,100 @@ export default function Home() {
         }}
       >
         <Viewer
+          stencilOperationRequest={stencilOperationRequest}
           preferences={preferences}
           onPreferences={updatePreferences}
           onShowPreferences={() => setPreferencesOpen(true)}
           key={projectEpoch}
           board={board}
+          centroidSets={centroidSets}
+          centroidUnitSources={centroidUnitSources.current}
+          onImportCentroids={projectKind ? undefined : chooseCentroidFiles}
+          onExportCentroidMap={(format, points, sourceName, side, layout) => {
+            const stem = sourceName.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_-]+/gu, '-');
+            const filename = `${stem || 'centroids'}-${side}-map.${format}`;
+            const request = {
+              format,
+              points,
+              layout,
+              sourceName,
+              side,
+              layers: exportSnapshot(board.layers),
+            };
+            if (format === 'pdf') {
+              setPdfExport({ kind: 'map', name: filename, request });
+              return;
+            }
+            void runExport(
+              (signal) => exportMapInWorker(request, signal),
+              filename,
+              'image/svg+xml',
+              `Map exported: ${filename}`,
+            );
+          }}
+          onCentroidChange={(owner, next, unitSource) => {
+            if (busy || projectController.current || !currentCentroids.current.includes(owner))
+              return;
+            if (next && unitSource) centroidUnitSources.current.set(next.points, unitSource);
+            publishCentroids(
+              currentCentroids.current.flatMap((set) =>
+                set === owner ? (next ? [next] : []) : [set],
+              ),
+            );
+          }}
           initialProjectView={initialProjectView}
           onProjectView={captureProjectView}
           onInspect={selectLayer}
           activeLayerId={selected}
+          selectedLayerIds={selectedIds}
+          onObjectSelectionChange={setHasObjectSelection}
           handleRef={viewerCommands}
           editing={{
             disabled: busy || exporting || replacementApplying,
             onAction: editArtwork,
             onDrawings: applyDrawings,
             onArray: applyMaterialArray,
-            onMove: (layerId, expected, ids, offset) => {
-              void placeSelection('move', layerId, expected, ids, offset);
-            },
-            onCopyAt: (layerId, expected, ids, offset, copied) =>
-              placeSelection('copy', layerId, expected, ids, offset, copied),
-            onCopyBase: (layerId, expected, ids, base) => {
-              if (
-                busy ||
-                exporting ||
-                replacementApplying ||
-                board.layers.find((entry) => entry.id === layerId)?.geometry !== expected
-              )
-                return;
+            onStencil: applyStencil,
+            onPlace: placeSelection,
+            onGerberAnchor: (target, point) => {
+              if (busy || exporting || replacementApplying || replacementController.current)
+                return false;
+              const match = /^item-(\d+)$/.exec(target.ids[0] ?? '');
+              if (target.ids.length !== 1 || !match || !selectionIsCurrent([target])) {
+                setStatus('Select one current pad to set its Gerber reference.');
+                return false;
+              }
               try {
-                setArtworkClipboard(artworkSubset(expected, ids));
+                const geometry = setGerberAnchor(target.geometry, Number(match[1]), point);
+                const label = 'Set Gerber reference point';
+                publishArtworkEdit(
+                  label,
+                  board.layers.map((layer) =>
+                    layer.id === target.layerId ? { ...layer, geometry } : layer,
+                  ),
+                  selected,
+                  selectedIds,
+                );
+                setStatus('Gerber reference point saved.');
+                return true;
+              } catch (error) {
+                setStatus(error instanceof Error ? error.message : String(error));
+                return false;
+              }
+            },
+            onMirror: (targets, axis, keepOriginals) => {
+              void placeSelection('mirror', targets, { axis, keepOriginals });
+            },
+            onCopyBase: (targets, base) => {
+              if (busy || exporting || replacementApplying || replacementController.current) return;
+              if (!selectionIsCurrent(targets)) {
+                setStatus('Selection is stale.');
+                return;
+              }
+              try {
+                setArtworkClipboard(mergeArtworkSubsets(targets));
                 clipboardBase.current = base;
-                setStatus('Copied artwork with reference point.');
+                setStatus('Copied artwork to the clipboard with a base point.');
               } catch (error) {
                 setStatus(error instanceof Error ? error.message : String(error));
               }
@@ -1504,6 +2064,7 @@ export default function Home() {
             clipboardBase: artworkClipboard ? clipboardBase.current : undefined,
             hasClipboard: !!artworkClipboard,
             canPaste,
+            describeUndoHistory: () => describeArtworkHistory(artworkHistory),
             historyActions: [
               {
                 label: 'Undo',
@@ -1522,6 +2083,7 @@ export default function Home() {
             onReplacementToggle: toggleReplacement,
           }}
           menuHost={menuHost}
+          selectionStatusHost={selectionStatusHost}
           applicationMenus={[
             {
               label: 'File',
@@ -1551,9 +2113,22 @@ export default function Home() {
                   disabled: busy || exporting || replacementApplying,
                 },
                 {
-                  label: 'Import Gerber/SVG files…',
+                  label: 'Import Gerber/SVG/DXF files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
+                },
+                {
+                  label: 'Import pick and place…',
+                  run: chooseCentroidFiles,
+                  disabled: !!projectKind,
+                },
+                {
+                  label: 'Import / simplify DXF…',
+                  run: () => {
+                    setDxfFile(null);
+                    setDxfOpen(true);
+                  },
+                  disabled: busy || exporting || replacementApplying,
                 },
                 {
                   label: 'Preferences…',
@@ -1623,74 +2198,117 @@ export default function Home() {
             },
           ]}
         />
-        {(!board.layers.length || dragActive) && (
+        {((!board.layers.length && !centroidSets.length) || dragActive) && (
           <button
             type="button"
             className={styles.dropPrompt}
             onClick={() => input.current?.click()}
           >
             {dragActive
-              ? 'Drop Gerber/SVG files to append layers, or a project to open'
-              : 'Drop Gerber, SVG or project files here, or choose files'}
+              ? 'Drop artwork, pick and place or project files'
+              : 'Drop artwork, pick and place or project files here, or choose files'}
           </button>
         )}
       </section>
-      <footer
-        className={styles.status}
-        role="status"
-        aria-label="Import status"
-        aria-live="polite"
-        aria-busy={busy}
-      >
-        <span className={styles.statusMessage} title={status}>
-          {status}
-        </span>
-        {(busy || exporting || replacementApplying) && (
-          <div className={styles.activity}>
-            {busy && <span>{importSeconds} s elapsed</span>}
-            {busy && importPercent !== undefined && <span>Stage {importPercent}%</span>}
-            <progress
-              aria-label={
-                busy
-                  ? projectKind
-                    ? 'Project progress'
-                    : 'Import progress'
-                  : replacementApplying
-                    ? 'Pattern operation progress'
-                    : 'Export progress'
+      <footer className={styles.status} data-tooltip-avoid>
+        <div className={styles.selectionStatusHost} ref={setSelectionStatusHost} />
+        <div
+          className={styles.statusContent}
+          role="status"
+          aria-label="Import status"
+          aria-live="polite"
+          aria-busy={busy}
+        >
+          <Tooltip asChild description={status}>
+            <span className={styles.statusMessage}>{status}</span>
+          </Tooltip>
+          {(busy || exporting || replacementApplying) && (
+            <div className={styles.activity}>
+              {busy && (
+                <>
+                  <span className={styles.activityElapsed}>{importSeconds} s elapsed</span>
+                  <span className={styles.activityPercent}>
+                    {importPercent === undefined ? null : `Stage ${importPercent}%`}
+                  </span>
+                </>
+              )}
+              <progress
+                aria-label={
+                  busy
+                    ? projectKind
+                      ? 'Project progress'
+                      : 'Import progress'
+                    : replacementApplying
+                      ? 'Pattern operation progress'
+                      : 'Export progress'
+                }
+                max={100}
+                value={busy ? importPercent : undefined}
+                aria-valuetext={
+                  busy && importPercent !== undefined
+                    ? `${importPercent}% of displayed stage`
+                    : undefined
+                }
+              />
+              {busy && (
+                <button type="button" onClick={cancel}>
+                  {projectKind ? 'Cancel project operation' : 'Cancel import'}
+                </button>
+              )}
+              {exporting && (
+                <button type="button" onClick={() => exportController.current?.abort()}>
+                  Cancel export
+                </button>
+              )}
+              {replacementApplying && (
+                <button type="button" onClick={() => replacementController.current?.abort()}>
+                  Cancel pattern operation
+                </button>
+              )}
+            </div>
+          )}
+          {bounds && (
+            <span>
+              Bounds: ({bounds.min.x.toFixed(3)}, {bounds.min.y.toFixed(3)})–(
+              {bounds.max.x.toFixed(3)}, {bounds.max.y.toFixed(3)}) mm · Y up
+            </span>
+          )}
+        </div>
+        <Tooltip
+          asChild
+          description={
+            snapShortcut ? `Snap to geometry (${snapShortcut} on canvas)` : 'Snap to geometry'
+          }
+        >
+          <button
+            className={styles.statusToggle}
+            type="button"
+            aria-pressed={preferences.snapping}
+            onClick={() => updatePreferences((current) => ({ snapping: !current.snapping }))}
+          >
+            Snap
+          </button>
+        </Tooltip>
+        {/* The toggle explains how to turn tips back on even when the app-wide setting is off. */}
+        <TipsEnabled.Provider value={true}>
+          <Tooltip
+            asChild
+            description={preferences.tipsEnabled ? 'Hide tooltips' : 'Show tooltips'}
+          >
+            <button
+              className={styles.statusToggle}
+              type="button"
+              aria-pressed={preferences.tipsEnabled}
+              onClick={() =>
+                updatePreferences((current) => ({ tipsEnabled: !current.tipsEnabled }))
               }
-              max={100}
-              value={busy ? importPercent : undefined}
-              aria-valuetext={
-                busy && importPercent !== undefined
-                  ? `${importPercent}% of displayed stage`
-                  : undefined
-              }
-            />
-            {busy && (
-              <button type="button" onClick={cancel}>
-                {projectKind ? 'Cancel project operation' : 'Cancel import'}
-              </button>
-            )}
-            {exporting && (
-              <button type="button" onClick={() => exportController.current?.abort()}>
-                Cancel export
-              </button>
-            )}
-            {replacementApplying && (
-              <button type="button" onClick={() => replacementController.current?.abort()}>
-                Cancel pattern operation
-              </button>
-            )}
-          </div>
-        )}
-        {bounds && (
-          <span>
-            Bounds: ({bounds.min.x.toFixed(3)}, {bounds.min.y.toFixed(3)})–(
-            {bounds.max.x.toFixed(3)}, {bounds.max.y.toFixed(3)}) mm · Y up
-          </span>
-        )}
+            >
+              Tips
+            </button>
+          </Tooltip>
+        </TipsEnabled.Provider>
       </footer>
     </main>
   );
+  return <TipsEnabled.Provider value={preferences.tipsEnabled}>{workspace}</TipsEnabled.Provider>;
 }

@@ -10,4 +10,6 @@ References: docs/reference-fixtures/M00-REVIEW.md, M03-REVIEW.md and frozen mani
 
 ## Undo and redo
 
-Geometry edits and layer creation retain up to 100 immutable transactions. Ctrl/Command+Z undoes; Ctrl/Command+Shift+Z redoes; the Edit menu exposes both. Clipboard changes are independent. Names, colours and other display changes are retained. A new edit discards the redo branch; successful imports and manual layer deletion reset the history. Undoing a move removes its destination and restores the source in one step. Session history does not persist across reloads.
+The session keeps up to 100 artwork transactions. Each completed artwork import batch, layer removal and geometry edit adds a step. **Delete all** asks for confirmation and shows the layer count. Hold Shift while clicking **Delete all**, or press Shift+Delete while it has focus, to skip the prompt. Undo restores removed layers in stack order along with the previous active layer and layer selection. Undoing a move restores its source and removes its destination in one step.
+
+Use **Edit → Undo** (Ctrl/Command+Z) or **Redo** (Ctrl/Command+Shift+Z). New edits discard the redo branch. Clipboard contents and presentation changes such as names and colours survive replay. Opening a project or refreshing starts a new history.

@@ -1,0 +1,23 @@
+/* The canvas owns all picks, even when the delayed centroid details are visible. */
+.centroidTooltip {
+  position: absolute;
+  inset: var(--tooltip-y) auto auto var(--tooltip-x);
+  visibility: hidden;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: 224px;
+  max-height: 44%;
+  padding: 6px 8px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-background);
+  color: var(--colour-foreground);
+  font-size: 12px;
+}
+.centroidTooltip[data-positioned] {
+  visibility: visible;
+}

@@ -1,0 +1,71 @@
+{
+  "status": "approved",
+  "reviewer": "Codex, independent read-only mathematical reviewer",
+  "date": "2026-10-16",
+  "independentTool": "ezdxf 1.4.3",
+  "evidence": "Independent construction, recursive decomposition and clean AUDIT; elementary similarity-transform and grid-edge arithmetic. Independent reviewer confirmed reflection/bulge orientation mathematically and MINSERT rotated unscaled spacing using ezdxf virtual instances. Four adjacent 3x4 cells have one rectangular exterior of area 6x8=48, independently derived before perimeter implementation.",
+  "sources": [
+    {
+      "source": "tests/fixtures/dxf-simplification/nested-mm.dxf",
+      "sha256": "21588ccf4667971cdfd22c619f125994a4fddd729142a034b2d104b8a29ce593",
+      "units": "mm",
+      "circleCentre": [
+        10,
+        22
+      ],
+      "circleRadius": 1,
+      "rectangleBounds": [
+        [
+          8,
+          20
+        ],
+        [
+          10,
+          24
+        ]
+      ]
+    },
+    {
+      "source": "tests/fixtures/dxf-simplification/nested-in.dxf",
+      "sha256": "227945a92de42e14f915f6301a1b9864dbd8efae9317ee9a9d2b6617e7448ac2",
+      "units": "in",
+      "circleCentre": [
+        10,
+        22
+      ],
+      "circleRadius": 1,
+      "rectangleBounds": [
+        [
+          8,
+          20
+        ],
+        [
+          10,
+          24
+        ]
+      ]
+    },
+    {
+      "source": "tests/fixtures/dxf-simplification/grid.dxf",
+      "sha256": "b651425226bfb9e2b6464f20903b83d6d09c7d22013a014c92a88efc731eabc2",
+      "units": "mm",
+      "circles": 4,
+      "rectangles": 4,
+      "segments": 16,
+      "uniqueSegments": 12,
+      "bounds": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          8
+        ]
+      ],
+      "circleArea": "pi",
+      "outerPerimeterAreaMm2": 48,
+      "outerPerimeters": 1
+    }
+  ]
+}

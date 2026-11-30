@@ -512,9 +512,10 @@ export function readSvg(root: SvgNode): DxfPattern {
       return numbers[0] ?? fallback;
     };
     let contours: Point[][];
+    let sampledElement = false;
     if (node.tag === 'path') {
       contours = pathContours(attributes.d ?? '', matrix, budget);
-      if (/[CcSsQqTtAa]/.test(attributes.d ?? '')) sampled = true;
+      sampledElement = /[CcSsQqTtAa]/.test(attributes.d ?? '');
     } else if (node.tag === 'rect') {
       const px = value('x'),
         py = value('y'),
@@ -568,7 +569,7 @@ export function readSvg(root: SvgNode): DxfPattern {
         );
         return;
       }
-      sampled = true;
+      sampledElement = true;
       const steps = Math.max(
         12,
         Math.ceil(
@@ -602,7 +603,19 @@ export function readSvg(root: SvgNode): DxfPattern {
     }
     if (node.tag === 'rect') budget.points += 4;
     if (budget.points > 20_000) throw new Error('SVG exceeds 20000 boundary points.');
-    if (contours.length) documents.push(filled(contours, paint['fill-rule'] ?? 'nonzero'));
+    sampled ||= sampledElement;
+    if (contours.length) {
+      const document = filled(contours, paint['fill-rule'] ?? 'nonzero');
+      // Curve sampling belongs to this element, even when the SVG also contains exact rectangles.
+      documents.push(
+        sampledElement
+          ? freezeGeometry({
+              ...document,
+              contours: document.contours.map((contour) => ({ ...contour, approximated: true })),
+            })
+          : document,
+      );
+    }
   };
   visit(root, frame, {}, 0);
   if (!documents.length) throw new Error('SVG contains no supported filled artwork.');

@@ -11,7 +11,7 @@ export async function expandArchives(
   } = {},
 ): Promise<readonly ImportFile[]> {
   if (files.length > importLimits.files)
-    throw new Error(`At most ${importLimits.files} input files are processed per batch.`);
+    throw new Error(`Selected ${files.length} input files (batch limit ${importLimits.files}).`);
   const expanded: ImportFile[] = [];
   let inputBytes = 0,
     expandedBytes = 0;
@@ -20,16 +20,23 @@ export async function expandArchives(
     inputBytes += file.size;
     try {
       if (inputBytes > importLimits.totalBytes)
-        throw new Error(`Batch input exceeds ${importLimits.totalBytes} bytes.`);
+        throw new Error(
+          `Batch input through this file is ${inputBytes} bytes (limit ${importLimits.totalBytes} bytes).`,
+        );
       if (!/\.zip$/i.test(file.name)) {
         expandedBytes += file.size;
         if (expandedBytes > importLimits.totalBytes)
-          throw new Error(`Expanded batch exceeds ${importLimits.totalBytes} bytes.`);
+          throw new Error(
+            `Expanded batch would total ${expandedBytes} bytes (limit ${importLimits.totalBytes} bytes).`,
+          );
         expanded.push(file);
         continue;
       }
-      if (file.size > zipLimits.compressed || !file.arrayBuffer)
-        throw new Error('Archive is oversized or unreadable.');
+      if (file.size > zipLimits.compressed)
+        throw new Error(
+          `Archive size is ${file.size} bytes (compressed size limit ${zipLimits.compressed} bytes).`,
+        );
+      if (!file.arrayBuffer) throw new Error('Archive is unreadable.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (options.signal?.aborted) throw abortError();
       if (bytes.length !== file.size) throw new Error('Archive file size mismatch.');
@@ -39,7 +46,9 @@ export async function expandArchives(
       // Reserve the entire archive expansion before appending members; a failed archive contributes only its error row.
       const size = entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
       if (expandedBytes + size > importLimits.totalBytes)
-        throw new Error(`Expanded batch exceeds ${importLimits.totalBytes} bytes.`);
+        throw new Error(
+          `Expanded batch would total ${expandedBytes + size} bytes (limit ${importLimits.totalBytes} bytes).`,
+        );
       expandedBytes += size;
       for (const entry of entries)
         expanded.push({
@@ -48,6 +57,7 @@ export async function expandArchives(
           archivePath: `${file.name} / ${entry.name}`,
           size: entry.bytes.length,
           text: async () => new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes),
+          arrayBuffer: async () => Uint8Array.from(entry.bytes).buffer,
         });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') throw error;

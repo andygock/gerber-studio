@@ -76,8 +76,12 @@ function pathName(bytes: Uint8Array, utf8: boolean): string {
   return name;
 }
 function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
-  if (bytes.length < 22 || bytes.length > limits.compressed)
-    throw new ZipError('Archive size exceeds limits or is truncated.');
+  if (bytes.length > limits.compressed)
+    throw new ZipError(
+      `Archive size is ${bytes.length} bytes (compressed size limit ${limits.compressed} bytes).`,
+    );
+  if (bytes.length < 22)
+    throw new ZipError(`ZIP is truncated at ${bytes.length} bytes (minimum 22 bytes).`);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (i: number) => view.getUint16(i, true),
     u32 = (i: number) => view.getUint32(i, true);
@@ -101,8 +105,9 @@ function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
     offset === 0xffffffff
   )
     throw new ZipError('Multi-disk and ZIP64 archives are unsupported.');
-  if (count > limits.entries || offset + size !== eocd)
-    throw new ZipError('Invalid or excessive ZIP directory.');
+  if (count > limits.entries)
+    throw new ZipError(`ZIP directory declares ${count} entries (limit ${limits.entries}).`);
+  if (offset + size !== eocd) throw new ZipError('Invalid ZIP directory size or offset.');
   const members: Member[] = [];
   let cursor = offset,
     total = 0;
@@ -135,12 +140,18 @@ function inspect(bytes: Uint8Array, limits: ZipLimits): Member[] {
     const mode = u32(cursor + 38) >>> 16;
     if ((mode & 0xf000) === 0xa000) throw new ZipError('Symbolic links are unsupported.');
     total += original;
-    if (
-      original > limits.entry ||
-      total > limits.total ||
-      original > Math.max(1, compressed) * limits.ratio
-    )
-      throw new ZipError('ZIP expansion exceeds size or ratio limits.');
+    if (original > limits.entry)
+      throw new ZipError(
+        `ZIP member "${name}" declares ${original} expanded bytes (per-member limit ${limits.entry} bytes).`,
+      );
+    if (total > limits.total)
+      throw new ZipError(
+        `ZIP members through "${name}" declare ${total} expanded bytes (archive limit ${limits.total} bytes).`,
+      );
+    if (original > Math.max(1, compressed) * limits.ratio)
+      throw new ZipError(
+        `ZIP member "${name}" declares ${original} expanded bytes from ${compressed} compressed bytes (expansion ratio limit ${limits.ratio}:1).`,
+      );
     if (
       local + 30 > offset ||
       u32(local) !== 0x04034b50 ||
@@ -216,8 +227,11 @@ export function extractZip(
         finished = false;
       // Do not trust declared sizes: check each emitted chunk before copying into the bounded destination.
       const inflate = new Inflate((chunk, final) => {
-        if (written + chunk.length > member.size || written + chunk.length > limits.entry)
-          throw new ZipError('Actual ZIP expansion exceeds declared limits.');
+        const expandedBytes = written + chunk.length;
+        if (expandedBytes > member.size || expandedBytes > limits.entry)
+          throw new ZipError(
+            `Actual ZIP expansion of "${member.name}" reached ${expandedBytes} bytes (declared ${member.size} bytes, per-member limit ${limits.entry} bytes).`,
+          );
         data.set(chunk, written);
         written += chunk.length;
         finished = final;

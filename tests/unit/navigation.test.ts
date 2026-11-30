@@ -57,6 +57,15 @@ test('sequences expire and unsupported 3D modifiers do not become pan', () => {
     pointerNavigation('fusion360', { button: 1, shiftKey: true, ctrlKey: false, altKey: false }),
   ).toBeNull();
 });
+test('the move-to-new-layer sequence is reserved and requires idle canvas availability', () => {
+  expect(normaliseNavigation({ bindings: { fit: 'M', window: 'M N' } }).bindings).toEqual({});
+  expect(resolveNavigationKey(defaultNavigation, 'M', null, 100).handled).toBe(false);
+  const first = resolveNavigationKey(defaultNavigation, 'M', null, 100, true);
+  expect(resolveNavigationKey(defaultNavigation, 'N', first.pending, 200, true).action).toBe(
+    'moveToNew',
+  );
+  expect(resolveNavigationKey(defaultNavigation, 'N', first.pending, 1300, true).action).toBeNull();
+});
 test('wheel units, direction and zoom overrides preserve finite reciprocal scale factors', () => {
   expect(wheelPixels({ deltaX: 2, deltaY: 3, deltaMode: 1 }, 640)).toEqual({ x: 32, y: 48 });
   expect(wheelPixels({ deltaX: 0, deltaY: 2, deltaMode: 2 }, 640).y).toBe(1000);

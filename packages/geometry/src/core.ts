@@ -1,18 +1,22 @@
 import type { BoundsMm, ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
 import Clipper from 'clipper-lib';
-import { interactionRoots } from './interactions.js';
+import { boundsQuery, interactionRoots } from './interactions.js';
 
 // [x mm, y mm, bulge]: outgoing edges use tan(signed arc sweep / 4); zero means a line.
 export type Vertex = readonly [number, number, number];
 // Resolved closed boundaries: even depth denotes material, odd depth denotes a hole.
-export type Contour =
+export type Contour = (
   | {
       readonly kind: 'circle';
       readonly centre: PointMm;
       readonly radius: number;
       readonly depth: number;
     }
-  | { readonly kind: 'path'; readonly vertices: readonly Vertex[]; readonly depth: number };
+  | { readonly kind: 'path'; readonly vertices: readonly Vertex[]; readonly depth: number }
+) & {
+  // Local diagnostic evidence. Old documents may only have the conservative layer-wide flag.
+  readonly approximated?: true;
+};
 // Shape distances and coordinates are world millimetres; arcStroke startAngle and sweep are radians, with
 // positive sweep counter-clockwise in the Y-up plane.
 export type Shape =
@@ -56,6 +60,8 @@ export interface GeometryDocument {
   readonly components: number;
   readonly toleranceMm: number;
   readonly approximated: boolean;
+  // Open zero-width source lines in world mm. These are display guides, outside material bounds and topology.
+  readonly previewHairlines?: readonly { readonly start: PointMm; readonly end: PointMm }[];
   /** Explicit operand-to-command mapping; never infer this from the shapes/objects array indices. */
   readonly sourceOperations?: readonly {
     readonly shape: Shape;
@@ -63,6 +69,13 @@ export interface GeometryDocument {
     readonly polarity: 'dark' | 'clear';
   }[];
   readonly negativeImage?: boolean;
+  // Resolved Gerber flash points in world mm, indexed by material contour. An empty list is authoritative
+  // after an edit, even if historical source operations are retained for recipe replay.
+  readonly gerberAnchors?: readonly {
+    readonly contour: number;
+    readonly point: PointMm;
+    readonly custom?: true;
+  }[];
 }
 export interface Exposure {
   readonly shape: Shape;
@@ -91,6 +104,105 @@ export function scaledCoordinate(mm: number): number {
   )
     throw new Error('Geometry coordinate exceeds the safe clipping range.');
   return result;
+}
+
+// Offset resolved material, not source flashes. Positive distance expands openings and contracts their holes.
+// Straight edges use mitres (limit 2); general curved boundaries use explicitly budgeted 1 µm sampling.
+export function offsetGeometry(document: GeometryDocument, distanceMm: number): GeometryDocument {
+  validateContourParents(document);
+  if (!Number.isFinite(distanceMm) || Math.abs(distanceMm) > 1000)
+    throw new Error('Edge offset must be finite and within 1000 mm.');
+  if (!distanceMm) return document;
+  // Preserve the exact analytical circle rather than approximating the common isolated round aperture.
+  const circle = document.contours.length === 1 ? document.contours[0] : undefined;
+  if (circle?.kind === 'circle') {
+    const radius = circle.radius + distanceMm;
+    return radius <= 0
+      ? resolveExposures([])
+      : freezeGeometry({
+          ...resolveExposures([
+            { polarity: 'dark', shape: { kind: 'circle', centre: circle.centre, radius } },
+          ]),
+          approximated: document.approximated,
+          toleranceMm: document.toleranceMm,
+        });
+  }
+  const radii = document.contours.flatMap((c) =>
+    c.kind === 'circle'
+      ? [c.radius]
+      : c.vertices.flatMap((v, i) => {
+          const next = c.vertices[(i + 1) % c.vertices.length];
+          return v[2] && next ? [bulgeArc(v, next).radius] : [];
+        }),
+  );
+  const minRadius = radii.reduce((r, next) => Math.min(r, next), Infinity);
+  const sampleMm = Math.min(0.001, minRadius / 100);
+  let count = 0;
+  const datum = document.boundsMm?.min ?? { x: 0, y: 0 };
+  const paths = document.contours.map((contour) => {
+    const points = tessellate(contour, sampleMm, DEFAULT_MAX_GEOMETRY_VERTICES);
+    count += points.length;
+    if (count > DEFAULT_MAX_GEOMETRY_VERTICES) throw new Error('Offset vertex budget exceeded.');
+    // Local coordinates avoid cancellation in the offset engine far from the board origin.
+    const path = points.map((p) => ({
+      X: scaledCoordinate(p.x - datum.x),
+      Y: scaledCoordinate(p.y - datum.y),
+    }));
+    if (integerArea2(path) > 0 !== (contour.depth % 2 === 0)) path.reverse();
+    return path;
+  });
+  const offset = new Clipper.ClipperOffset(2, sampleMm * INTEGER_SCALE);
+  offset.AddPaths(paths, Clipper.JoinType.jtMiter, Clipper.EndType.etClosedPolygon);
+  const tree = new Clipper.PolyTree();
+  offset.Execute(tree, distanceMm * INTEGER_SCALE);
+  const contours: Contour[] = [];
+  const visit = (node: Clipper.PolyNode, depth: number) => {
+    const path = node.Contour();
+    count += path.length;
+    if (count > 2 * DEFAULT_MAX_GEOMETRY_VERTICES)
+      throw new Error('Offset result vertex budget exceeded.');
+    contours.push({
+      kind: 'path',
+      depth,
+      vertices: path.map((p) => {
+        const x = datum.x + p.X / INTEGER_SCALE,
+          y = datum.y + p.Y / INTEGER_SCALE;
+        scaledCoordinate(x);
+        scaledCoordinate(y);
+        return [x, y, 0];
+      }),
+    });
+    for (const child of node.Childs()) visit(child, depth + 1);
+  };
+  for (const child of tree.Childs()) visit(child, 0);
+  if (!contours.length) return resolveExposures([]);
+  // Re-admit through the canonical resolver: its topology validation remains authoritative.
+  const curved = document.contours.some(
+    (c) => c.kind === 'circle' || c.vertices.some((v) => v[2] !== 0),
+  );
+  // The offset can redistribute edges between contours of this operand.
+  const approximateBoundary = curved || document.contours.some((c) => c.approximated);
+  const resolved = resolveExposures([
+    {
+      polarity: 'dark',
+      shape: {
+        kind: 'compound',
+        contours: approximateBoundary
+          ? contours.map((contour) => ({ ...contour, approximated: true as const }))
+          : contours,
+        approximated: curved || document.approximated,
+      },
+    },
+  ]);
+  // A circular chord's parallel mitre amplifies sagitta by offset/radius. Sagitta below radius/100 bounds this error.
+  const samplingError = curved
+    ? (2 * sampleMm * (1 + Math.abs(distanceMm) / minRadius)) / (1 - sampleMm / minRadius)
+    : 0;
+  return freezeGeometry({
+    ...resolved,
+    toleranceMm: Math.max(resolved.toleranceMm, document.toleranceMm + samplingError),
+    approximated: resolved.approximated || document.approximated || curved,
+  });
 }
 export function unionBounds(bounds: readonly (BoundsMm | null)[]): BoundsMm | null {
   const present = bounds.filter((b): b is BoundsMm => b !== null);
@@ -160,7 +272,9 @@ export function tessellate(
   if (!Number.isSafeInteger(maxVertices) || maxVertices < 1)
     throw new Error(`Input artwork exceeds the available ${maxVertices} vertex budget.`);
   if (contour.kind === 'path' && contour.vertices.length > maxVertices)
-    throw new Error(`Input artwork exceeds the available ${maxVertices} vertex budget.`);
+    throw new Error(
+      `Input contour has ${contour.vertices.length} vertices and exceeds the available budget of ${maxVertices}.`,
+    );
   const points: PointMm[] = [];
   const arcPoints = (centre: PointMm, radius: number, start: number, sweep: number) => {
     if (!(radius > 0) || !Number.isFinite(radius)) throw new Error('Invalid curve radius.');
@@ -168,7 +282,9 @@ export function tessellate(
     const required = Math.max(1, Math.ceil(Math.abs(sweep) / step));
     const n = Math.abs(sweep) >= TAU - 1e-12 ? Math.max(4, Math.ceil(required / 4) * 4) : required;
     if (!Number.isFinite(n) || n > maxVertices || points.length + n > maxVertices)
-      throw new Error(`Tessellation exceeds ${maxVertices} vertices.`);
+      throw new Error(
+        `Curve tessellation requires ${points.length + n} vertices and exceeds the available budget of ${maxVertices}.`,
+      );
     for (let i = 0; i < n; i++) {
       const angle = start + (sweep * i) / n;
       points.push({
@@ -186,7 +302,9 @@ export function tessellate(
         arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep);
       } else {
         if (points.length >= maxVertices)
-          throw new Error(`Tessellation exceeds ${maxVertices} vertices.`);
+          throw new Error(
+            `Tessellation needs at least ${points.length + 1} vertices and exceeds the available budget of ${maxVertices}.`,
+          );
         points.push({ x: a[0], y: a[1] });
       }
     }
@@ -554,8 +672,11 @@ function resolveInteraction(
       fill,
     );
     paths = Clipper.Clipper.ClosedPathsFromPolyTree(tree);
-    if (paths.reduce((n, p) => n + p.length, 0) > maxVertices)
-      throw new Error(`Resolved artwork exceeds ${maxVertices} vertices.`);
+    const resolvedVertices = paths.reduce((n, p) => n + p.length, 0);
+    if (resolvedVertices > maxVertices)
+      throw new Error(
+        `Resolved artwork has ${resolvedVertices} vertices and exceeds the limit of ${maxVertices}.`,
+      );
   };
   const flush = () => {
     if (!pending.length) return;
@@ -614,9 +735,12 @@ function resolveInteraction(
   });
   onProgress?.({ stage: 'Reconstructing contours', completed: 0, total: tree.Total() });
   let approximated = exposures.some((e) => e.shape.kind === 'compound' && e.shape.approximated);
-  const curvedOriginal = originals.some(
-    (o) => o.contour.kind === 'circle' || o.contour.vertices.some((v) => v[2] !== 0),
-  );
+  const curved = (contour: Contour) =>
+    contour.kind === 'circle' || contour.vertices.some((v) => v[2] !== 0);
+  const curvedOriginal = originals.some(({ contour }) => curved(contour));
+  const uncertainOriginal = curvedOriginal || originals.some(({ contour }) => contour.approximated);
+  const retained = new Set<Contour>();
+  const reconstructed: number[] = [];
   const contours: Contour[] = [];
   const contourParents: (number | null)[] = [];
   const boundaries: { path: Clipper.Path; depth: number; parent: number | null }[] = [];
@@ -630,6 +754,7 @@ function resolveInteraction(
       .get(pathKey(path))
       ?.find((o) => samePath(path, o.path))?.contour;
     if (original) {
+      if (curvedOriginal && curved(original)) retained.add(original);
       if (original.kind === 'circle') contours.push({ ...original, depth });
       else {
         const raw = tessellate(original, DEFAULT_TOLERANCE_MM, maxVertices).map((p) => ({
@@ -644,6 +769,7 @@ function resolveInteraction(
       }
     } else {
       approximated ||= curvedOriginal;
+      if (uncertainOriginal) reconstructed.push(index);
       contours.push({
         kind: 'path',
         vertices: path.map((p) => [p.X / INTEGER_SCALE, p.Y / INTEGER_SCALE, 0]),
@@ -653,6 +779,22 @@ function resolveInteraction(
     for (const child of node.Childs()) visit(child, depth + 1, index);
   };
   for (const child of tree.Childs()) visit(child, 0, null);
+  if (reconstructed.length) {
+    // A compound exposure can span a layer. Only nearby sampled or already approximate
+    // originals can contribute uncertainty to a reconstructed boundary. Ignore curves
+    // that kept their analytical contour intact.
+    const uncertainBounds = originals
+      .filter(({ contour }) => contour.approximated || (!retained.has(contour) && curved(contour)))
+      .map(({ contour }) => contourBounds(contour));
+    if (uncertainBounds.length) {
+      const queryUncertainty = boundsQuery(uncertainBounds, 2 / INTEGER_SCALE);
+      for (const index of reconstructed) {
+        const contour = contours[index];
+        if (contour && queryUncertainty(contourBounds(contour), Infinity, () => true))
+          contours[index] = { ...contour, approximated: true };
+      }
+    }
+  }
   onProgress?.({
     stage: 'Reconstructing contours',
     completed: contours.length,
@@ -740,7 +882,9 @@ export function resolveExposures(
   if (!Number.isSafeInteger(maxExposures) || maxExposures < 1)
     throw new Error('Exposure limit must be a positive safe integer.');
   if (exposures.length > maxExposures)
-    throw new Error(`At most ${maxExposures} exposures are supported per layer.`);
+    throw new Error(
+      `Layer contains ${exposures.length} exposures. At most ${maxExposures} exposures are supported per layer.`,
+    );
   let inputVertices = 0;
   const prepared = new Map<Shape, PreparedShape>();
   onProgress?.({ stage: 'Checking geometry operations', completed: 0, total: exposures.length });
@@ -762,7 +906,9 @@ export function resolveExposures(
       for (const path of shape.paths) {
         inputVertices += path.length;
         if (inputVertices > maxVertices)
-          throw new Error(`Input artwork exceeds ${maxVertices} tessellated vertices.`);
+          throw new Error(
+            `Input artwork has at least ${inputVertices} tessellated vertices and exceeds the limit of ${maxVertices}.`,
+          );
       }
     onProgress?.({
       stage: 'Checking geometry operations',
@@ -810,7 +956,9 @@ export function resolveExposures(
     for (const contour of geometry.contours) {
       outputVertices += tessellate(contour, DEFAULT_TOLERANCE_MM, maxVertices).length;
       if (outputVertices > maxVertices)
-        throw new Error(`Resolved artwork exceeds ${maxVertices} vertices.`);
+        throw new Error(
+          `Resolved artwork has at least ${outputVertices} vertices and exceeds the limit of ${maxVertices}.`,
+        );
     }
     resolved.push(geometry);
     onProgress?.({

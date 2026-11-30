@@ -1,5 +1,6 @@
 import Ajv from 'ajv';
 import { gerberOptions, importLimits } from '../import/config';
+import { centroidLimits } from '../pick-and-place/model';
 
 // Resource bounds follow root gerber.config.ts, so increasing import policy also permits project round-trips.
 // The on-disk schema is deliberately separate from React/runtime types. Unknown optional fields are
@@ -46,6 +47,13 @@ const span = object(
 const attributes = { type: 'object', additionalProperties: array(text, 1000) };
 const metadata = object(
   {
+    flash: object({
+      origin: point,
+      mirror: choices('N', 'X', 'Y', 'XY'),
+      rotation: number,
+      scale: positive,
+    }),
+    blockFlashOrigin: point,
     span,
     polarity: choices('dark', 'clear'),
     aperture: nullable({ type: 'integer', minimum: 10, maximum: 2_147_483_647 }),
@@ -67,8 +75,21 @@ const vertices = array(
 );
 const contour = {
   oneOf: [
-    object({ kind: { const: 'circle' }, centre: point, radius: positive, depth: integer }),
-    object({ kind: { const: 'path' }, vertices, depth: integer }),
+    object(
+      {
+        kind: { const: 'circle' },
+        centre: point,
+        radius: positive,
+        depth: integer,
+        approximated: { const: true },
+      },
+      ['kind', 'centre', 'radius', 'depth'],
+    ),
+    object({ kind: { const: 'path' }, vertices, depth: integer, approximated: { const: true } }, [
+      'kind',
+      'vertices',
+      'depth',
+    ]),
   ],
 };
 const shape = {
@@ -103,6 +124,14 @@ const geometry = object(
     toleranceMm: nonnegative,
     approximated: boolean,
     negativeImage: boolean,
+    gerberAnchors: array(
+      object({ contour: integer, point, custom: { const: true } }, ['contour', 'point']),
+    ),
+    // There is at most one preview hairline per source command.
+    previewHairlines: array(
+      object({ start: point, end: point }),
+      gerberOptions.maxCommands ?? 20_000,
+    ),
     sourceOperations: array(
       object({ shape, metadata: { $ref: '#/$defs/metadata' }, polarity: choices('dark', 'clear') }),
     ),
@@ -315,24 +344,68 @@ const recipe = object({
   minimumWebMm: nonnegative,
 });
 // Format is optional for existing DXF recipes, but unknown formats must fail before project publication.
+// Explicit DXF interpretation is durable; older recipes keep strict nesting.
+(recipe.properties as Record<string, Schema>).dxfSettings = object(
+  {
+    mode: choices('nested', 'openings'),
+    types: array(text, 100, 1),
+    indices: array(integer, 10000),
+  },
+  ['mode', 'types'],
+);
 (recipe.properties as Record<string, Schema>).format = choices('dxf', 'svg', 'gbr');
 (recipe.properties as Record<string, Schema>).interpretationOptions = { type: 'object' };
+(recipe.properties as Record<string, Schema>).libraryPattern = geometry;
+// The semantic validator checks target ownership and supported edit parameters before publication.
+(recipe.properties as Record<string, Schema>).stencilBatch = { type: 'object' };
+(recipe.properties as Record<string, Schema>).stencil = { type: 'object' };
+(recipe.properties as Record<string, Schema>).libraryDcode = object({
+  key: text,
+  indices: array(integer, 1000, 1),
+  anchor: point,
+  flashesOnly: boolean,
+});
 const ajv = new Ajv({ strict: false, allErrors: false });
 const compile = (schema: Schema) => ajv.compile({ ...schema, $defs: { metadata } });
+const centroidText = { type: 'string', minLength: 1, maxLength: centroidLimits.fieldLength };
+const centroidCoordinate = {
+  type: 'number',
+  minimum: -centroidLimits.coordinateMm,
+  maximum: centroidLimits.coordinateMm,
+};
+const centroidSets = array(
+  object({
+    id: centroidText,
+    name: centroidText,
+    visible: boolean,
+    points: array(
+      object({
+        designator: centroidText,
+        position: object({ x: centroidCoordinate, y: centroidCoordinate }),
+        angle: nullable({ type: 'number', minimum: 0, exclusiveMaximum: 360 }),
+        fields: array(object({ label: centroidText, value: centroidText }), centroidLimits.fields),
+      }),
+      centroidLimits.rows,
+      1,
+    ),
+  }),
+  centroidLimits.files,
+);
+const manifest = object({
+  format: { const: 'gerber-studio-project' },
+  version: { const: 1 },
+  worldUnits: { const: 'mm' },
+  axis: { const: 'Y-up' },
+  requiredFeatures: array(text, 32),
+  layers: array(layer, importLimits.files),
+  selected: nullable(text),
+  settings,
+  viewer,
+  interpretationOptions: { type: 'object' },
+  extensions: { type: 'object' },
+});
+// Older manifests omit centroids. The codec checks the capability when a saved set is present.
+(manifest.properties as Record<string, Schema>).centroidSets = centroidSets;
 export const validGeometry = compile(geometry);
 export const validRecipe = compile(recipe);
-export const validManifest = compile(
-  object({
-    format: { const: 'gerber-studio-project' },
-    version: { const: 1 },
-    worldUnits: { const: 'mm' },
-    axis: { const: 'Y-up' },
-    requiredFeatures: array(text, 32),
-    layers: array(layer, importLimits.files),
-    selected: nullable(text),
-    settings,
-    viewer,
-    interpretationOptions: { type: 'object' },
-    extensions: { type: 'object' },
-  }),
-);
+export const validManifest = compile(manifest);

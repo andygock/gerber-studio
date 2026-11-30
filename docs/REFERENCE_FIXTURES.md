@@ -1,5 +1,103 @@
 # Independently verified reference fixtures
 
+## Gerber flash reference points — 2026-12-01
+
+Codex checked the [flash coordinates and centroid reference](reference-fixtures/GERBER-FLASH-REFERENCES.md) with standalone Python fractions and coordinate arithmetic before implementation. Reference SHA-256 `47524bb20ea1910cea3356315b793d31715e53d612822ee464b1fd4b1f420346`. Independent gerbv renders of the source and export containing a singleton rectangle, two vertical obrounds and an off-centre outline macro produced identical 1200 dpi PNGs, SHA-256 `524e0be6c8ed9c98d93d53b31f358d14f9d85b1ecaa1c5eef1e3a20a879f785d`.
+
+## Radius Inverted Home Plate with split pad sides — 2026-11-27
+
+Codex approved the [split-side and tolerance reference](reference-fixtures/RIHP-SPLIT-SIDES.md), SHA-256 `c59f3489a505ff365cf1246770955de4dd458d38301f18a4f6e0f81693ababa4`. Standalone Python checked the unchanged half-planes and the scale after offsetting them by the tolerance.
+
+## Radius Inverted Home Plate on clipped pads — 2026-11-27
+
+Codex approved the [clipped and rounded pad reference](reference-fixtures/RIHP-CLIPPED-PADS.md), SHA-256 `4bbc9acf2a62f68c90bd07439119419172515c8611ca86f81c85a87f15514d6d`. Standalone Python fractions checked the limiting corner half-planes and fitted dimensions independently.
+
+## Placement radius groups — 2026-11-27
+
+Codex approved the [placement group reference](reference-fixtures/CENTROID-GROUPS.md), SHA-256 `5730c992de658e08930c42b11ef6edb3d5bd5ade0421b170dc0b9a5dd5d233bf`. Standalone Python fractions checked the per-placement hits, quarter-turn equivalent pairs, spacing difference and shared-object warning.
+
+## Aligned perimeter labels — 2026-11-27
+
+Codex verified the [straight leader spacing reference](reference-fixtures/CENTROID-MAP-ALIGNED.md) with independent Python arithmetic. SHA-256 `7642fa9b2f635e826154e7a6ee4e25959874838bb97363aa0d8563502a206e50`.
+
+## Single-elbow map leaders — 2026-11-27
+
+Codex independently checked the [single-elbow witness](reference-fixtures/CENTROID-MAP-DETOUR.md) using Python fractions. SHA-256 of the reviewed fixture is `3cbc217a8e18b5b8a2dac57a6effea8da6560cbf59c1fdb9919d094fe30a3b97`.
+
+## Centroid map PDF arrowheads — 2026-11-27
+
+Codex approved the [arrowhead sizing reference](reference-fixtures/CENTROID-MAP-ARROWHEADS.md), SHA-256 `2ec4c94868e7d9426ebcdbe1ee88f88cef323ce5c151f860251f09d6bd5b49b7`. Standalone Python fractions and trigonometry checked the wing lengths and shaft junctions at 33%, 60% and full size.
+
+## Compact centroid map placement and swaps — 2026-11-27
+
+Codex approved the [leader swap reference](reference-fixtures/CENTROID-MAP-SWAPS.md), SHA-256 `71adfcd11f12fec1b4cfa2de6a5cbaea1b25afa11178b2617d4f11ebccf825fa`, and the [compact placement reference](reference-fixtures/CENTROID-MAP-COMPACT.md), SHA-256 `406fe11252946c432fffcafdd6c48e6f4b361a31c249cfaef72131aa5e6c6563`. Standalone Python fractions verified the swap intersections, the compact row order and the distant clear detour. Both layouts reproduced their respective regression before the fixes.
+
+## Four-sided centroid map placement — 2026-11-27
+
+Codex approved the [perimeter placement reference](reference-fixtures/CENTROID-MAP-PERIMETER.md), SHA-256 `49d98318d010b2bc1469e6421a514a7789482238185e629e1d68d0f6ffbf6048`. Standalone Python verified the top and bottom projections, distances and pad intervals before implementation.
+
+## Pick and place units — 2026-11-27
+
+Codex approved the [centroid unit reference](reference-fixtures/CENTROID-UNITS.md), SHA-256 `4fdc83df079a4bb327024ec2f67be4ee212254faca4f53590d1d9585ef9a210d`. Python's standard CSV reader and exact decimal arithmetic verified millimetre, inch, mil and micron positions and spans, including translated and mislabelled inputs.
+
+## Centroid map leader routing — 2026-11-27
+
+Codex approved the [screen projection and crossing reference](reference-fixtures/CENTROID-MAP-ROUTING.md), SHA-256 `5eb198f0702604270fc4e8fafa8f98a897514765cd643f868c20bc14a929173f`. Standalone Python checked the projected locations and pad intervals before implementation.
+
+## Pick and place alignment and radius selection — 2026-11-26
+
+Codex approved the [analytical centroid and material reference](reference-fixtures/PICK-AND-PLACE.md), SHA-256 `ba769d7caea3a0a69523a9becb2c5331e61f6b43ef0688c661f6310081662336`. Standalone Python checked translations, a quarter turn, diagonal reflection and disk contact with a rectangle and annulus. The [workbook fixture](../tests/fixtures/pick-and-place/first-tab.xlsx), SHA-256 `d3ca624380e82a2c779560e3e763f5a6d46f368a857176dedca04487d84a1a8a`, was created and read back with openpyxl 3.1.2. Its first tab points to the second physical worksheet part. The second tab is active. The first tab includes sparse, inline and rich shared-string cells.
+
+## Replace Shape target coverage — 2026-11-26
+
+Codex approved the [replacement coverage reference](reference-fixtures/STENCIL-SHAPE-TARGET-COVERAGE.md), SHA-256 `e05ce9f321218c35db27b3f75c2038eb0b4f02f0ceac3f6c907ce208c92dcdc7`. Standalone Python fractions and circular area calculations derived the expected dimensions. An ezdxf write, read-back and audit checked the rectangle, circle and both obround branches before implementation.
+
+## Advanced grid coverage dimensions — 2026-11-26
+
+Codex approved the [advanced grid coverage reference](reference-fixtures/STENCIL-ADVANCED-COVERAGE-SOLVE.md), SHA-256 `cb80f7de6fcc3828f36a99181dbb641f4f2013a3343c990826525187f7e9af29`. Standalone Python arithmetic and ezdxf 1.4.3 write, read-back and audit verified the five single-dimension cases and the clipped-hole reference before implementation. Python fractions checked the fitted spans after uniform shrinking.
+
+## Locked pane coverage — 2026-11-26
+
+Codex approved the [locked coverage reference](reference-fixtures/STENCIL-PANE-COVERAGE-LOCK.md), SHA-256 `3d9c91da70f4eca4b0222e61a29e3b98f1966dfda23642e49076c423345a3859`. Standalone Python fractions and ezdxf 1.4.3 write, read-back and audit checked both locked dimensions and a clipped hole before implementation.
+
+## Replace Shape reduction first — 2026-11-26
+
+Codex approved the [reduction-first reference](reference-fixtures/STENCIL-SHAPE-REDUCTION-FIRST.md), SHA-256 `0fb27c02dd0c5d7f9d0b80837bdacb59396b382655bc36c9356d067cc78ccc92`. Standalone Python fractions established exact spans and areas. An ezdxf 1.4.3 build, read-back and audit verified the reduced rectangle and circle/hole dimensions independently.
+
+## Adjustable Radius Inverted Home Plate — 2026-11-26
+
+Codex approved the [asymmetric profiles](reference-fixtures/RADIUS-INVERTED-HOME-PLATE-PARAMETERS.md), SHA-256 `af07bf6cafe8445744157f1a789af23599e008d4469a2ed533bd64fd21c8c903`. Standalone Python circular-segment arithmetic and an ezdxf 1.4.3 build, read-back and audit checked the adjusted notch depth, tangencies, radii and areas.
+
+## Radius Inverted Home Plate, three arcs — 2026-11-26
+
+Codex approved the [three-arc analytical reference](reference-fixtures/RADIUS-INVERTED-HOME-PLATE-THREE-ARCS.md), SHA-256 `12a8d017b4a1831b678c3fcbce4438620f6afef6adabab7348b53e64df3a4382`. Standalone Python geometry and an ezdxf 1.4.3 build, read-back and audit checked the arc count, joins, radius, depth and area on 4 × 2 mm and 2 × 2 mm pads.
+
+## Radius Inverted Home Plate — 2026-11-26
+
+Codex approved the [analytical reference](reference-fixtures/RADIUS-INVERTED-HOME-PLATE.md), SHA-256 `e9b0e025f77d7f79bb44d33221e02d1a4f10102e7820cb21afe4e45c25bc765c`. Standalone Python area calculations and an ezdxf 1.4.3 build, read-back and audit verify the 4 × 2 mm profile independently of Gerber Studio. The shallow 0.5 × 2 mm case uses separately checked circular-sector arithmetic.
+
+## Advanced stencil grid — 17 October 2026
+
+Approved six exact rounded cells:46/15×3.2 mm, radius0.1, webs0.4/0.6 and margins1/0.5 in12×8 opening. Area58.828495559215 mm², perimeter74.169911184308 mm; coverage61.279682874183% original96 versus49.023746299346% copper120. Target48 uses homothetic scale0.903289054189. Independent read-only arithmetic plus unrelated ezdxf construction/readback/AUDIT before implementation; frozen hash in tests/fixtures/stencil-grid/manifest.json. Existing approved references unchanged.
+
+## Stencil modification references — 17 October 2026
+
+Approved synthetic home/crown/V/U polygons and rounded-rectangle DXF references: tests/fixtures/stencil-modifications/manifest.json. Independent read-only arithmetic review plus parent shoelace/edge sums and unrelated ezdxf readback/AUDIT precede shape implementation. Two initial reviewer perimeter expressions were corrected before approval; details in docs/STENCIL_MODIFICATIONS_REFERENCE.md. Existing approved source goldens remain frozen.
+
+Merged nested DXF material reference (16 October): independently audited synthetic grid plates tile a 6×8 exterior of area48; four strictly internal radius0.5 circles subtract π, giving48−π mm², one component/four holes. Existing source bytes remain frozen. New mathematical approval: tests/fixtures/dxf-simplification/material-expectations.json. Only touching exterior shapes may merge; contacting nested boundaries and ambiguous parent ownership remain failures.
+
+## DXF simplification references — 16 October 2026
+
+Independent ezdxf1.4.3 construction, recursive block decomposition and clean AUDIT establish nested mm/in circle centre (10,22), radius 1 and rectangle bounds (8,20)–(10,24). A synthetic 2×2 grid of 3×4 rectangles has 16 input edges/12 unique edges and four radius-0.5 circles of total area π. Independent read-only reviewer confirmed similarity/base-point/reflection mathematics and rotated, unscaled MINSERT spacing with ezdxf virtual instances. Sources, hashes and approval: tests/fixtures/dxf-simplification/manifest.json; generator: scripts/reference/dxf_simplification.py. Existing approved Gerber references unchanged.
+
+## Aperture library replacement references — 15 October 2026
+
+Before D-code replay/placement implementation: independent rectangle algebra gives overlapping4×2 flashes union12 mm²; replacing the first by2×2 retains the second and yields10 mm². An8×8 plate, clear4×2 and later dark2×2 yields60 mm². Local rectangle centre(2,0), width2/height1, X mirror then90° rotation and scale2 about anchor(0,0), placed at(10,20), gives centre(10,16), bounds(9,14)–(11,18), area8 mm². scripts/reference/library_apertures.py independently checks arithmetic and builds/re-reads/audits unrelated DXF references; review and hashes are in tests/fixtures/aperture-library/manifest.json. These approve mathematical output representations, not new Gerber-source golden fixtures. Existing approved fixtures remain unchanged.
+
+## Stencil preparation references — 15 October 2026
+
+M16 mathematical resize/window-pane expectations were established before implementation and cross-checked by a read-only GPT-6 Luna reviewer using twelve Python arithmetic assertions. Parent independently constructed six closed DXF examples and re-read them using ezdxf1.4.3, verifying units, areas, boundary counts and zero-error/fix AUDITs. Frozen SHA-256 values and approval are in tests/fixtures/stencil-preparation/manifest.json; scripts/reference/stencil_preparation.py has no production imports. Scope is analytical stencil operations, not new Gerber-source goldens. Existing approved references remain unchanged.
+
 ## PDF independent references — 2026-10-13
 
 Five unrelated ReportLab PDFs and frozen SHA-256 hashes in `tests/fixtures/pdf/cases.json` cover F004's 48 mm² ring, F006's 2.54 mm radius inch circle, A001's aligned separate mixed-unit layers/opacity, F014's 68 mm² nested island and independently authored touching square holes (56 mm²). `docs/reference-fixtures/M13-REVIEW.md` records approval, mathematical Bernstein cubic bounds and separation of vector accuracy from raster evidence. No existing Gerber fixture changed. PDF production verification uses pypdf and Poppler, never production-generated expectations.

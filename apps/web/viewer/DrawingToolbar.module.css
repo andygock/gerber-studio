@@ -14,10 +14,18 @@
 }
 /* Qualify the controls beyond the workspace defaults so production stylesheet order cannot enlarge this row. */
 .bar button[type="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  flex-shrink: 0;
   padding: 2px 4px;
   font-size: 12px;
   line-height: 18px;
   height: 24px;
+}
+.bar button svg {
+  display: block;
 }
 .bar button[aria-pressed="true"] {
   border-color: var(--colour-accent);

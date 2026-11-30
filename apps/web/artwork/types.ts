@@ -6,11 +6,28 @@ import type {
   PointMm,
 } from '@gerber-studio/shared';
 import type { MenuAction } from '../viewer/MenuBar';
+import type { MirrorAxis } from './mirror';
 
-export type ArtworkAction = 'delete' | 'copy' | 'cut' | 'copyToNew' | 'moveToNew';
+export type ArtworkAction = 'delete' | 'copy' | 'cut';
+export type PlacementKind = 'move' | 'copy' | 'moveToNew' | 'copyToNew';
+
+// Resolved item IDs are local to their immutable layer geometry.
+export interface ArtworkSelection {
+  readonly layerId: string;
+  readonly geometry: GeometryDocument;
+  readonly ids: readonly string[];
+}
+
 // Viewer commands request edits; the application owns atomic board/history publication and busy-state guards.
 export interface ArtworkEditing {
   readonly disabled: boolean;
+  // Commit an acknowledged stencil preview only while its immutable layer owner is still current.
+  readonly onStencil?: (
+    layerId: string,
+    expected: GeometryDocument,
+    geometry: GeometryDocument,
+    name: string,
+  ) => Promise<boolean>;
   readonly onArray?: (
     layerId: string,
     expected: GeometryDocument,
@@ -24,30 +41,26 @@ export interface ArtworkEditing {
     drawings: readonly DrawingDefinition[],
   ) => Promise<boolean>;
   // Offsets are world millimetres; the session owner rejects stale geometry and publishes one history edit.
-  readonly onMove?: (
-    layerId: string,
-    geometry: GeometryDocument,
-    ids: readonly string[],
-    offset: PointMm,
+  // In-place placement requires an offset. A direct transfer omits it to retain world coordinates.
+  readonly onPlace?: (
+    kind: PlacementKind,
+    targets: readonly ArtworkSelection[],
+    offset?: PointMm,
+    // Repeated COPY reuses the original subsets and receives the new owners in target order.
+    copied?: readonly GeometryDocument[],
+  ) => Promise<readonly GeometryDocument[] | undefined>;
+  // One shared world-mm axis reflects all captured layer selections as a single history edit.
+  readonly onMirror?: (
+    targets: readonly ArtworkSelection[],
+    axis: MirrorAxis,
+    keepOriginals: boolean,
   ) => void;
-  // Reference points are world mm; copy/paste placement uses the same stale-owner and Worker guards as move.
-  readonly onCopyAt?: (
-    layerId: string,
-    geometry: GeometryDocument,
-    ids: readonly string[],
-    offset: PointMm,
-    // Repeated COPY always uses the original subset; acknowledge the new target owner after publication.
-    copied?: GeometryDocument,
-  ) => GeometryDocument | undefined | Promise<GeometryDocument | undefined>;
-  readonly onCopyBase?: (
-    layerId: string,
-    geometry: GeometryDocument,
-    ids: readonly string[],
-    base: PointMm,
-  ) => void;
+  readonly onCopyBase?: (targets: readonly ArtworkSelection[], base: PointMm) => void;
   readonly clipboardBase?: PointMm | undefined;
   readonly onPasteAt?: (point: PointMm) => void;
+  readonly onGerberAnchor?: (target: ArtworkSelection, point: PointMm) => boolean;
   readonly historyActions?: readonly MenuAction[];
+  readonly describeUndoHistory?: () => string;
   readonly canPaste?: boolean;
   readonly hasClipboard?: boolean;
   readonly canCreate?: boolean;

@@ -1,0 +1,59 @@
+.dialog {
+  position: fixed;
+  /* Shift both opposing insets to keep the centred size and viewport-fixed tooltips. */
+  inset: var(--move-y) calc(-1 * var(--move-x)) calc(-1 * var(--move-y)) var(--move-x);
+  width: min(1050px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+}
+.header {
+  border-bottom: 1px solid var(--colour-border);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+}
+.body {
+  overflow: auto;
+}
+.footer {
+  border-top: 1px solid var(--colour-border);
+}
+.dialog :is(button, input, select) {
+  font: inherit;
+}
+.dialog :is(button, input:not([type="checkbox"]), select) {
+  min-height: 26px;
+  color: var(--colour-foreground);
+  background: var(--colour-background);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  padding-inline: 6px;
+}
+.dialog button:hover:not(:disabled) {
+  border-color: var(--colour-accent);
+}
+.dialog :is(button, input):disabled {
+  opacity: 0.55;
+}

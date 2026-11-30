@@ -16,6 +16,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('defaults matching to 0.02 mm while preserving explicitly saved tolerances', () => {
+  expect(defaultPreferences.matchingTolerance).toBe(0.02);
+  expect(normalisePreferences({}).matchingTolerance).toBe(0.02);
+  expect(normalisePreferences({ matchingTolerance: NaN }).matchingTolerance).toBe(0.02);
+  expect(normalisePreferences({ matchingTolerance: 0.1 }).matchingTolerance).toBe(0.1);
+  expect(readPreferences({ getItem: () => null }).matchingTolerance).toBe(0.02);
+  expect(
+    readPreferences({
+      getItem: () => JSON.stringify({ version: 1, preferences: { matchingTolerance: 0.05 } }),
+    }).matchingTolerance,
+  ).toBe(0.05);
+});
+
 test('validates corrupt, oversized and future settings without carrying unknown data', () => {
   expect(
     normalisePreferences({

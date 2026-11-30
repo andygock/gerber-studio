@@ -1,11 +1,14 @@
 'use client';
+import { Tooltip } from '../ui/Tooltip';
+import { DrawingPictogram } from './DrawingPictogram';
 import styles from './DrawingToolbar.module.css';
 import type { DrawingKind } from './drawing-input';
 import { drawingTools } from './drawing-input';
 
-// Small text buttons retain discoverable names and keyboard access without introducing a second editor.
+// Pictograms keep the bar compact; explicit names identify the controls and tooltips show their command aliases.
 export function DrawingToolbar({
   disabled,
+  arrayDisabled,
   active,
   start,
   width,
@@ -20,6 +23,7 @@ export function DrawingToolbar({
   onPolarArray,
 }: {
   disabled: boolean;
+  arrayDisabled?: boolean;
   active?: DrawingKind | undefined;
   start: (kind: DrawingKind) => void;
   width: number;
@@ -36,22 +40,42 @@ export function DrawingToolbar({
   return (
     <fieldset className={styles.bar} aria-label="Drawing tools">
       {drawingTools.map((kind) => (
-        <button
+        <Tooltip
+          asChild
           key={kind}
-          type="button"
-          disabled={disabled}
-          aria-pressed={active === kind}
-          onClick={() => start(kind)}
+          description={`${kind.charAt(0).toUpperCase() + kind.slice(1)} (${kind === 'polyline' ? 'PLINE' : kind.toUpperCase()})`}
         >
-          {kind === 'polyline' ? 'Polyline' : kind.charAt(0).toUpperCase() + kind.slice(1)}
-        </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={kind.charAt(0).toUpperCase() + kind.slice(1)}
+            aria-pressed={active === kind}
+            onClick={() => start(kind)}
+          >
+            <DrawingPictogram kind={kind} />
+          </button>
+        </Tooltip>
       ))}
-      <button type="button" disabled={disabled} onClick={onRectArray}>
-        Rect array
-      </button>
-      <button type="button" disabled={disabled} onClick={onPolarArray}>
-        Polar array
-      </button>
+      <Tooltip asChild description="Rectangular array (ARRAYRECT)">
+        <button
+          type="button"
+          disabled={arrayDisabled ?? disabled}
+          aria-label="Rect array"
+          onClick={onRectArray}
+        >
+          <DrawingPictogram kind="rect-array" />
+        </button>
+      </Tooltip>
+      <Tooltip asChild description="Polar array (ARRAYPOLAR)">
+        <button
+          type="button"
+          disabled={arrayDisabled ?? disabled}
+          aria-label="Polar array"
+          onClick={onPolarArray}
+        >
+          <DrawingPictogram kind="polar-array" />
+        </button>
+      </Tooltip>
       <label>
         Width{' '}
         <input
@@ -66,19 +90,30 @@ export function DrawingToolbar({
         mm
       </label>
       <label>
-        <select
-          aria-label="Drawing operation"
-          title="Drawing operation"
-          value={polarity}
-          onChange={(event) => onPolarity(event.target.value as 'dark' | 'clear')}
-        >
-          <option value="dark">Add material</option>
-          <option value="clear">Cut hole</option>
-        </select>
+        <Tooltip asChild description="Drawing operation">
+          <select
+            aria-label="Drawing operation"
+            value={polarity}
+            onChange={(event) => onPolarity(event.target.value as 'dark' | 'clear')}
+          >
+            <option value="dark">Add material</option>
+            <option value="clear">Cut hole</option>
+          </select>
+        </Tooltip>
       </label>
-      <button type="button" aria-pressed={ortho} title="Ortho (F8)" onClick={() => onOrtho(!ortho)}>
-        Ortho
-      </button>
+      <Tooltip
+        asChild
+        description="Ortho (F8). Hold Shift to temporarily toggle while picking a direction."
+      >
+        <button
+          type="button"
+          aria-label="Ortho"
+          aria-pressed={ortho}
+          onClick={() => onOrtho(!ortho)}
+        >
+          <DrawingPictogram kind="ortho" />
+        </button>
+      </Tooltip>
       <label>
         Angle{' '}
         <select

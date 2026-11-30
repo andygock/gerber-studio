@@ -16,3 +16,12 @@
   background: var(--colour-accent);
   outline: none;
 }
+
+.boundary[aria-orientation="horizontal"] {
+  width: 100%;
+  height: 6px;
+  flex: 0 0 6px;
+  border-block: 1px solid var(--colour-border);
+  border-inline: 0;
+  cursor: row-resize;
+}

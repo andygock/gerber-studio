@@ -8,6 +8,7 @@ import {
   unionBounds,
   validateContourParents,
 } from '@gerber-studio/geometry';
+import { carryGerberAnchors, gerberAnchors } from './gerber-anchors';
 
 /** Take complete material items without reclipping or changing their physical boundaries. */
 export function artworkSubset(
@@ -49,6 +50,10 @@ export function artworkSubset(
     shapes: [],
     contours,
     contourParents: parents,
+    gerberAnchors: gerberAnchors(document).flatMap((anchor) => {
+      const index = indices.get(anchor.contour);
+      return index === undefined ? [] : [{ ...anchor, contour: index }];
+    }),
     boundsMm: unionBounds(contours.map(contourBounds)),
     areaMm2: contours.reduce(
       (area, contour) => area + (contour.depth % 2 ? -1 : 1) * contourArea(contour),
@@ -59,6 +64,22 @@ export function artworkSubset(
     toleranceMm: document.toleranceMm,
     approximated: document.approximated,
   });
+}
+
+// Replace complete selected items before uniting material at its new position.
+export function replaceArtworkSubset(
+  document: GeometryDocument,
+  ids: readonly string[],
+  replacement: GeometryDocument,
+): GeometryDocument {
+  const selected = new Set(ids);
+  const remaining = artworkSubset(
+    document,
+    selectionItems(document)
+      .filter((item) => !selected.has(item.id))
+      .map((item) => item.id),
+  );
+  return pasteArtwork(remaining, replacement);
 }
 
 /** Paste is a material union, including when the same artwork is pasted twice. */
@@ -82,14 +103,17 @@ export function pasteArtwork(target: GeometryDocument, copied: GeometryDocument)
     target.approximated ? target.toleranceMm : 0,
     copied.approximated ? copied.toleranceMm : 0,
   );
-  return freezeGeometry({
-    ...resolved,
-    shapes: [],
-    // A second clipping pass can add error to already approximated boundaries.
-    toleranceMm: Math.max(
-      target.toleranceMm,
-      copied.toleranceMm,
-      previousError + (resolved.approximated ? resolved.toleranceMm : 0),
-    ),
-  });
+  return carryGerberAnchors(
+    {
+      ...resolved,
+      shapes: [],
+      // A second clipping pass can add error to already approximated boundaries.
+      toleranceMm: Math.max(
+        target.toleranceMm,
+        copied.toleranceMm,
+        previousError + (resolved.approximated ? resolved.toleranceMm : 0),
+      ),
+    },
+    [target, copied],
+  );
 }

@@ -5,12 +5,13 @@ import {
 import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import configuration from '../../../gerber.config';
 
-// Separate presentation policy from interpreter options and validate once for both UI and Worker bundles.
+// Separate app policy from interpreter options and validate once for both UI and Worker bundles.
 export function validateGerberConfiguration(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new Error('Gerber configuration must be an object.');
   const {
     hideDeprecationWarnings = true,
+    stencilChecksUseGeometryTolerance = false,
     imports,
     zip,
     project,
@@ -38,8 +39,11 @@ export function validateGerberConfiguration(input: unknown) {
   const projectLimits = group('project', project, configuration.project);
   if (typeof hideDeprecationWarnings !== 'boolean')
     throw new Error('hideDeprecationWarnings must be a boolean.');
+  if (typeof stencilChecksUseGeometryTolerance !== 'boolean')
+    throw new Error('stencilChecksUseGeometryTolerance must be a boolean.');
   return {
     hideDeprecationWarnings,
+    stencilChecksUseGeometryTolerance,
     gerberOptions: Object.freeze({
       ...defaultInterpretationLimits,
       ...validateInterpretationOptions(options),
@@ -59,6 +63,7 @@ export const importLimits = appConfiguration.importLimits;
 export const zipLimits = appConfiguration.zipLimits;
 export const projectLimits = appConfiguration.projectLimits;
 export const hideDeprecationWarnings = appConfiguration.hideDeprecationWarnings;
+export const stencilChecksUseGeometryTolerance = appConfiguration.stencilChecksUseGeometryTolerance;
 
 const deprecationCodes = new Set([
   'LEGACY_SYNTAX',

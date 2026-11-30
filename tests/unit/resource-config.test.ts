@@ -20,6 +20,11 @@ describe('resource configuration', () => {
     expect(policy.zipLimits).toEqual(configuration.zip);
     expect(policy.projectLimits).toEqual(configuration.project);
     expect(policy.gerberOptions).not.toHaveProperty('imports');
+    expect(policy.gerberOptions).not.toHaveProperty('stencilChecksUseGeometryTolerance');
+    expect(validateGerberConfiguration({}).stencilChecksUseGeometryTolerance).toBe(false);
+    expect(() =>
+      validateGerberConfiguration({ stencilChecksUseGeometryTolerance: 'true' }),
+    ).toThrow('stencilChecksUseGeometryTolerance must be a boolean');
     expect(Object.isFrozen(policy.importLimits)).toBe(true);
     for (const group of ['imports', 'zip', 'project']) {
       expect(() => validateGerberConfiguration({ [group]: { typo: 1 } })).toThrow('Unknown');
@@ -52,6 +57,37 @@ describe('resource configuration', () => {
     ).toThrow('±10 mm');
   });
 
+  it('can restore geometry allowances for stencil findings through bundled configuration', async () => {
+    vi.doMock('../../gerber.config', () => ({
+      default: { ...configuration, stencilChecksUseGeometryTolerance: true },
+    }));
+    const { checkStencil, defaultStencilProfile } = await import(
+      '../../apps/web/artwork/stencil-checks'
+    );
+    // A 0.30 mm span with a 0.055 mm allowance per edge can fall below 0.20 mm.
+    const geometry = resolveExposures([
+      {
+        polarity: 'dark',
+        shape: { kind: 'rectangle', width: 0.3, height: 2, centre: { x: 0, y: 0 } },
+      },
+    ]);
+    const report = checkStencil(
+      { ...geometry, approximated: true, toleranceMm: 0.055 },
+      defaultStencilProfile,
+    );
+    const expected = {
+      kind: 'opening',
+      severity: 'uncertain',
+      value: 0.3,
+      limit: 0.2,
+      uncertainty: 0.11,
+    };
+    expect(report.findings).toMatchObject([
+      { ...expected, message: 'Opening world-axis span below limit' },
+      { ...expected, message: 'Narrow opening between non-adjacent boundaries' },
+    ]);
+  });
+
   it('allows source and command limits above the former hard caps, and reports exhaustion', () => {
     const large = `G04 ${'x'.repeat(1_000_001)}*${square}`;
     expect(interpretGerber(large).geometry).toBeNull();
@@ -63,6 +99,35 @@ describe('resource configuration', () => {
     expect(incomplete.geometry).toBeNull();
     expect(incomplete.parseResult.diagnostics).toHaveLength(2);
     expect(incomplete.parseResult.diagnostics.some((d) => d.code === 'RESOURCE_LIMIT')).toBe(true);
+  });
+
+  it('preserves the precise parser limit and location on the rejected import layer', async () => {
+    const { importFiles, importLimits } = await import('../../apps/web/import/board');
+    const source = `%FSLAX66Y66*%%MOMM*%${'G04 comment*'.repeat(19_998)}\nM02*`;
+    const layers = await importFiles(
+      [
+        { name: 'dense.gbr', size: source.length, text: async () => source },
+        { name: 'large.gbr', size: importLimits.bytes + 1, text: async () => '' },
+      ],
+      () => 'layer',
+    );
+    expect(layers[0]).toMatchObject({
+      state: 'error',
+      geometry: null,
+      diagnostics: [
+        {
+          code: 'RESOURCE_LIMIT',
+          message: expect.stringContaining('Parsed 20000 Gerber commands (limit 20000).'),
+          span: { startLine: 2, startColumn: 1 },
+        },
+      ],
+    });
+    expect(layers[1]?.diagnostics).toMatchObject([
+      {
+        code: 'RESOURCE_LIMIT',
+        message: `File size is ${importLimits.bytes + 1} bytes (per-file limit ${importLimits.bytes} bytes).`,
+      },
+    ]);
   });
 
   it('applies physical, region and macro budgets per interpretation without leaking to later calls', () => {

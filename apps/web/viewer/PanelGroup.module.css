@@ -1,4 +1,7 @@
 /* The dock owns scrolling; tab bodies may shrink without forcing the desktop canvas off screen. */
+.group[hidden] {
+  display: none;
+}
 .group {
   display: flex;
   flex-direction: column;
@@ -35,6 +38,39 @@
   color: var(--colour-foreground);
   box-shadow: inset 0 -2px var(--colour-accent);
   background: var(--colour-background);
+}
+
+/* Fixed targets wrap at narrow dock widths and keep the focus ring inside each button. */
+.group .tabs .glyph {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-bottom: 2px solid transparent;
+  outline-offset: -3px;
+}
+.group .tabs .glyph:not([aria-disabled="true"]):hover {
+  background: var(--colour-background);
+  color: var(--colour-foreground);
+}
+.group .tabs .glyph[aria-selected="true"] {
+  color: var(--colour-accent);
+  border-bottom-color: currentColor;
+  box-shadow: none;
+}
+.group .tabs button[aria-disabled="true"] {
+  /* Dim the glyph without reducing the contrast of the keyboard focus outline. */
+  color: color-mix(in srgb, var(--colour-muted) 65%, var(--colour-surface));
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .group .tabs button[aria-disabled="true"] {
+    color: GrayText;
+  }
+  .group .tabs .glyph[aria-selected="true"] {
+    border-bottom-color: Highlight;
+  }
 }
 .content {
   flex: 1;

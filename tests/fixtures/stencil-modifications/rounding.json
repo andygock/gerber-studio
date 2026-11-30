@@ -1,0 +1,28 @@
+{
+  "status": "approved",
+  "date": "2026-10-17",
+  "reviewer": "Codex independent mathematics and unrelated ezdxf",
+  "radiusMm": 0.1,
+  "cases": {
+    "home": {
+      "areaMm2": 7.494333887210905,
+      "perimeterMm": 11.122745721717877,
+      "sha256": "c99ba357949ce9bc506b6728f9aa5c63c8442f66af174d68c3ba5b09297f4748"
+    },
+    "crown": {
+      "areaMm2": 6.973131655288436,
+      "perimeterMm": 12.20521949587389,
+      "sha256": "016a5c9e603a5f4899c9265cb9b8e04d502a66ef450bdbf8e98bad6989ca467c"
+    },
+    "v": {
+      "areaMm2": 7.4990552467609,
+      "perimeterMm": 12.860032399835427,
+      "sha256": "3465e1784d3cf31eda2d4f733e6d9656372b9b119c3f0e33ef2c1c452681bafb"
+    },
+    "u": {
+      "areaMm2": 6.991415926535897,
+      "perimeterMm": 13.656637061435916,
+      "sha256": "8a023d5e2adcd35755367c1cc1ea434a7848d623284ded5666d6fe45ddc59f88"
+    }
+  }
+}

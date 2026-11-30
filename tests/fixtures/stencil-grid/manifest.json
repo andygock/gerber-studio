@@ -1,0 +1,24 @@
+{
+  "status": "approved",
+  "date": "2026-10-17",
+  "reviewer": "Codex; independent read-only GPT-6 Luna arithmetic review",
+  "tool": "ezdxf 1.4.3",
+  "sha256": "8912a6a3a24d03b57d9d7e5a65dd021b6db614140efa3d19ac6b52484cee3a8d",
+  "areaMm2": 58.8284955592154,
+  "perimeterMm": 74.16991118430774,
+  "cellWidthMm": 3.066666666666667,
+  "cellHeightMm": 3.2,
+  "radiusMm": 0.1,
+  "boundsMm": [
+    -5,
+    -3.5,
+    5,
+    3.5
+  ],
+  "originalAreaMm2": 96,
+  "copperAreaMm2": 120,
+  "originalCoveragePercent": 61.279682874182704,
+  "copperCoveragePercent": 49.023746299346165,
+  "targetAreaMm2": 48,
+  "targetScale": 0.9032890541892505
+}

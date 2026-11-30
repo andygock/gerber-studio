@@ -28,6 +28,23 @@ export function strokeGeometry(
   else context.stroke(path as Path2D);
 }
 
+// Stroke each source segment separately within one path so D02 gaps remain open.
+// The caller sets a one-CSS-pixel line width in the current world transform.
+export function strokePreviewHairlines(
+  context: CanvasRenderingContext2D,
+  geometry: GeometryDocument,
+  colour: string,
+): void {
+  if (!geometry.previewHairlines?.length) return;
+  context.strokeStyle = colour;
+  context.beginPath();
+  for (const { start, end } of geometry.previewHairlines) {
+    context.moveTo(start.x, start.y);
+    context.lineTo(end.x, end.y);
+  }
+  context.stroke();
+}
+
 function geometryPath(
   context: CanvasRenderingContext2D,
   geometry: GeometryDocument,
