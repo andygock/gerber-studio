@@ -1,10 +1,10 @@
 # Standalone reusable Gerber parser library contract
 
-**Status:** M06 extends the portable public parser to 0.2.0 with typed advanced commands, bounded nested AB and attribute fields; M02 established lossless syntax/spans, standard AD validation, compatibility FS formats, extended/macro statements, limits and structured diagnostics. Packed Node ESM, strict types and browser bundle/isolated VM tests pass. See the package README for scope and limits; advanced geometry is not parser support.
+The [standalone parser, version 0.3.0](../packages/gerber-parser/README.md), provides typed syntax, source spans, validation and compatibility diagnostics. Node ESM, strict declarations and browser bundling are checked in a separate package consumer.
 
 ## Purpose and ownership
 
-Publishable TypeScript package: `@gerber-studio/gerber-parser` (working name; final published name must be checked for availability). Located at `packages/gerber-parser`. This package owns **Gerber syntax only**: lexing, parsing, typed commands/AST, source positions, errors and metadata. It must not compute copper polygons, aperture sweeps, layer compositing, SVG, DXF, React views or Next.js route handlers.
+Publishable TypeScript package: `@gerber-studio/gerber-parser`. Located at `packages/gerber-parser`. This package owns **Gerber syntax only**: lexing, parsing, typed commands/AST, source positions, errors and metadata. It must not compute copper polygons, aperture sweeps, layer compositing, SVG, DXF, React views or Next.js route handlers.
 
 `packages/gerber-interpreter` depends on the public `@gerber-studio/gerber-parser` API and converts parsed commands into semantic state/geometry requests. `apps/web` uses the import adapter and interpreter, not internal parser files. Keep parser output independent of renderer implementation.
 

@@ -1,6 +1,6 @@
 # Gerber parser
 
-Dependency-free Gerber syntax library for Node and browsers. This local 0.2.0 package is not published to a registry. Install its pnpm tarball or use the workspace package. No runtime I/O, telemetry, DOM/Node APIs or converter dependencies.
+Dependency-free Gerber syntax library for Node and browsers. Version 0.3.0 is available from this source repository. Install its pnpm tarball or use the workspace package. No runtime I/O, telemetry, DOM/Node APIs or converter dependencies.
 
 ```ts
 import { parseGerber } from '@gerber-studio/gerber-parser';
@@ -28,7 +28,7 @@ Options `maxSourceLength`, `maxCommands` and `maxDiagnostics` default to 16,000,
 
 Build with `pnpm --filter @gerber-studio/gerber-parser build`; ESM and strict declarations are shipped through the public export map. `pnpm test:parser-package` packs, installs offline in a separate temporary project, compiles declarations, executes Node ESM, bundles for browsers and runs that bundle in a VM without Node/DOM globals. The consumer uses only package imports. No browser automation is required for this portability test. See `examples/parser-consumer`.
 
-The 0.x API remains provisional. Stable releases will follow SemVer; incompatible AST/export changes require a major version after 1.0. Publication name/licence/release review remain release tasks; this milestone does not publish the package.
+The 0.x API remains provisional. Stable releases will follow SemVer; incompatible AST/export changes require a major version after 1.0. The package is distributed under the [MIT licence](LICENSE).
 
 ## Advanced typed AST (0.2.0)
 

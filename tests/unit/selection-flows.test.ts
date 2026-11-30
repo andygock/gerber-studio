@@ -99,7 +99,7 @@ beforeAll(() => {
     const mapOverlay = !!this.closest('[aria-hidden="true"]');
     let vertices: number[][] = [];
     let circleCentre: number[] | null = null;
-    return {
+    const context = {
       fillStyle: '',
       globalAlpha: 1,
       savedAlpha: 1,
@@ -156,7 +156,8 @@ beforeAll(() => {
           drawing.locatorCentres.push(circleCentre);
       },
       setLineDash() {},
-    } as unknown as CanvasRenderingContext2D;
+    };
+    return context as unknown as CanvasRenderingContext2D;
   });
 });
 afterEach(() => {

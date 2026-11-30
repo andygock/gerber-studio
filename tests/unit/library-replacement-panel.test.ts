@@ -238,7 +238,13 @@ it('opens a saved rule, outlines its 37° match and locates it before preview', 
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
   fireEvent.click(await screen.findByRole('tab', { name: 'Rules' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Find source matches' }));
+  // The viewer opens the library asynchronously after its dialog has mounted.
+  const search = await screen.findByRole(
+    'button',
+    { name: 'Find source matches' },
+    { timeout: 10_000 },
+  );
+  fireEvent.click(search);
   await screen.findByText(/2 verified matches at 0.02 mm/);
   expect(screen.getByRole('tab', { name: 'Replace', selected: true })).toBeTruthy();
   expect(screen.getByPlaceholderText('37.0°')).toBeTruthy();

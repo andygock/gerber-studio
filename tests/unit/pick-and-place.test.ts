@@ -467,11 +467,11 @@ describe('centroid geometry', () => {
     if (!(streams instanceof PDFArray)) throw new Error('Expected vector page streams');
     const commands = streams
       .asArray()
-      .map((item) =>
-        new TextDecoder().decode(
-          decodePDFRawStream(pdf.context.lookup(item, PDFRawStream)).decode(),
-        ),
-      )
+      .map((item) => {
+        const stream = pdf.context.lookup(item);
+        if (!(stream instanceof PDFRawStream)) throw new Error('Expected a raw PDF content stream');
+        return new TextDecoder().decode(decodePDFRawStream(stream).decode());
+      })
       .join('\n');
     for (const [label, encoded] of [
       ['TOP', '544F50'],
@@ -542,11 +542,12 @@ describe('centroid geometry', () => {
         if (!(streams instanceof PDFArray)) throw new Error('Expected vector page streams');
         return streams
           .asArray()
-          .map((item) =>
-            new TextDecoder().decode(
-              decodePDFRawStream(pdf.context.lookup(item, PDFRawStream)).decode(),
-            ),
-          )
+          .map((item) => {
+            const stream = pdf.context.lookup(item);
+            if (!(stream instanceof PDFRawStream))
+              throw new Error('Expected a raw PDF content stream');
+            return new TextDecoder().decode(decodePDFRawStream(stream).decode());
+          })
           .join('\n');
       })
       .join('\n');

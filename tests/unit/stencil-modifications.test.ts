@@ -139,8 +139,8 @@ it('only warns about approximate boundaries on the targets or changed by the edi
   if (!exactTarget || !curvedTarget || !approximateTarget)
     throw new Error('Missing fixture target');
 
-  const preview = (target: string, width: number, height = width) =>
-    executeReplacementJob({
+  const preview = (target: string, width: number, height = width) => {
+    const result = executeReplacementJob({
       kind: 'stencilModification',
       current: input,
       input,
@@ -154,6 +154,10 @@ it('only warns about approximate boundaries on the targets or changed by the edi
       },
       adjustId: null,
     });
+    if (!('geometry' in result && 'warnings' in result))
+      throw new Error('Expected a stencil modification preview');
+    return result;
+  };
   const warning = expect.stringContaining('Approximate boundaries affected by this edit');
   const exactEdit = preview(exactTarget.id, 50);
   expect(exactEdit.geometry.approximated).toBe(true);

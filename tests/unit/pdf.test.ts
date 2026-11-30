@@ -28,15 +28,17 @@ const layer = (geometry: GeometryDocument): PdfLayer => ({
   opacity: 0.5,
 });
 
-const operators = (stream: PDFRawStream) =>
-  new TextDecoder().decode(decodePDFRawStream(stream).decode());
+function operators(stream: unknown) {
+  if (!(stream instanceof PDFRawStream)) throw new Error('Expected a raw PDF content stream');
+  return new TextDecoder().decode(decodePDFRawStream(stream).decode());
+}
 
 function pageOperators(pdf: PDFDocument) {
   const streams = pdf.getPage(0).node.Contents();
   if (!(streams instanceof PDFArray)) throw new Error('Expected vector page streams');
   return streams
     .asArray()
-    .map((part) => operators(pdf.context.lookup(part, PDFRawStream)))
+    .map((part) => operators(pdf.context.lookup(part)))
     .join('\n');
 }
 
@@ -134,7 +136,7 @@ describe('canonical vector PDF export', () => {
       const xObjects = document.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
       const background = xObjects?.entries()[0]?.[1];
       if (!background) throw new Error('Expected embedded map artwork');
-      const artwork = operators(document.context.lookup(background, PDFRawStream));
+      const artwork = operators(document.context.lookup(background));
       expect(Number(artwork.match(/^([\d.]+) w$/m)?.[1]) * 20).toBeCloseTo(points, 10);
       const callouts = Array.from(pageOperators(document).matchAll(/^([\d.]+) w$/gm));
       expect(callouts).toHaveLength(2);
