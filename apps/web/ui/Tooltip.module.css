@@ -1,0 +1,29 @@
+.anchor {
+  display: inline-flex;
+}
+
+.popup {
+  position: fixed;
+  inset: var(--tooltip-y) auto auto var(--tooltip-x);
+  z-index: 8;
+  visibility: hidden;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: var(--spacing-1) var(--spacing-2);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-background);
+  color: var(--colour-muted);
+  font-size: 12px;
+}
+
+.popup[data-positioned] {
+  visibility: visible;
+}
+
+.popup strong {
+  display: block;
+  color: var(--colour-foreground);
+}

@@ -74,7 +74,9 @@ describe('deterministic property/resource regression seeds', () => {
         throw new Error('Second contour was traversed before the aggregate check');
       },
     });
-    expect(() => resolveShapes([{ kind: 'region', contours: [first, second] }])).toThrow(/200000/);
+    expect(() => resolveShapes([{ kind: 'region', contours: [first, second] }])).toThrow(
+      'Input contour has 100000 vertices and exceeds the available budget of 99997.',
+    );
   });
   it('translation and ordered rectangle subtraction match independent intersection formulas', () => {
     fc.assert(
@@ -125,7 +127,7 @@ describe('deterministic property/resource regression seeds', () => {
     }));
     const shape: Shape = { kind: 'compound', contours };
     expect(() => resolveShapes(Array.from({ length: 51 }, () => shape))).toThrow(
-      /Input artwork exceeds 200000/,
+      /Input artwork has at least \d+ tessellated vertices and exceeds the limit of 200000/,
     );
   });
   it('separated repeated curved source retains approved area and topology', () => {

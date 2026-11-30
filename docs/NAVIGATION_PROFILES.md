@@ -16,6 +16,8 @@ The vendor documentation below was reviewed on 14 October 2026.
 
 Function keys are best-effort while the canvas is focused; browser/OS-reserved shortcuts cannot be guaranteed. Every action has a menu route and editable key mapping. Text fields retain native keys. F3/F7 map existing geometry snap/grid visibility for AutoCAD. F8/F9/F10/F11 drafting constraints, polar/object tracking, 3D orbit, desktop joystick pan, lasso/fence and time-sensitive command right-click are not provided by these navigation profiles. Unsupported 3D modifier combinations must not silently pan or edit.
 
+Space on the idle canvas repeats the last eligible command in every profile. In the AutoCAD profile, Space after Z opens the Zoom options. [Command repetition](DRAFTING.md#command-repetition)
+
 ## Selection and zoom behaviour
 
 Before crossing-selection implementation, independent analytic expectations were specified: a unit circle and rectangle [0.8,1] x [0.8,1] have overlapping bounds but disjoint material (nearest corner radius sqrt(1.28) > 1); [0.9,1.1] x [-0.1,0.1] crosses its arc; x=1 tangent counts as touching. For a ring of radii 4 and 2, [-1,1] squared is wholly inside the hole and selects nothing; [1.9,2.1] x [-0.1,0.1] crosses the inner boundary and selects the ring. Window selection only admits complete item bounds. These are mathematical queries, not new Gerber golden fixtures; tests construct circles/rings independently from the production converter. Crossing reuses previously verified analytic line/arc closest-edge calculations, never display tessellation or bounding-box overlap as selection truth. Boundary coincidence uses the existing 1e-9 mm query epsilon; a 200000 edge-pair work limit fails without publishing partial selection.

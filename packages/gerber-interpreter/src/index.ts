@@ -131,6 +131,7 @@ export function interpretGerber(
     );
   const objects: ObjectMetadata[] = [];
   const sourceRecords: ObjectMetadata[] = [];
+  const previewHairlines: { start: PointMm; end: PointMm }[] = [];
   const frames: {
     kind: 'AB' | 'SR';
     operations: Exposure[];
@@ -202,8 +203,11 @@ export function interpretGerber(
   ) => {
     const frame = frames.at(-1),
       target = frame?.operations ?? exposures;
-    if (target.length + operations.length > maxExpandedExposures)
-      throw new Error(`Expanded exposure limit exceeded (${maxExpandedExposures}).`);
+    const requiredExposures = target.length + operations.length;
+    if (requiredExposures > maxExpandedExposures)
+      throw new Error(
+        `This command would bring the expanded exposure count to ${requiredExposures} (limit ${maxExpandedExposures}).`,
+      );
     if (!frames.some((f) => f.kind === 'AB') && records.length) {
       if (negativeImage && !graphicStarted && records[0]?.polarity !== 'dark')
         throw new Error('IPNEG requires the first graphical object to be dark.');
@@ -315,8 +319,11 @@ export function interpretGerber(
     if (frame?.kind !== 'SR' || !frame.repeat) throw new Error('SR closing without opening.');
     frames.pop();
     const repeat = frame.repeat;
-    if (repeat.xCount * repeat.yCount * frame.operations.length > maxExpandedExposures)
-      throw new Error(`Expanded repeat exceeds ${maxExpandedExposures} exposures.`);
+    const repeatExposures = repeat.xCount * repeat.yCount * frame.operations.length;
+    if (repeatExposures > maxExpandedExposures)
+      throw new Error(
+        `Step-and-repeat would produce ${repeatExposures} exposures (limit ${maxExpandedExposures}) from ${frame.operations.length} exposures repeated ${repeat.xCount} × ${repeat.yCount}.`,
+      );
     // Coordinate-only MI/SF was applied when plotting; I/J copy distances remain physical.
     for (let x = 0; x < repeat.xCount; x++)
       for (let y = 0; y < repeat.yCount; y++)
@@ -331,7 +338,28 @@ export function interpretGerber(
             ),
           })),
           frame.objects,
-          frame.sources,
+          frame.sources.map((record) =>
+            record.flash
+              ? Object.freeze({
+                  ...record,
+                  flash: Object.freeze({
+                    ...record.flash,
+                    origin: Object.freeze({
+                      x: record.flash.origin.x + x * repeat.xStep,
+                      y: record.flash.origin.y + y * repeat.yStep,
+                    }),
+                  }),
+                })
+              : record.blockFlashOrigin
+                ? Object.freeze({
+                    ...record,
+                    blockFlashOrigin: Object.freeze({
+                      x: record.blockFlashOrigin.x + x * repeat.xStep,
+                      y: record.blockFlashOrigin.y + y * repeat.yStep,
+                    }),
+                  })
+                : record,
+          ),
         );
     point = null;
     exactPoint = null;
@@ -345,11 +373,19 @@ export function interpretGerber(
         total: parseResult.commands.length,
       });
     const error = (code: string, message: string) => fail(code, message, command.span);
-    if (
-      exposures.length > maxExpandedExposures ||
-      (region?.reduce((n, c) => n + c.length, contour.length) ?? 0) > limits.maxRegionVertices
-    ) {
-      error('RESOURCE_LIMIT', 'Exposure or region vertex limit exceeded.');
+    if (exposures.length > maxExpandedExposures) {
+      error(
+        'RESOURCE_LIMIT',
+        `Expanded exposure count is ${exposures.length} (limit ${maxExpandedExposures}).`,
+      );
+      break;
+    }
+    const regionVertices = region?.reduce((n, c) => n + c.length, contour.length) ?? 0;
+    if (regionVertices > limits.maxRegionVertices) {
+      error(
+        'RESOURCE_LIMIT',
+        `Open region contains ${regionVertices} vertices (limit ${limits.maxRegionVertices}).`,
+      );
       break;
     }
     commandsProcessed = index + 1;
@@ -568,7 +604,9 @@ export function interpretGerber(
             if (p.code === 'TF' && map.has(p.name))
               throw new Error('File attributes are immutable.');
             if (map.size >= 1000 && !map.has(p.name))
-              throw new Error('Attribute dictionary limit exceeded.');
+              throw new Error(
+                `${p.code} already has ${map.size} attributes (limit 1000). Adding "${p.name}" would exceed that limit.`,
+              );
             if (
               p.name === '.AperFunction' &&
               ['Drawing', 'CutOut', 'Slot', 'Cavity'].includes(p.fields[0] ?? '')
@@ -699,7 +737,10 @@ export function interpretGerber(
       const sign = raw.startsWith('-') ? -1 : 1;
       const digits = raw.replace(/^[+-]/, '');
       if (!raw.includes('.') && digits.length > integer + decimal) {
-        error('COORDINATE_OVERFLOW', `${axis.toUpperCase()} exceeds FS width.`);
+        error(
+          'COORDINATE_OVERFLOW',
+          `${offset ? (axis === 'x' ? 'I' : 'J') : axis.toUpperCase()} coordinate ${raw} has ${digits.length} digits (FS width ${integer + decimal}).`,
+        );
         return null;
       }
       if (raw.includes('.')) {
@@ -722,11 +763,12 @@ export function interpretGerber(
           !offset && activeFormat.notation === 'incremental'
             ? addExact(exactPoint?.[axis] ?? exactZero, value)
             : value;
-        if (
-          !Number.isFinite(exactNumber(result)) ||
-          Math.abs(exactNumber(result)) > limits.maxCoordinateMm
-        ) {
-          error('COORDINATE_OVERFLOW', `Coordinate exceeds ${limits.maxCoordinateMm} mm.`);
+        const coordinateMm = exactNumber(result);
+        if (!Number.isFinite(coordinateMm) || Math.abs(coordinateMm) > limits.maxCoordinateMm) {
+          error(
+            'COORDINATE_OVERFLOW',
+            `Gerber coordinate word ${raw} resolves to ${coordinateMm} mm (absolute limit ${limits.maxCoordinateMm} mm).`,
+          );
           return null;
         }
         return result;
@@ -747,11 +789,12 @@ export function interpretGerber(
         !offset && activeFormat.notation === 'incremental'
           ? addExact(exactPoint?.[axis] ?? exactZero, value)
           : value;
-      if (
-        !Number.isFinite(exactNumber(result)) ||
-        Math.abs(exactNumber(result)) > limits.maxCoordinateMm
-      ) {
-        error('COORDINATE_OVERFLOW', `Coordinate exceeds ${limits.maxCoordinateMm} mm.`);
+      const coordinateMm = exactNumber(result);
+      if (!Number.isFinite(coordinateMm) || Math.abs(coordinateMm) > limits.maxCoordinateMm) {
+        error(
+          'COORDINATE_OVERFLOW',
+          `Gerber coordinate word ${raw} resolves to ${coordinateMm} mm (absolute limit ${limits.maxCoordinateMm} mm).`,
+        );
         return null;
       }
       return result;
@@ -1017,7 +1060,19 @@ export function interpretGerber(
                 polarity,
                 limits,
               ),
-              [metadata(selected)],
+              [
+                Object.freeze({
+                  ...metadata(selected),
+                  ...(!aperture.block
+                    ? {
+                        flash: Object.freeze({
+                          origin: Object.freeze(mapCoordinate(next, coordinateScale())),
+                          ...transform,
+                        }),
+                      }
+                    : { blockFlashOrigin: Object.freeze(mapCoordinate(next, coordinateScale())) }),
+                }),
+              ],
             );
           } catch (cause) {
             error(
@@ -1028,7 +1083,22 @@ export function interpretGerber(
             );
           }
         } else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
-        else {
+        else if (aperture.empty) {
+          // Legacy frame guides use dark, straight D01 draws with C,0. Keep each move gap,
+          // and keep the guides out of polarity resolution, aperture composition and exports.
+          if (
+            !arcs &&
+            !frames.length &&
+            polarity === 'dark' &&
+            (point.x !== next.x || point.y !== next.y)
+          ) {
+            const scale = coordinateScale();
+            previewHairlines.push({
+              start: mapCoordinate(point, scale),
+              end: mapCoordinate(next, scale),
+            });
+          }
+        } else {
           try {
             if (aperture.simple?.kind === 'rectangle') {
               if (options.allowLegacySyntax === false)
@@ -1170,22 +1240,53 @@ export function interpretGerber(
           geometry = resolveExposures(operations, maxExpandedExposures, onProgress, geometryLimits);
         }
       }
-      if (geometry)
+      if (geometry) {
+        const angle = (imageRotation * Math.PI) / 180;
+        const cos = Math.cos(angle),
+          sin = Math.sin(angle);
+        // Whole-image offset precedes rotation, as for the authoritative exposures.
+        const imagePoint = (point: PointMm): PointMm => ({
+          x: (point.x + imageOffset.x) * cos - (point.y + imageOffset.y) * sin,
+          y: (point.x + imageOffset.x) * sin + (point.y + imageOffset.y) * cos,
+        });
         geometry = freezeGeometry({
           ...geometry,
           negativeImage,
+          ...(!negativeImage && previewHairlines.length
+            ? {
+                previewHairlines: previewHairlines.map(({ start, end }) => ({
+                  start: imagePoint(start),
+                  end: imagePoint(end),
+                })),
+              }
+            : {}),
           sourceOperations: Object.freeze(
             transformed.map((exposure, index) => {
               const metadata = sourceRecords[index];
               if (!metadata) throw new Error('Missing resolved source provenance.');
               return Object.freeze({
                 shape: exposure.shape,
-                metadata,
+                metadata: metadata.flash
+                  ? Object.freeze({
+                      ...metadata,
+                      flash: Object.freeze({
+                        ...metadata.flash,
+                        origin: Object.freeze(imagePoint(metadata.flash.origin)),
+                        rotation: metadata.flash.rotation + imageRotation,
+                      }),
+                    })
+                  : metadata.blockFlashOrigin
+                    ? Object.freeze({
+                        ...metadata,
+                        blockFlashOrigin: Object.freeze(imagePoint(metadata.blockFlashOrigin)),
+                      })
+                    : metadata,
                 polarity: exposure.polarity,
               });
             }),
           ),
         });
+      }
     } catch (error) {
       geometry = null;
       diagnostics.push({

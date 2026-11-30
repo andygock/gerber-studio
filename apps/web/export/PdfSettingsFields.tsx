@@ -1,8 +1,41 @@
 import type { PdfOptions } from '@gerber-studio/exporter-pdf';
+import { useState } from 'react';
 import styles from './ExportSettingsDialog.module.css';
 
 // The app prints opaque black only; colour/opacity remain a standalone exporter capability, not a UI setting.
 export type PdfPrintSettings = Required<Omit<PdfOptions, 'appearance'>>;
+
+export function PdfOutlineWidthField({
+  width,
+  onChange,
+  disabled = false,
+}: {
+  width: number;
+  onChange: (width: number) => void;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label>
+      Outline width (mm)
+      <input
+        aria-label="PDF outline width (mm)"
+        type="number"
+        required
+        min="0.001"
+        max="1000"
+        step="any"
+        value={draft ?? width}
+        disabled={disabled}
+        onChange={({ currentTarget }) => {
+          // Keep unfinished edits in the input so preference validation cannot reset a decimal mid-entry.
+          setDraft(currentTarget.value);
+          if (currentTarget.validity.valid) onChange(currentTarget.valueAsNumber);
+        }}
+      />
+    </label>
+  );
+}
 
 export function PdfSettingsFields({
   pdf,
@@ -80,19 +113,11 @@ export function PdfSettingsFields({
             onChange={(event) => setPdf({ marginMm: Number(event.target.value) })}
           />
         </label>
-        <label>
-          Outline width (mm)
-          <input
-            aria-label="PDF outline width (mm)"
-            type="number"
-            required
-            min="0.001"
-            step="any"
-            value={pdf.strokeWidthMm}
-            disabled={pdf.mode !== 'outlines'}
-            onChange={(event) => setPdf({ strokeWidthMm: Number(event.target.value) })}
-          />
-        </label>
+        <PdfOutlineWidthField
+          width={pdf.strokeWidthMm}
+          disabled={pdf.mode !== 'outlines'}
+          onChange={(strokeWidthMm) => setPdf({ strokeWidthMm })}
+        />
       </div>
       <p className={styles.hint}>For 1:1 printing, select Actual size / 100% in the PDF viewer.</p>
     </fieldset>

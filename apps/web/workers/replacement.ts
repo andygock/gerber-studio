@@ -1,11 +1,31 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
-import type { ArtworkReplacement, DrawingArray, DrawingDefinition } from '@gerber-studio/shared';
+import type {
+  ArtworkReplacement,
+  DrawingArray,
+  DrawingDefinition,
+  PointMm,
+} from '@gerber-studio/shared';
 import { arrayGeometry } from '../artwork/arrays';
 import { replayDrawings } from '../artwork/drawing';
-import { type DxfPattern, readDxf, resolveDxf } from '../artwork/dxf';
+import {
+  type DxfImportSettings,
+  type DxfPattern,
+  readDxf,
+  resolveDxf,
+  resolveMergedDxf,
+} from '../artwork/dxf';
+import { type DxfGerber, dxfToGerber } from '../artwork/dxf/gerber';
+import {
+  type DxfLinework,
+  dxfLinework,
+  outsideDxfPolylines,
+  uniqueDxfEdges,
+  writeDxfLinework,
+} from '../artwork/dxf/linework';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
-import { copyArtwork, moveArtwork } from '../artwork/move';
+import { type MirrorAxis, mirrorArtwork } from '../artwork/mirror';
+import { copyArtwork, mergeArtworkSubsets, moveArtwork } from '../artwork/move';
 import { replayReplacements } from '../artwork/operations';
 import {
   combineArtwork,
@@ -14,11 +34,141 @@ import {
   type ReplacementRequest,
   transformGeometry,
 } from '../artwork/replacement';
+import { previewStencil, type StencilEdit } from '../artwork/stencil';
+import { analyseModification, type StencilBaselineChecks } from '../artwork/stencil-analysis';
+import { checkStencil, type StencilProfile, type StencilReport } from '../artwork/stencil-checks';
+import { gridMeasures } from '../artwork/stencil-grid';
+import {
+  makeStencilOperation,
+  type StencilModification,
+  type StencilModificationPreview,
+  type StencilVisualPreview,
+  stencilChanges,
+  stencilCoverage,
+  stencilOperands,
+  stencilRecipe,
+  validateStencilModification,
+} from '../artwork/stencil-modifications';
+import {
+  analyseStencilRelease,
+  type StencilReleaseReport,
+  type StencilReleaseSettings,
+} from '../artwork/stencil-release';
+import { portableStencilReport, type StencilReportContext } from '../artwork/stencil-report';
+import {
+  type AssignmentRow,
+  assignStencil,
+  batchRecipes,
+  makeStencilBatch,
+  type StencilBatch,
+  type StencilSetup,
+} from '../artwork/stencil-rules';
 import { readSvg, type SvgNode } from '../artwork/svg';
+import type { ArtworkSelection } from '../artwork/types';
 import { gerberOptions } from '../import/config';
+import { type DcodeSettings, previewDcode } from '../library/dcodes';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
+export interface DxfSimplification {
+  readonly drawing: DxfLinework;
+  readonly text: string;
+  readonly duplicates: number;
+}
+export interface StencilAssignmentPreview {
+  readonly assignmentRows: readonly AssignmentRow[];
+  readonly report: import('../artwork/stencil-report').PortableStencilReport;
+}
 export type ReplacementJob =
+  | {
+      readonly kind: 'dxfGerber';
+      readonly pattern: DxfPattern;
+      readonly units: 'mm' | 'in';
+      readonly layers: readonly string[];
+      readonly settings: DxfImportSettings;
+      readonly separateFrames: boolean;
+      readonly lineWidthMm: number;
+    }
+  | {
+      readonly kind: 'stencilAssignments';
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly setup: StencilSetup;
+      readonly reportContext: StencilReportContext;
+    }
+  | {
+      readonly kind: 'stencilBatch';
+      readonly reportContext?: StencilReportContext;
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly baseline: GeometryDocument;
+      readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+      readonly batch: StencilBatch;
+      readonly adjustId: string | null;
+    }
+  | {
+      readonly kind: 'stencilFeedback';
+      readonly baselineChecks?: StencilBaselineChecks;
+      readonly current: GeometryDocument;
+      readonly preview: StencilModificationPreview;
+      readonly recipe: StencilModification;
+      readonly reportContext: StencilReportContext;
+    }
+  | {
+      readonly kind: 'stencilOperand';
+      readonly input: GeometryDocument;
+      readonly recipe: StencilModification;
+    }
+  | {
+      readonly kind: 'stencilModification';
+      readonly progressive?: boolean;
+      readonly includeDrawingSample?: boolean;
+      readonly baselineChecks?: StencilBaselineChecks;
+      readonly reportContext?: StencilReportContext;
+      readonly current: GeometryDocument;
+      readonly input: GeometryDocument;
+      readonly baseline: GeometryDocument;
+      readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+      readonly recipe: StencilModification;
+      readonly adjustId: string | null;
+    }
+  | {
+      readonly kind: 'simplifyDxf';
+      readonly outside?: boolean;
+      readonly pattern: DxfPattern;
+      readonly units: 'mm' | 'in';
+      readonly layers: readonly string[];
+      readonly types: readonly string[];
+      readonly indices?: readonly number[];
+      readonly unique: boolean;
+    }
+  | {
+      readonly kind: 'dcode';
+      readonly base: GeometryDocument;
+      readonly pattern: GeometryDocument;
+      readonly settings: DcodeSettings;
+      readonly operationContext?: {
+        readonly current: GeometryDocument;
+        readonly baseline: GeometryDocument;
+        readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
+        readonly adjustId: string | null;
+      };
+    }
+  | {
+      readonly kind: 'stencilRelease';
+      readonly geometry: GeometryDocument;
+      readonly settings: StencilReleaseSettings;
+    }
+  | {
+      readonly kind: 'stencilCheck';
+      readonly geometry: GeometryDocument;
+      readonly profile: StencilProfile;
+    }
+  | {
+      readonly kind: 'stencil';
+      readonly geometry: GeometryDocument;
+      readonly ids: readonly string[];
+      readonly edit: StencilEdit;
+    }
   | {
       readonly kind: 'array';
       readonly geometry: GeometryDocument;
@@ -31,10 +181,22 @@ export type ReplacementJob =
       readonly drawings: readonly DrawingDefinition[];
     }
   | {
+      readonly kind: 'transfer';
+      readonly targets: readonly ArtworkSelection[];
+      readonly offset: PointMm;
+    }
+  | {
       readonly kind: 'move' | 'copy';
       readonly geometry: GeometryDocument;
       readonly ids: readonly string[];
       readonly offset: { readonly x: number; readonly y: number };
+    }
+  | {
+      readonly kind: 'mirror';
+      readonly geometry: GeometryDocument;
+      readonly ids: readonly string[];
+      readonly axis: MirrorAxis;
+      readonly keepOriginals: boolean;
     }
   | {
       readonly kind: 'paste';
@@ -52,6 +214,9 @@ export type ReplacementJob =
     }
   | {
       readonly kind: 'import';
+      // Workspace-only option; saved replacement/SVG/library nesting contracts remain strict.
+      readonly mergeTouchingOuter?: boolean;
+      readonly dxfSettings?: DxfImportSettings;
       readonly pattern: DxfPattern;
       readonly units: 'mm' | 'in';
       readonly layers: readonly string[];
@@ -71,22 +236,267 @@ export type ReplacementJob =
       readonly base: GeometryDocument;
       readonly operations: readonly ArtworkReplacement<GeometryDocument>[];
     };
-export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'read' }
-  ? DxfPattern
-  : T extends { kind: 'preview' }
-    ? ReplacementPreview
-    : GeometryDocument;
+export type StencilOperand = ReturnType<typeof stencilOperands>[number];
+export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'dxfGerber' }
+  ? DxfGerber
+  : T extends { kind: 'stencilAssignments' }
+    ? StencilAssignmentPreview
+    : T extends { kind: 'read' }
+      ? DxfPattern
+      : T extends { kind: 'stencilModification' | 'stencilBatch' | 'stencilFeedback' }
+        ? StencilModificationPreview
+        : T extends { kind: 'simplifyDxf' }
+          ? DxfSimplification
+          : T extends { kind: 'stencilRelease' }
+            ? StencilReleaseReport
+            : T extends { kind: 'stencilCheck' }
+              ? StencilReport
+              : T extends { kind: 'preview' | 'stencil' | 'dcode' | 'stencilModification' }
+                ? ReplacementPreview
+                : T extends { kind: 'stencilOperand' }
+                  ? StencilOperand
+                  : GeometryDocument;
 export type ReplacementResponse =
   | { readonly requestId: number; readonly kind: 'error'; readonly message: string }
   | {
       readonly requestId: number;
+      readonly kind: 'preview';
+      readonly result: StencilVisualPreview;
+    }
+  | {
+      readonly requestId: number;
       readonly kind: 'result';
-      readonly result: DxfPattern | GeometryDocument | ReplacementPreview;
+      readonly result:
+        | DxfGerber
+        | DxfPattern
+        | DxfSimplification
+        | GeometryDocument
+        | ReplacementPreview
+        | StencilReport
+        | StencilReleaseReport
+        | StencilOperand
+        | StencilAssignmentPreview;
     };
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
 export function executeReplacementJob(
   job: ReplacementJob,
-): DxfPattern | GeometryDocument | ReplacementPreview {
+  onPreview?: (preview: StencilVisualPreview) => void,
+):
+  | DxfGerber
+  | DxfPattern
+  | DxfSimplification
+  | GeometryDocument
+  | ReplacementPreview
+  | StencilReport
+  | StencilReleaseReport
+  | StencilOperand
+  | StencilAssignmentPreview {
+  if (job.kind === 'dxfGerber')
+    return dxfToGerber(
+      job.pattern,
+      job.units,
+      job.layers,
+      job.settings,
+      job.separateFrames,
+      job.lineWidthMm,
+    );
+  if (job.kind === 'stencilAssignments') {
+    const assignmentRows = assignStencil(job.input, job.setup);
+    return {
+      assignmentRows,
+      report: portableStencilReport(
+        job.current,
+        job.current,
+        {
+          inputGeometry: job.input,
+          recipe: JSON.stringify({ stencilBatch: { version: 1, setup: job.setup, accepted: [] } }),
+        },
+        job.reportContext,
+      ),
+    };
+  }
+  if (job.kind === 'stencilBatch') {
+    if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
+      throw new Error('Saved batch is no longer available.');
+    const operation = makeStencilBatch(job.input, job.batch, job.adjustId ?? 'batch-preview');
+    const operations = job.adjustId
+      ? job.operations.map((op) => (op.id === job.adjustId ? operation : op))
+      : [...job.operations, operation];
+    const geometry = replayReplacements(job.baseline, operations),
+      targetRows = batchRecipes(job.input, job.batch).flatMap((r) => stencilOperands(job.input, r));
+    return {
+      ...stencilChanges(job.current, geometry, operation),
+      operation,
+      targetRows,
+      report: portableStencilReport(
+        job.current,
+        geometry,
+        operation,
+        job.reportContext ?? {
+          source: 'Unspecified source',
+          layerId: 'unavailable',
+          layerName: 'Unspecified layer',
+        },
+      ),
+    } as StencilModificationPreview;
+  }
+  if (job.kind === 'stencilFeedback') {
+    validateStencilModification(job.recipe, job.preview.operation.inputGeometry);
+    const previous = stencilRecipe(job.preview.operation);
+    // Cached geometry is admissible only when every physical recipe field is identical.
+    const physical = (r: StencilModification) => {
+      const { profile: _profile, manufacturing: _notes, preset: _preset, ...geometry } = r;
+      return JSON.stringify(geometry);
+    };
+    if (!previous || physical(previous) !== physical(job.recipe) || !job.preview.targetRows)
+      throw new Error('Preview geometry does not match the requested analysis.');
+    const operation = {
+      ...job.preview.operation,
+      recipe: JSON.stringify({ ...JSON.parse(job.preview.operation.recipe), stencil: job.recipe }),
+    };
+    const analysis = analyseModification(
+      job.current,
+      job.preview.geometry,
+      job.recipe,
+      job.preview.targetRows,
+      2000000,
+      job.baselineChecks,
+    );
+    return {
+      ...job.preview,
+      operation,
+      analysis,
+      report: portableStencilReport(
+        job.current,
+        job.preview.geometry,
+        operation,
+        job.reportContext,
+        analysis,
+        job.preview.targetRows,
+      ),
+    } as StencilModificationPreview;
+  }
+  if (job.kind === 'stencilOperand') {
+    // Draw one operand without layer replay. A directional sample can supply the complete pair
+    // so the first operand uses the same facing and sizing rules as the editor.
+    if (job.recipe.targets.length !== (job.recipe.pairing ? 2 : 1))
+      throw new Error('Choose one stencil drawing target or one complete pair.');
+    const [operand] = stencilOperands(job.input, job.recipe);
+    if (!operand) throw new Error('Stencil drawing target is unavailable.');
+    return operand;
+  }
+  if (job.kind === 'stencilModification') {
+    if (job.adjustId && !job.operations.some((op) => op.id === job.adjustId))
+      throw new Error('Saved stencil operation is no longer available.');
+    const operation = makeStencilOperation(
+      job.input,
+      job.recipe,
+      'Stencil modification',
+      job.adjustId ?? 'stencil-preview',
+    );
+    const operations = job.adjustId
+      ? job.operations.map((op) => (op.id === job.adjustId ? operation : op))
+      : [...job.operations, operation];
+    const geometry = replayReplacements(job.baseline, operations),
+      targetRows = stencilOperands(job.input, job.recipe);
+    const kind = job.recipe.edit.kind;
+    const panes = kind === 'grid' || kind === 'panes';
+    const coverage =
+      panes || kind === 'shape' ? { coverage: stencilCoverage(job.recipe, targetRows) } : {};
+    // Publish canonical result geometry and a small coverage summary before difference masks and analysis.
+    // Smaller progress messages avoid cloning the full operand set and history twice; Apply still waits for completion.
+    const sample = job.includeDrawingSample ? targetRows[0] : undefined;
+    if (job.progressive)
+      onPreview?.({
+        geometry,
+        ...coverage,
+        ...(sample ? { drawingSample: sample.output } : {}),
+        ...(sample?.paneDimensions ? { drawingPaneDimensions: sample.paneDimensions } : {}),
+        ...(sample?.gridDimensions ? { drawingGridDimensions: sample.gridDimensions } : {}),
+      });
+    const visual = {
+      ...stencilChanges(job.current, geometry, operation),
+      ...coverage,
+      operation,
+      targetRows,
+    };
+    const analysis = analyseModification(
+      job.current,
+      geometry,
+      job.recipe,
+      targetRows,
+      2000000,
+      job.baselineChecks,
+    );
+    return {
+      ...visual,
+      analysis,
+      report: portableStencilReport(
+        job.current,
+        geometry,
+        operation,
+        job.reportContext ?? {
+          source: 'Unspecified source',
+          layerId: 'unavailable',
+          layerName: 'Unspecified layer',
+        },
+        analysis,
+        targetRows,
+      ),
+      ...(panes ? { segmentation: gridMeasures(operation.inserted) } : {}),
+    } as StencilModificationPreview;
+  }
+  if (job.kind === 'simplifyDxf') {
+    const pattern = job.indices
+      ? {
+          ...job.pattern,
+          entities: job.pattern.entities.filter((_, i) => job.indices?.includes(i)),
+        }
+      : job.pattern;
+    const raw = dxfLinework(pattern, job.units, job.layers, job.types);
+    const drawing = job.outside ? outsideDxfPolylines(raw) : raw;
+    const result = job.unique ? uniqueDxfEdges(drawing) : { drawing, removed: 0 };
+    return {
+      drawing: result.drawing,
+      text: writeDxfLinework(result.drawing, job.units),
+      duplicates: result.removed,
+    };
+  }
+  if (job.kind === 'dcode') {
+    const preview = previewDcode(job.base, job.pattern, job.settings);
+    if (!job.operationContext) return preview;
+    const context = job.operationContext;
+    const candidate = {
+      id: context.adjustId ?? 'preview-dcode',
+      name: 'D-code preview',
+      enabled: true,
+      inputGeometry: job.base,
+      removalMask: job.base,
+      inserted: preview.geometry,
+      recipe: JSON.stringify({ libraryDcode: job.settings, libraryPattern: job.pattern }),
+    };
+    const operations = context.adjustId
+      ? context.operations.map((op) => (op.id === context.adjustId ? candidate : op))
+      : [...context.operations, candidate];
+    const geometry = replayReplacements(context.baseline, operations);
+    const difference = (a: GeometryDocument, b: GeometryDocument) =>
+      combineArtwork([
+        { geometry: a, polarity: 'dark' },
+        { geometry: b, polarity: 'clear' },
+      ]);
+    const removed = difference(context.current, geometry),
+      inserted = difference(geometry, context.current);
+    return {
+      ...preview,
+      geometry,
+      removed,
+      inserted,
+      unchanged: difference(context.current, removed),
+    };
+  }
+  if (job.kind === 'stencilRelease') return analyseStencilRelease(job.geometry, job.settings);
+  if (job.kind === 'stencilCheck') return checkStencil(job.geometry, job.profile);
+  if (job.kind === 'stencil') return previewStencil(job.geometry, job.ids, job.edit);
   if (job.kind === 'array') {
     const copies = arrayGeometry(artworkSubset(job.geometry, job.ids), job.array, false);
     return copies.contours.length ? pasteArtwork(job.geometry, copies) : job.geometry;
@@ -94,6 +504,13 @@ export function executeReplacementJob(
   if (job.kind === 'drawing') return replayDrawings(job.base, job.drawings);
   if (job.kind === 'move' || job.kind === 'copy')
     return (job.kind === 'move' ? moveArtwork : copyArtwork)(job.geometry, job.ids, job.offset);
+  if (job.kind === 'mirror')
+    return mirrorArtwork(job.geometry, job.ids, job.axis, job.keepOriginals);
+  if (job.kind === 'transfer')
+    return transformGeometry(mergeArtworkSubsets(job.targets), {
+      angle: 0,
+      translation: job.offset,
+    });
   if (job.kind === 'paste')
     return pasteArtwork(
       job.target,
@@ -135,7 +552,9 @@ export function executeReplacementJob(
         throw new Error('Vector artwork uses declared physical units and its complete image.');
       return job.pattern.geometry;
     }
-    return resolveDxf(job.pattern, job.units, job.layers);
+    return job.mergeTouchingOuter && (!job.dxfSettings || job.dxfSettings.mode === 'nested')
+      ? resolveMergedDxf(job.pattern, job.units, job.layers, job.dxfSettings)
+      : resolveDxf(job.pattern, job.units, job.layers, job.dxfSettings);
   }
   if (job.kind === 'preview') {
     const prepared = prepareReplacement(job.request),
@@ -176,7 +595,9 @@ if (typeof self !== 'undefined')
       self.postMessage({
         requestId,
         kind: 'result',
-        result: executeReplacementJob(job),
+        result: executeReplacementJob(job, (result) => {
+          self.postMessage({ requestId, kind: 'preview', result } satisfies ReplacementResponse);
+        }),
       } satisfies ReplacementResponse);
     } catch (error) {
       self.postMessage({

@@ -1,0 +1,55 @@
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+}
+
+.dialog h2 {
+  margin: 0 0 var(--spacing-2);
+  font-size: 1rem;
+}
+
+.dialog form,
+.dialog label,
+.dialog li {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+
+.dialog form {
+  flex-wrap: wrap;
+}
+
+.dialog fieldset {
+  margin-block: var(--spacing-2);
+}
+
+.dialog fieldset label {
+  justify-content: space-between;
+}
+
+.results {
+  max-height: 240px;
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+}
+
+.results li + li {
+  margin-top: var(--spacing-1);
+}
+
+.results li button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.results kbd {
+  margin-inline-start: var(--spacing-2);
+}

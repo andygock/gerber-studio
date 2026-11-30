@@ -392,7 +392,9 @@ export function macroAperture(
       continue;
     }
     if (objects.length >= limits.maxMacroPrimitives)
-      throw new Error('Macro primitive limit exceeded.');
+      throw new Error(
+        `Aperture macro has already produced ${objects.length} primitives (limit ${limits.maxMacroPrimitives}). Another primitive was found.`,
+      );
     const p = statement.expressions.map((e) => evaluateExpression(e, variables));
     const get = (i: number) => p[i] ?? 0,
       mm = (i: number) => {
@@ -426,7 +428,9 @@ export function macroAperture(
       let radius = outer / 2;
       for (let n = 0; n < count && radius > 0 && thickness > 0; n++) {
         if (operations.length >= limits.maxMoireOperations)
-          throw new Error('Moire expanded operation limit exceeded.');
+          throw new Error(
+            `Moire has already produced ${operations.length} operations (limit ${limits.maxMoireOperations}) before ring ${n + 1} of ${count}.`,
+          );
         operations.push(dark({ kind: 'circle', centre, radius }));
         const inner = radius - thickness;
         if (inner <= 0) break;
@@ -443,7 +447,9 @@ export function macroAperture(
       }
       // Include ring clears and crosshairs in the configured primitive operation budget.
       if (operations.length > limits.maxMoireOperations)
-        throw new Error(`Moire expanded operation limit exceeded (${limits.maxMoireOperations}).`);
+        throw new Error(
+          `Moire would produce ${operations.length} operations (limit ${limits.maxMoireOperations}).`,
+        );
       // Ring clears and crosshairs are intrinsic to this primitive, like thermal gaps.
       if (!operations.length) continue;
       rotation = get(8);

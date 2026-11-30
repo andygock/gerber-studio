@@ -26,7 +26,6 @@ export function HighlightLegend() {
         return (
           <li key={label}>
             <svg className={styles.swatch} viewBox="0 0 24 24" aria-hidden="true">
-              <title>{label} highlight</title>
               {(selected || hover) && (
                 <rect
                   x="7"

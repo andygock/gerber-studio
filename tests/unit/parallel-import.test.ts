@@ -109,6 +109,27 @@ describe('bounded parallel imports', () => {
     expect(progress).not.toHaveBeenCalled();
   });
 
+  it('settles an unreadable worker response and keeps its successful sibling', async () => {
+    const worker: WorkerTransport = {
+      onmessage: null,
+      onerror: null,
+      onmessageerror: null,
+      terminate: vi.fn(),
+      postMessage() {
+        queueMicrotask(() => this.onmessageerror?.(new MessageEvent('messageerror')));
+      },
+    };
+    const rows = await importFiles([file('bad.gbr'), file('good.gbr')], () => 'id', 0, {
+      process: (source, _, index) =>
+        index
+          ? Promise.resolve(interpretGerber(source))
+          : processInWorker(source, new AbortController().signal, vi.fn(), () => worker),
+    });
+    expect(rows.map((row) => row.state)).toEqual(['error', 'ready']);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(worker.onmessageerror).toBeNull();
+  });
+
   it('selects bounded CPU concurrency and rejects invalid requested parallelism', async () => {
     expect([1, 2, 4, 32, NaN].map(importConcurrency)).toEqual([1, 1, 3, 4, 2]);
     await expect(importFiles([], () => 'id', 0, { concurrency: 5 })).rejects.toThrow('1 to 4');

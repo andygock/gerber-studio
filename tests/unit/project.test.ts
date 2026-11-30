@@ -1,17 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { containsPoint, type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { freezeDrawings, replayDrawings } from '../../apps/web/artwork/drawing';
+import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
+import { setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
 import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
 import {
   defaultAlignment,
   prepareReplacement,
   referenceInstance,
 } from '../../apps/web/artwork/replacement';
+import {
+  radiusInvertedHomePlateShape,
+  radiusInvertedHomePlateThreeArcShape,
+} from '../../apps/web/artwork/stencil-directional';
+import { exportGerber } from '../../apps/web/export/gerber';
 import { importFiles, withLayers } from '../../apps/web/import/board';
 import { gerberOptions } from '../../apps/web/import/config';
 import { extractZip } from '../../apps/web/import/zip';
+import { dcodeTargets } from '../../apps/web/library/dcodes';
 import {
   decodeProject,
   encodeProject,
@@ -22,6 +30,7 @@ import {
 } from '../../apps/web/project/codec';
 import { initialCamera } from '../../apps/web/viewer/camera';
 import { inspectionLayers } from '../../apps/web/viewer/inspection';
+import configuration from '../../gerber.config';
 
 // Unchanged approved F004/A001 define holes, physical dimensions and mixed-unit alignment independently
 // of this persistence implementation. Round trips must preserve those analytic contours without replay.
@@ -73,6 +82,59 @@ async function modifyManifest(
   return zipSync(files, { level: 6 });
 }
 describe('versioned compressed project persistence', () => {
+  it('retains a custom Gerber reference in a saved project', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing pad geometry.');
+    const point = { x: 4.25, y: 6.5 };
+    const geometry = setGerberAnchor(layer.geometry, 0, point);
+    original.board = withLayers([{ ...layer, geometry }, ...original.board.layers.slice(1)]);
+    const reopened = await decodeProject(await encodeProject(original));
+    const restored = reopened.board.layers[0]?.geometry;
+    expect(restored?.gerberAnchors).toEqual([{ contour: 0, point, custom: true }]);
+    expect(restored && exportGerber(restored)).toContain('X4250000Y6500000D03*');
+  });
+
+  it('preserves Boolean references and refuses a missing capability', async () => {
+    const original = await snapshot(),
+      layer = original.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing geometry.');
+    const a = {
+      id: 'a',
+      enabled: true,
+      polarity: 'dark' as const,
+      primitive: { kind: 'circle' as const, centre: { x: 20, y: 0 }, radius: 1 },
+    };
+    const b = { ...a, id: 'b', primitive: { ...a.primitive, radius: 0.5 } };
+    const result = {
+      ...a,
+      id: 'result',
+      boolean: { operation: 'subtract' as const, operands: ['a', 'b'] as const },
+    };
+    const definitions = freezeDrawings([a, b, result]),
+      geometry = replayDrawings(layer.geometry, definitions);
+    original.board = withLayers([
+      {
+        ...layer,
+        geometry,
+        boundsMm: geometry.boundsMm,
+        drawingBase: layer.geometry,
+        drawings: definitions,
+      },
+    ]);
+    const bytes = await encodeProject(original),
+      restored = await decodeProject(bytes);
+    expect(restored.board.layers[0]?.drawings).toEqual(definitions);
+    await expect(
+      decodeProject(
+        await modifyManifest(bytes, (m) => {
+          m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+            (f) => f !== 'drawing-booleans-v1',
+          );
+        }),
+      ),
+    ).rejects.toThrow('capability');
+  });
   it('reopens polar array operands and permits changing count without losing the baseline', async () => {
     const original = await snapshot(),
       layer = original.board.layers[0];
@@ -322,12 +384,82 @@ describe('versioned compressed project persistence', () => {
     const reopened = await decodeProject(bytes);
     expect(reopened.board.layers[0]?.geometry).toBe(reopened.board.layers[1]?.geometry);
   });
-  it.each(['dxf', 'svg', 'gbr'] as const)(
+  it('charges each hydrated recipe once, including distinct recipes with the same source', async () => {
+    const state = await snapshot();
+    const layer = state.board.layers[0];
+    if (!layer?.geometry) throw new Error('Missing fixture geometry.');
+    const recipe = (filename: string) =>
+      JSON.stringify({
+        filename,
+        text: 'x'.repeat(24000),
+        units: 'mm',
+        layers: [],
+        referenceIds: [],
+        instances: [],
+        alignment: defaultAlignment,
+        boundary: null,
+        minimumWebMm: 0,
+      });
+    const operation = {
+      id: 'a',
+      name: 'a',
+      enabled: false,
+      inputGeometry: layer.geometry,
+      removalMask: layer.geometry,
+      inserted: layer.geometry,
+      recipe: recipe('a.dxf'),
+    };
+    const project = (second: string) => ({
+      ...state,
+      selected: layer.id,
+      board: withLayers([
+        replacementLayer(
+          layer,
+          [operation, { ...operation, id: 'b', recipe: second }],
+          operation.inputGeometry,
+        ),
+      ]),
+    });
+    const shared = project(operation.recipe);
+    const distinct = project(recipe('b.dxf'));
+    const encoded = await encodeProject(distinct);
+    // Both raw archives fit. Use exactly one hydrated string's charge to exercise the boundary
+    // without allocating a production-sized project or mutating the live configuration.
+    vi.resetModules();
+    vi.doMock('../../gerber.config', () => ({
+      default: {
+        ...configuration,
+        project: { ...configuration.project, total: operation.recipe.length * 2 },
+      },
+    }));
+    try {
+      const codec = await import('../../apps/web/project/codec');
+      const reopened = await codec.decodeProject(await codec.encodeProject(shared));
+      expect(reopened.board.layers[0]?.artworkReplacements?.map((op) => op.recipe)).toEqual([
+        operation.recipe,
+        operation.recipe,
+      ]);
+      await expect(codec.encodeProject(distinct)).rejects.toThrow('Hydrated replacement recipes');
+      await expect(codec.decodeProject(encoded)).rejects.toThrow('Hydrated replacement recipes');
+    } finally {
+      vi.doUnmock('../../gerber.config');
+      vi.resetModules();
+    }
+  });
+  it.each(['dxf', 'dxf-openings', 'svg', 'gbr', 'library', 'dcode'] as const)(
     'keeps %s replacement bases, masks and adjustment recipes independently of undo',
     async (format) => {
       const original = await snapshot();
       const layer = original.board.layers[1];
-      const pattern = original.board.layers[0]?.geometry;
+      const pattern =
+        format === 'dxf-openings'
+          ? resolveDxf(
+              readDxf(readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8')),
+              'mm',
+              ['0'],
+              { mode: 'openings', types: ['CIRCLE'] },
+            )
+          : original.board.layers[0]?.geometry;
       if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
       const items = selectionItems(layer.geometry);
       const referenceIds = items.map((item) => item.id);
@@ -343,13 +475,30 @@ describe('versioned compressed project persistence', () => {
       };
       const preview = prepareReplacement(request);
       const recipe = JSON.stringify({
-        format,
+        format:
+          format === 'library' || format === 'dcode' || format === 'dxf-openings' ? 'dxf' : format,
+        ...(format === 'dxf-openings'
+          ? { dxfSettings: { mode: 'openings', types: ['CIRCLE'] } }
+          : {}),
+        ...(format === 'library' || format === 'dcode' ? { libraryPattern: pattern } : {}),
+        ...(format === 'dcode'
+          ? {
+              libraryDcode: {
+                key: dcodeTargets(layer.geometry)[0]?.key,
+                indices: [0],
+                anchor: { x: 5, y: 5 },
+                flashesOnly: false,
+              },
+            }
+          : {}),
         text:
-          format === 'svg'
-            ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
-            : format === 'gbr'
-              ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
-              : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+          format === 'dxf-openings'
+            ? readFileSync('tests/fixtures/dxf-simplification/grid.dxf', 'utf8')
+            : format === 'svg'
+              ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
+              : format === 'gbr'
+                ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
+                : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
         filename: `pattern.${format}`,
         ...(format === 'gbr' ? { interpretationOptions: gerberOptions } : {}),
         units: 'mm',
@@ -371,7 +520,32 @@ describe('versioned compressed project persistence', () => {
       };
       original.board = withLayers([replacementLayer(layer, [operation], preview.geometry)]);
       original.selected = layer.id;
-      const result = await decodeProject(await encodeProject(original));
+      const encoded = await encodeProject(original);
+      const result = await decodeProject(encoded);
+      if (format === 'dcode') {
+        // Sharing a hydrated recipe cannot transfer occurrence ownership to a different baseline.
+        const invalid = await modifyManifest(encoded, (m) => {
+          const [stored] = m.layers as { artworkReplacements: Record<string, unknown>[] }[];
+          const first = stored?.artworkReplacements[0];
+          if (!stored || !first) throw new Error('Missing saved D-code operation.');
+          stored.artworkReplacements.push({
+            ...first,
+            id: 'other-owner',
+            inputGeometry: first.inserted,
+          });
+        });
+        await expect(decodeProject(invalid)).rejects.toThrow('occurrence references');
+      }
+      if (format === 'dxf-openings')
+        await expect(
+          decodeProject(
+            await modifyManifest(encoded, (m) => {
+              m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+                (f) => f !== 'dxf-boundary-selection-v1',
+              );
+            }),
+          ),
+        ).rejects.toThrow('capability');
       const saved = result.board.layers[0];
       expect(saved?.artworkReplacements?.[0]?.recipe).toBe(recipe);
       expect(saved?.artworkReplacements?.[0]?.inputGeometry).toBe(saved?.artworkReplacementBase);
@@ -382,12 +556,14 @@ describe('versioned compressed project persistence', () => {
           (saved.artworkReplacements ?? []).map((entry) => ({ ...entry, enabled: false })),
         ),
       ).toEqual(layer.geometry);
-      expect(
-        JSON.stringify(
-          replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? [])
-            .contours,
-        ),
-      ).toBe(JSON.stringify(saved.geometry?.contours));
+      // Independent components can be enumerated differently after immutable project admission.
+      const replayed = replayReplacements(
+        saved.artworkReplacementBase,
+        saved.artworkReplacements ?? [],
+      );
+      expect(replayed.contours.map((c) => JSON.stringify(c)).sort()).toEqual(
+        saved.geometry?.contours.map((c) => JSON.stringify(c)).sort(),
+      );
     },
   );
   it('restores named measurement owners and free points without serialising runtime picks', async () => {
@@ -411,6 +587,25 @@ describe('versioned compressed project persistence', () => {
     expect(pins[0]?.targets[0]?.pick?.layer).toBe(saved.board.layers[0]);
     expect(pins[0]?.targets[1]?.pick).toBeNull();
     expect(serialisePins(pins)).toEqual(original.viewer.pins);
+  });
+  it('reopens ready layers alongside an import that exhausted the parser budget', async () => {
+    const original = await snapshot();
+    const source = `${'G04 review*\n'.repeat(gerberOptions.maxCommands)}M02*`;
+    const [rejected] = await importFiles(
+      [{ name: 'limited.gbr', size: source.length, text: async () => source }],
+      () => 'limited',
+    );
+    if (rejected?.state !== 'error') throw new Error('Expected a rejected import.');
+    expect(rejected.diagnostics.some((d) => d.code === 'RESOURCE_LIMIT')).toBe(true);
+    original.board = withLayers([...original.board.layers, rejected]);
+    const { board } = await decodeProject(await encodeProject(original));
+    expect(board.layers.at(-1)).toMatchObject({
+      state: 'error',
+      source,
+      diagnostics: rejected.diagnostics,
+      parseResult: null,
+    });
+    expect(board.layers[0]?.geometry?.areaMm2).toBe(48);
   });
   it('round-trips empty and rejected layers and byte sources', async () => {
     const original = await snapshot();
@@ -539,4 +734,443 @@ describe('versioned compressed project persistence', () => {
     );
     await expect(encodeProject(original)).rejects.toThrow('imports to finish');
   });
+});
+
+it('round-trips editable stencil targets and refuses a missing capability before opening', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const original = await snapshot();
+  const layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing layer');
+  const operation = makeStencilOperation(
+    layer.geometry,
+    {
+      version: 1,
+      mode: 'flashes',
+      targets: ['0'],
+      flashesOnly: false,
+      edit: { kind: 'dimensions', widthPercent: 50, heightPercent: 100 },
+    },
+    'Stencil',
+    'stencil',
+  );
+  const geometry = replayReplacements(layer.geometry, [operation]);
+  original.board = withLayers([replacementLayer(layer, [operation], geometry)]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  const reopened = await decodeProject(bytes);
+  const result = reopened.board.layers[0];
+  if (!result?.artworkReplacementBase) throw new Error('Missing replay base');
+  expect(
+    replayReplacements(result.artworkReplacementBase, result.artworkReplacements ?? []).areaMm2,
+  ).toBe(12);
+  const invalid = await modifyManifest(bytes, (manifest) => {
+    manifest.requiredFeatures = (manifest.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-modifications-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});
+
+it('round-trips directional parameters and rejects a missing directional capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const original = await snapshot(),
+    layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing source');
+  const recipe = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    targets: ['0'],
+    flashesOnly: false,
+    frame: { axes: 'local' as const, angleDegrees: 0 },
+    directions: [{ target: '0', worldDegrees: 37 }],
+    edit: {
+      kind: 'shape' as const,
+      shape: 'u' as const,
+      widthMm: 4,
+      heightMm: 2,
+      radiusMm: 0.1,
+      rotationDegrees: 0,
+      anchor: 'centre' as const,
+      offset: { x: 0, y: 0 },
+      depth: 25,
+      mouth: 50,
+      parameterUnits: 'percent' as const,
+      splitGapMm: 0,
+      flipX: true,
+      directionConfirmed: true,
+    },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Directional', 'directional');
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original),
+    reopened = await decodeProject(bytes);
+  const saved = reopened.board.layers[0];
+  if (!saved?.artworkReplacementBase) throw new Error('Missing saved base');
+  expect(JSON.parse(saved.artworkReplacements?.[0]?.recipe ?? '{}').stencil).toEqual(recipe);
+  expect(
+    replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).areaMm2,
+  ).toBeCloseTo(op.inserted.areaMm2, 8);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-directional-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});
+
+it.each(['stencil-grids-v1', 'stencil-grid-coverage-solve-v1'] as const)(
+  'round-trips advanced grid settings and requires %s',
+  async (capability) => {
+    const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+    const { defaultGrid } = await import('../../apps/web/artwork/stencil-grid');
+    const original = await snapshot(),
+      layer = original.board.layers[1];
+    if (!layer?.geometry) throw new Error('Missing source');
+    const automatic = capability === 'stencil-grid-coverage-solve-v1';
+    const edit = {
+      ...defaultGrid,
+      columns: 2,
+      marginXmm: 0.1,
+      marginYmm: 0.1,
+      radiusMm: 0,
+      ...(automatic ? { coveragePercent: 20, coverageSolve: 'webXmm' as const } : {}),
+    };
+    const op = makeStencilOperation(
+      layer.geometry,
+      { version: 1, mode: 'flashes', targets: ['0'], flashesOnly: false, edit },
+      'Grid',
+      'grid',
+    );
+    original.board = withLayers([
+      replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+    ]);
+    original.selected = layer.id;
+    const bytes = await encodeProject(original);
+    const saved = (await decodeProject(bytes)).board.layers[0];
+    expect(JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencil.edit).toEqual(edit);
+    if (!saved?.artworkReplacementBase) throw new Error('Missing saved grid base');
+    expect(
+      replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).areaMm2,
+    ).toBeCloseTo(original.board.layers[0]?.geometry?.areaMm2 ?? NaN, 8);
+    const invalid = await modifyManifest(bytes, (m) => {
+      m.requiredFeatures = (m.requiredFeatures as string[]).filter((f) => f !== capability);
+    });
+    await expect(decodeProject(invalid)).rejects.toThrow('capability');
+  },
+);
+
+it('keeps an immutable manufacturing profile in the project and rejects missing analysis capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications'),
+    { defaultProfileSnapshot } = await import('../../apps/web/artwork/stencil-analysis');
+  const original = await snapshot(),
+    layer = original.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing source');
+  const recipe = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    targets: ['0'],
+    flashesOnly: false,
+    edit: { kind: 'area' as const, reductionPercent: 10 },
+    profile: { ...defaultProfileSnapshot, name: 'Customer process', revision: 7 },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Profile', 'profile');
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  expect(
+    JSON.parse(
+      (await decodeProject(bytes)).board.layers[0]?.artworkReplacements?.[0]?.recipe ?? '{}',
+    ).stencil.profile,
+  ).toEqual(recipe.profile);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-analysis-profiles-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
+});
+
+it('round-trips self-contained rule batches and refuses missing batch capability', async () => {
+  const { attributeAssignments, makeStencilBatch } = await import(
+    '../../apps/web/artwork/stencil-rules'
+  );
+  const { defaultProfileSnapshot } = await import('../../apps/web/artwork/stencil-analysis');
+  const state = await snapshot(),
+    layer = state.board.layers[1];
+  if (!layer?.geometry) throw new Error('Missing layer');
+  const ids = dcodeTargets(layer.geometry).flatMap((d) => d.indices.map(String));
+  const setup = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    assignments: attributeAssignments(layer.geometry),
+    rules: [
+      {
+        id: 'occurrence-rule',
+        revision: 1,
+        kind: 'occurrence' as const,
+        value: ids[0] ?? '',
+        name: 'Reviewed reduction',
+        template: {
+          version: 1 as const,
+          edit: { kind: 'area' as const, reductionPercent: 10, mixedUnits: { shortSide: 0.1 } },
+          frame: { axes: 'local' as const, angleDegrees: 0 },
+          profile: defaultProfileSnapshot,
+          customer: 'A',
+          family: 'QFN',
+        },
+      },
+    ],
+  };
+  const operation = makeStencilBatch(
+    layer.geometry,
+    {
+      version: 1,
+      setup,
+      accepted: [ids[0] ?? ''],
+      manufacturing: { stepRegions: '0.12 mm, recorded only', wallTaper: 'Fabricator review' },
+    },
+    'batch',
+  );
+  const modified = replacementLayer(
+    layer,
+    [operation],
+    replayReplacements(layer.geometry, [operation]),
+  );
+  const bytes = await encodeProject({
+      ...state,
+      board: withLayers(state.board.layers.map((l) => (l.id === layer.id ? modified : l))),
+    }),
+    restored = await decodeProject(bytes),
+    saved = restored.board.layers[1];
+  expect(JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencilBatch.setup).toEqual(
+    setup,
+  );
+  expect(
+    JSON.parse(saved?.artworkReplacements?.[0]?.recipe ?? '{}').stencilBatch.manufacturing
+      .stepRegions,
+  ).toContain('0.12 mm');
+  await expect(
+    decodeProject(
+      await modifyManifest(bytes, (m) => {
+        m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+          (f) => f !== 'stencil-manufacturing-notes-v1',
+        );
+      }),
+    ),
+  ).rejects.toThrow('capability');
+  await expect(
+    decodeProject(
+      await modifyManifest(bytes, (m) => {
+        m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+          (f) => f !== 'stencil-mixed-units-v1',
+        );
+      }),
+    ),
+  ).rejects.toThrow('stencil-mixed-units-v1');
+  expect(
+    replayReplacements(
+      saved?.artworkReplacementBase as GeometryDocument,
+      saved?.artworkReplacements ?? [],
+    ).areaMm2,
+  ).toBeCloseTo(modified.geometry?.areaMm2 ?? 0, 8);
+  await expect(
+    decodeProject(
+      await modifyManifest(bytes, (m) => {
+        m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+          (f) => f !== 'stencil-rule-batches-v1',
+        );
+      }),
+    ),
+  ).rejects.toThrow('capability');
+});
+
+it.each([false, true])(
+  'round-trips proportional grid settings (mixed units: %s) and checks capabilities',
+  async (mixed) => {
+    const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+    const { defaultGrid } = await import('../../apps/web/artwork/stencil-grid');
+    const original = await snapshot(),
+      layer = original.board.layers[1];
+    if (!layer?.geometry) throw new Error('Missing source');
+    const edit = {
+      ...defaultGrid,
+      dimensionUnits: 'percent' as const,
+      columns: 2,
+      webXmm: 5,
+      webYmm: 5,
+      marginXmm: 2,
+      marginYmm: 2,
+      radiusMm: 0,
+      ...(mixed && { mixedUnits: { webXmm: 0.01 } }),
+    };
+    const op = makeStencilOperation(
+      layer.geometry,
+      { version: 1, mode: 'flashes', targets: ['0'], flashesOnly: false, edit },
+      'Grid',
+      'grid',
+    );
+    original.board = withLayers([
+      replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+    ]);
+    original.selected = layer.id;
+    const bytes = await encodeProject(original);
+    expect(
+      JSON.parse(
+        (await decodeProject(bytes)).board.layers[0]?.artworkReplacements?.[0]?.recipe ?? '{}',
+      ).stencil.edit,
+    ).toEqual(edit);
+    const invalid = await modifyManifest(bytes, (m) => {
+      m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+        (f) => f !== (mixed ? 'stencil-mixed-units-v1' : 'stencil-proportions-v1'),
+      );
+    });
+    await expect(decodeProject(invalid)).rejects.toThrow('capability');
+  },
+);
+
+it('replays locked pane coverage on reopen and checks its capability', async () => {
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const text = '%FSLAX66Y66*%\n%MOMM*%\n%ADD10R,4X2*%\nD10*\nX0Y0D03*\nM02*';
+  const [layer] = await importFiles(
+    [{ name: 'pane.gbr', size: text.length, text: async () => text }],
+    () => 'pane-layer',
+  );
+  if (!layer?.geometry) throw new Error('Missing pane input');
+  const recipe = {
+    version: 1 as const,
+    mode: 'flashes' as const,
+    targets: ['0'],
+    flashesOnly: false,
+    edit: {
+      kind: 'panes' as const,
+      rows: 2,
+      columns: 2,
+      insetMm: 0.1,
+      webMm: 0.2,
+      coveragePercent: 59.5,
+      coverageLock: 'inset' as const,
+    },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Locked inset', 'locked-pane-op');
+  const original = await snapshot();
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original);
+  const saved = (await decodeProject(bytes)).board.layers[0];
+  if (!saved?.artworkReplacementBase) throw new Error('Missing saved pane base');
+  expect(JSON.parse(saved.artworkReplacements?.[0]?.recipe ?? '{}').stencil).toEqual(recipe);
+  const output = replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []);
+  expect(Math.abs(output.areaMm2 - 4.76)).toBeLessThan(0.000008);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+      (f) => f !== 'stencil-pane-coverage-lock-v1',
+    );
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('stencil-pane-coverage-lock-v1');
+});
+
+const pairedShapes = [
+  { shape: 'home', area: 15, capability: 'stencil-pairs-v1' },
+  {
+    shape: radiusInvertedHomePlateShape,
+    area: 8,
+    capability: 'stencil-shape-target-coverage-v1',
+    shapeCoverage: { percent: 50, adjust: 'proportional' },
+  },
+  {
+    shape: radiusInvertedHomePlateShape,
+    area: 2 * 0.64 * (6.976 - 0.14 * Math.PI),
+    capability: 'stencil-shape-reduction-first-v1',
+    reductionFirstPercent: 36,
+  },
+  {
+    shape: radiusInvertedHomePlateShape,
+    area: 2 * (6.976 - 0.14 * Math.PI),
+    capability: 'stencil-radius-inverted-home-plate-v1',
+  },
+  {
+    shape: radiusInvertedHomePlateThreeArcShape,
+    area: 2 * (6.976 - 0.14 * Math.PI),
+    capability: 'stencil-radius-inverted-home-plate-3-arcs-v1',
+  },
+  {
+    shape: radiusInvertedHomePlateThreeArcShape,
+    area: 2 * 6.198031010131403,
+    capability: 'stencil-radius-inverted-parameters-v1',
+    parameters: {
+      firstShoulderPercent: 25,
+      notchWidthPercent: 60,
+      secondShoulderPercent: 15,
+      insetPercent: 40,
+    },
+  },
+] as const;
+
+it.each(pairedShapes)('round-trips $shape pairs with $capability', async (test) => {
+  const { shape, area, capability } = test;
+  const { makeStencilOperation } = await import('../../apps/web/artwork/stencil-modifications');
+  const text = '%FSLAX66Y66*%\n%MOMM*%\n%ADD10R,4X2*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\nM02*';
+  const [layer] = await importFiles(
+    [{ name: 'pair.gbr', size: text.length, text: async () => text }],
+    () => 'pair-layer',
+  );
+  if (!layer?.geometry) throw new Error('Missing pair input');
+  const targets = selectionItems(layer.geometry).map((item) => item.id);
+  const a = targets[0],
+    b = targets[1];
+  if (!a || !b) throw new Error('Missing pair');
+  const recipe = {
+    version: 1 as const,
+    mode: 'resolved' as const,
+    targets,
+    flashesOnly: false,
+    pairing: { pairs: [[a, b] as const], facing: 'outward' as const },
+    edit: {
+      kind: 'shape' as const,
+      shape,
+      dimensionUnits: 'percent' as const,
+      widthMm: 100,
+      heightMm: 100,
+      radiusMm: 0,
+      depth: 25,
+      mouth: 50,
+      parameterUnits: 'percent' as const,
+      splitGapMm: 0,
+      rotationDegrees: 0,
+      flipX: false,
+      directionConfirmed: true,
+      anchor: 'centre' as const,
+      offset: { x: 0, y: 0 },
+      ...('parameters' in test ? { radiusInverted: test.parameters } : {}),
+      ...('shapeCoverage' in test ? { shapeCoverage: test.shapeCoverage } : {}),
+      ...('reductionFirstPercent' in test
+        ? { reductionFirstPercent: test.reductionFirstPercent }
+        : {}),
+    },
+  };
+  const op = makeStencilOperation(layer.geometry, recipe, 'Paired homes', 'pair-op');
+  const original = await snapshot();
+  original.board = withLayers([
+    replacementLayer(layer, [op], replayReplacements(layer.geometry, [op])),
+  ]);
+  original.selected = layer.id;
+  const bytes = await encodeProject(original),
+    reopened = await decodeProject(bytes),
+    saved = reopened.board.layers[0];
+  if (!saved?.artworkReplacementBase) throw new Error('Missing saved pair base');
+  expect(JSON.parse(saved.artworkReplacements?.[0]?.recipe ?? '{}').stencil).toEqual(recipe);
+  expect(
+    replayReplacements(saved.artworkReplacementBase, saved.artworkReplacements ?? []).areaMm2,
+  ).toBeCloseTo(area, 7);
+  const invalid = await modifyManifest(bytes, (m) => {
+    m.requiredFeatures = (m.requiredFeatures as string[]).filter((f) => f !== capability);
+  });
+  await expect(decodeProject(invalid)).rejects.toThrow('capability');
 });

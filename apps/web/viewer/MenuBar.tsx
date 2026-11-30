@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Tooltip } from '../ui/Tooltip';
 import styles from './MenuBar.module.css';
 import { fixedMenuShortcuts } from './navigation';
 
 export interface MenuAction {
+  id?: string;
+  submenu?: boolean;
   label: string;
   // Keep presentation hints separate from command identity/guards; profile changes only update hints.
   shortcut?: string;
@@ -19,7 +22,7 @@ export function MenuBar({
   host,
   shortcutFor,
 }: {
-  host?: HTMLElement | null;
+  host?: HTMLElement | null | undefined;
   menus: readonly { label: string; actions: readonly MenuAction[] }[];
   shortcutFor?: (label: string) => string | undefined;
 }) {
@@ -97,6 +100,15 @@ export function MenuBar({
                   event.preventDefault();
                   close();
                 }
+                if (
+                  event.key === 'ArrowRight' &&
+                  event.target instanceof HTMLButtonElement &&
+                  event.target.getAttribute('aria-haspopup') === 'menu'
+                ) {
+                  event.preventDefault();
+                  event.target.click();
+                  return;
+                }
                 if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                   event.preventDefault();
                   adjacent(menu.label, event.key === 'ArrowLeft' ? -1 : 1, true);
@@ -122,23 +134,28 @@ export function MenuBar({
               }}
             >
               {menu.actions.map((action) => (
-                // biome-ignore lint/a11y/useAriaPropsSupportedByRole: checked actions use menuitemcheckbox; ordinary actions omit aria-checked.
-                <button
+                <Tooltip
+                  asChild
                   key={action.label}
-                  type="button"
-                  role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                  aria-checked={action.checked}
-                  disabled={action.disabled}
-                  aria-label={action.label}
-                  title={menuActionText(action, shortcutFor)}
-                  onClick={() => {
-                    close();
-                    action.run();
-                  }}
+                  description={menuActionText(action, shortcutFor)}
                 >
-                  <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
-                  {menuActionText(action, shortcutFor)}
-                </button>
+                  {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: checked actions use menuitemcheckbox; ordinary actions omit aria-checked. */}
+                  <button
+                    type="button"
+                    role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                    aria-checked={action.checked}
+                    aria-haspopup={action.submenu ? 'menu' : undefined}
+                    disabled={action.disabled}
+                    aria-label={action.label}
+                    onClick={() => {
+                      close();
+                      action.run();
+                    }}
+                  >
+                    <span>{action.checked === undefined ? '' : action.checked ? '✓' : '○'}</span>
+                    {menuActionText(action, shortcutFor)}
+                  </button>
+                </Tooltip>
               ))}
             </div>
           )}
@@ -146,7 +163,8 @@ export function MenuBar({
       ))}
     </nav>
   );
-  return host ? createPortal(bar, host) : bar;
+  // A null host reserves the header during hydration. Standalone viewers omit the host entirely.
+  return host === null ? null : host ? createPortal(bar, host) : bar;
 }
 
 // Shared by dropdown/context menus so custom and profile shortcuts never diverge visually.

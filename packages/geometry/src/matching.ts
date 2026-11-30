@@ -1,12 +1,13 @@
 import type { PointMm } from '@gerber-studio/shared';
 import type { Contour } from './core.js';
+import { MatchingIndex } from './matching-index.js';
 import {
+  type BoundaryEdge,
   boundaryEdges,
   distanceToEdge,
   edgeLength,
   edgePoint,
   GEOMETRY_GRID_MM,
-  SelectionIndex,
   type SelectionItem,
 } from './selection.js';
 
@@ -98,6 +99,21 @@ function fit(
 }
 
 type Comparison = { readonly status: 'pass' | 'fail' | 'uncertain'; readonly residual: number };
+// A search owns this weak cache, including temporary transformed contours. No
+// data survives a call, so subsequent mutable input cannot reuse stale edges.
+type EdgeLookup = (contour: Contour) => readonly BoundaryEdge[];
+function searchEdges(): EdgeLookup {
+  const cache = new WeakMap<Contour, readonly BoundaryEdge[]>();
+  return (contour) => {
+    let edges = cache.get(contour);
+    if (!edges) {
+      edges = boundaryEdges(contour);
+      cache.set(contour, edges);
+    }
+    return edges;
+  };
+}
+
 // Check both directed boundary distances; adaptive subdivision either proves the whole interval is within
 // tolerance or returns uncertain at its depth cap.
 function boundaryComparison(
@@ -105,6 +121,7 @@ function boundaryComparison(
   b: Contour,
   tolerance: number,
   work: () => void,
+  edges: EdgeLookup,
 ): Comparison {
   if (a.kind === 'circle' && b.kind === 'circle') {
     const residual = distance(a.centre, b.centre) + Math.abs(a.radius - b.radius);
@@ -115,7 +132,7 @@ function boundaryComparison(
     [a, b],
     [b, a],
   ] as const) {
-    const targetEdges = boundaryEdges(target);
+    const targetEdges = edges(target);
     const pointDistance = (p: PointMm) => {
       work();
       let best = Infinity;
@@ -125,7 +142,7 @@ function boundaryComparison(
       }
       return best;
     };
-    for (const edge of boundaryEdges(source)) {
+    for (const edge of edges(source)) {
       if (!edge.arc) {
         const covering = targetEdges.find((other) => {
           work();
@@ -172,13 +189,14 @@ function verifyItem(
   transform: RigidTransform,
   tolerance: number,
   work: () => void,
+  edges: EdgeLookup,
 ): Comparison {
   const budget = tolerance - a.uncertaintyMm - b.uncertaintyMm;
   if (!(budget > 0)) return { status: 'uncertain', residual: 0 };
   const transformed = a.geometry.contours.map((c) => transformContour(c, transform));
   const target = b.geometry.contours;
   const compareBoundary = (source: Contour, candidate: Contour): Comparison => {
-    const comparison = boundaryComparison(source, candidate, budget, work);
+    const comparison = boundaryComparison(source, candidate, budget, work, edges);
     return comparison.status === 'fail' &&
       comparison.residual <= tolerance + a.uncertaintyMm + b.uncertaintyMm
       ? { ...comparison, status: 'uncertain' }
@@ -256,6 +274,7 @@ function findSingleMatches(
   options: MatchingOptions,
 ): MatchingResult {
   const work = searchBudget(options),
+    edges = searchEdges(),
     matches: PatternMatch[] = [];
   let uncertain = 0,
     hypotheses = 0,
@@ -316,7 +335,14 @@ function findSingleMatches(
             y: candidate.centre.y - rotated.y,
           },
         };
-        const comparison = verifyItem(source, candidate, transform, options.toleranceMm, work);
+        const comparison = verifyItem(
+          source,
+          candidate,
+          transform,
+          options.toleranceMm,
+          work,
+          edges,
+        );
         if (comparison.status === 'uncertain') unverified = true;
         if (comparison.status !== 'pass') continue;
         const previous = verified[0];
@@ -357,13 +383,15 @@ function findSingleMatches(
   };
 }
 
-function refinedTransforms(
+// Yield in the original verification order, stopping allocation and feasibility
+// work as soon as the caller accepts a transform. Angle limits remain eager.
+function* refinedTransforms(
   template: readonly SelectionItem[],
   candidates: readonly SelectionItem[],
   seed: RigidTransform,
   tolerance: number,
   work: () => void,
-): RigidTransform[] {
+): Generator<RigidTransform> {
   // Translation discs use the boundary precision budget, with a tiny inward
   // margin to keep floating-point intersection points inside that budget.
   const translationBudget =
@@ -374,7 +402,7 @@ function refinedTransforms(
       ),
     ) *
     (1 - 1e-8);
-  if (!(translationBudget > 0)) return [];
+  if (!(translationBudget > 0)) return;
   const angles = new Set([seed.angle]);
   const i = template.findIndex((item) => item.geometry.contours[0]?.kind === 'path');
   if (i >= 0) {
@@ -390,44 +418,44 @@ function refinedTransforms(
         if (angles.size > 4096) throw new SearchLimit('Geometry refinement limit reached');
       }
   }
-  const transforms: RigidTransform[] = [];
   for (const angle of angles) {
     const offsets = template.map((item, index) => {
       const p = transformPoint(item.centre, { angle, translation: { x: 0, y: 0 } }),
         q = (candidates[index] as SelectionItem).centre;
       return { x: q.x - p.x, y: q.y - p.y };
     });
-    const translations = [
-      {
+    // Enumerate the mean, individual offsets and disc intersections lazily.
+    // Their order is unchanged, including both signs for tangent disc pairs.
+    function* translations(): Generator<PointMm> {
+      yield {
         x: offsets.reduce((s, p) => s + p.x, 0) / offsets.length,
         y: offsets.reduce((s, p) => s + p.y, 0) / offsets.length,
-      },
-      ...offsets,
-    ];
-    // Feasible translations are an intersection of equal-radius centroid-error discs.
-    for (let a = 0; a < offsets.length; a++)
-      for (let b = a + 1; b < offsets.length; b++) {
-        work();
-        const p = offsets[a] as PointMm,
-          q = offsets[b] as PointMm,
-          d = distance(p, q);
-        if (!d || d > 2 * translationBudget) continue;
-        const h = Math.sqrt(Math.max(0, translationBudget ** 2 - d ** 2 / 4));
-        for (const sign of [-1, 1])
-          translations.push({
-            x: (p.x + q.x) / 2 - (sign * h * (q.y - p.y)) / d,
-            y: (p.y + q.y) / 2 + (sign * h * (q.x - p.x)) / d,
-          });
-      }
-    for (const translation of translations) {
+      };
+      yield* offsets;
+      // Feasible translations are an intersection of equal-radius centroid-error discs.
+      for (let a = 0; a < offsets.length; a++)
+        for (let b = a + 1; b < offsets.length; b++) {
+          work();
+          const p = offsets[a] as PointMm,
+            q = offsets[b] as PointMm,
+            d = distance(p, q);
+          if (!d || d > 2 * translationBudget) continue;
+          const h = Math.sqrt(Math.max(0, translationBudget ** 2 - d ** 2 / 4));
+          for (const sign of [-1, 1])
+            yield {
+              x: (p.x + q.x) / 2 - (sign * h * (q.y - p.y)) / d,
+              y: (p.y + q.y) / 2 + (sign * h * (q.x - p.x)) / d,
+            };
+        }
+    }
+    for (const translation of translations()) {
       work();
       const rounding =
         Number.EPSILON * 32 * Math.max(1, Math.abs(translation.x), Math.abs(translation.y));
       if (offsets.every((p) => distance(p, translation) <= translationBudget + rounding))
-        transforms.push({ angle, translation });
+        yield { angle, translation };
     }
   }
-  return transforms;
 }
 
 // Find rigid copies of the selected items. A single selected item searches by full shape/topology; multiple
@@ -470,7 +498,7 @@ export function findPatternMatches(
   const secondCandidates = new Set(
     items.filter((candidate) => compatible(b, candidate, tolerance)),
   );
-  const index = new SelectionIndex(items),
+  const index = new MatchingIndex(items),
     sourceKey = template
       .map((item) => item.id)
       .sort()
@@ -480,20 +508,29 @@ export function findPatternMatches(
     tried = new Set<string>();
   let hypotheses = 0,
     reason: string | null = null;
-  const work = searchBudget(options);
+  const work = searchBudget(options),
+    edges = searchEdges();
+  // These depend only on the selected baseline, never on a candidate transform.
+  const radius =
+    2 * tolerance +
+    (4 * tolerance * Math.max(...template.map((item) => distance(a.centre, item.centre)))) /
+      baseline;
   try {
     for (const [progress, first] of firstCandidates.entries()) {
       options.onProgress?.(progress / Math.max(1, firstCandidates.length));
-      for (const second of index.query({
-        min: {
-          x: first.centre.x - baseline - 2 * tolerance,
-          y: first.centre.y - baseline - 2 * tolerance,
+      for (const second of index.query(
+        {
+          min: {
+            x: first.centre.x - baseline - 2 * tolerance,
+            y: first.centre.y - baseline - 2 * tolerance,
+          },
+          max: {
+            x: first.centre.x + baseline + 2 * tolerance,
+            y: first.centre.y + baseline + 2 * tolerance,
+          },
         },
-        max: {
-          x: first.centre.x + baseline + 2 * tolerance,
-          y: first.centre.y + baseline + 2 * tolerance,
-        },
-      })) {
+        work,
+      )) {
         work();
         if (
           first === second ||
@@ -510,17 +547,13 @@ export function findPatternMatches(
           angle,
           translation: { x: first.centre.x - rotated.x, y: first.centre.y - rotated.y },
         };
-        const radius =
-          2 * tolerance +
-          (4 * tolerance * Math.max(...template.map((item) => distance(a.centre, item.centre)))) /
-            baseline;
         const choices = template.map((item, i) =>
           i === left
             ? [first]
             : i === right
               ? [second]
               : index
-                  .near(transformPoint(item.centre, seed), radius)
+                  .near(transformPoint(item.centre, seed), radius, work)
                   .filter((candidate) => compatible(item, candidate, tolerance)),
         );
         const assignment: SelectionItem[] = [];
@@ -565,6 +598,7 @@ export function findPatternMatches(
                 candidateTransform,
                 tolerance,
                 work,
+                edges,
               );
               if (comparison.status === 'fail') return comparison;
               residual = Math.max(residual, comparison.residual);

@@ -54,6 +54,31 @@ describe('approved geometry vertical slice', () => {
 });
 
 describe('shared picker/drop import and layers', () => {
+  it('keeps zero-width frame paths and gaps separate from exported material', async () => {
+    const fixture = source('preview-zero-width-frame');
+    const [layer] = await importFiles([file('frame.gbr', fixture)], id);
+    const geometry = layer?.geometry;
+    if (!geometry) throw new Error('Missing frame layer');
+    expect(geometry.previewHairlines).toEqual(
+      [
+        [0, 0, 20, 0],
+        [20, 0, 20, 20],
+        [20, 20, 0, 20],
+        [0, 20, 0, 0],
+        [5, 10, 8, 10],
+        [12, 10, 15, 10],
+      ].map(([x0, y0, x1, y1]) => ({ start: { x: x0, y: y0 }, end: { x: x1, y: y1 } })),
+    );
+    expect(geometry.boundsMm).toEqual({ min: { x: 9, y: 9 }, max: { x: 11, y: 11 } });
+    expect(geometry.areaMm2).toBeCloseTo(Math.PI, 12);
+    const material = interpretGerber(
+      fixture.replace(/%ADD10C,0\*%[\s\S]*?D11\*/, '%ADD11C,2*%\nD11*'),
+    ).geometry;
+    if (!material) throw new Error('Missing reference flash');
+    expect(exportSvg(geometry)).toBe(exportSvg(material));
+    expect(exportDxf(geometry)).toBe(exportDxf(material));
+  });
+
   it('mixed units and duplicate names retain absolute alignment, visibility and order', async () => {
     const files = selectedFiles({
       0: file('same.gbr', source('f005-layer-mm-rectangle')),

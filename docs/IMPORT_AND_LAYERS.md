@@ -1,6 +1,52 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
+16 October DXF follow-up: a single `.dxf` selected/dropped through the workspace, canvas or layers opens the cancellable simplification review rather than the Gerber importer. Review does not append a rejected layer or mutate existing artwork. Mixed DXF/other-file batches fail before any publication. The dialog also accepts one dropped DXF. Existing multiple-Gerber/SVG/ZIP and atomic project routes remain separate. Scope: [DXF_SIMPLIFICATION.md](DXF_SIMPLIFICATION.md).
+
 **Status:** M04 implements aligned multi-file drop/picker paths, editable ordered layers, visibility/colour/opacity, physical measurement, grouped SVG and per-layer SVG/DXF. Workers report progress and terminate on cancellation. Authorised in-app browser and DOM handler evidence are recorded; ZIP remains unsupported until M07.
+
+## Pick and place centroids
+
+The **Pick and place** tool is available once artwork has loaded, including when its layers are hidden. If no centroid file is loaded, the dock offers **Import pick and place…** and **Supported formats and headers**. The help dialog lists required and optional columns, units and header aliases, with a CSV example.
+
+Drop a centroid file on the canvas or Layers, or use **File → Import pick and place…**. CSV, TSV, XLSX, POS, MNT, MNB, PNP, CENTROID, XY and recognised TXT exports can share a drop with artwork. Text tables accept comma, tab, semicolon or whitespace separators and quoted fields. XLSX reads the first tab in workbook order, including cached cell values.
+
+Headers can appear after a preamble and can reorder columns. Designator aliases include `RefDes`, `Placement ID`, `Placement Identifier`, `Placement Designator` and `Placement Reference`. An explicit designator heading takes precedence when a placement ID column is also present. Position and rotation aliases include `Mid X`, `PosY` and `Rotation`. Headerless tables can use designator, X, Y, optional angle and side. The KiCad-style designator, value, package, X, Y, angle and side layout is also recognised. A file can contribute up to 5,000 points. The import status reports skipped invalid rows and rejected files.
+
+Placement coordinates use millimetres in the viewer and saved projects. Units declared in a heading such as `X (µm)`, a preamble such as `Units: in`, or a coordinate suffix are applied to both axes. Microns can also be written as `um` or `μm`. Conflicting declarations appear in the import error report.
+
+For unlabelled files, import compares the placement span and position with the combined bounds of Gerber layers already loaded or included in the same batch. It selects and applies **in**, **mil** or **µm** when the scale differs substantially and the converted positions fit. With insufficient evidence it selects **mm**. Gerbers added later can produce a suggestion in the dock. A declared unit can also produce a suggestion if the placement bounds point to a different scale. Use **Source units** to interpret the original coordinates before moving, rotating or mirroring the file.
+
+If a placement file fails to load, **Pick and place import failed** lists the rejected files from the batch. **Copy details** copies the report for troubleshooting. Where available, the report includes text encoding, separator attempts, detected columns, worksheet or source line numbers, and up to eight examples of invalid rows per layout. A file with usable placements still loads, and the status reports how many invalid rows it skipped. Use **Import pick and place…** to diagnose a TXT file whose layout the shared drop target cannot identify.
+
+The **Pick and place** dock opens after import. Each file can be shown, hidden, fitted or removed independently. Hover over an icon or focus it with the keyboard to see its tooltip. Point labels show designators. Hover over a centroid for coordinates, rotation and imported fields. **Show rotation arrows** uses +X for 0° and positive degrees turn anticlockwise.
+
+Choose the **Both sides**, **Top** or **Bottom** icon under **Centroid side** to filter the overlay, snap points and pad searches using the imported side or layer column. **Both sides** includes rows without a recognised side. Alignment still transforms the whole file. **Designators only** centres the text on each centroid and hides its dot and rotation arrow. It starts off.
+
+Use the **Designator browser** to filter the wrapped designator tags by name. The cross beside the filter clears the text and keeps your selection. Hover over a tag for a temporary highlight at the current zoom. Highlighted locations show the designator centred inside a ring sized to fit the text. By default, clicking a tag replaces the previous location. An exact, case-insensitive filter match selects automatically. For repeated designators the filter selects the first eligible occurrence in file order, and numbered tags let you locate each occurrence separately. Enable **Select multiple designators** to tick several designators and locate every eligible occurrence of each. **Flash selected** repeats the highlight. **Auto-zoom to selection** centres the selected locations at half the tight-fit scale and keeps at least 20 mm visible on the shorter viewport axis. It starts off. Reduced-motion mode uses a steady ring.
+
+When a filter matches multiple placements, use **Select all** beside the filter to replace the current selection with every matching placement in the chosen file and on the current side.
+
+**Filter designators** starts at two lines and can be resized vertically. Enter or paste designators separated by newlines, spaces, tabs, commas or semicolons to locate the whole group. Every designator must match the chosen file and side before the list automatically changes the current selection or auto-zoom. The browser lists any missing designators.
+
+**Show radius** draws a circle around each selected placement in both the ordinary view and Map mode. It starts enabled, with a radius of 0.5 mm. Set **Radius (mm)** and click **Select overlapping pads** to select resolved artwork that touches or overlaps those circles in the current **Select mode**. The button also works with the preview hidden. A circle wholly inside a hole makes no hit. Each placement with two or more hits forms a group. The bottom status bar shows the selected designators, distinct artwork objects, groups, pairs and unique group shapes. Shape comparison uses Matching's tolerance and checks both pad boundaries and relative positions under rotation and translation. If the search cannot verify the count within its limits, it reports that the count is unavailable. Placements claiming the same artwork object trigger a warning in the Designator browser. **Clear object selection** (Ctrl+D) deselects the artwork and keeps the selected designators.
+
+**Map mode** hides the usual centroid display and uses leader arrows to connect designators to their exact positions. Labels can go above, below, left or right of the board bounds. Hover recolours a selected callout in place and previews unselected designators where there is room. **Flash selected** briefly brightens the selected arrowheads, lines and labels in place. With reduced motion enabled, the callouts stay steady. **Fit map** and auto-zoom reserve space around the board. A map with more selected callouts than available positions reports the overflow.
+
+**Leader layout** applies to the preview and both map exports. **Route around obstacles** can move the single elbow to clear pads and other leaders. **Straight leaders** is the default and uses a direct shaft with a short horizontal or vertical landing at the label. The tab remembers your choice across reloads.
+
+The map uses the visible artwork bounds and fills nearby slots on all four sides before using rows farther from the board. It favours routes that cross less artwork and avoid other leaders and labels, then favours shorter routes. For groups of up to 64 callouts on artwork, labels can slide along a margin to line up with their pads, or exchange positions to reduce crossings. Densely packed areas may still have crossings. The preview, SVG and PDF use the same routing.
+
+In **Map mode**, select the designators to keep and use **Export → Export map SVG** or **Export → Export map PDF**. Both formats use black outlines on white, including outlined artwork interiors, holes and arrowheads. The vector exports include the visible board layers, leader lines and selectable designator text. SVG grows to include all callouts. PDF fits the board on landscape A4 and repeats it on additional sheets when needed. Hover previews are temporary.
+
+Map and artwork PDF exports share **Outline width (mm)**. It defaults to **0.025 mm** on paper and stays the same when the artwork is fitted to the page. Change it in the PDF export dialog. Map leaders and arrowheads use a slightly heavier stroke so they remain distinct from the artwork.
+
+In **Export map PDF**, **Arrowhead size (%)** defaults to 33% of the original size. Choose **No arrowheads** under **Leader ends** to draw bare lines ending at the exact centroids. The dialog remembers both settings.
+
+- **Move by centroid** uses the picked centroid as the base for translating the whole file. Pick a destination, or enter absolute or relative coordinates in the command line.
+- **Rotate about point** uses the entered angle and a picked or typed pivot. **Mirror by line** uses two picked or typed axis points. The flip buttons use the centre of the file's bounds.
+- During destination, pivot and axis prompts, right-click or open **Point options** from the command line to use the same snaps and point modifiers as artwork tools. Other visible files can supply Node snaps.
+
+Centroid files, headings, visibility and alignment save with the project. Artwork exports contain resolved artwork only.
 
 ## User-visible behaviour
 
@@ -8,6 +54,7 @@
 - An accessible **Choose files** input (`multiple`) provides the same processing path for keyboard and non-drag users; do not depend solely on drag/drop.
 - Provide hover/drag-active affordance, per-file loading/progress/error indicators and a drop summary (imported, rejected, duplicate, unsupported).
 - Each accepted Gerber file is shown as **one separate selectable layer** with filename, type/name, visibility, colour, opacity, ordering and warning status. Do not overwrite layers when filenames match.
+- Open a layer's context menu and choose **Select all objects** to select its resolved artwork. If artwork is already selected, **Add all objects to selection** keeps those objects and includes the clicked layer's artwork. The action applies to the clicked layer in either **Select mode** and is available for visible, non-empty layers with non-zero opacity.
 - Document bounds fit the union of all included layers. Support viewing a single layer or all layers, and persistent visibility toggles during a session.
 - Preserve original file contents and source metadata in memory only until the session/user removes them; do not upload by default.
 - A dropped ZIP should be recognised as an archive, not parsed as Gerber. Secure archive handling is mandatory for M07; M01 may show an explicit 'ZIP import not yet available' message rather than silently ignoring it.

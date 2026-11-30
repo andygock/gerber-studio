@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { exportInWorker, exportPdfInWorker } from '../../apps/web/export/worker';
+import {
+  exportInWorker,
+  exportPdfInWorker,
+  exportStencilReportInWorker,
+} from '../../apps/web/export/worker';
 import { extractInWorker } from '../../apps/web/import/archive-worker';
 
 class Transport {
@@ -18,20 +22,25 @@ class Transport {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe('archive and export Worker ownership', () => {
-  for (const kind of ['archive', 'export', 'pdf']) {
+  for (const kind of ['archive', 'export', 'pdf', 'report']) {
     const start = (signal: AbortSignal, progress: (message: string) => void) =>
-      kind === 'archive'
-        ? extractInWorker(new Uint8Array(), signal, progress)
-        : kind === 'pdf'
-          ? exportPdfInWorker({ layers: [], options: {} }, signal, progress)
-          : exportInWorker(
-              {
-                layers: [],
-                options: { format: 'svg', arrangement: 'individual', svg: {}, dxf: {} },
-              },
-              signal,
-              progress,
-            );
+      kind === 'report'
+        ? exportStencilReportInWorker(
+            { report: { version: 1, rows: [] } as never, project: 'Board', format: 'pdf' },
+            signal,
+          )
+        : kind === 'archive'
+          ? extractInWorker(new Uint8Array(), signal, progress)
+          : kind === 'pdf'
+            ? exportPdfInWorker({ layers: [], options: {} }, signal, progress)
+            : exportInWorker(
+                {
+                  layers: [],
+                  options: { format: 'svg', arrangement: 'individual', svg: {}, dxf: {} },
+                },
+                signal,
+                progress,
+              );
     it(`${kind} terminates live work on abort and ignores late results`, async () => {
       vi.stubGlobal('Worker', Transport);
       const controller = new AbortController();
@@ -66,7 +75,8 @@ describe('archive and export Worker ownership', () => {
       const progress = vi.fn();
       const promise = start(new AbortController().signal, progress);
       Transport.latest.onmessage?.({ data: { kind: 'progress', message: 'Working' } });
-      expect(progress).toHaveBeenCalledWith('Working');
+      if (kind !== 'report') expect(progress).toHaveBeenCalledWith('Working');
+      else expect(progress).not.toHaveBeenCalled();
       Transport.latest.onmessage?.({
         data:
           kind === 'archive'

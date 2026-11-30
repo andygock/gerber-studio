@@ -1,5 +1,23 @@
 # Gerber specification coverage
 
+Gerber export preserves identifiable source D03 reference points and supports explicit points and geometric centroids on edited artwork. Aperture-block flash placement is captured separately from stencil replay metadata. The exporter writes new Gerber aperture definitions and resolved material, including holes, in board coordinates. [Vector interchange](VECTOR_INTERCHANGE.md#gerber-reference-points).
+
+Pick and place import adds a centroid overlay for assembly data. Radius selection queries the existing resolved artwork boundaries. [Import and alignment](IMPORT_AND_LAYERS.md#pick-and-place-centroids)
+
+Mixed stencil units (24 November) resolve percentage and millimetre terms against each aperture's working frame. Pane coverage uses measured output area from the same geometry as preview and export. These application edits add no Gerber syntax or exporter-format support. Independent reference and verification.
+
+DXF Gerber recognition (27 October): exact circle and translated closed-boundary grouping produces standard C apertures, straight outline macros or analytic aperture blocks, with regions for singleton paths. Shared current-geometry export preserves dark/clear depth order; it does not reconstruct original Gerber commands/X2 attributes. Automatic DXF review/import, visible enclosing-frame separation and direct Gerber ZIP are application interchange features, not expanded Gerber input syntax. Independent sample/math/reader evidence and older-reader AB limitations: [DXF_GERBER_REFERENCE.md](DXF_GERBER_REFERENCE.md). Scope and physical-unit rules: [DXF_SIMPLIFICATION.md](DXF_SIMPLIFICATION.md). Existing approved fixtures remain unchanged.
+
+Stencil Stages4–8 (17 October): advanced local grids, explicit copper snapshots, manufacturing profile feedback, portable immutable recipes, reviewed component/package rules and CSV/PDF reports are application features. They introduce no Gerber syntax or source-command reconstruction claim. Supplied .C attributes/manual groups and complete geometry-search evidence remain distinct from inferred package identity. Report PDF contains numerical review data; artwork PDF/Gerber/SVG/DXF/per-layer ZIP still consume canonical geometry. Step-region thickness and wall taper are recorded notes only.  Full contract/limits: [Stencil preparation](STENCIL_PREPARATION.md).
+
+Stencil modifications (17 October): source D03 parameterised sizing/shape overrides replay in original polarity order; resolved edits retain complete physical masks. Home/crown/V/U, exact rounded primitives/fillets, splits and explicit orientation are application edits with self-contained capability-gated recipes. No new Gerber syntax or original-command export fidelity claim.  Limits/contracts: [Stencil preparation](STENCIL_PREPARATION.md).
+
+DXF follow-up (16 October): bounded stored BLOCK/INSERT expansion, static R2013 linework simplification, exact duplicate-edge cleanup and selected straight-polyline exterior reduction are separate CAD workflows. Explicit nested/openings admission feeds canonical material into replacement/library/new layers; SVG strict nesting is unchanged. No Gerber syntax expansion or general DXF/dynamic-object conformance claim. Scope and independently verified synthetic evidence: [DXF_SIMPLIFICATION.md](DXF_SIMPLIFICATION.md).
+
+Browser-local aperture libraries reuse admitted Gerber/DXF/SVG shape readers and canonical matching/replacement. D-code replacement adds D03 origin/transform provenance and ordered flash-operand substitution, including supported repeat/image placement, without new Gerber syntax. D01 sweep/block substitution, negative-image replay, zero-exposure flashes and source replay after incompatible material edits remain unsupported explicitly. Mathematical output references and unrelated DXF evidence: tests/fixtures/aperture-library/manifest.json. This does not promise original-command Gerber round trips or broaden parser/exporter conformance.
+
+M16 stencil resizing/window panes and manufacturability checks operate on resolved opening material; they add no Gerber syntax, source-fidelity or exporter-format claim. Signed offsets/affine scaling/grid clipping share canonical preview/export geometry with explicit approximation and topology admission. Checks have bounded analytic candidate scope, uncertainty and skipped/incomplete reporting. Independent analytical/unrelated DXF evidence: docs/STENCIL_PREPARATION.md.
+
 Precision drawing (M15) creates line/polyline strokes, filled rectangles/circles/regular polygons and ordered clear cuts in the existing world-mm material engine. Saved editable operands and rectangular/polar arrays are application editing features, without additional Gerber interpretation, source-command round trips or exporter conformance claims. Independent analytical, SVG raster and DXF reader evidence supplements scoped tests; approved Gerber fixtures are unchanged. Guide: [DRAWING.md](DRAWING.md).
 
 ## Local project persistence (M14)
@@ -71,6 +89,8 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | Browser drag-and-drop and `multiple` picker (M01) | Y | Y | P | P | P | Actual DOM drop handlers tested; real in-app multiple picker, controls and Workers verified |
 | ZIP archive input (M07) | V | V | V | V | V | Approved A001/M07; bounded ZIP32 |
 
+For legacy stencil drawings, top-level dark linear D01 draws with a zero-diameter circular aperture appear as one-CSS-pixel preview guides in positive images. Fit includes these paths and preserves source move gaps. The paths have zero material area and are excluded from material queries and artwork exports. Zero-width flashes, clear draws, arcs and draws inside aperture and repeat blocks retain their existing interpretation. See [reference evidence](reference-fixtures/PREVIEW-ZERO-WIDTH-FRAME.md).
+
 Parser library packaging is independently tracked in `docs/PARSER_LIBRARY.md` and must pass the `test:parser-package` suite before M02 completion. Drag/drop controls, independent source state and alignment are tracked in `docs/IMPORT_AND_LAYERS.md`.
 
 Reference revision: Ucamco Gerber 2026.05. Make a full command and state-transition checklist as part of M02/M06 using the official specification.
@@ -132,3 +152,8 @@ The normal interpreter now admits Gerber into pattern replacement without expand
 UCS entry/display, world-mm reference move/copy/paste, running snap filters and one-point/procedural overrides are viewer/editing features, with no additional Gerber syntax/interpretation or exporter conformance claim. Shared canonical material/hole geometry remains authoritative. Snaps query exact line/circular boundaries or existing admitted approximations, with explicit query limits; native ellipse/spline/block/text/3D entities remain outside the material model. Contracts and tests: docs/DRAFTING.md.
 
 CAD interaction corrections (15 October): Tab/deduplicated snap candidates, feature markers, one-point NONE, UCS visual grid, consistent clipboard reference prompts, repeated COPY and command/keyboard corrections remain viewer/edit operations. They do not expand Gerber syntax, source fidelity or exporter conformance; current canonical world-mm material/holes and existing approximation budgets remain authoritative. 
+
+
+## Stencil workflow UX — 17 October 2026
+
+Contextual stencil views, cancellable live previews, cache-separated profile feedback, immutable operation-stack entry, visual recipe navigation and docked findings/assignments are interaction changes. Routine controls no longer use native disclosure; only raw diagnostic parameter/threshold snapshots remain expandable. The duplicate legacy editor UI was removed while historical project replay remains supported. No additional Gerber syntax, geometry, fixture approval or exporter conformance is claimed. Geometry ownership, source ambiguity refusals and canonical world-mm/hole contracts remain authoritative. 

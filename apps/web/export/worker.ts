@@ -2,6 +2,7 @@ import type { PdfOptions } from '@gerber-studio/exporter-pdf';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { abortError } from '../import/worker';
+import type { MapPdfOptions } from '../pick-and-place/map-pdf-options';
 import type { BatchOptions } from './batch';
 export interface BatchRequest {
   layers: readonly BoardLayer<GeometryDocument>[];
@@ -13,7 +14,34 @@ export interface PdfRequest {
   layers: readonly BoardLayer<GeometryDocument>[];
   options: PdfOptions;
 }
-export type ExportRequest = BatchRequest | PdfRequest;
+export interface StencilReportRequest {
+  readonly kind: 'stencilReport';
+  readonly report: import('../artwork/stencil-report').PortableStencilReport;
+  readonly project: string;
+  readonly format: 'csv' | 'pdf';
+}
+export interface MapExportRequest extends Pick<BatchRequest, 'layers'> {
+  readonly kind: 'centroidMap';
+  readonly points: readonly import('../pick-and-place/model').Centroid[];
+  readonly side: import('../pick-and-place/model').CentroidSideFilter;
+  readonly sourceName: string;
+  readonly format: 'svg' | 'pdf';
+  readonly layout?: import('../pick-and-place/leader-map').MapLeaderLayout;
+  readonly pdf?: MapPdfOptions;
+}
+export type ExportRequest = BatchRequest | PdfRequest | StencilReportRequest | MapExportRequest;
+export function exportMapInWorker(
+  request: Omit<MapExportRequest, 'kind'>,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  return runExportWorker({ kind: 'centroidMap', ...request }, signal, () => {});
+}
+export function exportStencilReportInWorker(
+  request: Omit<StencilReportRequest, 'kind'>,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  return runExportWorker({ kind: 'stencilReport', ...request }, signal, () => {});
+}
 export type BatchResponse =
   | { kind: 'progress'; message: string }
   | { kind: 'result'; bytes: Uint8Array }

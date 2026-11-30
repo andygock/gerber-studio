@@ -1,5 +1,5 @@
-/* Bounded history expands upwards within the desktop grid without hiding the command input. */
 .panel {
+  position: relative;
   border-top: 1px solid var(--colour-border);
   padding: 4px 8px;
   min-width: 0;
@@ -13,16 +13,90 @@
   flex: 1;
   min-width: 0;
 }
+
+.history {
+  position: relative;
+}
+
+.history > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  list-style: none;
+}
+
+.history > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Keep the native disclosure and point its marker towards the history above it. */
+.history > summary::before {
+  content: "";
+  border-block: 0.25em solid transparent;
+  border-left: 0.4em solid currentColor;
+}
+
+.history[open] > summary::before {
+  transform: rotate(-90deg);
+}
+
+/* Anchor the log above its toggle without resizing the viewer or moving the toggle. */
 .log {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  z-index: 2;
   max-height: 120px;
   overflow: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
   font-family: monospace;
 }
+
+.log:empty {
+  display: none;
+}
+
+.historyResult {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
 .response {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--colour-muted);
+}
+
+.helpTrigger {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--colour-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Help sits above the command panel and leaves its input and status row in place. */
+.helpTooltip {
+  position: absolute;
+  inset-inline: var(--spacing-2);
+  inset-block-end: 100%;
+  z-index: 3;
+  padding: var(--spacing-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface);
+  overflow-wrap: anywhere;
 }
 
 /* The command caret identifies input focus; an external ring overlaps the history/status text. */

@@ -1,0 +1,22 @@
+{
+  "status": "approved",
+  "date": "2026-10-16",
+  "reviewer": "Codex",
+  "source": "tests/fixtures/dxf-simplification/grid.dxf",
+  "sha256": "b651425226bfb9e2b6464f20903b83d6d09c7d22013a014c92a88efc731eabc2",
+  "evidence": "Independent ezdxf1.4.3 clean AUDIT; four disjoint-interior 3x4 plates tile a 6x8 exterior. Four strictly internal radius0.5 circles subtract pi total. This mathematical truth predates merged material implementation.",
+  "boundsMm": [
+    [
+      0,
+      0
+    ],
+    [
+      6,
+      8
+    ]
+  ],
+  "areaMm2": "48-pi",
+  "holes": 4,
+  "components": 1,
+  "circleRadiusMm": 0.5
+}

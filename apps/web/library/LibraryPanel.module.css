@@ -1,0 +1,445 @@
+.launcher {
+  padding: var(--spacing-2);
+}
+/* A top-layer modal escapes dock clipping and keeps the board inert while the library owns focus. */
+.workspace {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--colour-foreground);
+  background: var(--colour-background);
+  overflow: auto;
+}
+.workspaceLayout {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-width: 1200px;
+  min-height: 640px;
+  height: 100%;
+}
+.toolbar,
+.footer {
+  padding: var(--spacing-2);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.toolbar {
+  border-bottom: 1px solid var(--colour-border);
+}
+.toolbar h2 {
+  font-size: 1rem;
+  margin: 0;
+  white-space: nowrap;
+}
+.toolbar > button:last-child {
+  margin-left: auto;
+}
+.footer {
+  border-top: 1px solid var(--colour-border);
+  min-height: 36px;
+}
+.body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 320px;
+  min-height: 0;
+}
+/* Each operational pane scrolls independently; the preview always retains the available height. */
+.browser,
+.inspector {
+  overflow: auto;
+  min-width: 0;
+  padding: var(--spacing-2);
+}
+.browser {
+  border-right: 1px solid var(--colour-border);
+  display: flex;
+  flex-direction: column;
+}
+.inspector {
+  border-left: 1px solid var(--colour-border);
+}
+.previewPane {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--spacing-2);
+}
+.previewView {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+.previewCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: none;
+}
+.dimensions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+  color: var(--colour-muted);
+}
+
+.workspaceLayout h3 {
+  margin: 0 0 var(--spacing-2);
+  font-size: 1rem;
+}
+.workspaceLayout p {
+  margin: var(--spacing-1) 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: var(--spacing-1) 0;
+  align-items: center;
+}
+.fields {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+.fields fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fields label {
+  display: grid;
+  gap: var(--spacing-1);
+}
+.fields input,
+.fields select,
+.fields textarea {
+  width: 100%;
+  min-width: 0;
+}
+.fields textarea {
+  resize: vertical;
+}
+.captureDialog {
+  width: 360px;
+  max-width: calc(100% - 24px);
+  padding: var(--spacing-3);
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+}
+.captureDialog h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.captureDialog::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+.captureFields {
+  display: grid;
+  gap: var(--spacing-2);
+}
+.search {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: var(--spacing-2) 0;
+}
+.search input {
+  min-width: 0;
+  width: 100%;
+}
+.list {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  overflow: auto;
+  gap: 1px;
+  margin: var(--spacing-1) 0;
+}
+/* Rows show physical size without a thumbnail grid; only the selected geometry needs a canvas. */
+.shapeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+.shapeRow > button:first-child {
+  display: grid;
+  text-align: left;
+  padding: var(--spacing-1);
+  min-width: 0;
+}
+.list strong,
+.list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shapeRow > button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  background: var(--colour-surface);
+}
+.list span {
+  font-variant-numeric: tabular-nums;
+}
+.layerList {
+  max-height: 130px;
+  overflow: auto;
+}
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workspaceLayout details {
+  margin: var(--spacing-2) 0;
+}
+.workspaceLayout summary,
+.dcodeReplacement summary {
+  cursor: pointer;
+}
+
+/* The inline disclosure uses its natural height inside the replacement dock. */
+.dcodeReplacement {
+  margin-block: var(--spacing-2);
+}
+.dcodeReplacement select {
+  max-width: 100%;
+}
+
+/* Hidden tab bodies remain mounted to retain draft fields, list scroll and preview navigation. */
+.body[hidden],
+.management[hidden] {
+  display: none;
+}
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: 0 var(--spacing-2);
+  border-bottom: 1px solid var(--colour-border);
+}
+.navigation .search {
+  width: 300px;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.navigation [aria-selected="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+.backupStatus {
+  margin-left: auto;
+  color: var(--colour-muted);
+}
+.management {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-3);
+}
+.management > .fields,
+.management > p {
+  max-width: 700px;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+.filters label {
+  display: grid;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+.filters select {
+  width: 100%;
+  min-width: 0;
+}
+.rowTags {
+  color: var(--colour-muted);
+}
+.ruleWorkspace {
+  max-width: 1100px;
+}
+.fields input[type="checkbox"] {
+  width: auto;
+}
+
+/* Save/cancel and errors stay outside independently scrolling panes. Bound long diagnostics on short desktops. */
+.footer {
+  flex-wrap: wrap;
+  max-height: 180px;
+  overflow: auto;
+}
+.footer > .notes {
+  flex: 1;
+  min-width: 180px;
+}
+.discard {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  width: 100%;
+}
+.discard button:first-of-type {
+  margin-left: auto;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--spacing-1) var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+}
+.facts dt {
+  color: var(--colour-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ruleFilter {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+.ruleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: var(--spacing-4);
+  align-items: start;
+  border-bottom: 1px solid var(--colour-border);
+  padding-block: var(--spacing-2);
+}
+.ruleRow > div {
+  overflow-wrap: anywhere;
+}
+.ruleWorkspace form {
+  max-width: 420px;
+}
+.rulePreview {
+  --rule-source: #8fcaff;
+  --rule-replacement: var(--colour-accent);
+}
+.rulePreviewControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+  margin-bottom: var(--spacing-2);
+}
+.rulePreviewControls label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  font-variant-numeric: tabular-nums;
+}
+.ruleSize {
+  color: var(--colour-muted);
+}
+.ruleSwatch {
+  width: 1rem;
+  border-top: 2px solid currentColor;
+}
+.ruleSource {
+  color: var(--rule-source);
+}
+.ruleSource .ruleSwatch {
+  border-top-style: dashed;
+}
+.ruleReplacement {
+  color: var(--rule-replacement);
+}
+
+/* Give the canvas a stable content box so redraws cannot resize the comparison. */
+.rulePreviewFrame {
+  position: relative;
+  height: 176px;
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+}
+.rulePreviewFrame > p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--colour-muted);
+}
+.restoreList {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--colour-border);
+  padding: var(--spacing-2);
+}
+
+/* The portal sits outside the application shell, so its controls need their own token-based skin. */
+.workspace button,
+.workspace select,
+.workspace input:not([type="checkbox"]),
+.workspace textarea {
+  font: inherit;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-1) var(--spacing-2);
+}
+.workspace button {
+  cursor: pointer;
+}
+.workspace button:hover:not(:disabled) {
+  border-color: var(--colour-accent);
+}
+.workspace button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.workspace button.deleteButton {
+  --delete-tint: #e08383;
+  background: color-mix(in srgb, var(--delete-tint) 10%, var(--colour-surface));
+  border-color: color-mix(in srgb, var(--delete-tint) 28%, var(--colour-border));
+}
+.workspace button.deleteButton:hover:not(:disabled) {
+  border-color: var(--delete-tint);
+}
+.workspace button.shapeDelete {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.previewCanvas:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A source review has a filename strip above the same fitted material preview used after saving. */
+.previewPane {
+  display: flex;
+  flex-direction: column;
+}
+.previewPane > .previewView {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Checkbox labels stay on one compact line while metadata fields retain their stacked labels. */
+.fields label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.dcodeReplacement .layerList label {
+  display: block;
+}

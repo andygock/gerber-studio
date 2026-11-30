@@ -1,0 +1,39 @@
+{
+  "inset": {
+    "areaMm2": 5.25,
+    "boundaries": 1,
+    "sha256": "3475f53ae0f4ab526f7cc4793d245c3c1382e1a9713cc7e1fccd163b8f520133"
+  },
+  "dimensions": {
+    "areaMm2": 3.2,
+    "boundaries": 1,
+    "sha256": "b70eae2d376cb4d00a6d198d1596dc76265b9497294730fac8205373ae5ee254"
+  },
+  "area": {
+    "areaMm2": 6.0,
+    "boundaries": 1,
+    "sha256": "203a72af84500f55a6febb936b01a1c341864ffdbe2f64d643006dd6b27faad3"
+  },
+  "circle": {
+    "areaMm2": 1.7671458676442586,
+    "boundaries": 1,
+    "sha256": "6e4b161634ffbd8f935997ad7ea6a74f037a22bd2836f5452d110d3d93aca586"
+  },
+  "ring": {
+    "areaMm2": 24.0,
+    "boundaries": 2,
+    "sha256": "53f0237f67e680be06aedab409664d7237219d5cc590c8ace7e1375436a66feb"
+  },
+  "panes": {
+    "areaMm2": 40.0,
+    "boundaries": 6,
+    "sha256": "7b95882e9af7fbc5caaab66e50db3637342f9f0508c4536b66ec65dad8af3839"
+  },
+  "review": {
+    "reviewer": "Codex; independent read-only GPT-6 Luna mathematical review",
+    "date": "2026-10-15",
+    "tool": "ezdxf 1.4.3; Python standard mathematics",
+    "scope": "Analytical stencil operations and unrelated closed DXF readback; no new Gerber goldens",
+    "status": "approved"
+  }
+}

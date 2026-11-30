@@ -1,0 +1,99 @@
+.browser {
+  display: grid;
+  gap: var(--spacing-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-2) var(--spacing-2);
+  border: 1px solid var(--colour-border);
+}
+
+.filter,
+.options,
+.padOptions,
+.padOption {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.filter textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--colour-foreground);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-1) var(--spacing-2);
+  resize: vertical;
+}
+
+.options {
+  flex-wrap: wrap;
+}
+
+.padOptions {
+  flex-wrap: wrap;
+}
+
+.padOption input[type="checkbox"] {
+  margin: 0;
+}
+
+.radius {
+  width: 5.5em;
+}
+
+/* Bound the list so large placement files leave the neighbouring tools reachable. */
+.list {
+  max-height: 10rem;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: auto;
+  border: 1px solid var(--colour-border);
+  padding: var(--spacing-1);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+}
+
+.tags .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 1px var(--spacing-1);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface);
+  color: var(--colour-foreground);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tags .tag input {
+  margin: 0;
+}
+
+.tags .tag:hover,
+.tags .tag:has(:focus-visible) {
+  border-color: var(--colour-accent);
+}
+
+.tags .tag:has(:checked),
+.tags .tag[aria-pressed="true"] {
+  color: var(--colour-accent);
+  background: var(--colour-background);
+}
+
+.empty {
+  margin: var(--spacing-1);
+  overflow-wrap: anywhere;
+}

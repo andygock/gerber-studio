@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IDBFactory } from 'fake-indexeddb';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Home from '../../apps/web/app/page.js';
-import type { BatchRequest, PdfRequest } from '../../apps/web/export/worker';
+import type { BatchRequest, MapExportRequest, PdfRequest } from '../../apps/web/export/worker';
 import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
 import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
+import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 import type { ProjectRequest } from '../../apps/web/project/worker';
 
 const workerMode = vi.hoisted(() => ({
@@ -20,7 +22,7 @@ const workerMode = vi.hoisted(() => ({
 }));
 const exportMode = vi.hoisted(() => ({
   delay: false,
-  requests: [] as (BatchRequest | PdfRequest)[],
+  requests: [] as (BatchRequest | MapExportRequest | PdfRequest)[],
   bytes: null as Uint8Array | null,
 }));
 // Run real movement/comparison jobs behind the Worker seam for board/history publication checks.
@@ -56,16 +58,32 @@ vi.mock('../../apps/web/export/worker', async () => {
   const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
   const { exportBatch } = await import('../../apps/web/export/batch');
   const { abortError } = await import('../../apps/web/import/worker');
-  const run = async (request: BatchRequest | PdfRequest, signal: AbortSignal) => {
+  const { exportCentroidMapPdf } = await import('../../apps/web/pick-and-place/map-print');
+  const { exportCentroidMapSvg } = await import('../../apps/web/pick-and-place/map-svg');
+  const run = async (
+    request: BatchRequest | MapExportRequest | PdfRequest,
+    signal: AbortSignal,
+  ) => {
     exportMode.requests.push(request);
     if (exportMode.delay)
       return new Promise<Uint8Array>((_, reject) =>
         signal.addEventListener('abort', () => reject(abortError()), { once: true }),
       );
-    const bytes =
-      'kind' in request
-        ? await exportPdfLayers(request.layers, request.options)
-        : await exportBatch(request.layers, request.options);
+    let bytes: Uint8Array;
+    if (!('kind' in request)) bytes = await exportBatch(request.layers, request.options);
+    else if (request.kind === 'pdf') bytes = await exportPdfLayers(request.layers, request.options);
+    else if (request.format === 'pdf')
+      bytes = await exportCentroidMapPdf(
+        request.layers,
+        request.points,
+        request.sourceName,
+        request.side,
+        request.pdf,
+      );
+    else
+      bytes = new TextEncoder().encode(
+        exportCentroidMapSvg(request.layers, request.points, request.sourceName, request.side),
+      );
     exportMode.bytes = bytes;
     return bytes;
   };
@@ -73,6 +91,8 @@ vi.mock('../../apps/web/export/worker', async () => {
     exportInWorker: (request: BatchRequest, signal: AbortSignal) => run(request, signal),
     exportPdfInWorker: (request: Omit<PdfRequest, 'kind'>, signal: AbortSignal) =>
       run({ kind: 'pdf', ...request }, signal),
+    exportMapInWorker: (request: Omit<MapExportRequest, 'kind'>, signal: AbortSignal) =>
+      run({ kind: 'centroidMap', ...request }, signal),
   };
 });
 // These DOM flows use real interpreter results behind an in-process Worker stub; progress and cancel UI are exercised here, while Worker termination, stale-message handling and queue concurrency are covered in dedicated worker/import tests.
@@ -103,6 +123,10 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
 });
 // jsdom lacks native dialog, canvas and layout behaviour. These shims expose deterministic open/focus/size state; native focus trapping, pixels and desktop acceptance need separate browser evidence.
 beforeAll(() => {
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  HTMLCanvasElement.prototype.hasPointerCapture = () => false;
+  HTMLCanvasElement.prototype.releasePointerCapture = () => {};
   Object.defineProperty(globalThis.crypto, 'subtle', {
     configurable: true,
     value: webcrypto.subtle,
@@ -129,9 +153,12 @@ beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(private callback: () => void) {}
-      observe() {
-        this.callback();
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [{ target, contentRect: new DOMRectReadOnly(0, 0, 850, 550) } as ResizeObserverEntry],
+          this,
+        );
       }
       disconnect() {}
     },
@@ -143,6 +170,11 @@ beforeAll(() => {
       ({
         clearRect() {},
         setTransform() {},
+        save() {},
+        restore() {},
+        translate() {},
+        rotate() {},
+        scale() {},
         beginPath() {},
         moveTo() {},
         lineTo() {},
@@ -151,6 +183,7 @@ beforeAll(() => {
         stroke() {},
         // Marquee dash feedback uses the native canvas API; geometry remains covered by real queries.
         setLineDash() {},
+        fillText() {},
         closePath() {},
         fill() {},
       }) as unknown as CanvasRenderingContext2D,
@@ -159,6 +192,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   workerMode.delay = false;
   workerMode.report = null;
   exportMode.delay = false;
@@ -175,7 +209,7 @@ const file = (name: string, fixture: string) => {
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
 const picker = (files: readonly ImportFile[]) =>
-  fireEvent.change(screen.getByLabelText('Choose Gerber or SVG files'), { target: { files } });
+  fireEvent.change(screen.getByLabelText('Choose Gerber, SVG or DXF files'), { target: { files } });
 
 function openLayerMenu(index: number) {
   fireEvent.contextMenu(screen.getByRole('region', { name: `Layer ${index}` }), {
@@ -211,6 +245,151 @@ function dragAt(
   fireEvent(target, event);
 }
 
+it('saves a stencil preset and previews it through canvas favourites, the command picker and a direct key', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: new IDBFactory() });
+  try {
+    localStorage.setItem(
+      'gerber-studio.preferences.v1',
+      JSON.stringify({
+        version: 1,
+        preferences: {
+          navigation: {
+            bindings: {
+              findStencilPreset: 'Alt+J',
+              repeatStencilEdit: 'Alt+K',
+              stencilPreset1: 'Alt+1',
+            },
+          },
+        },
+      }),
+    );
+    render(createElement(Home));
+    await act(async () => {
+      picker([mm()]);
+    });
+    await screen.findByRole('button', { name: /Select layer 1: board.gbr/ });
+    const canvas = screen.getByLabelText(/Gerber canvas/);
+    const rightClick = () => fireEvent.keyDown(canvas, { key: 'F10', shiftKey: true });
+    const selectPad = () => layerAction(1, 'Select all objects');
+    const preview = () =>
+      screen.findByRole<HTMLButtonElement>('button', { name: 'Apply aperture modification' });
+    const discard = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Discard aperture preview' }));
+    const command = (value: string) => {
+      const input = screen.getByLabelText('Command:');
+      fireEvent.change(input, { target: { value } });
+      fireEvent.submit(input.closest('form') as HTMLFormElement);
+    };
+
+    selectPad();
+    rightClick();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Modify stencil' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Area reduction' }));
+    await preview();
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset…' }));
+    const save = screen.getByRole('dialog', { name: 'Save stencil preset' });
+    fireEvent.change(within(save).getByLabelText('Name'), { target: { value: 'Paste reduction' } });
+    fireEvent.click(within(save).getByRole('button', { name: 'Save preset' }));
+    await screen.findByText('Preset saved: Paste reduction');
+    const library = await loadLibrary();
+    const saved = library.entries[0]?.revisions[0];
+    expect(saved?.stencil?.edit.kind).toBe('area');
+    expect(saved?.stencilBefore?.areaMm2).toBeCloseTo(24);
+    expect(saved?.geometry.areaMm2).toBeCloseTo(21.6);
+    discard(); // Pause live preview so each entry point must explicitly request a new preview.
+
+    rightClick();
+    const submenu = screen.getByRole('menuitem', { name: 'Stencil presets' });
+    expect(submenu.getAttribute('aria-haspopup')).toBe('menu');
+    fireEvent.keyDown(submenu, { key: 'ArrowRight' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Paste reduction' }));
+    await preview();
+    discard();
+
+    command('STENCILPRESETS');
+    const presetPicker = screen.getByRole('dialog', { name: 'Find stencil preset' });
+    fireEvent.change(within(presetPicker).getByLabelText('Stencil preset 1 (Alt+1)'), {
+      target: { value: library.entries[0]?.id },
+    });
+    fireEvent.change(within(presetPicker).getByLabelText('Search recipes'), {
+      target: { value: 'paste' },
+    });
+    fireEvent.click(within(presetPicker).getByRole('button', { name: 'Preview first result' }));
+    await preview();
+    discard();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Tool panels' }));
+    fireEvent.keyDown(canvas, { key: '1', altKey: true });
+    fireEvent.click(await preview());
+    await screen.findByText('Aperture modification applied.');
+    selectPad();
+    fireEvent.keyDown(canvas, { key: 'j', altKey: true });
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Find stencil preset' })).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Retained dimensions' }));
+    fireEvent.keyDown(canvas, { key: 'k', altKey: true });
+    await preview();
+    expect(screen.getByRole('radio', { name: 'Area reduction' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Discard aperture preview' })).toBeTruthy();
+
+    if (!saved?.stencil) throw new Error('Expected a saved stencil preset');
+    const { stencilBefore: _before, ...savedResult } = saved;
+    const legacy = {
+      ...savedResult,
+      id: crypto.randomUUID(),
+      name: 'Legacy dimensions',
+      stencil: {
+        ...saved.stencil,
+        edit: {
+          kind: 'dimensions' as const,
+          widthPercent: 90,
+          heightPercent: 80,
+          mixedUnits: { width: 0.05 },
+        },
+      },
+    };
+    await act(async () => {
+      await saveLibrary(library, {
+        ...library,
+        entries: [
+          ...library.entries,
+          {
+            id: crypto.randomUUID(),
+            current: legacy.id,
+            revisions: [legacy],
+          },
+        ],
+      });
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Library' }));
+    const browser = within(await screen.findByRole('navigation', { name: 'Library shapes' }));
+    fireEvent.click(await browser.findByRole('button', { name: /^Paste reduction/ }));
+    const parameters = await screen.findByRole('region', { name: 'Saved stencil parameters' });
+    expect(within(parameters).getByText('10%')).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'Stencil sample before and after preview' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show before outline' }));
+    expect(
+      screen.queryByRole('img', { name: 'Stencil sample before and after preview' }),
+    ).toBeNull();
+    fireEvent.click(await browser.findByRole('button', { name: /^Legacy dimensions/ }));
+    await screen.findByText('Demonstration on a 6 × 3 mm rectangle');
+    expect(screen.getByText('90% + 0.05 mm')).toBeTruthy();
+    expect(screen.getByText('After: 5.450 × 2.400 mm')).toBeTruthy();
+  } finally {
+    cleanup();
+    if (previous) Object.defineProperty(globalThis, 'indexedDB', previous);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
 describe('project menus, drops and atomic session replacement', () => {
   const menu = (label: string) => {
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
@@ -235,6 +414,239 @@ describe('project menus, drops and atomic session replacement', () => {
     if (!projectMode.bytes) throw new Error('Missing saved project');
     return Uint8Array.from(projectMode.bytes);
   };
+  it('offers pick and place import and format help with only Gerber artwork loaded', async () => {
+    render(createElement(Home));
+    const tab = screen.getByRole('tab', {
+      name: 'Pick and place',
+      description: 'Load artwork or import a pick and place file.',
+    });
+    expect(tab.getAttribute('aria-disabled')).toBe('true');
+    picker([mm()]);
+    await waitFor(() => expect(tab.getAttribute('aria-disabled')).toBeNull());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Visible board.gbr' }));
+    fireEvent.click(tab);
+
+    const empty = screen.getByRole('region', { name: 'Pick and place import' });
+    const panel = within(empty);
+    expect(panel.getByText('No pick and place file loaded.')).toBeTruthy();
+    expect(panel.getByText(/Drop a placement file onto the canvas/).textContent).toContain(
+      'File menu',
+    );
+    const help = panel.getByRole('button', { name: 'Supported formats and headers' });
+    fireEvent.click(help);
+    const dialog = screen.getByRole('dialog', { name: 'Pick and place file formats and headers' });
+    const formats = within(dialog);
+    expect(formats.getByText(/\.csv, \.tsv, \.xlsx/)).toBeTruthy();
+    expect(formats.getByText(/RefDes/)).toBeTruthy();
+    expect(formats.getByText(/Centroid X/)).toBeTruthy();
+    expect(formats.getByText(/Orientation/)).toBeTruthy();
+    expect(formats.getByText(/Mount Side/)).toBeTruthy();
+    const csv = formats.getByText(/Designator,X,Y,Rotation,Side/).textContent ?? '';
+    const close = formats.getByRole('button', { name: 'Close' });
+    expect(document.activeElement).toBe(close);
+    fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(help);
+    fireEvent.click(help);
+    fireEvent.click(close);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(help);
+
+    const input = screen.getByLabelText('Choose pick and place files');
+    const clickPicker = vi.spyOn(input, 'click');
+    fireEvent.click(panel.getByRole('button', { name: 'Import pick and place…' }));
+    expect(clickPicker).toHaveBeenCalledOnce();
+    fireEvent.change(input, {
+      target: { files: [{ name: 'placement.csv', size: csv.length, text: async () => csv }] },
+    });
+    await screen.findByRole('option', { name: 'placement.csv (1)' });
+    expect(screen.queryByText('No pick and place file loaded.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove file' }));
+    expect(screen.getByRole('tab', { name: 'Pick and place', selected: true })).toBeTruthy();
+    expect(screen.getByText('No pick and place file loaded.')).toBeTruthy();
+  });
+  it('imports mixed centroid and artwork drops and round-trips the centroid overlay', async () => {
+    render(createElement(Home));
+    const csv = 'Ref,X,Y,Rotation\nR1,2,3,90';
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: {
+        files: [mm(), { name: 'placement.csv', size: csv.length, text: async () => csv }],
+      },
+    });
+    await screen.findByRole('heading', { name: 'Layers (1)' });
+    expect(screen.getByLabelText('Import status').textContent).toContain('1 centroid');
+    expect(screen.getByRole('tab', { name: 'Pick and place', selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate about point' }));
+    const field = screen.getByLabelText<HTMLInputElement>('Command:');
+    fireEvent.change(field, { target: { value: '#0,0' } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    const bytes = await savedBytes();
+    menu('New project');
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: { files: [projectFile(bytes)] },
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Project opened:'),
+    );
+    expect(screen.getByRole('tab', { name: 'Pick and place' })).toBeTruthy();
+    const { decodeProject } = await import('../../apps/web/project/codec');
+    const saved = await decodeProject(bytes);
+    const centroid = saved.centroidSets?.[0]?.points[0];
+    expect(centroid?.position.x).toBeCloseTo(-3);
+    expect(centroid?.position.y).toBeCloseTo(2);
+    expect(centroid?.angle).toBe(180);
+  });
+  it.each([
+    ['in', 'R1,0.95,0.45,90,Top\nU1,1.05,0.55,180,Bottom'],
+    ['mil', 'R1,950,450,90,Top\nU1,1050,550,180,Bottom'],
+    ['µm', 'R1,24130,11430,90,Top\nU1,26670,13970,180,Bottom'],
+  ])('autodetects %s placement units and saves millimetres', async (unit, rows) => {
+    render(createElement(Home));
+    const csv = `Ref,X,Y,Rotation,Side\n${rows}`;
+    const placement = { name: 'unlabelled.csv', size: csv.length, text: async () => csv };
+    const preview = screen.getByLabelText('Aligned Gerber preview');
+    if (unit === 'in') {
+      // Queue a dedicated placement input behind the artwork drop without waiting for a render.
+      fireEvent.drop(preview, { dataTransfer: { files: [mm()] } });
+      fireEvent.change(screen.getByLabelText('Choose pick and place files'), {
+        target: { files: [placement] },
+      });
+    } else {
+      fireEvent.drop(preview, { dataTransfer: { files: [placement, mm()] } });
+    }
+    const units = within(await screen.findByRole('group', { name: 'Source units' }));
+    expect(units.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'mm',
+      'in',
+      'mil',
+      'µm',
+    ]);
+    const chosen = units.getByRole('button', { name: unit });
+    const metric = units.getByRole('button', { name: 'mm' });
+    expect(chosen.getAttribute('aria-pressed')).toBe('true');
+    expect(units.queryByRole('status')).toBeNull();
+    fireEvent.click(metric);
+    expect(metric.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(chosen);
+    expect(chosen.getAttribute('aria-pressed')).toBe('true');
+    expect(units.queryByRole('status')).toBeNull();
+
+    const bytes = await savedBytes();
+    const { decodeProject } = await import('../../apps/web/project/codec');
+    const saved = await decodeProject(bytes);
+    const points = saved.centroidSets?.[0]?.points;
+    // Both inputs put the points 1.27 mm from F005's centre on each axis.
+    expect(points?.[0]?.position.x).toBeCloseTo(24.13, 10);
+    expect(points?.[0]?.position.y).toBeCloseTo(11.43, 10);
+    expect(points?.[1]?.position.x).toBeCloseTo(26.67, 10);
+    expect(points?.[1]?.position.y).toBeCloseTo(13.97, 10);
+    expect(points?.[0]?.angle).toBe(90);
+    expect(points?.[1]?.fields).toContainEqual({ label: 'Side', value: 'Bottom' });
+  });
+  it('keeps explicitly declared placement units even when Gerber bounds suggest a correction', async () => {
+    render(createElement(Home));
+    const csv = 'Ref,X (mm),Y (mm)\nR1,950,450\nU1,1050,550';
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: {
+        files: [mm(), { name: 'metric.csv', size: csv.length, text: async () => csv }],
+      },
+    });
+    const units = within(await screen.findByRole('group', { name: 'Source units' }));
+    expect(units.getByRole('button', { name: 'mm' }).getAttribute('aria-pressed')).toBe('true');
+    expect(units.getByRole('status').textContent).toContain('Mils (mil)');
+  });
+  it('defaults an unlabelled placement to millimetres without Gerber bounds', async () => {
+    render(createElement(Home));
+    const csv = 'Ref,X,Y\nR1,950,450\nU1,1050,550';
+    const preview = screen.getByLabelText('Aligned Gerber preview');
+    fireEvent.drop(preview, {
+      dataTransfer: {
+        files: [{ name: 'unlabelled.csv', size: csv.length, text: async () => csv }],
+      },
+    });
+    const units = within(await screen.findByRole('group', { name: 'Source units' }));
+    expect(units.getByRole('button', { name: 'mm' }).getAttribute('aria-pressed')).toBe('true');
+    expect(units.queryByRole('status')).toBeNull();
+    fireEvent.drop(preview, { dataTransfer: { files: [mm()] } });
+    expect((await units.findByRole('status')).textContent).toContain('Mils (mil)');
+    expect(units.getByRole('button', { name: 'mm' }).getAttribute('aria-pressed')).toBe('true');
+  });
+  it('shows detailed pick and place failures while loading the valid files in a mixed drop', async () => {
+    render(createElement(Home));
+    const placement = (name: string, source: string) => ({
+      name,
+      size: source.length,
+      text: async () => source,
+    });
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: {
+        files: [
+          mm(),
+          placement('valid.csv', 'Ref,X,Y\nU1,2,3\nU2,invalid,3'),
+          placement('invalid.csv', 'Ref,X,Y\nU1,bad,3'),
+          placement('conflicting.csv', 'Ref,X (mil),Y (in)\nU1,2,3'),
+        ],
+      },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Pick and place import failed' });
+    const details = within(dialog).getByLabelText('Import error details');
+    expect(details.textContent).toContain('invalid.csv (16 bytes)');
+    expect(details.textContent).toContain('Line 2: X "bad" is invalid');
+    expect(details.textContent).toContain('conflicting.csv');
+    expect(details.textContent).toContain('Column 3 ("Y (in)") declares in, conflicting with mil.');
+    expect(details.textContent).not.toMatch(/^valid\.csv /m);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy details' }));
+    await within(dialog).findByText(/Clipboard unavailable/);
+    expect(window.getSelection()?.toString()).toBe(details.textContent);
+    fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'valid.csv (1)' })).toBeTruthy();
+    expect(screen.getByLabelText('Import status').textContent).toContain('invalid centroid row');
+
+    fireEvent.change(screen.getByLabelText('Choose pick and place files'), {
+      target: { files: [placement('unrecognised.txt', 'Part;Horizontal;Package\nU1;2;QFN')] },
+    });
+    const nextDialog = await screen.findByRole('dialog', { name: 'Pick and place import failed' });
+    expect(within(nextDialog).getByLabelText('Import error details').textContent).toContain(
+      'Semicolon: Line 1 fields: "Part", "Horizontal", "Package". Missing recognised columns: Designator, X, Y.',
+    );
+    fireEvent.click(within(nextDialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
+  });
+  it('fits and paints zero-width frame guides before and after a project round-trip', async () => {
+    const getContext = vi.mocked(HTMLCanvasElement.prototype.getContext);
+    const original = getContext.getMockImplementation();
+    const lineTo = vi.fn();
+    getContext.mockImplementation(function (this: HTMLCanvasElement, ...args) {
+      const context = original?.apply(this, args);
+      return Object.assign(context ?? {}, { lineTo }) as unknown as CanvasRenderingContext2D;
+    });
+    try {
+      render(createElement(Home));
+      picker([file('frame.gbr', 'tests/fixtures/gerber/preview-zero-width-frame.gbr')]);
+      const expectFrame = async () => {
+        await waitFor(() =>
+          expect(Number(screen.getByLabelText(/^Gerber canvas:/).getAttribute('data-scale'))).toBe(
+            25.1,
+          ),
+        );
+        expect(lineTo).toHaveBeenCalledWith(20, 20);
+        expect(lineTo).toHaveBeenCalledWith(8, 10);
+        expect(lineTo).toHaveBeenCalledWith(15, 10);
+      };
+      await expectFrame();
+      const bytes = await savedBytes();
+      menu('New project');
+      lineTo.mockClear();
+      fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+        dataTransfer: { files: [projectFile(bytes)] },
+      });
+      await expectFrame();
+    } finally {
+      if (original) getContext.mockImplementation(original);
+    }
+  });
   it('saves a compressed project then reopens it by drop with names, visibility and empty undo', async () => {
     render(createElement(Home));
     picker([mm(), inch()]);
@@ -370,6 +782,24 @@ describe('project menus, drops and atomic session replacement', () => {
     expect(choose).toHaveBeenCalledOnce();
     choose.mockRestore();
   });
+  it('corrects a filename in place and reuses the default name on subsequent saves', async () => {
+    render(createElement(Home));
+    menu('Save project');
+    const field = screen.getByLabelText('Save project filename');
+    const submit = screen.getByRole('button', { name: 'Save project' });
+    fireEvent.change(field, { target: { value: '...' } });
+    fireEvent.click(submit);
+    expect(screen.getByRole('alert').textContent).toContain('filename');
+    expect(document.activeElement).toBe(field);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'Untitled.gerberstudio' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    menu('Save project');
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('cancels filename/discard dialogs with Escape and blocks drops while deciding', async () => {
     render(createElement(Home));
     menu('Save project as…');
@@ -396,6 +826,68 @@ describe('project menus, drops and atomic session replacement', () => {
   });
 });
 
+describe('DXF review drop routing', () => {
+  it('imports recognised DXF flashes and outline as one undoable Gerber transaction', async () => {
+    render(createElement(Home));
+    // Two radius-1 disks and an enclosing 12 × 8 rectangle, specified independently.
+    const text =
+      '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n' +
+      [0, 4].map((x) => `0\nCIRCLE\n8\n0\n10\n${x}\n20\n2\n40\n1\n`).join('') +
+      '0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n-2\n20\n-2\n10\n10\n20\n-2\n10\n10\n20\n6\n10\n-2\n20\n6\n0\nENDSEC\n0\nEOF\n';
+    picker([{ name: 'stencil.dxf', size: text.length, text: async () => text }]);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Gerber recognition').textContent).toContain('Flashes: 2'),
+    );
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import as Gerber' }));
+    await screen.findByRole('heading', { name: 'Layers (2)' });
+    expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
+    expect(screen.getByLabelText('Import status').textContent).toContain('shared apertures');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Undo/ }));
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+  });
+  it.each(['canvas', 'layers', 'workspace'] as const)(
+    'routes a DXF from the %s into review without a rejected Gerber layer',
+    async (surface) => {
+      render(createElement(Home));
+      const target =
+        surface === 'canvas'
+          ? screen.getByLabelText('Aligned Gerber preview')
+          : surface === 'layers'
+            ? screen.getByRole('region', { name: 'Layers' })
+            : screen.getByRole('main');
+      fireEvent.drop(target, {
+        dataTransfer: {
+          files: [file('grid.dxf', 'tests/fixtures/dxf-simplification/grid.dxf')],
+          types: ['Files'],
+        },
+      });
+      const dialog = await screen.findByRole('dialog', { name: 'Import / simplify DXF' });
+      await within(dialog).findByText(/8 entities · 6.000 × 8.000/);
+      expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+      fireEvent.click(within(dialog).getByText('Add circles as openings'));
+      await screen.findByRole('heading', { name: 'Layers (1)' });
+      expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
+      expect(screen.getByRole('region', { name: 'Layer inspector' }).textContent).toContain(
+        '3.141593',
+      );
+    },
+  );
+  it('rejects a mixed DXF/artwork drop before either input is published', async () => {
+    render(createElement(Home));
+    fireEvent.drop(screen.getByRole('main'), {
+      dataTransfer: {
+        files: [file('grid.dxf', 'tests/fixtures/dxf-simplification/grid.dxf'), mm()],
+        types: ['Files'],
+      },
+    });
+    await screen.findByText('Open one DXF at a time, separately from other files.');
+    expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Import / simplify DXF' })).toBeNull();
+  });
+});
+
 describe('DOM picker/drop and desktop controls', () => {
   it('shares PDF settings with hidden per-layer exports and main visible PDF exports', async () => {
     render(createElement(Home));
@@ -403,6 +895,7 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
     expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
     fireEvent.change(screen.getByLabelText('PDF scale'), { target: { value: 'fit' } });
@@ -436,6 +929,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByLabelText('Visible ring.gbr'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'artwork' } });
     expect((screen.getByLabelText('PDF scale') as HTMLSelectElement).value).toBe('actual');
     fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'outlines' } });
@@ -463,7 +957,9 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
-    fireEvent.change(screen.getByLabelText('Export preset'), { target: { value: 'pdf-artwork' } });
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
+    fireEvent.change(screen.getByLabelText('PDF mode'), { target: { value: 'artwork' } });
     fireEvent.change(screen.getByLabelText('Batch arrangement'), { target: { value: 'grouped' } });
     fireEvent.click(screen.getByLabelText('Close export settings'));
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
@@ -501,6 +997,7 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
+    fireEvent.change(screen.getByLabelText('Export format'), { target: { value: 'pdf' } });
     fireEvent.change(screen.getByLabelText('PDF page size'), { target: { value: 'a4' } });
     fireEvent.change(screen.getByLabelText('PDF margin (mm)'), { target: { value: '110' } });
     fireEvent.click(screen.getByLabelText('Close export settings'));
@@ -525,6 +1022,9 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
     const dialog = screen.getByRole('dialog', { name: 'Export PDF' });
     expect(within(dialog).getByRole('option', { name: 'Outline only (no fill)' })).toBeTruthy();
+    expect(within(dialog).getByLabelText<HTMLInputElement>('PDF outline width (mm)').value).toBe(
+      '0.025',
+    );
     expect((screen.getByLabelText('PDF mode') as HTMLSelectElement).value).toBe('outlines');
     expect(screen.queryByLabelText('PDF appearance')).toBeNull();
     expect(exportMode.requests).toHaveLength(0);
@@ -548,6 +1048,107 @@ describe('DOM picker/drop and desktop controls', () => {
     });
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
   });
+  it('offers a thin editable width before exporting a map PDF', async () => {
+    render(createElement(Home));
+    const csv = 'Ref,X,Y\nR1,25.4,12.7';
+    fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
+      dataTransfer: {
+        files: [mm(), { name: 'placement.csv', size: csv.length, text: async () => csv }],
+      },
+    });
+    await screen.findByRole('option', { name: 'placement.csv (1)' });
+    const browser = within(screen.getByRole('group', { name: 'Designator browser' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Map mode' }));
+    fireEvent.change(browser.getByRole('textbox', { name: 'Filter designators' }), {
+      target: { value: 'R1' },
+    });
+    const layout = screen.getByRole('combobox', { name: 'Leader layout' }) as HTMLSelectElement;
+    expect(layout.value).toBe('straight');
+    fireEvent.change(layout, { target: { value: 'obstacle-aware' } });
+    const openMapPdf = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Export map PDF' }));
+      return within(screen.getByRole('dialog', { name: 'Export map PDF' }));
+    };
+    let dialog = openMapPdf();
+    expect(dialog.getByLabelText<HTMLInputElement>('PDF outline width (mm)').value).toBe('0.025');
+    expect(dialog.getByLabelText<HTMLSelectElement>('Leader ends').value).toBe('arrows');
+    expect(dialog.getByLabelText<HTMLInputElement>('Arrowhead size (%)').value).toBe('33');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(exportMode.requests).toHaveLength(0);
+
+    dialog = openMapPdf();
+    const width = dialog.getByLabelText<HTMLInputElement>('PDF outline width (mm)');
+    fireEvent.change(width, { target: { value: '' } });
+    expect(width.value).toBe('');
+    expect(width.checkValidity()).toBe(false);
+    fireEvent.change(width, { target: { value: '0.18' } });
+    const size = dialog.getByLabelText<HTMLInputElement>('Arrowhead size (%)');
+    fireEvent.change(size, { target: { value: '60' } });
+    fireEvent.change(dialog.getByLabelText('Leader ends'), { target: { value: 'bare' } });
+    expect(size.disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Export PDF' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Import status').textContent).toContain('Map exported'),
+    );
+    expect(exportMode.requests).toHaveLength(1);
+    expect(exportMode.requests[0]).toMatchObject({
+      kind: 'centroidMap',
+      format: 'pdf',
+      layout: 'obstacle-aware',
+      pdf: { strokeWidthMm: 0.18, arrowheads: { visible: false, sizePercent: 60 } },
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+    dialog = openMapPdf();
+    expect(dialog.getByLabelText<HTMLSelectElement>('Leader ends').value).toBe('bare');
+    fireEvent.change(dialog.getByLabelText('Leader ends'), { target: { value: 'arrows' } });
+    expect(dialog.getByLabelText<HTMLInputElement>('Arrowhead size (%)').value).toBe('60');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible PDF' }));
+    expect(screen.getByLabelText<HTMLInputElement>('PDF outline width (mm)').value).toBe('0.18');
+  });
+  it('sets and undoes a custom reference from the selected pad context menu', async () => {
+    render(createElement(Home));
+    picker([file('pad.gbr', 'tests/fixtures/gerber/f002-rect-flash.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select pattern' }));
+    const canvas = screen.getByLabelText(/Gerber canvas/);
+    const open = () => {
+      fireEvent.click(screen.getByLabelText('Select item-0'));
+      fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Set Gerber reference point…' }));
+      return screen.getByRole('dialog', { name: 'Set Gerber reference point' });
+    };
+    const dialog = open();
+    const initial = within(dialog).getByLabelText<HTMLInputElement>('X (mm)').value;
+    fireEvent.change(within(dialog).getByLabelText('X (mm)'), { target: { value: '13.25' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save reference' }));
+    expect(screen.getByLabelText('Import status').textContent).toContain(
+      'Gerber reference point saved.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible Gerber' }));
+    const blob = vi.mocked(URL.createObjectURL).mock.lastCall?.[0];
+    if (!(blob instanceof Blob)) throw new Error('Expected a Gerber download.');
+    const content = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+    expect(content).toMatch(/X13250000Y[-\d]+D03\*/);
+
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    const reopened = open();
+    expect(within(reopened).getByLabelText<HTMLInputElement>('X (mm)').value).toBe(initial);
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Cancel' }));
+  });
+
   it('copies and cuts selected artwork without stealing shortcuts from text fields', async () => {
     render(createElement(Home));
     picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
@@ -564,7 +1165,7 @@ describe('DOM picker/drop and desktop controls', () => {
       key: 'x',
       ctrlKey: true,
     });
-    expect(screen.getByLabelText('Selected items').textContent).toBe('1 selected');
+    expect(screen.getByLabelText('Selection count').textContent).toBe('1 object selected');
     fireEvent.contextMenu(canvas, { clientX: 400, clientY: 200 });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cut artwork' }));
     expect(screen.getByLabelText('Import status').textContent).toContain('Cut 1 artwork items.');
@@ -585,7 +1186,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete artwork' }));
     expect(screen.getByText('Items (0)')).toBeTruthy();
-    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    expect(screen.getByLabelText('Selection count').textContent).toBe('0 objects selected');
     expect(screen.getByText('Items (0)')).toBeTruthy();
     expect(screen.getByText(/Edited artwork/)).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText('Matching tolerance (mm)'), {
@@ -601,8 +1202,9 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New layer' }));
     expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
-    expect(screen.getByLabelText('Selected items').textContent).toBe('0 selected');
+    expect(screen.getByLabelText('Selection count').textContent).toBe('0 objects selected');
     const newLayer = screen.getByRole('button', { name: /Select layer 2: Layer 1/ });
+    expect(screen.getByLabelText<HTMLInputElement>('Selected layer colour').value).toBe('#e5bc74');
     const completePaste = async () => {
       const field = screen.getByLabelText('Command:');
       expect((field as HTMLInputElement).placeholder).toContain('destination');
@@ -638,7 +1240,8 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
     fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
     fireEvent.click(screen.getByLabelText('Select item-0'));
-    fireEvent.click(screen.getByRole('tab', { name: /^Move$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move artwork' }));
     fireEvent.change(screen.getByLabelText('Move X offset (mm)'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Move Y offset (mm)'), { target: { value: '-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move by offset' }));
@@ -651,6 +1254,254 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Undo/ }));
     expect(screen.getByLabelText('Import status').textContent).toContain('Undid move artwork.');
   });
+  it.each(['MOVE', 'Move by offset', 'MOVENEW', 'COPYNEW'] as const)(
+    '%s places selected artwork from layers outside the Layers panel selection',
+    async (command) => {
+      render(createElement(Home));
+      await act(async () => {
+        picker([
+          file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr'),
+          file('rectangle.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr'),
+        ]);
+      });
+      const ring = screen.getByRole('button', { name: /Select layer 1: ring.gbr/ });
+      const rectangle = screen.getByRole('button', { name: /Select layer 2: rectangle.gbr/ });
+      fireEvent.click(ring);
+      expect(rectangle.getAttribute('aria-pressed')).toBe('false');
+      const field = screen.getByLabelText<HTMLInputElement>('Command:');
+      const submit = async (value: string) => {
+        fireEvent.change(field, { target: { value } });
+        await act(async () => {
+          fireEvent.submit(field.closest('form') as HTMLFormElement);
+        });
+      };
+      await submit('Z E');
+      await submit('SELECT');
+      fireEvent.change(screen.getByLabelText('Select mode'), {
+        target: { value: 'visible' },
+      });
+      const canvas = screen.getByLabelText(/Gerber canvas/);
+      fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
+      fireEvent.pointerMove(canvas, { clientX: 845, clientY: 545 });
+      fireEvent.pointerUp(canvas, { clientX: 845, clientY: 545 });
+      expect(screen.getByLabelText('Selection count').textContent).toBe('2 objects selected');
+
+      if (command === 'Move by offset') {
+        fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Move artwork' }));
+        expect(screen.getByText('World mm, Y up', { exact: true })).toBeTruthy();
+        fireEvent.change(screen.getByLabelText('Move X offset (mm)'), { target: { value: '3' } });
+        fireEvent.change(screen.getByLabelText('Move Y offset (mm)'), { target: { value: '-2' } });
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: command }));
+        });
+      } else {
+        if (command === 'COPYNEW') {
+          fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+          fireEvent.click(
+            screen.getByRole('menuitem', { name: 'Copy to new layer with reference' }),
+          );
+        } else {
+          await submit(command);
+        }
+        expect(field.placeholder).toContain('base point');
+        await submit('#0,0');
+        expect(field.placeholder).toContain('destination');
+        await submit('@3,-2');
+      }
+
+      const details = () => screen.getByLabelText('Layer inspector');
+      const inspect = (button: HTMLElement, bounds: RegExp, area: string) => {
+        fireEvent.click(button);
+        expect(within(details()).getByText(bounds)).toBeTruthy();
+        expect(within(details()).getByText(area)).toBeTruthy();
+      };
+      // Independent arithmetic for the F004 ring and F005 rectangle is recorded in DRAFTING.md.
+      if (command === 'MOVE' || command === 'Move by offset') {
+        expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+        inspect(ring, /4\.000, -1\.000.*12\.000, 7\.000/, '48.000000');
+        expect(details().textContent).toContain('1 holes');
+        inspect(rectangle, /25\.400, 8\.700.*31\.400, 12\.700/, '24.000000');
+      } else {
+        expect(screen.getByRole('heading', { name: 'Layers (3)' })).toBeTruthy();
+        const destination = screen.getByRole('button', { name: /Select layer 3: Layer 1/ });
+        inspect(destination, /4\.000, -1\.000.*31\.400, 12\.700/, '72.000000');
+        expect(screen.getByLabelText<HTMLInputElement>('Selected layer colour').value).toBe(
+          '#8ab6ed',
+        );
+        expect(details().textContent).toContain('2 components · 1 holes');
+        if (command === 'MOVENEW') {
+          for (const source of [ring, rectangle]) {
+            fireEvent.click(source);
+            expect(within(details()).queryByText('Bounds mm')).toBeNull();
+          }
+        } else {
+          inspect(ring, /1\.000, 1\.000.*9\.000, 9\.000/, '48.000000');
+          inspect(rectangle, /22\.400, 10\.700.*28\.400, 14\.700/, '24.000000');
+        }
+      }
+      await submit('UNDO');
+      expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+      inspect(ring, /1\.000, 1\.000.*9\.000, 9\.000/, '48.000000');
+      inspect(rectangle, /22\.400, 10\.700.*28\.400, 14\.700/, '24.000000');
+    },
+  );
+  it.each(['keep', 'replace', 'cancel', 'horizontal', 'vertical'] as const)(
+    'mirrors a cross-layer selection with the %s option',
+    async (action) => {
+      render(createElement(Home));
+      await act(async () => {
+        picker([
+          file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr'),
+          file('rectangle.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr'),
+        ]);
+      });
+      const ring = screen.getByRole('button', { name: /Select layer 1: ring.gbr/ });
+      const rectangle = screen.getByRole('button', { name: /Select layer 2: rectangle.gbr/ });
+      fireEvent.click(ring);
+      const field = screen.getByLabelText<HTMLInputElement>('Command:');
+      const submit = async (value: string) => {
+        fireEvent.change(field, { target: { value } });
+        await act(async () => fireEvent.submit(field.closest('form') as HTMLFormElement));
+      };
+      await submit('Z E');
+      await submit('SELECT');
+      fireEvent.change(screen.getByLabelText('Select mode'), {
+        target: { value: 'visible' },
+      });
+      const canvas = screen.getByLabelText(/Gerber canvas/);
+      fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
+      fireEvent.pointerMove(canvas, { clientX: 845, clientY: 545 });
+      fireEvent.pointerUp(canvas, { clientX: 845, clientY: 545 });
+      expect(screen.getByLabelText('Selection count').textContent).toBe('2 objects selected');
+      expect(rectangle.getAttribute('aria-pressed')).toBe('false');
+
+      if (action === 'horizontal') {
+        fireEvent.click(screen.getByRole('button', { name: 'Edit menu' }));
+        await act(async () =>
+          fireEvent.click(screen.getByRole('menuitem', { name: 'Flip horizontally' })),
+        );
+      } else if (action === 'vertical') {
+        await submit('FLIPV');
+      } else {
+        await submit(action === 'keep' ? 'MI' : 'MIRROR');
+        expect(field.placeholder).toContain('first point');
+        await submit('#0,20');
+        expect(field.placeholder).toContain('second point');
+        await submit('@0,0');
+        expect(screen.getByText('Mirror line needs two distinct, finite points.')).toBeTruthy();
+        expect(field.placeholder).toContain('second point');
+        fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+        await submit('@1,1');
+        fireEvent.keyUp(window, { key: 'Shift' });
+        expect(field.placeholder).toContain('replace originals');
+        expect(field).toBe(document.activeElement);
+        if (action === 'keep') await submit('');
+        else if (action === 'replace') {
+          await act(async () =>
+            fireEvent.click(screen.getByRole('button', { name: 'Replace originals' })),
+          );
+        } else {
+          fireEvent.keyDown(field, { key: 'Escape' });
+          expect(screen.getByLabelText('Selection count').textContent).toBe('2 objects selected');
+        }
+      }
+
+      const inspect = (button: HTMLElement, bounds: RegExp, area: string, holes: number) => {
+        fireEvent.click(button);
+        const details = screen.getByLabelText('Layer inspector');
+        expect(within(details).getByText(bounds)).toBeTruthy();
+        expect(within(details).getByText(area)).toBeTruthy();
+        expect(details.textContent).toContain(`${holes} holes`);
+      };
+      // The fixture arithmetic and independent DXF readback are recorded in DRAFTING.md.
+      const original = () => {
+        inspect(ring, /1\.000, 1\.000.*9\.000, 9\.000/, '48.000000', 1);
+        inspect(rectangle, /22\.400, 10\.700.*28\.400, 14\.700/, '24.000000', 0);
+      };
+      expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+      switch (action) {
+        case 'keep':
+          inspect(ring, /-19\.000, 1\.000.*9\.000, 29\.000/, '96.000000', 2);
+          inspect(rectangle, /-9\.300, 10\.700.*28\.400, 48\.400/, '48.000000', 0);
+          break;
+        case 'replace':
+          inspect(ring, /-19\.000, 21\.000.*-11\.000, 29\.000/, '48.000000', 1);
+          inspect(rectangle, /-9\.300, 42\.400.*-5\.300, 48\.400/, '24.000000', 0);
+          break;
+        case 'horizontal':
+          inspect(ring, /20\.400, 1\.000.*28\.400, 9\.000/, '48.000000', 1);
+          inspect(rectangle, /1\.000, 10\.700.*7\.000, 14\.700/, '24.000000', 0);
+          break;
+        case 'vertical':
+          inspect(ring, /1\.000, 6\.700.*9\.000, 14\.700/, '48.000000', 1);
+          inspect(rectangle, /22\.400, 1\.000.*28\.400, 5\.000/, '24.000000', 0);
+          break;
+        case 'cancel':
+          original();
+          return;
+      }
+      await submit('UNDO');
+      original();
+    },
+  );
+  it.each([
+    ['horizontal', { x: 6, y: 8 }, 'y', 10, /1\.000, 11\.000.*9\.000, 19\.000/],
+    ['vertical', { x: 2, y: 4 }, 'x', 0, /-9\.000, 1\.000.*-1\.000, 9\.000/],
+  ] as const)(
+    'temporarily constrains the mirror line to the %s axis',
+    async (axis, point, fixed, coordinate, bounds) => {
+      render(createElement(Home));
+      await act(async () => {
+        picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
+      fireEvent.click(screen.getByLabelText('Select item-0'));
+      const field = screen.getByLabelText<HTMLInputElement>('Command:');
+      const submit = (value: string) => {
+        fireEvent.change(field, { target: { value } });
+        fireEvent.submit(field.closest('form') as HTMLFormElement);
+      };
+      submit('Z E');
+      submit('MIRROR');
+      submit('#0,10');
+      expect(field.placeholder).toContain('Shift');
+
+      const canvas = screen.getByLabelText<HTMLCanvasElement>(/Gerber canvas/);
+      const scale = Number(canvas.dataset.scale);
+      const position = {
+        clientX: canvas.clientWidth / 2 + (point.x - Number(canvas.dataset.centreX)) * scale,
+        clientY: canvas.clientHeight / 2 - (point.y - Number(canvas.dataset.centreY)) * scale,
+      };
+      const previewCoordinate = () => Number(canvas.getAttribute(`data-snap-${fixed}`));
+      fireEvent.pointerMove(canvas, position);
+      expect(previewCoordinate()).toBeCloseTo(point[fixed], 1);
+      fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+      expect(previewCoordinate()).toBe(coordinate);
+      fireEvent.keyUp(window, { key: 'Shift' });
+      expect(previewCoordinate()).toBeCloseTo(point[fixed], 1);
+
+      fireEvent.keyDown(canvas, { key: 'F8' });
+      expect(previewCoordinate()).toBe(coordinate);
+      fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+      expect(previewCoordinate()).toBeCloseTo(point[fixed], 1);
+      fireEvent.keyUp(window, { key: 'Shift' });
+      fireEvent.keyDown(canvas, { key: 'F8' });
+
+      if (axis === 'horizontal') {
+        fireEvent.pointerDown(canvas, { ...position, shiftKey: true });
+        fireEvent.pointerUp(canvas, { ...position, shiftKey: true });
+      } else {
+        fireEvent.keyDown(canvas, { key: 'Enter', shiftKey: true });
+      }
+      expect(field.placeholder).toContain('replace originals');
+      await act(async () => submit('Y'));
+      const details = screen.getByLabelText('Layer inspector');
+      expect(within(details).getByText(bounds)).toBeTruthy();
+      expect(details.textContent).toContain('1 holes');
+    },
+  );
   it('copies and moves selected hole artwork to new layers in separate atomic actions', async () => {
     render(createElement(Home));
     picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
@@ -727,12 +1578,12 @@ describe('DOM picker/drop and desktop controls', () => {
       within(menus)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['File', 'Export', 'Snaps', 'Edit', 'View', 'Inspect', 'Measure']);
+    ).toEqual(['File', 'Export', 'Snaps', 'Edit', 'Draw', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
-    const input = screen.getByLabelText('Choose Gerber or SVG files');
+    const input = screen.getByLabelText('Choose Gerber, SVG or DXF files');
     const open = vi.spyOn(input, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG files…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG/DXF files…' }));
     expect(open).toHaveBeenCalledOnce();
     const exportMenu = screen.getByRole('button', { name: 'Export menu' });
     fireEvent.click(exportMenu);
@@ -742,6 +1593,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
     const dialog = screen.getByRole('dialog', { name: 'Export settings' });
     fireEvent.change(within(dialog).getByLabelText('SVG units'), { target: { value: 'in' } });
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
     fireEvent.change(within(dialog).getByLabelText('Batch arrangement'), {
       target: { value: 'grouped' },
     });
@@ -751,13 +1603,15 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(exportMenu);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export settings…' }));
     expect((screen.getByLabelText('SVG units') as HTMLSelectElement).value).toBe('in');
+    fireEvent.change(screen.getByLabelText('Export scope'), { target: { value: 'zip' } });
     expect((screen.getByLabelText('Batch arrangement') as HTMLSelectElement).value).toBe('grouped');
   });
   it('opens layer errors in a modal from the badge and context menu, with clipboard and fallback', async () => {
     render(createElement(Home));
     picker([{ name: 'bad.gbr', size: 4, text: async () => 'M02*' }]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
-    const badge = screen.getByTitle('Show layer diagnostics');
+    const badge = screen.getByRole('button', { name: /^Layer 1: \d+ errors/ });
+    expect(badge.getAttribute('aria-description')).toBe('Show layer diagnostics');
     expect(badge.getAttribute('data-error')).toBe('true');
     expect(badge.querySelector('svg circle')).not.toBeNull();
     badge.focus();
@@ -856,6 +1710,7 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.click(rows[0] as HTMLElement);
     fireEvent.click(rows[2] as HTMLElement, { shiftKey: true });
     expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    expect(screen.getByLabelText('Layer selection count').textContent).toBe('3 layers selected');
     fireEvent.click(rows[1] as HTMLElement, { ctrlKey: true });
     expect(rows.map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
     openLayerMenu(3);
@@ -868,6 +1723,48 @@ describe('DOM picker/drop and desktop controls', () => {
     fireEvent.keyDown(rows[0] as HTMLElement, { key: 'Delete' });
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Select layer 1: middle/ })).toBeTruthy();
+  });
+  it('selects all objects from the context layer and adds another layer without duplicates', async () => {
+    render(createElement(Home));
+    picker([mm(), file('top.gbr', 'tests/fixtures/selection/f045.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+    const footer = screen.getByLabelText('Import status').closest('footer') as HTMLElement;
+    const status = within(footer);
+    const count = status.getByLabelText('Selection count');
+    expect(
+      within(screen.getByRole('group', { name: 'Viewer status bar' })).queryByLabelText(
+        'Selection count',
+      ),
+    ).toBeNull();
+    fireEvent.change(status.getByLabelText('Select mode'), { target: { value: 'selected' } });
+    layerAction(1, 'Select all objects');
+    expect(count.textContent).toBe('1 object selected');
+
+    const top = screen.getByRole('button', { name: 'Select layer 2: top.gbr' });
+    fireEvent.keyDown(top, { key: 'F10', shiftKey: true });
+    expect(count.textContent).toBe('1 object selected');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add all objects to selection' }));
+    // F045 has 24 separate flashes alongside the original rectangle.
+    expect(count.textContent).toBe('25 objects selected');
+    expect(status.getByLabelText('Active layer selection count').textContent).toBe(
+      '1 on active layer',
+    );
+    expect(top.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(top);
+    layerAction(2, 'Add all objects to selection');
+    expect(count.textContent).toBe('25 objects selected');
+
+    fireEvent.click(screen.getByLabelText('Visible top.gbr'));
+    openLayerMenu(2);
+    expect(
+      screen.getByRole<HTMLButtonElement>('menuitem', { name: 'Add all objects to selection' })
+        .disabled,
+    ).toBe(true);
+    expect(count.textContent).toBe('1 object selected');
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Layer actions' }), { key: 'Escape' });
+    fireEvent.keyDown(top, { key: 'd', ctrlKey: true });
+    openLayerMenu(1);
+    expect(screen.getByRole('menuitem', { name: 'Select all objects' })).toBeTruthy();
   });
   it('isolates the context layer even within a multi-selection and shows a hidden target', async () => {
     render(createElement(Home));
@@ -897,6 +1794,9 @@ describe('DOM picker/drop and desktop controls', () => {
     expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText('Name of layer 2'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete layers' }));
     expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Delete all' }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -904,11 +1804,32 @@ describe('DOM picker/drop and desktop controls', () => {
     picker([mm()]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
   });
+  it.each(['keyboard', 'click'])(
+    'bypasses delete-all confirmation with Shift via %s',
+    async (via) => {
+      render(createElement(Home));
+      picker([mm(), { ...inch(), name: 'top.gbr' }]);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
+      const remove = screen.getByRole('button', { name: 'Delete all' });
+      if (via === 'keyboard') {
+        act(() => remove.focus());
+        fireEvent.keyDown(remove, { key: 'Delete', shiftKey: true, repeat: true });
+        expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+        fireEvent.keyDown(remove, { key: 'Delete', shiftKey: true });
+      } else {
+        fireEvent.click(remove, { shiftKey: true });
+      }
+      expect(screen.queryByRole('dialog', { name: 'Delete all layers?' })).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Layers (0)' })).toBeTruthy();
+      fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'z', ctrlKey: true });
+      expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy();
+    },
+  );
   it('uses a compact topmost-first stack, shared controls and keyboard layer actions', async () => {
     render(createElement(Home));
     picker([mm(), { ...inch(), name: 'top.gbr' }]);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (2)' })).toBeTruthy());
-    expect(screen.queryByTitle('Show layer diagnostics')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Layer \d+: \d+ (errors|warnings)/ })).toBeNull();
     const stack = screen.getByRole('region', { name: 'Layer stack: topmost first' });
     const rows = within(stack).getAllByRole('button', { name: /^Select layer/ });
     expect(rows.map((row) => row.textContent)).toEqual(['top.gbr', 'board.gbr']);
@@ -1004,9 +1925,7 @@ describe('DOM picker/drop and desktop controls', () => {
     ).toEqual(['top.gbr', 'board.gbr']);
     const preview = screen.getByRole('region', { name: 'Aligned Gerber preview' });
     fireEvent.dragOver(preview, { dataTransfer: transfer });
-    expect(
-      screen.queryByText('Drop Gerber/SVG files to append layers, or a project to open'),
-    ).toBeNull();
+    expect(screen.queryByText('Drop artwork, pick and place or project files')).toBeNull();
     fireEvent.drop(screen.getByRole('region', { name: 'Layers' }), {
       dataTransfer: { types: ['Files'], files: [mm()] },
     });
@@ -1044,7 +1963,8 @@ describe('DOM picker/drop and desktop controls', () => {
       renameLayer(1, 'Paste');
       fireEvent.click(within(layer).getByRole('checkbox'));
       expect(screen.getAllByText(/MACRO_VARIABLE_REASSIGNMENT:/)).toHaveLength(4);
-      const warningBadge = screen.getByTitle('Show layer diagnostics');
+      const warningBadge = screen.getByRole('button', { name: /^Layer 1: \d+ warnings/ });
+      expect(warningBadge.getAttribute('aria-description')).toBe('Show layer diagnostics');
       expect(warningBadge.getAttribute('data-error')).toBe('false');
       expect(warningBadge.querySelector('svg')).not.toBeNull();
       expect(warningBadge.querySelector('svg circle')).toBeNull();
@@ -1098,9 +2018,7 @@ describe('DOM picker/drop and desktop controls', () => {
         dropEffect: '',
       };
     fireEvent.dragOver(drop, { dataTransfer });
-    expect(
-      screen.getByText('Drop Gerber/SVG files to append layers, or a project to open'),
-    ).toBeTruthy();
+    expect(screen.getByText('Drop artwork, pick and place or project files')).toBeTruthy();
     expect(dataTransfer.dropEffect).toBe('copy');
     fireEvent.drop(drop, { dataTransfer });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy());
@@ -1192,7 +2110,25 @@ describe('DOM picker/drop and desktop controls', () => {
       ),
     );
     expect(reads).toBe(32);
+    const csv = 'R1,2,3';
+    fireEvent.change(screen.getByLabelText('Choose pick and place files'), {
+      target: { files: [{ name: 'placement.csv', size: csv.length, text: async () => csv }] },
+    });
+    await screen.findByRole('tab', { name: 'Pick and place', selected: true });
+    expect(screen.getByRole('heading', { name: 'Layers (32)' })).toBeTruthy();
   });
+  it('guards refresh while a clean workspace is waiting for an import', async () => {
+    render(createElement(Home));
+    const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(canLeave()).toBe(true);
+    workerMode.delay = true;
+    picker([inch()]);
+    await screen.findByRole('progressbar', { name: 'Import progress' });
+    expect(canLeave()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }));
+    await waitFor(() => expect(canLeave()).toBe(true));
+  });
+
   it('cancel kills the pending batch and retains existing ready layers', async () => {
     render(createElement(Home));
     picker([mm()]);
@@ -1205,22 +2141,23 @@ describe('DOM picker/drop and desktop controls', () => {
       ),
     );
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain('File 1/1');
-    expect(screen.getByText('Stage 50%')).toBeTruthy();
+    const percentSlot = screen.getByText('Stage 50%');
     const progress = screen.getByRole('progressbar', { name: 'Import progress' });
     expect(progress.getAttribute('value')).toBe('50');
     expect(progress.getAttribute('max')).toBe('100');
     act(() =>
-      workerMode.report?.('Reconstructing contours: 1/4', {
+      workerMode.report?.('Reconstructing contours: 1/20', {
         stage: 'Reconstructing contours',
         completed: 1,
-        total: 4,
+        total: 20,
       }),
     );
-    expect(screen.getByText('Stage 25%')).toBeTruthy();
-    expect(progress.getAttribute('value')).toBe('25');
+    expect(screen.getByText('Stage 5%')).toBe(percentSlot);
+    expect(progress.getAttribute('value')).toBe('5');
     act(() => workerMode.report?.('Preparing preview'));
     expect(progress.hasAttribute('value')).toBe(false);
-    expect(screen.queryByText('Stage 25%')).toBeNull();
+    expect(percentSlot.isConnected).toBe(true);
+    expect(percentSlot.textContent).toBe('');
     expect(screen.getByRole('status', { name: 'Import status' }).textContent).toContain(
       '0 s elapsed',
     );
@@ -1252,6 +2189,201 @@ it('duplicates and merges selected layers while retaining originals', async () =
   expect(screen.getByRole('heading', { name: 'Layers (4)' })).toBeTruthy();
 });
 
+it('clears artwork with Ctrl+D from the canvas, Layers panel, command input and page body', async () => {
+  render(createElement(Home));
+  await act(async () => {
+    picker([file('hole.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
+  });
+  fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Items \(/ }));
+  const command = screen.getByLabelText<HTMLInputElement>('Command:');
+  fireEvent.change(command, { target: { value: 'unfinished draft' } });
+  const shortcut = { key: 'd', ctrlKey: true };
+
+  for (const target of [
+    screen.getByLabelText(/Gerber canvas/),
+    screen.getByRole('button', { name: /Select layer 1: hole.gbr/ }),
+    command,
+    document.body,
+  ]) {
+    const item = screen.getByLabelText('Select item-0');
+    fireEvent.click(item);
+    expect(screen.getByLabelText('Selection count').textContent).toBe('1 object selected');
+    act(() => {
+      if (target === document.body) (document.activeElement as HTMLElement)?.blur();
+      else target.focus();
+    });
+    expect(document.activeElement).toBe(target);
+    expect(fireEvent.keyDown(target, { ...shortcut, shiftKey: true })).toBe(true);
+    expect(screen.getByLabelText('Selection count').textContent).toBe('1 object selected');
+    expect(fireEvent.keyDown(target, shortcut)).toBe(false);
+    expect(screen.getByLabelText('Selection count').textContent).toBe('0 objects selected');
+    expect(document.activeElement).toBe(target);
+    expect(fireEvent.keyDown(target, shortcut)).toBe(true);
+  }
+  expect(command.value).toBe('unfinished draft');
+});
+
+it('switches command focus both ways with double Tab and keeps the draft', () => {
+  render(createElement(Home));
+  const file = screen.getByLabelText('File menu');
+  const view = screen.getByLabelText('View menu');
+  const command = screen.getByLabelText<HTMLInputElement>('Command:');
+  const enter = screen.getByRole('button', { name: 'Enter' });
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    fireEvent.change(command, { target: { value: 'ZOOM' } });
+    expect(command.placeholder).toContain('Double Tab switches focus');
+    act(() => file.focus());
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(true);
+    // Simulate the browser's focus traversal between the two presses.
+    act(() => view.focus());
+    clock.mockReturnValue(100);
+    expect(fireEvent.keyDown(view, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(command);
+    clock.mockReturnValue(1000);
+    expect(fireEvent.keyDown(command, { key: 'Tab' })).toBe(true);
+    act(() => enter.focus());
+    clock.mockReturnValue(1100);
+    expect(fireEvent.keyDown(enter, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(file);
+    expect(command.value).toBe('ZOOM');
+    expect(fireEvent.keyDown(file, { key: 'F6', ctrlKey: true })).toBe(true);
+    expect(document.activeElement).toBe(file);
+    expect(screen.getByLabelText('Open project file').tabIndex).toBe(-1);
+    fireEvent.click(view);
+    expect(screen.getByRole('menuitem', { name: 'Focus command line' }).textContent).toContain(
+      'Double Tab',
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('keeps slow, repeated, reverse and unavailable-return double Tab presses sequential', () => {
+  render(createElement(Home));
+  const file = screen.getByRole<HTMLButtonElement>('button', { name: 'File menu' });
+  const command = screen.getByLabelText('Command:');
+  const enter = screen.getByRole('button', { name: 'Enter' });
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    act(() => file.focus());
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(true);
+    clock.mockReturnValue(500);
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(file, { key: 'Tab', repeat: true })).toBe(true);
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(file, { key: 'Tab', shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(true);
+    expect(document.activeElement).toBe(file);
+    expect(fireEvent.keyDown(file, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(command);
+
+    file.disabled = true;
+    expect(fireEvent.keyDown(command, { key: 'Tab' })).toBe(true);
+    act(() => enter.focus());
+    expect(fireEvent.keyDown(enter, { key: 'Tab' })).toBe(true);
+    expect(document.activeElement).toBe(enter);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('lists live artwork undo and redo steps without consuming a pending command prompt', async () => {
+  render(createElement(Home));
+  const field = screen.getByLabelText<HTMLInputElement>('Command:');
+  const options = Array.from(field.list?.options ?? [], (option) => option.value);
+  const undoHistoryOption = 'Show artwork undo history (UNDOHISTORY)';
+  expect(options.filter((value) => /\([A-Z][A-Z0-9 ]*\)$/.test(value))).toEqual([
+    undoHistoryOption,
+    'Find stencil preset (STENCILPRESETS)',
+    'Repeat last stencil edit (STENCILREPEAT)',
+    'Undo (U)',
+    'Redo (REDO)',
+    'Move with reference (M)',
+    'Move to new layer with reference (MOVENEW)',
+    'Copy with reference (CO)',
+    'Copy to new layer with reference (COPYNEW)',
+    'Copy to clipboard with base point (COPYBASE)',
+    'Paste at point (PASTECLIP)',
+    'Mirror artwork (MI)',
+    'Flip horizontally (FLIPH)',
+    'Flip vertically (FLIPV)',
+    'Copy artwork (COPYCLIP)',
+    'Cut artwork (CUT)',
+    'Move to new layer (MN)',
+    'Delete artwork (ERASE)',
+    'Paste artwork (PASTE)',
+    'Paste at original coordinates (PASTEORIG)',
+    'Clear selection (DESELECT)',
+    'Set UCS origin (UCS)',
+    'World coordinate system (WCS)',
+    'Zoom window (Z W)',
+    'Zoom selected (Z O)',
+    'Zoom previous (Z P)',
+    'Zoom realtime (Z R)',
+    'Compare layers (COMPARE)',
+    'D-code definitions (DCODES)',
+    'Fit all (Z E)',
+    'Pan (P)',
+    'Select pattern (SELECT)',
+    'Inspect artwork (INSPECT)',
+    'Point distance (DIST)',
+  ]);
+  expect(options).toContain('Move artwork');
+  expect(options).toContain('New project');
+  const submit = async (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    await act(async () => {
+      fireEvent.submit(field.closest('form') as HTMLFormElement);
+    });
+  };
+  const historyResult = () => {
+    const log = screen.getByRole('log', { name: 'Command output' });
+    expect(log.closest('details')?.open).toBe(true);
+    return log.lastElementChild?.textContent;
+  };
+
+  await submit('HELP');
+  expect(screen.getByRole('tooltip').textContent).toContain('UNDOHISTORY');
+  await submit('undohistory');
+  expect(historyResult()).toContain('No artwork edits to undo or redo.');
+
+  await submit('New layer');
+  await submit('RECTANGLE');
+  await submit('#0,0');
+  await submit('#2,1');
+  await waitFor(() => expect(screen.getByText('Items (1)')).toBeTruthy());
+  await submit('UCS');
+  await submit('Z');
+  fireEvent.change(field, { target: { value: undoHistoryOption } });
+  fireEvent.keyDown(field, { key: ' ' });
+  expect(historyResult()).toMatch(/^Command: UNDOHISTORY\n/);
+  expect(historyResult()).toContain(
+    'Undo (next first)\n1. Draw artwork\n2. New layer\nRedo (next first)\nNone.',
+  );
+  expect(field.placeholder).toBe('UCS: specify rotation angle in degrees');
+  await submit('45');
+
+  await submit('UNDO');
+  await submit('UNDO');
+  await submit('UNDOHISTORY');
+  expect(historyResult()).toContain(
+    'Undo (next first)\nNone.\nRedo (next first)\n1. New layer\n2. Draw artwork',
+  );
+  await submit('REDO');
+  await submit('UNDOHISTORY');
+  expect(historyResult()).toContain(
+    'Undo (next first)\n1. New layer\nRedo (next first)\n1. Draw artwork',
+  );
+
+  await submit('New layer');
+  await submit('UNDOHISTORY');
+  expect(historyResult()).toContain(
+    'Undo (next first)\n1. New layer\n2. New layer\nRedo (next first)\nNone.',
+  );
+});
+
 it('repeated COPY retains original ring material and makes separate undo steps', async () => {
   render(createElement(Home));
   picker([file('ring.gbr', 'tests/fixtures/gerber/f004-clear-hole.gbr')]);
@@ -1275,8 +2407,58 @@ it('repeated COPY retains original ring material and makes separate undo steps',
   expect(screen.getByText('144.000000')).toBeTruthy();
   expect(screen.getByText('Items (3)')).toBeTruthy();
   await submit('');
-  expect((field as HTMLInputElement).placeholder).toBe('Type a command or HELP');
+  expect((field as HTMLInputElement).placeholder).toContain('Type a command or HELP');
   await submit('UNDO');
   expect(screen.getByText('96.000000')).toBeTruthy();
   expect(screen.getByText('Items (2)')).toBeTruthy();
+});
+
+it('keeps the footer Snap toggle in sync with the canvas shortcut and saved preference', () => {
+  const view = render(createElement(Home));
+  const snap = screen.getByRole('button', { name: 'Snap', pressed: true });
+  expect(snap.nextElementSibling).toBe(screen.getByRole('button', { name: 'Tips' }));
+  expect(snap.textContent).toBe('Snap');
+  expect(snap.getAttribute('aria-description')).toBe('Snap to geometry (F3 on canvas)');
+
+  fireEvent.keyDown(screen.getByLabelText(/Gerber canvas/), { key: 'F3' });
+  expect(screen.getByRole('button', { name: 'Snap', pressed: false }).textContent).toBe('Snap');
+  fireEvent.click(snap);
+  expect(snap.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(snap);
+
+  view.unmount();
+  render(createElement(Home));
+  expect(screen.getByRole('button', { name: 'Snap', pressed: false })).toBeTruthy();
+});
+
+it('toggles tips globally, keeps the toggle self-explanatory and remembers the setting', () => {
+  vi.useFakeTimers();
+  try {
+    const view = render(createElement(Home));
+    const button = screen.getByRole('button', { name: 'Tips', pressed: true });
+    const status = screen.getByRole('status', { name: 'Import status' });
+    expect(status.parentElement).toBe(button.parentElement);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.pointerOver(
+      within(status).getByText(
+        'Choose or drop artwork or pick and place files, or open a project.',
+      ),
+    );
+    act(() => vi.advanceTimersByTime(700));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.pointerOver(button);
+    act(() => vi.advanceTimersByTime(700));
+    expect(screen.getByRole('tooltip').textContent).toBe('Show tooltips');
+
+    view.unmount();
+    render(createElement(Home));
+    const restored = screen.getByRole('button', { name: 'Tips', pressed: false });
+    fireEvent.click(restored);
+    expect(restored.getAttribute('aria-pressed')).toBe('true');
+    expect(restored.getAttribute('aria-description')).toBe('Hide tooltips');
+  } finally {
+    vi.useRealTimers();
+  }
 });

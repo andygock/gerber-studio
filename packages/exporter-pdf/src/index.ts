@@ -15,6 +15,7 @@ import {
   PDFName,
   PDFOperator,
   PDFOperatorNames,
+  type PDFPage,
   popGraphicsState,
   pushGraphicsState,
   rgb,
@@ -26,8 +27,9 @@ import {
   setStrokingColor,
   stroke,
 } from 'pdf-lib';
+import { DEFAULT_PDF_OUTLINE_WIDTH_MM } from './outline.js';
 
-// All dimensions/tolerances stay in world mm; PDF points are an output boundary only.
+// Settings use millimetres on paper. Artwork and curve tolerances use world millimetres.
 export interface PdfOptions {
   readonly mode?: 'artwork' | 'outlines';
   readonly appearance?: 'colours' | 'black';
@@ -35,6 +37,7 @@ export interface PdfOptions {
   readonly orientation?: 'portrait' | 'landscape';
   readonly scale?: 'actual' | 'fit';
   readonly marginMm?: number;
+  // Width on paper, including when artwork is fitted to a fixed page.
   readonly strokeWidthMm?: number;
 }
 export interface PdfLayer {
@@ -64,7 +67,7 @@ export function pdfLayout(layers: readonly PdfLayer[], options: PdfOptions = {})
     orientation = options.orientation ?? 'portrait',
     scale = options.scale ?? 'actual',
     margin = options.marginMm ?? 0,
-    strokeWidth = options.strokeWidthMm ?? 0.05;
+    strokeWidth = options.strokeWidthMm ?? DEFAULT_PDF_OUTLINE_WIDTH_MM;
   if (
     !['artwork', 'outlines'].includes(mode) ||
     !['colours', 'black'].includes(appearance) ||
@@ -94,8 +97,10 @@ export function pdfLayout(layers: readonly PdfLayer[], options: PdfOptions = {})
   )
     throw new Error('PDF world coordinates exceed the safe physical precision range.');
   const pad = mode === 'outlines' ? strokeWidth / 2 : 0;
-  const artworkWidth = bounds.max.x - bounds.min.x + 2 * pad,
-    artworkHeight = bounds.max.y - bounds.min.y + 2 * pad;
+  const geometryWidth = bounds.max.x - bounds.min.x,
+    geometryHeight = bounds.max.y - bounds.min.y;
+  const artworkWidth = geometryWidth + 2 * pad,
+    artworkHeight = geometryHeight + 2 * pad;
   let width = artworkWidth + 2 * margin,
     height = artworkHeight + 2 * margin;
   if (pageSize !== 'artwork') {
@@ -119,8 +124,16 @@ export function pdfLayout(layers: readonly PdfLayer[], options: PdfOptions = {})
     throw new Error(
       'Artwork does not fit this PDF page at actual size; choose a larger page or Fit to page.',
     );
-  const factor =
-    scale === 'fit' ? Math.min(availableWidth / artworkWidth, availableHeight / artworkHeight) : 1;
+  // Reserve the paper stroke before fitting its centreline, so zooming the artwork cannot thicken it.
+  let factor = 1;
+  if (scale === 'fit') {
+    const innerWidth = availableWidth - 2 * pad;
+    const innerHeight = availableHeight - 2 * pad;
+    if (innerWidth <= 0 || innerHeight <= 0)
+      throw new Error('PDF outline width does not fit within the available page area.');
+    if (geometryWidth > 0 || geometryHeight > 0)
+      factor = Math.min(innerWidth / geometryWidth, innerHeight / geometryHeight);
+  }
   return {
     visible,
     bounds,
@@ -131,8 +144,8 @@ export function pdfLayout(layers: readonly PdfLayer[], options: PdfOptions = {})
     widthMm: width,
     heightMm: height,
     factor,
-    offsetXmm: margin + (availableWidth - artworkWidth * factor) / 2 + pad * factor,
-    offsetYmm: margin + label + (availableHeight - artworkHeight * factor) / 2 + pad * factor,
+    offsetXmm: margin + (availableWidth - geometryWidth * factor) / 2,
+    offsetYmm: margin + label + (availableHeight - geometryHeight * factor) / 2,
   };
 }
 
@@ -337,7 +350,7 @@ export async function exportPdfLayers(
       ),
       setFillingColor(colour),
       setStrokingColor(colour),
-      setLineWidth(layout.strokeWidth),
+      setLineWidth(layout.strokeWidth / layout.factor),
       setLineJoin(LineJoinStyle.Round),
     );
     for (const contour of layer.geometry?.contours ?? []) {
@@ -374,3 +387,142 @@ export function exportPdf(
 ): Promise<Uint8Array> {
   return exportPdfLayers([{ geometry, visible: true, colour: '#000000', opacity: 1 }], options);
 }
+
+type MapPoint = { readonly x: number; readonly y: number };
+
+export interface PdfOutlineMap {
+  readonly page: { width: number; height: number; margin: number };
+  // Map outline width is measured on paper, regardless of the artwork's fitted scale.
+  readonly strokeWidthMm?: number;
+  // Artwork uses world millimetres. The origin is placed at the centre of the PDF map viewport.
+  readonly camera: { centre: MapPoint; pointsPerMm: number };
+  // Callouts use PDF points from the top-left of that same viewport.
+  readonly sheets: readonly (readonly {
+    leader: readonly [MapPoint, MapPoint, MapPoint];
+    arrow: readonly [MapPoint, MapPoint, MapPoint] | null;
+    label: string;
+    labelPosition: MapPoint;
+    labelWidth: number;
+    labelAlign: 'left' | 'center' | 'right';
+  }[])[];
+  readonly title: string;
+}
+
+// Printable reference maps reuse the bounded contour curves from artwork plots.
+export async function exportPdfOutlineMap(
+  layers: readonly PdfLayer[],
+  map: PdfOutlineMap,
+): Promise<Uint8Array> {
+  const { width, height, margin } = map.page;
+  const { centre, pointsPerMm } = map.camera;
+  const strokeWidth = (map.strokeWidthMm ?? DEFAULT_PDF_OUTLINE_WIDTH_MM) * PDF_POINTS_PER_MM;
+  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0)
+    throw new Error('Invalid PDF map outline width; enter a positive width in millimetres.');
+  const viewportHeight = height - 2 * margin;
+  if (
+    ![width, height, margin, centre.x, centre.y, pointsPerMm].every(Number.isFinite) ||
+    margin < 0 ||
+    width <= 2 * margin ||
+    viewportHeight <= 0 ||
+    Math.max(width, height) > pdfLimits.pagePoints ||
+    pointsPerMm <= 0 ||
+    layers.length > pdfLimits.layers ||
+    !map.sheets.length ||
+    map.sheets.length > 500
+  )
+    throw new Error('Invalid printable map dimensions or resource limits.');
+  const artwork = layers.filter((layer) => layer.visible && layer.opacity > 0);
+  const contours = artwork.reduce(
+    (count, layer) => count + (layer.geometry?.contours.length ?? 0),
+    0,
+  );
+  if (contours > pdfLimits.contours) throw new Error('PDF map exceeds 100000 contours.');
+  const document = await PDFDocument.create();
+  document.setTitle(map.title);
+  document.setCreator('Gerber Studio');
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const glyphs = new Set(font.getCharacterSet());
+  const printable = (text: string) =>
+    Array.from(text, (character) => {
+      const code = character.codePointAt(0) ?? 0;
+      // Preserve unsupported characters in a readable form rather than dropping the reference.
+      return code < 32 ? ' ' : glyphs.has(code) ? character : `\\u{${code.toString(16)}}`;
+    }).join('');
+  const black = rgb(0, 0, 0);
+  const budget = { segments: 0 };
+  const paths: PDFOperator[] = [];
+  for (const { geometry } of artwork) {
+    for (const contour of geometry?.contours ?? [])
+      for (const operator of contourOperators(contour, centre, budget)) paths.push(operator);
+    for (const { start, end } of geometry?.previewHairlines ?? []) {
+      if (++budget.segments > pdfLimits.segments)
+        throw new Error('PDF map exceeds the segment limit.');
+      paths.push(
+        moveTo(start.x - centre.x, start.y - centre.y),
+        lineTo(end.x - centre.x, end.y - centre.y),
+      );
+    }
+  }
+  // Reuse one vector artwork form across pages so large callout groups do not duplicate board paths.
+  const artworkPage = document.addPage([width, height]);
+  artworkPage.pushOperators(
+    pushGraphicsState(),
+    concatTransformationMatrix(pointsPerMm, 0, 0, pointsPerMm, width / 2, height / 2),
+    setStrokingColor(black),
+    setLineWidth(strokeWidth / pointsPerMm),
+    setLineJoin(LineJoinStyle.Round),
+  );
+  for (let start = 0; start < paths.length; start += 1024)
+    artworkPage.pushOperators(...paths.slice(start, start + 1024));
+  artworkPage.pushOperators(stroke(), popGraphicsState());
+  const background = await document.embedPage(artworkPage);
+  document.removePage(0);
+  const drawOutline = (page: PDFPage, points: readonly MapPoint[], closed = false) => {
+    const first = points[0];
+    if (!first) return;
+    const y = (point: MapPoint) => height - margin - point.y;
+    page.pushOperators(
+      pushGraphicsState(),
+      setStrokingColor(black),
+      // A slightly heavier stroke distinguishes callouts from the underlying artwork.
+      setLineWidth(1.5 * strokeWidth),
+      moveTo(margin + first.x, y(first)),
+      ...points.slice(1).map((point) => lineTo(margin + point.x, y(point))),
+      ...(closed ? [closePath()] : []),
+      stroke(),
+      popGraphicsState(),
+    );
+  };
+  for (const [index, sheet] of map.sheets.entries()) {
+    const page = document.addPage([width, height]);
+    page.drawPage(background);
+    for (const { leader, arrow, label, labelPosition, labelWidth, labelAlign } of sheet) {
+      drawOutline(page, leader);
+      if (arrow) drawOutline(page, arrow, true);
+      const text = printable(label);
+      const size = Math.min(10, (10 * labelWidth) / Math.max(1, font.widthOfTextAtSize(text, 10)));
+      // PDF text starts at its left edge, so offset by the fitted width for centred callouts.
+      const anchor = labelAlign === 'center' ? 0.5 : labelAlign === 'right' ? 1 : 0;
+      const x = margin + labelPosition.x - anchor * font.widthOfTextAtSize(text, size);
+      page.drawText(text, {
+        x,
+        y: height - margin - labelPosition.y - size / 3,
+        size,
+        font,
+        color: black,
+      });
+    }
+    if (map.sheets.length > 1)
+      page.drawText(`${index + 1} / ${map.sheets.length}`, {
+        x: margin,
+        y: margin / 2,
+        size: 8,
+        font,
+      });
+  }
+  const bytes = await document.save({ useObjectStreams: false });
+  if (bytes.length > pdfLimits.bytes) throw new Error('PDF map exceeds 8 MB.');
+  return bytes;
+}
+
+export { exportTextReport } from './report.js';

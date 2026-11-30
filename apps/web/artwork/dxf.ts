@@ -18,10 +18,14 @@ import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
+import { type DxfBlock, expandDxf } from './dxf/expand';
+import { combineArtwork } from './replacement';
 
-// Retain code/value pairs without eager geometry conversion so layer/unit confirmation precedes admission.
+// Retain source-unit tags; stored block expansion precedes confirmed physical-unit/material admission.
 type Tag = readonly [number, string];
 export interface DxfEntity {
+  // Expanded instance identity is deterministic for a source, including repeated references.
+  readonly sourceId?: string;
   readonly layer: string;
   readonly type: string;
   readonly tags: readonly Tag[];
@@ -36,11 +40,17 @@ export interface DxfPattern {
   // Header units are a hint; the editor still requires an explicit unit confirmation.
   readonly units: 'mm' | 'in' | null;
 }
+// Absence retains historical strict nesting. Explicit choices must survive saved replacement adjustment.
+export interface DxfImportSettings {
+  readonly mode: 'nested' | 'openings';
+  readonly types: readonly string[];
+  readonly indices?: readonly number[];
+}
 // Analytic admission epsilon, independent of clipping tolerance; it never repairs or closes a path.
 const EPS = 1e-8;
 const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** ASCII model-space boundaries only. Unknown selected geometry is never silently discarded. */
+// Read ASCII model-space drawings and expand stored blocks; unknown selected geometry never disappears.
 export function readDxf(text: string): DxfPattern {
   if (text.length > 1_000_000) throw new Error('DXF exceeds 1 MB.');
   const lines = text
@@ -59,27 +69,46 @@ export function readDxf(text: string): DxfPattern {
     units: DxfPattern['units'] = null,
     eof = false;
   const entities: DxfEntity[] = [];
+  const blocks: DxfBlock[] = [];
+  let block: { name: string; tags: Tag[]; entities: DxfEntity[] } | null = null;
   for (let i = 0; i < tags.length; i++) {
     const tag = tags[i];
     if (!tag) continue;
     if (tag[0] === 0 && tag[1] === 'SECTION') {
       if (section || tags[i + 1]?.[0] !== 2) throw new Error('Malformed DXF section.');
       section = tags[++i]?.[1] ?? '';
-    } else if (tag[0] === 0 && tag[1] === 'ENDSEC') section = '';
-    else if (tag[0] === 0 && tag[1] === 'EOF') {
+    } else if (tag[0] === 0 && tag[1] === 'ENDSEC') {
+      if (block) throw new Error('Unterminated DXF block.');
+      section = '';
+    } else if (tag[0] === 0 && tag[1] === 'EOF') {
       if (section || i !== tags.length - 1) throw new Error('Malformed DXF EOF.');
       eof = true;
     } else if (section === 'HEADER' && tag[0] === 9 && tag[1] === '$INSUNITS') {
       const value = tags[i + 1];
       if (value?.[0] !== 70) throw new Error('Invalid DXF units header.');
       units = value[1] === '4' ? 'mm' : value[1] === '1' ? 'in' : null;
-    } else if (section === 'ENTITIES' && tag[0] === 0) {
+    } else if ((section === 'ENTITIES' || section === 'BLOCKS') && tag[0] === 0) {
       const body: Tag[] = [];
       while (tags[i + 1] && tags[i + 1]?.[0] !== 0) body.push(tags[++i] as Tag);
-      if (entities.length >= 2000) throw new Error('DXF exceeds 2000 entities.');
-      if (body.some(([code, value]) => code === 67 && value !== '0'))
+      if (section === 'BLOCKS' && tag[1] === 'BLOCK') {
+        if (block || blocks.length >= 2000) throw new Error('Invalid or excessive DXF blocks.');
+        const name = body.find(([code]) => code === 2)?.[1];
+        if (!name) throw new Error('DXF block requires a name.');
+        block = { name, tags: body, entities: [] };
+        blocks.push(block);
+        continue;
+      }
+      if (section === 'BLOCKS' && tag[1] === 'ENDBLK') {
+        if (!block) throw new Error('Unexpected DXF ENDBLK.');
+        block = null;
+        continue;
+      }
+      if (section === 'BLOCKS' && !block) throw new Error('DXF entity outside block.');
+      if (section === 'ENTITIES' && entities.length >= 2000)
+        throw new Error('DXF exceeds 2000 entities.');
+      if (section === 'ENTITIES' && body.some(([code, value]) => code === 67 && value !== '0'))
         throw new Error('Paper-space DXF entities are unsupported.');
-      entities.push({
+      (block?.entities ?? entities).push({
         layer: body.find(([code]) => code === 8)?.[1] ?? '0',
         type: tag[1],
         tags: body,
@@ -87,7 +116,13 @@ export function readDxf(text: string): DxfPattern {
     }
   }
   if (!eof || !entities.length) throw new Error('DXF has no complete model-space entities.');
-  return { entities, units, layers: [...new Set(entities.map((entity) => entity.layer))] };
+  const expanded = expandDxf(entities, blocks);
+  if (!expanded.length) throw new Error('DXF has no expanded model-space entities.');
+  return {
+    entities: expanded,
+    units,
+    layers: [...new Set(expanded.map((entity) => entity.layer))],
+  };
 }
 
 // Scalar duplicates are ambiguous; repeated vertex fields are separated before using this reader.
@@ -180,7 +215,37 @@ export function resolveDxf(
   pattern: DxfPattern,
   units: 'mm' | 'in',
   layers: readonly string[],
+  settings?: DxfImportSettings,
 ): GeometryDocument {
+  if (settings) {
+    if (!['nested', 'openings'].includes(settings.mode) || !settings.types.length)
+      throw new Error('Choose DXF boundary types and interpretation.');
+    if (
+      settings.types.some((type) => !pattern.entities.some((e) => e.type === type)) ||
+      settings.indices?.some(
+        (index) => !Number.isInteger(index) || index < 0 || index >= pattern.entities.length,
+      )
+    )
+      throw new Error('DXF source selection is unavailable.');
+    const entities = pattern.entities.filter(
+      (e, index) =>
+        settings.types.includes(e.type) &&
+        (!settings.indices || settings.indices.includes(index)) &&
+        layers.includes(e.layer),
+    );
+    if (!entities.length || entities.length > 10000)
+      throw new Error('No DXF boundaries selected or selection exceeds 10000 entities.');
+    const selected = { ...pattern, entities };
+    // Openings are independent positive operands. Nesting is meaningful only within the legacy strict mode.
+    if (settings.mode === 'openings')
+      return combineArtwork(
+        entities.map((entity) => ({
+          geometry: resolveDxf({ ...selected, entities: [entity] }, units, layers),
+          polarity: 'dark' as const,
+        })),
+      );
+    return resolveDxf(selected, units, layers);
+  }
   const factor = units === 'in' ? 25.4 : 1;
   if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
     throw new Error('Choose available DXF layers.');
@@ -343,4 +408,143 @@ export function resolveDxf(
     toleranceMm: 0.000001,
     approximated: false,
   });
+}
+
+// Workspace material admission first resolves each strict nesting tree, then unions its material with
+// neighbouring trees. Subtracting every hole from a global union would erase unrelated solid artwork.
+// SVG, replacement recipes and library imports retain resolveDxf's historical strict contract.
+export function resolveMergedDxf(
+  pattern: DxfPattern,
+  units: 'mm' | 'in',
+  layers: readonly string[],
+  settings?: DxfImportSettings,
+): GeometryDocument {
+  if (settings && settings.mode !== 'nested')
+    throw new Error('Merged DXF material requires nested-boundary interpretation.');
+  if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
+    throw new Error('Choose available DXF layers.');
+  if (
+    settings?.types.some((type) => !pattern.entities.some((e) => e.type === type)) ||
+    settings?.indices?.some(
+      (index) => !Number.isInteger(index) || index < 0 || index >= pattern.entities.length,
+    )
+  )
+    throw new Error('DXF source selection is unavailable.');
+  const indices = settings?.indices ? new Set(settings.indices) : null;
+  const entities = pattern.entities.filter(
+    (entity, index) =>
+      layers.includes(entity.layer) &&
+      (!settings || settings.types.includes(entity.type)) &&
+      (!indices || indices.has(index)),
+  );
+  if (!entities.length || entities.length > 10000)
+    throw new Error('Choose 1–10000 closed DXF boundaries.');
+  // Reuse all existing entity, self-intersection, coordinate-range and analytic-curve validation.
+  const contours = entities.map((entity) => {
+    const contour = resolveDxf({ ...pattern, entities: [entity] }, units, layers).contours[0];
+    if (!contour) throw new Error('Empty DXF boundary.');
+    return contour;
+  });
+  const bounds = contours.map(contourBounds),
+    edges = contours.map(boundaryEdges),
+    areas = contours.map(contourArea);
+  const candidates = contours.map(() => [] as number[]),
+    contacts: [number, number][] = [];
+  let work = 0;
+  const tick = () => {
+    if (++work > 200000) throw new Error('DXF merged nesting exceeds 200000 validation steps.');
+  };
+  const containsBounds = (a: number, b: number) => {
+    const outer = bounds[a],
+      inner = bounds[b];
+    return (
+      !!outer &&
+      !!inner &&
+      outer.min.x <= inner.min.x &&
+      outer.min.y <= inner.min.y &&
+      outer.max.x >= inner.max.x &&
+      outer.max.y >= inner.max.y
+    );
+  };
+  for (let i = 0; i < contours.length; i++)
+    for (let j = 0; j < i; j++) {
+      tick();
+      const a = bounds[i],
+        b = bounds[j];
+      if (!a || !b) throw new Error('Missing DXF bounds.');
+      // Physical bounds are a broad phase only; all potential containment/contact uses analytic edges.
+      if (
+        a.max.x < b.min.x - EPS ||
+        b.max.x < a.min.x - EPS ||
+        a.max.y < b.min.y - EPS ||
+        b.max.y < a.min.y - EPS
+      )
+        continue;
+      let contact = false;
+      for (const left of edges[i] ?? []) {
+        for (const right of edges[j] ?? []) {
+          tick();
+          if (closestEdges(left, right).distance <= EPS) {
+            contact = true;
+            break;
+          }
+        }
+        if (contact) break;
+      }
+      if (contact) {
+        contacts.push([i, j]);
+        continue;
+      }
+      const first = edges[i]?.[0]?.start,
+        second = edges[j]?.[0]?.start;
+      const left = contours[i],
+        right = contours[j];
+      if (!first || !second || !left || !right) throw new Error('Missing DXF boundary.');
+      // Simple, non-intersecting loops have constant containment along their complete boundary.
+      if (containsBounds(j, i) && contourContains(right, first)) candidates[i]?.push(j);
+      if (containsBounds(i, j) && contourContains(left, second)) candidates[j]?.push(i);
+    }
+  const parents = candidates.map(
+    (list) => [...list].sort((a, b) => (areas[a] ?? 0) - (areas[b] ?? 0))[0] ?? null,
+  );
+  const ancestors = (index: number) => {
+    const result: number[] = [];
+    for (
+      let parent = parents[index];
+      parent !== null && parent !== undefined;
+      parent = parents[parent]
+    ) {
+      tick();
+      if (result.includes(parent)) throw new Error('Invalid DXF nesting cycle.');
+      result.push(parent);
+    }
+    return result;
+  };
+  const ancestry = contours.map((_, index) => ancestors(index));
+  for (const [index, list] of candidates.entries())
+    if (list.some((parent) => !ancestry[index]?.includes(parent)))
+      throw new Error(
+        'DXF nested boundary has ambiguous ownership between overlapping outer shapes.',
+      );
+  for (const [a, b] of contacts) {
+    // A touching inner loop could be a cutout or independent positive shape. Never promote it to
+    // material merely because strict containment failed; require explicit source editing instead.
+    if (parents[a] !== null || parents[b] !== null || containsBounds(a, b) || containsBounds(b, a))
+      throw new Error(
+        'DXF nested boundaries touch or overlap ambiguously; only independent outer shapes may merge.',
+      );
+  }
+  const groups = new Map<number, DxfEntity[]>();
+  for (const [index, entity] of entities.entries()) {
+    const root = ancestry[index]?.at(-1) ?? index;
+    const group = groups.get(root) ?? [];
+    group.push(entity);
+    groups.set(root, group);
+  }
+  return combineArtwork(
+    [...groups.values()].map((group) => ({
+      geometry: resolveDxf({ ...pattern, entities: group }, units, layers),
+      polarity: 'dark' as const,
+    })),
+  );
 }

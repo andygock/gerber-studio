@@ -6,6 +6,16 @@ import { MenuBar } from '../../apps/web/viewer/MenuBar.js';
 import { defaultNavigation, navigationMenuShortcut } from '../../apps/web/viewer/navigation';
 
 afterEach(cleanup);
+it('waits for the application header without mounting a temporary viewer menu', () => {
+  const menus = [{ label: 'File', actions: [] }];
+  const view = render(createElement(MenuBar, { menus, host: null }));
+  expect(view.container.querySelector('nav')).toBeNull();
+  const header = document.createElement('header');
+  view.rerender(createElement(MenuBar, { menus, host: header }));
+  expect(view.container.querySelector('nav')).toBeNull();
+  expect(header.querySelector('button')?.textContent).toBe('File');
+});
+
 it('updates visible shortcut hints for an open menu without changing command identity', () => {
   const menus = [{ label: 'View', actions: [{ label: 'Fit all', run: vi.fn() }] }];
   const view = render(

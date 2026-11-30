@@ -2,6 +2,8 @@
 
 **Status:** Binding project requirement from v1.3.
 
+For workflow, information architecture and friction reduction, see [UX design notes](UX_DESIGN.md).
+
 ## Mandatory rules
 
 - Use **CSS Modules** (`*.module.css`) for all app component, page, layout and interactive state styling. Use locally scoped semantic class names, not Tailwind utilities or CSS-in-JS.

@@ -9,7 +9,8 @@ export type NavigationAction =
   | 'zoomIn'
   | 'zoomOut'
   | 'grid'
-  | 'snap';
+  | 'snap'
+  | StencilShortcutAction;
 export interface NavigationSettings {
   profile: NavigationProfileId;
   reverseZoom: boolean;
@@ -75,6 +76,16 @@ export const defaultNavigation: NavigationSettings = {
   zoomSpeed: 1,
   bindings: {},
 };
+export const stencilPresetSlots = ['stencilPreset1', 'stencilPreset2', 'stencilPreset3'] as const;
+export const stencilShortcutLabels = {
+  findStencilPreset: 'Find stencil preset',
+  repeatStencilEdit: 'Repeat last stencil edit',
+  stencilPreset1: 'Stencil preset 1',
+  stencilPreset2: 'Stencil preset 2',
+  stencilPreset3: 'Stencil preset 3',
+} as const;
+export type StencilShortcutAction = keyof typeof stencilShortcutLabels;
+
 export const navigationActions: readonly NavigationAction[] = [
   'fit',
   'previous',
@@ -84,6 +95,9 @@ export const navigationActions: readonly NavigationAction[] = [
   'zoomOut',
   'grid',
   'snap',
+  'findStencilPreset',
+  'repeatStencilEdit',
+  ...stencilPresetSlots,
 ];
 // Restrict overrides to one/two key chords. This also bounds storage and avoids ambiguous text parsing.
 export function validNavigationBinding(value: unknown): value is string {
@@ -135,6 +149,10 @@ export function effectiveBindings(settings: NavigationSettings) {
   };
 }
 
+export const commandFocusShortcut = 'Double Tab';
+export const moveToNewLayerShortcut = 'M N';
+// Canvas context-menu chords are handled before the configurable shortcut resolver.
+const reservedCanvasShortcuts = ['Shift+F10', 'Ctrl+Shift+F10'];
 export const fixedMenuShortcuts: Readonly<Record<string, string>> = {
   'Open project…': 'Ctrl+O',
   'Save project': 'Ctrl+S',
@@ -144,7 +162,9 @@ export const fixedMenuShortcuts: Readonly<Record<string, string>> = {
   'Copy artwork': 'Ctrl+C',
   'Cut artwork': 'Ctrl+X',
   'Paste artwork': 'Ctrl+V',
+  'Clear selection': 'Ctrl+D',
   'Delete artwork': 'Delete',
+  'Move to new layer': moveToNewLayerShortcut,
 };
 // One action-name adapter joins the existing command/menu model to profile action IDs. An explicit
 // empty override must remain empty, so disabled shortcuts never reappear as misleading hints.
@@ -161,6 +181,8 @@ export function navigationMenuShortcut(
     'Zoom out': 'zoomOut',
     Grid: 'grid',
     'Snap to geometry': 'snap',
+    'Find stencil preset': 'findStencilPreset',
+    'Repeat last stencil edit': 'repeatStencilEdit',
   };
   const id = action[label];
   if (id) {
@@ -175,8 +197,14 @@ export function bindingConflicts(settings: NavigationSettings): string[] {
   const entries = Object.entries(effectiveBindings(settings)).filter(([, value]) => value);
   return [
     ...entries.flatMap(([action, value]) =>
-      Object.entries(fixedMenuShortcuts)
-        .filter(([, other]) => other === value || value?.startsWith(`${other} `))
+      [
+        ...Object.entries(fixedMenuShortcuts),
+        ...reservedCanvasShortcuts.map((key) => [key, key] as const),
+      ]
+        .filter(
+          ([, other]) =>
+            other === value || value?.startsWith(`${other} `) || other.startsWith(`${value} `),
+        )
         .map(([other]) => `${action} / ${other}: ${value}`),
     ),
     ...entries.flatMap(([action, value], index) =>
@@ -245,17 +273,24 @@ export function resolveNavigationKey(
   chord: string,
   pending: { chord: string; time: number } | null,
   now: number,
+  allowMoveToNew = false,
+  allowStencil = false,
 ): {
-  action: NavigationAction | null;
+  action: NavigationAction | 'moveToNew' | null;
   pending: { chord: string; time: number } | null;
   handled: boolean;
 } {
-  const entries = Object.entries(effectiveBindings(settings)).filter(([, value]) => value);
+  // Stencil mappings are idle-canvas actions and must leave active tool input alone.
+  const entries = Object.entries(effectiveBindings(settings)).filter(
+    ([action, value]) => value && (allowStencil || !Object.hasOwn(stencilShortcutLabels, action)),
+  );
+  if (allowMoveToNew) entries.push(['moveToNew', moveToNewLayerShortcut]);
   const sequence = pending && now - pending.time < 1200 ? `${pending.chord} ${chord}` : chord;
   const match =
     entries.find(([, binding]) => binding === sequence) ??
     entries.find(([, binding]) => binding === chord);
-  if (match) return { action: match[0] as NavigationAction, pending: null, handled: true };
+  if (match)
+    return { action: match[0] as NavigationAction | 'moveToNew', pending: null, handled: true };
   if (entries.some(([, binding]) => binding?.startsWith(`${chord} `)))
     return { action: null, pending: { chord, time: now }, handled: true };
   // Altium V D is an equivalent fit adaptation: this application has no separate board/document frame.

@@ -1,13 +1,14 @@
 'use client';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer, DrawingArray } from '@gerber-studio/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { validateArray } from '../artwork/arrays';
 import type { ArtworkEditing } from '../artwork/types';
 import type { CoordinateFrame } from './coordinates';
 import styles from './DrawingPanel.module.css';
+import { readSessionSetting, writeSessionSetting } from './session-setting';
 
-// New arrays inherit only the current drafting frame; saved arrays retain their own physical settings.
+// With no reusable parameters, a new array defaults to the current drafting frame.
 const defaultArray = (kind: DrawingArray['kind'], frame: CoordinateFrame): DrawingArray =>
   kind === 'polar'
     ? { kind, count: 4, centre: frame.origin, sweep: 360, rotateItems: true }
@@ -21,6 +22,8 @@ export function ArrayPanel({
   kind,
   onKind,
   frame,
+  drawingId,
+  onDrawingSelected,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   ids: readonly string[];
@@ -28,29 +31,71 @@ export function ArrayPanel({
   kind: DrawingArray['kind'];
   onKind: (kind: DrawingArray['kind']) => void;
   frame: CoordinateFrame;
+  drawingId?: string | null | undefined;
+  onDrawingSelected?: ((id: string | null) => void) | undefined;
 }) {
   const [chosen, setChosen] = useState(''),
     [status, setStatus] = useState('');
   const definitions = layer?.drawings ?? [];
-  const source =
-    chosen === 'material' || definitions.some((d) => d.id === chosen)
-      ? chosen
-      : ids.length
-        ? 'material'
+  // The current selection owns the source; stale form choices must not target a different shape.
+  const source = ids.length
+    ? 'material'
+    : drawingId && definitions.some((d) => d.id === drawingId)
+      ? drawingId
+      : definitions.some((d) => d.id === chosen)
+        ? chosen
         : (definitions.at(-1)?.id ?? 'material');
   const definition = definitions.find((d) => d.id === source);
   const [array, setArray] = useState<DrawingArray>(defaultArray(kind, frame));
   // biome-ignore lint/correctness/useExhaustiveDependencies: layer/source ownership resets form state even when both shapes have no saved array.
   useEffect(() => {
-    setArray(definition?.array?.kind === kind ? definition.array : defaultArray(kind, frame));
+    const fallback = defaultArray(kind, frame);
+    const remembered = readSessionSetting<DrawingArray>(`array.${kind}`, (value) => {
+      validateArray(value);
+      return value.kind === kind;
+    });
+    // Stored drawing arrays own their parameters. New polar arrays acquire a centre from the
+    // current drafting frame because a previous centre can refer to different artwork.
+    setArray(
+      definition?.array?.kind === kind
+        ? definition.array
+        : remembered?.kind === 'polar'
+          ? { ...remembered, centre: frame.origin }
+          : (remembered ?? fallback),
+    );
     setStatus('');
   }, [definition?.array, kind, frame, layer?.id, source]);
-  const disabled =
-    !layer?.geometry ||
-    !!editing?.disabled ||
-    (source === 'material'
-      ? !ids.length || !editing?.onArray
-      : !definition || !editing?.onDrawings);
+  const updateArray = (next: DrawingArray) => {
+    setArray(next);
+    if (!definition?.array) {
+      const reusable = next.kind === 'polar' ? { ...next, centre: { x: 0, y: 0 } } : next;
+      writeSessionSetting(`array.${next.kind}`, reusable, (value) => {
+        validateArray(value);
+        return true;
+      });
+    }
+  };
+  const reasonId = useId();
+  // Explain the first unmet prerequisite beside Apply; validation remains enforced on submission.
+  let unavailable = !layer?.geometry
+    ? 'Choose a ready layer.'
+    : editing?.disabled
+      ? 'Wait for the current edit to finish.'
+      : source === 'material' && !ids.length
+        ? 'Select material to copy, or choose an editable shape.'
+        : source === 'material' && !editing?.onArray
+          ? 'Array editing is unavailable for this selection.'
+          : source !== 'material' && (!definition || !editing?.onDrawings)
+            ? 'Choose an editable shape.'
+            : '';
+  if (!unavailable) {
+    try {
+      validateArray(array);
+    } catch (error) {
+      unavailable = error instanceof Error ? error.message : 'Check array dimensions.';
+    }
+  }
+  const disabled = !!unavailable;
   const number = (label: string, value: number, change: (value: number) => void) => (
     <label key={label}>
       {label}
@@ -67,7 +112,7 @@ export function ArrayPanel({
   );
   return (
     <form
-      className={styles.panel}
+      className={`${styles.panel} ${styles.editor}`}
       aria-label="Array settings"
       onSubmit={(event) => {
         event.preventDefault();
@@ -91,100 +136,118 @@ export function ArrayPanel({
         })();
       }}
     >
-      <label>
-        Type{' '}
-        <select
-          aria-label="Array type"
-          value={kind}
-          onChange={(event) => onKind(event.target.value as DrawingArray['kind'])}
-        >
-          <option value="rectangular">Rectangular</option>
-          <option value="polar">Polar</option>
-        </select>
-      </label>
-      <label>
-        Source{' '}
-        <select
-          aria-label="Array source"
-          value={source}
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          <option value="material">Selected material ({ids.length})</option>
-          {definitions.map((d, index) => (
-            <option key={d.id} value={d.id}>
-              {index + 1}. {d.primitive.kind} (editable)
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>
-        {source === 'material'
-          ? 'Copies selected material; bakes shape definitions.'
-          : 'Keeps shape dimensions and array settings editable.'}{' '}
-        Counts include the original.
-      </p>
-      {array.kind === 'rectangular' ? (
-        <>
-          {number('Rows', array.rows, (rows) => setArray({ ...array, rows }))}
-          {number('Columns', array.columns, (columns) => setArray({ ...array, columns }))}
-          {number('Row pitch (mm)', array.rowPitch, (rowPitch) => setArray({ ...array, rowPitch }))}
-          {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
-            setArray({ ...array, columnPitch }),
-          )}
-          {number('Angle (degrees)', array.angle, (angle) => setArray({ ...array, angle }))}
-        </>
-      ) : (
-        <>
-          {number('Count', array.count, (count) => setArray({ ...array, count }))}
-          {number('Centre X (world mm)', array.centre.x, (x) =>
-            setArray({ ...array, centre: { ...array.centre, x } }),
-          )}
-          {number('Centre Y (world mm)', array.centre.y, (y) =>
-            setArray({ ...array, centre: { ...array.centre, y } }),
-          )}
-          {number('Sweep (degrees)', array.sweep, (sweep) => setArray({ ...array, sweep }))}
-          <label>
-            <input
-              aria-label="Array Rotate items"
-              type="checkbox"
-              checked={array.rotateItems}
-              onChange={(event) => setArray({ ...array, rotateItems: event.target.checked })}
-            />{' '}
-            Rotate items
-          </label>
-        </>
-      )}
-      <div className={styles.actions}>
-        <button type="submit" disabled={disabled}>
-          Apply array
-        </button>
-        {definition?.array && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              if (layer?.geometry)
-                void editing?.onDrawings?.(
-                  layer.id,
-                  layer.geometry,
-                  definitions.map((d) => {
-                    if (d.id !== source) return d;
-                    const { array: _array, ...single } = d;
-                    return single;
-                  }),
-                );
+      <div className={styles.editorBody}>
+        <label>
+          Type{' '}
+          <select
+            aria-label="Array type"
+            value={kind}
+            onChange={(event) => onKind(event.target.value as DrawingArray['kind'])}
+          >
+            <option value="rectangular">Rectangular</option>
+            <option value="polar">Polar</option>
+          </select>
+        </label>
+        <label>
+          Source{' '}
+          <select
+            aria-label="Array source"
+            value={source}
+            onChange={(event) => {
+              setChosen(event.target.value);
+              onDrawingSelected?.(event.target.value === 'material' ? null : event.target.value);
             }}
           >
-            Remove array
-          </button>
+            {ids.length > 0 && <option value="material">Selected material ({ids.length})</option>}
+            {definitions.map((d, index) => (
+              <option key={d.id} value={d.id}>
+                {index + 1}. {d.primitive.kind} (editable)
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>
+          {source === 'material'
+            ? 'Copies selected material; bakes shape definitions.'
+            : 'Keeps shape dimensions and array settings editable.'}{' '}
+          Counts include the original.
+        </p>
+        {array.kind === 'rectangular' ? (
+          <>
+            <div className={styles.pair}>
+              {number('Rows', array.rows, (rows) => updateArray({ ...array, rows }))}
+              {number('Columns', array.columns, (columns) => updateArray({ ...array, columns }))}
+            </div>
+            <div className={styles.pair}>
+              {number('Row pitch (mm)', array.rowPitch, (rowPitch) =>
+                updateArray({ ...array, rowPitch }),
+              )}
+              {number('Column pitch (mm)', array.columnPitch, (columnPitch) =>
+                updateArray({ ...array, columnPitch }),
+              )}
+            </div>
+            {number('Angle (degrees)', array.angle, (angle) => updateArray({ ...array, angle }))}
+          </>
+        ) : (
+          <>
+            {number('Count', array.count, (count) => updateArray({ ...array, count }))}
+            {number('Centre X (world mm)', array.centre.x, (x) =>
+              setArray({ ...array, centre: { ...array.centre, x } }),
+            )}
+            {number('Centre Y (world mm)', array.centre.y, (y) =>
+              setArray({ ...array, centre: { ...array.centre, y } }),
+            )}
+            {number('Sweep (degrees)', array.sweep, (sweep) => updateArray({ ...array, sweep }))}
+            <label>
+              <input
+                aria-label="Array Rotate items"
+                type="checkbox"
+                checked={array.rotateItems}
+                onChange={(event) => updateArray({ ...array, rotateItems: event.target.checked })}
+              />{' '}
+              Rotate items
+            </label>
+          </>
         )}
       </div>
-      <p role="status">
-        {status ||
-          (kind === 'polar'
-            ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
-            : 'Rectangular array; negative pitches reverse direction.')}
-      </p>
+      <footer className={styles.editorFooter}>
+        <div className={styles.actions}>
+          <button
+            type="submit"
+            disabled={disabled}
+            aria-describedby={unavailable ? reasonId : undefined}
+          >
+            Apply array
+          </button>
+          {definition?.array && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                if (layer?.geometry)
+                  void editing?.onDrawings?.(
+                    layer.id,
+                    layer.geometry,
+                    definitions.map((d) => {
+                      if (d.id !== source) return d;
+                      const { array: _array, ...single } = d;
+                      return single;
+                    }),
+                  );
+              }}
+            >
+              Remove array
+            </button>
+          )}
+        </div>
+        <p role="status" id={reasonId}>
+          {unavailable ||
+            status ||
+            (kind === 'polar'
+              ? 'Full turns exclude a duplicate endpoint; partial sweeps include both ends. Positive angles are anticlockwise.'
+              : 'Rectangular array; negative pitches reverse direction.')}
+        </p>
+      </footer>
     </form>
   );
 }

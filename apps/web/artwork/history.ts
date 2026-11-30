@@ -11,6 +11,8 @@ interface Change {
 // A transaction may touch several layers; snapshots retain immutable geometry rather than copying it.
 export interface ArtworkEdit {
   readonly label: string;
+  readonly beforeSelection: readonly string[];
+  readonly afterSelection: readonly string[];
   readonly changes: readonly Change[];
   readonly beforeActive: string | null;
   readonly afterActive: string | null;
@@ -22,6 +24,16 @@ export interface ArtworkHistory {
 export const emptyArtworkHistory: ArtworkHistory = { past: [], future: [] };
 const historyLimit = 100;
 
+// Both stacks replay from the end. Format a snapshot without changing their order or retaining artwork.
+export function describeArtworkHistory({ past, future }: ArtworkHistory): string {
+  if (!past.length && !future.length) return 'No artwork edits to undo or redo.';
+  const steps = (edits: readonly ArtworkEdit[]) =>
+    edits.length
+      ? [...edits].reverse().map(({ label }, index) => `${index + 1}. ${label}`)
+      : ['None.'];
+  return ['Undo (next first)', ...steps(past), 'Redo (next first)', ...steps(future)].join('\n');
+}
+
 // Record artwork identity changes only; presentation edits do not consume the bounded undo stack.
 export function recordArtworkEdit(
   history: ArtworkHistory,
@@ -30,6 +42,8 @@ export function recordArtworkEdit(
   after: readonly Layer[],
   beforeActive: string | null,
   afterActive: string | null,
+  beforeSelection: readonly string[] = beforeActive ? [beforeActive] : [],
+  afterSelection: readonly string[] = afterActive ? [afterActive] : [],
 ): ArtworkHistory {
   const old = new Map(before.map((layer) => [layer.id, layer]));
   const next = new Map(after.map((layer) => [layer.id, layer]));
@@ -45,11 +59,21 @@ export function recordArtworkEdit(
       a.drawings === b.drawings
     )
       return [];
-    return [{ id, before: a, after: b, index: after.findIndex((layer) => layer.id === id) }];
+    return [
+      {
+        id,
+        before: a,
+        after: b,
+        index: (b ? after : before).findIndex((layer) => layer.id === id),
+      },
+    ];
   });
   if (!changes.length) return history;
   return {
-    past: [...history.past, { label, changes, beforeActive, afterActive }].slice(-historyLimit),
+    past: [
+      ...history.past,
+      { label, changes, beforeActive, afterActive, beforeSelection, afterSelection },
+    ].slice(-historyLimit),
     // Fresh edits abandon the redo path because its snapshots no longer follow the current state.
     future: [],
   };
@@ -64,6 +88,7 @@ export function replayArtworkEdit(
   history: ArtworkHistory;
   layers: readonly Layer[];
   active: string | null;
+  selection: readonly string[];
   label: string;
 } | null {
   const entry = (direction === 'undo' ? history.past : history.future).at(-1);
@@ -77,15 +102,19 @@ export function replayArtworkEdit(
       throw new Error('Artwork history no longer matches the current layers.');
   }
   let result = [...layers];
+  const insertions: { index: number; layer: Layer }[] = [];
   const changes = entry.changes.map((change): Change => {
     const target = direction === 'undo' ? change.before : change.after;
     const actual = current.get(change.id);
     if (!target) {
       result = result.filter((layer) => layer.id !== change.id);
-      // Keep later presentation edits when a created layer is removed then redone.
-      return { ...change, after: actual ?? change.after };
+      // Retain the latest appearance when replay removes a layer from either side of the transaction.
+      const index = layers.findIndex((layer) => layer.id === change.id);
+      return direction === 'undo'
+        ? { ...change, index, after: actual ?? change.after }
+        : { ...change, index, before: actual ?? change.before };
     }
-    if (!actual) result.splice(Math.max(0, change.index), 0, target);
+    if (!actual) insertions.push({ index: change.index, layer: target });
     else
       result = result.map((layer) =>
         layer.id === change.id
@@ -104,9 +133,13 @@ export function replayArtworkEdit(
       );
     return change;
   });
+  // Reinsert in stack order even if layers were reordered between Undo and Redo.
+  for (const { index, layer } of insertions.sort((a, b) => a.index - b.index))
+    result.splice(index, 0, layer);
   const updated = { ...entry, changes };
   return {
     layers: result,
+    selection: direction === 'undo' ? entry.beforeSelection : entry.afterSelection,
     active: direction === 'undo' ? entry.beforeActive : entry.afterActive,
     label: entry.label,
     history:

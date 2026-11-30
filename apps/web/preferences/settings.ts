@@ -1,3 +1,5 @@
+import { DEFAULT_PDF_OUTLINE_WIDTH_MM } from '@gerber-studio/exporter-pdf/outline';
+import { defaultMapPdfArrowheads, type MapPdfArrowheads } from '../pick-and-place/map-pdf-options';
 import type { ProjectSettings } from '../project/codec';
 import { defaultGrid, type GridOptions } from '../viewer/grid';
 import {
@@ -22,7 +24,7 @@ export const defaultExportSettings: ProjectSettings = {
     orientation: 'portrait',
     scale: 'actual',
     marginMm: 0,
-    strokeWidthMm: 0.05,
+    strokeWidthMm: DEFAULT_PDF_OUTLINE_WIDTH_MM,
   },
 };
 export interface Preferences {
@@ -30,6 +32,7 @@ export interface Preferences {
   layerSplit: number;
   dcodeSplit: number;
   showOrigin: boolean;
+  tipsEnabled: boolean;
   grid: GridOptions;
   crosshair: boolean;
   snapping: boolean;
@@ -39,20 +42,23 @@ export interface Preferences {
   rightWidth: number;
   matchingTolerance: number;
   exports: ProjectSettings;
+  mapPdfArrowheads: MapPdfArrowheads;
 }
 export const defaultPreferences: Preferences = {
   navigation: defaultNavigation,
   layerSplit: 0.55,
   dcodeSplit: 0.55,
   showOrigin: true,
+  tipsEnabled: true,
   grid: defaultGrid,
   crosshair: true,
   snapping: true,
   snapModes: ['geometric-center', 'center', 'endpoint', 'nearest'],
   leftWidth: 280,
   rightWidth: 280,
-  matchingTolerance: 0.1,
+  matchingTolerance: 0.02,
   exports: defaultExportSettings,
+  mapPdfArrowheads: defaultMapPdfArrowheads,
 };
 const object = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -72,11 +78,13 @@ export function normalisePreferences(value: unknown): Preferences {
     pdf = object(exports.pdf),
     defaults = defaultExportSettings;
   const grid = object(input.grid);
+  const mapPdfArrowheads = object(input.mapPdfArrowheads);
   return {
     navigation: normaliseNavigation(input.navigation),
     layerSplit: number(input.layerSplit, 0.25, 0.75, 0.55),
     dcodeSplit: number(input.dcodeSplit, 0.25, 0.75, 0.55),
     showOrigin: typeof input.showOrigin === 'boolean' ? input.showOrigin : true,
+    tipsEnabled: typeof input.tipsEnabled === 'boolean' ? input.tipsEnabled : true,
     grid: {
       enabled: typeof grid.enabled === 'boolean' ? grid.enabled : false,
       units: choice(grid.units, ['mm', 'in'], 'mm'),
@@ -104,7 +112,24 @@ export function normalisePreferences(value: unknown): Preferences {
       : defaultPreferences.snapModes,
     leftWidth: number(input.leftWidth, 240, 480, 280),
     rightWidth: number(input.rightWidth, 240, 480, 280),
-    matchingTolerance: number(input.matchingTolerance, 0.000003, 1, 0.1),
+    matchingTolerance: number(
+      input.matchingTolerance,
+      0.000003,
+      1,
+      defaultPreferences.matchingTolerance,
+    ),
+    mapPdfArrowheads: {
+      visible:
+        typeof mapPdfArrowheads.visible === 'boolean'
+          ? mapPdfArrowheads.visible
+          : defaultMapPdfArrowheads.visible,
+      sizePercent: number(
+        mapPdfArrowheads.sizePercent,
+        1,
+        100,
+        defaultMapPdfArrowheads.sizePercent,
+      ),
+    },
     exports: {
       svgMode: choice(exports.svgMode, ['artwork', 'outlines'], defaults.svgMode),
       svgUnits: choice(exports.svgUnits, ['mm', 'in'], defaults.svgUnits),

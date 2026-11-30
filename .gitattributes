@@ -4,3 +4,6 @@
 *.pdf binary
 # Preserve independently generated DXF string records, including legitimate trailing spaces.
 *.dxf text eol=lf whitespace=-blank-at-eol
+
+# S001 was independently approved with CRLF DXF records. Preserve the hashed bytes.
+tests/fixtures/stencil/*.dxf -text !eol

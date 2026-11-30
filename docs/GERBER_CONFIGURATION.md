@@ -53,7 +53,9 @@ Macro-variable reassignment is allowed by default. Each assignment evaluates its
 
 `hideDeprecationWarnings` defaults to `true`, including when omitted. It hides historical syntax/format, deprecated attributes/rectangular strokes and aperture/macro-variable reassignment warnings in the layer panel. Set it to `false` to show them. Other warnings and all errors remain visible; full diagnostics remain available in export reports. This is an app display setting and does not change parsing or geometry.
 
-The standalone interpreter accepts the interpretation options above, excluding the app-only `hideDeprecationWarnings`; it does not read files or depend on the app. The standalone syntax parser has a separate `allowLegacySyntax: false` option for modern-only consumers. Unknown geometry-changing commands remain errors.
+`stencilChecksUseGeometryTolerance` defaults to `false`. Stencil manufacturability checks compare measured values directly with their limits. Set it to `true` to include the recorded boundary allowance in threshold comparisons. This setting applies to the same checks in stencil edit analysis and reports. [Stencil preparation](STENCIL_PREPARATION.md#manufacturability-checks) describes the checks and the separate paste-release analysis.
+
+The standalone interpreter accepts the interpretation options above. `hideDeprecationWarnings` and `stencilChecksUseGeometryTolerance` are application policy. The interpreter reads no files and has no app dependency. The standalone syntax parser has a separate `allowLegacySyntax: false` option for modern-only consumers. Unknown geometry-changing commands remain errors.
 
 `negativeImageBoundsMm` supplies a finite export frame in world millimetres for IPNEG, whose original background is unbounded. Without it conversion fails with a bounds-required diagnostic. The image is complemented and cropped to this frame after all image transforms:
 

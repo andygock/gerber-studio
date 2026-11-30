@@ -23,6 +23,7 @@ export function freezeDrawings(
   )
     throw new Error('Invalid drawing operation count or duplicate identity.');
   const copies = structuredClone(definitions);
+  validateDrawingGraph(copies);
   let nodes = 0;
   const freeze = (value: unknown, depth = 0): void => {
     if (++nodes > 2_000_000 || depth > 64)
@@ -47,6 +48,15 @@ function vertex(points: readonly PointMm[], index: number): PointMm {
   return point;
 }
 export function validateDrawing(definition: DrawingDefinition): void {
+  if (
+    definition.boolean &&
+    (!['union', 'subtract', 'intersect', 'xor'].includes(definition.boolean.operation) ||
+      !Array.isArray(definition.boolean.operands) ||
+      definition.boolean.operands.length !== 2 ||
+      definition.boolean.operands.some((id) => typeof id !== 'string' || !id) ||
+      definition.boolean.operands[0] === definition.boolean.operands[1])
+  )
+    throw new Error('Boolean requires an operation and two distinct operands.');
   if (
     !definition.id ||
     definition.id.length > 128 ||
@@ -201,7 +211,86 @@ export function drawingGeometry(definition: DrawingDefinition): GeometryDocument
   return geometry;
 }
 
-// Polarity is applied sequentially within one layer; later clear operands can only remove existing material.
+// A bounded DAG makes recursive Boolean sources safe across Worker/project boundaries.
+export function validateDrawingGraph(definitions: readonly DrawingDefinition[]): void {
+  if (
+    definitions.length > drawingLimit ||
+    new Set(definitions.map((d) => d.id)).size !== definitions.length
+  )
+    throw new Error('Invalid drawing graph count or duplicate identity.');
+  const byId = new Map(definitions.map((d) => [d.id, d]));
+  const done = new Set<string>();
+  const visit = (id: string, path: Set<string>): void => {
+    if (path.has(id)) throw new Error('Circular Boolean drawing dependency.');
+    if (done.has(id)) return;
+    const definition = byId.get(id);
+    if (!definition) throw new Error('Missing Boolean drawing operand.');
+    validateDrawing(definition);
+    const next = new Set(path).add(id);
+    definition.boolean?.operands.forEach((operand) => {
+      visit(operand, next);
+    });
+    done.add(id);
+  };
+  definitions.forEach((d) => {
+    visit(d.id, new Set());
+  });
+}
+
+// Set identities use the established topology engine; subtraction order is explicitly A minus B.
+export function resolveDrawingDefinitions(
+  definitions: readonly DrawingDefinition[],
+): ReadonlyMap<string, GeometryDocument> {
+  validateDrawingGraph(definitions);
+  const resolved = new Map<string, GeometryDocument>();
+  let cachedVertices = 0;
+  const byId = new Map(definitions.map((d) => [d.id, d]));
+  const difference = (a: GeometryDocument, b: GeometryDocument) =>
+    combineArtwork([
+      { geometry: a, polarity: 'dark' },
+      { geometry: b, polarity: 'clear' },
+    ]);
+  const resolve = (id: string): GeometryDocument => {
+    const previous = resolved.get(id);
+    if (previous) return previous;
+    const d = byId.get(id);
+    if (!d) throw new Error('Missing drawing operand.');
+    let geometry: GeometryDocument;
+    if (d.boolean) {
+      const a = resolve(d.boolean.operands[0]),
+        b = resolve(d.boolean.operands[1]);
+      geometry =
+        d.boolean.operation === 'subtract'
+          ? difference(a, b)
+          : d.boolean.operation === 'intersect'
+            ? difference(a, difference(a, b))
+            : d.boolean.operation === 'xor'
+              ? combineArtwork([
+                  { geometry: difference(a, b), polarity: 'dark' },
+                  { geometry: difference(b, a), polarity: 'dark' },
+                ])
+              : combineArtwork([
+                  { geometry: a, polarity: 'dark' },
+                  { geometry: b, polarity: 'dark' },
+                ]);
+    } else geometry = drawingGeometry(d);
+    if (d.array) geometry = arrayGeometry(geometry, d.array);
+    cachedVertices += geometry.contours.reduce(
+      (sum, c) => sum + (c.kind === 'circle' ? 4 : c.vertices.length),
+      0,
+    );
+    if (cachedVertices > gerberOptions.maxGeometryVertices)
+      throw new Error('Drawing dependency geometry exceeds the vertex budget.');
+    resolved.set(id, geometry);
+    return geometry;
+  };
+  definitions.forEach((d) => {
+    resolve(d.id);
+  });
+  return resolved;
+}
+
+// Polarity is applied sequentially within one layer; referenced sources contribute only through results.
 export function replayDrawings(
   base: GeometryDocument,
   definitions: readonly DrawingDefinition[],
@@ -212,6 +301,8 @@ export function replayDrawings(
   )
     throw new Error(`At most ${drawingLimit} uniquely identified drawing operations per layer.`);
   let result = base;
+  validateDrawingGraph(definitions);
+  const consumed = new Set(definitions.flatMap((d) => d.boolean?.operands ?? []));
   // Admit aggregate replay work before resolving any operand; per-array limits alone would permit many
   // individually valid arrays to multiply the layer's vertex allocation without a bound.
   let vertices = base.contours.reduce(
@@ -220,7 +311,6 @@ export function replayDrawings(
   );
   for (const definition of definitions) {
     validateDrawing(definition);
-    if (!definition.enabled) continue;
     const p = definition.primitive,
       array = definition.array;
     const seed =
@@ -236,15 +326,14 @@ export function replayDrawings(
     if (vertices > gerberOptions.maxGeometryVertices)
       throw new Error('Drawing replay exceeds the configured geometry vertex budget.');
   }
+  const resolved = resolveDrawingDefinitions(definitions);
   for (const definition of definitions) {
     validateDrawing(definition);
-    if (definition.enabled)
+    if (definition.enabled && !consumed.has(definition.id))
       result = combineArtwork([
         { geometry: result, polarity: 'dark' },
         {
-          geometry: definition.array
-            ? arrayGeometry(drawingGeometry(definition), definition.array)
-            : drawingGeometry(definition),
+          geometry: resolved.get(definition.id) as GeometryDocument,
           polarity: definition.polarity,
         },
       ]);

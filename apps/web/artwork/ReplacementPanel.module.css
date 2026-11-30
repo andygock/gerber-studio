@@ -1,5 +1,9 @@
 .panel {
-  padding: var(--spacing-2);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 .panel h3 {
   margin: 0 0 var(--spacing-2);
@@ -7,6 +11,16 @@
 }
 .panel p {
   margin: var(--spacing-1) 0;
+}
+.header {
+  flex-shrink: 0;
+  padding: var(--spacing-2);
+  border-bottom: 1px solid var(--colour-border);
+}
+.placement {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-bottom: var(--spacing-1);
 }
 .fields {
   display: grid;
@@ -32,20 +46,23 @@
 .fields select {
   max-width: 150px;
 }
-/* Wrap action/anchor controls within the fixed tool dock; long workflows scroll in the owning PatternPanel.
- */
+/* Action and anchor rows wrap within the replacement editor’s own scrolling and fixed tracks. */
 .row {
   display: flex;
   gap: var(--spacing-1);
   flex-wrap: wrap;
   margin: var(--spacing-1) 0;
 }
-.preview {
-  display: block;
-  width: 100%;
+/* Keep the border outside the drawing and pointer coordinate frame. */
+.previewFrame {
   height: 160px;
   border: 1px solid var(--colour-border);
   background: var(--colour-background);
+}
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
   touch-action: none;
 }
 .list {
@@ -53,10 +70,16 @@
   overflow: auto;
   margin: var(--spacing-1) 0;
 }
-.list label {
+.list .setRow {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--spacing-1);
+  margin: 0;
+}
+.setRow button[aria-current="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
 }
 .list input[type="number"] {
   margin-left: auto;
@@ -88,4 +111,20 @@
 }
 .added {
   color: #8ee1bf;
+}
+
+/* Settings and operation rows scroll independently of preview/apply/cancel feedback. */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-2);
+}
+.footer {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-top: 1px solid var(--colour-border);
+}
+.footer:empty {
+  display: none;
 }

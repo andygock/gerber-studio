@@ -7,7 +7,7 @@
   height: 100dvh;
   display: grid;
   grid-template-columns: 280px 6px minmax(0, 1fr);
-  grid-template-rows: 28px 1fr 28px;
+  grid-template-rows: 28px minmax(0, 1fr) minmax(28px, auto);
 }
 .header {
   grid-column: 1 / -1;
@@ -125,13 +125,42 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--spacing-2);
   padding: 0 var(--spacing-2);
   border-top: 1px solid var(--colour-border);
   color: var(--colour-muted);
   white-space: nowrap;
+}
+
+.statusContent {
+  display: flex;
+  flex: 1 1 21rem;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
   overflow-x: auto;
+}
+
+.selectionStatusHost {
+  /* Let selection fields wrap as a group so import progress and the status toggles keep their own space. */
+  min-width: 0;
+}
+
+.selectionStatusHost:empty {
+  display: none;
+}
+
+.status .statusToggle {
+  flex: none;
+  padding-block: 1px;
+}
+
+.statusToggle[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+}
+
+.statusToggle[aria-pressed="false"] {
+  color: var(--colour-muted);
 }
 
 .menuHost {
@@ -144,9 +173,25 @@
   flex-shrink: 0;
 }
 .statusMessage {
+  /* The message absorbs changes in text length without moving the activity controls. */
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.activityElapsed,
+.activityPercent {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.activityElapsed {
+  width: 18ch;
+}
+.activityPercent {
+  /* Keep the slot during indeterminate stages as well as 0–100% updates. */
+  text-align: start;
+  width: 12ch;
 }
 .activity progress {
   width: 100px;

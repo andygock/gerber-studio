@@ -1,0 +1,41 @@
+/* Handle paint and hit targets are independent of physical stroke width and remain above the canvas. */
+.grip,
+.insert {
+  position: absolute;
+  z-index: 3;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid var(--colour-foreground);
+  background: var(--colour-accent);
+  font-size: 9px;
+  line-height: 7px;
+}
+.insert {
+  background: var(--colour-surface);
+  color: var(--colour-accent);
+}
+.coordinates {
+  position: absolute;
+  z-index: 4;
+  left: 8px;
+  top: 72px;
+  display: flex;
+  gap: 4px;
+  background: var(--colour-surface);
+  padding: 4px;
+}
+.coordinates label {
+  display: grid;
+  font-size: 11px;
+}
+.coordinates input {
+  width: 85px;
+}
+.status {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  background: var(--colour-surface);
+  padding: 4px;
+}

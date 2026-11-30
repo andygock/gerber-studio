@@ -14,6 +14,7 @@ import {
 import type { BoundsMm, PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { artworkSubset } from './geometry';
+import { carryGerberAnchors, gerberAnchors, setGerberAnchor } from './gerber-anchors';
 
 // Source anchors are DXF millimetres; target anchors and offsets are reference-board millimetres, Y up.
 export interface Alignment {
@@ -46,6 +47,8 @@ export interface ReplacementPreview {
   readonly inserted: GeometryDocument;
   readonly unchanged: GeometryDocument;
   readonly removalMask: GeometryDocument;
+  // Complete selected source items, even when a custom boundary supplies the removal mask.
+  readonly sourcePattern?: GeometryDocument;
   readonly sets: number;
   readonly warnings: readonly string[];
   readonly minimumGapMm: number | null;
@@ -61,7 +64,7 @@ export const defaultAlignment: Alignment = {
   mirrorX: false,
 };
 // Bounding-box datum, deliberately independent of the material centroid of asymmetric windows/holes.
-export function geometryCentre(geometry: GeometryDocument): PointMm {
+export function geometryCentre(geometry: Pick<GeometryDocument, 'boundsMm'>): PointMm {
   const b = geometry.boundsMm;
   if (!b) throw new Error('Alignment requires non-empty geometry.');
   return { x: b.min.x + (b.max.x - b.min.x) / 2, y: b.min.y + (b.max.y - b.min.y) / 2 };
@@ -98,6 +101,10 @@ export function transformGeometry(
     ...clean,
     shapes: [],
     contours,
+    gerberAnchors: gerberAnchors(document).map((anchor) => ({
+      ...anchor,
+      point: point(anchor.point),
+    })),
     boundsMm: unionBounds(contours.map(contourBounds)),
   });
 }
@@ -162,14 +169,17 @@ export function combineArtwork(
     0,
     ...present.map(({ geometry }) => (geometry.approximated ? geometry.toleranceMm : 0)),
   );
-  return freezeGeometry({
-    ...resolved,
-    shapes: [],
-    toleranceMm: Math.max(
-      resolved.toleranceMm,
-      previousError + (resolved.approximated ? resolved.toleranceMm : 0),
-    ),
-  });
+  return carryGerberAnchors(
+    {
+      ...resolved,
+      shapes: [],
+      toleranceMm: Math.max(
+        resolved.toleranceMm,
+        previousError + (resolved.approximated ? resolved.toleranceMm : 0),
+      ),
+    },
+    present.filter(({ polarity }) => polarity === 'dark').map(({ geometry }) => geometry),
+  );
 }
 const union = (geometries: readonly GeometryDocument[]) =>
   combineArtwork(geometries.map((geometry) => ({ geometry, polarity: 'dark' })));
@@ -203,9 +213,15 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
       allIds.push(id);
     }
   }
-  artworkSubset(base, allIds);
+  const sourcePattern = artworkSubset(base, allIds);
+  // A replacement is new material. Carry an explicitly assigned point on the donor,
+  // while letting an inherited source reference fall back to the resulting pad centroid.
+  const replacementPattern = {
+    ...pattern,
+    gerberAnchors: (pattern.gerberAnchors ?? []).filter(({ custom }) => custom),
+  };
   const placed = transformGeometry(
-    pattern,
+    replacementPattern,
     alignmentTransform(pattern, reference, alignment),
     alignment.mirrorX,
   );
@@ -217,7 +233,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
       rotated = transformPoint(centre, { angle, translation: { x: 0, y: 0 } });
     return { angle, translation: { x: target.x - rotated.x, y: target.y - rotated.y } };
   });
-  let removalMask = artworkSubset(base, allIds);
+  let removalMask = sourcePattern;
   if (boundary) {
     const { min, max } = boundary;
     if (![min.x, min.y, max.x, max.y].every(Number.isFinite) || max.x <= min.x || max.y <= min.y)
@@ -251,7 +267,24 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
     { geometry: base, polarity: 'dark' },
     { geometry: unchanged, polarity: 'clear' },
   ]);
-  const individual = placements.map((transform) => transformGeometry(placed, transform));
+  const customPoints = new Map(
+    (base.gerberAnchors ?? [])
+      .filter(({ custom }) => custom)
+      .map(({ contour, point }) => [`item-${contour}`, point]),
+  );
+  const individual = placements.map((transform, index) => {
+    const output = transformGeometry(placed, transform);
+    const ids = instances[index]?.itemIds;
+    // Multi-pad matches have no unique mapping from a previous custom point to a new contour.
+    const custom = ids?.length === 1 && ids[0] ? customPoints.get(ids[0]) : undefined;
+    if (!custom || output.components !== 1 || output.gerberAnchors?.some(({ custom }) => custom))
+      return output;
+    return setGerberAnchor(
+      output,
+      output.contours.findIndex(({ depth }) => depth % 2 === 0),
+      custom,
+    );
+  });
   const inserted = union(individual),
     geometry = union([unchanged, inserted]);
   const warnings: string[] = [];
@@ -290,6 +323,7 @@ export function prepareReplacement(request: ReplacementRequest): ReplacementPrev
     inserted,
     unchanged,
     removalMask,
+    sourcePattern,
     sets: instances.length,
     warnings,
     minimumGapMm,

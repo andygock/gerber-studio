@@ -5,7 +5,7 @@ import styles from './ProjectDialog.module.css';
 
 export type ProjectQuestion =
   | { kind: 'filename'; initial: string }
-  | { kind: 'discard'; message: string };
+  | { kind: 'discard' | 'remove'; message: string };
 // In-app browsers may not implement window.prompt/confirm. Native HTML dialogs provide the same
 // keyboard/focus contract as export modals and resolve a question without starting any file operation.
 export function ProjectDialog({
@@ -19,6 +19,8 @@ export function ProjectDialog({
   const filename = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const title = useId();
+  const errorId = useId();
+  const [error, setError] = useState(false);
   const [name, setName] = useState(question.kind === 'filename' ? question.initial : '');
   useEffect(() => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -46,11 +48,28 @@ export function ProjectDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          answer(question.kind === 'filename' ? name : 'discard');
+          if (question.kind !== 'filename') return answer(question.kind);
+          // Validate the downloadable filename while the field still owns focus and its draft.
+          const safe = Array.from(name.trim(), (character) =>
+            character.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(character) ? '-' : character,
+          )
+            .join('')
+            .slice(0, 180);
+          if (!safe || /^\.+$/.test(safe)) {
+            setError(true);
+            filename.current?.focus();
+            filename.current?.select();
+            return;
+          }
+          answer(/\.gerberstudio$/i.test(safe) ? safe : `${safe}.gerberstudio`);
         }}
       >
         <h2 id={title}>
-          {question.kind === 'filename' ? 'Save project as' : 'Unsaved project changes'}
+          {question.kind === 'filename'
+            ? 'Save project as'
+            : question.kind === 'remove'
+              ? 'Delete all layers?'
+              : 'Unsaved project changes'}
         </h2>
         {question.kind === 'filename' ? (
           <label>
@@ -61,18 +80,32 @@ export function ProjectDialog({
               required
               maxLength={180}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              aria-invalid={error || undefined}
+              aria-describedby={error ? errorId : undefined}
+              onChange={(event) => {
+                setError(false);
+                setName(event.target.value);
+              }}
             />
           </label>
         ) : (
           <p>{question.message}</p>
+        )}
+        {error && (
+          <p id={errorId} role="alert">
+            Enter a project filename.
+          </p>
         )}
         <footer>
           <button type="button" onClick={() => answer(null)}>
             Cancel
           </button>
           <button type="submit">
-            {question.kind === 'filename' ? 'Save project' : 'Discard changes'}
+            {question.kind === 'filename'
+              ? 'Save project'
+              : question.kind === 'remove'
+                ? 'Delete layers'
+                : 'Discard changes'}
           </button>
         </footer>
       </form>

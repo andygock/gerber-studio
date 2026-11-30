@@ -1,4 +1,5 @@
 import type { PointMm } from '@gerber-studio/shared';
+import { Tooltip } from '../ui/Tooltip';
 import { CoordinateField } from './CoordinateField';
 import type { ClearanceResult } from './clearance';
 import styles from './InspectorPanel.module.css';
@@ -10,6 +11,8 @@ import type { PinnedMeasurement } from './pinned-measurements';
 export type MeasurementKind = 'point' | 'centre' | 'clearance';
 // Present world-mm measurements from the viewer; clearance uses boundary witnesses rather than picked centroids.
 export function MeasurementPanel({
+  active,
+  onStart,
   cursor,
   onCursor,
   onAddPoint,
@@ -30,6 +33,8 @@ export function MeasurementPanel({
   onRenamePin,
   onClearPins,
 }: {
+  active: boolean;
+  onStart: () => void;
   cursor: PointMm;
   onCursor: (point: PointMm) => void;
   onAddPoint: () => void;
@@ -56,7 +61,6 @@ export function MeasurementPanel({
       kind !== 'clearance' && first && second ? distanceSummary(first.point, second.point) : null;
   return (
     <aside className={styles.panel} aria-label="Measurement controls">
-      <h2>Measure</h2>
       <label>
         Method{' '}
         <select
@@ -69,13 +73,19 @@ export function MeasurementPanel({
           <option value="clearance">Edge clearance</option>
         </select>
       </label>
-      <p>
-        {kind === 'clearance'
-          ? 'Choose two different artwork items. Closest material boundaries include holes.'
-          : kind === 'point'
-            ? 'Choose two points.'
-            : 'Choose two artwork items. Centres use material centroids.'}
-      </p>
+      {active ? (
+        <p>
+          {kind === 'clearance'
+            ? 'Choose two different artwork items. Closest material boundaries include holes.'
+            : kind === 'point'
+              ? 'Choose two points.'
+              : 'Choose two artwork items. Centres use material centroids.'}
+        </p>
+      ) : (
+        <button type="button" onClick={onStart}>
+          Start measurement
+        </button>
+      )}
       <label>
         Target layer{' '}
         <select
@@ -107,9 +117,11 @@ export function MeasurementPanel({
         <div className={styles.coordinates}>
           <CoordinateField axis="X" value={cursor.x} onChange={(x) => onCursor({ ...cursor, x })} />
           <CoordinateField axis="Y" value={cursor.y} onChange={(y) => onCursor({ ...cursor, y })} />
-          <button type="button" title="Coordinate entry uses exact values" onClick={onAddPoint}>
-            Add point
-          </button>
+          <Tooltip asChild description="Coordinate entry uses exact values">
+            <button type="button" disabled={!active} onClick={onAddPoint}>
+              Add point
+            </button>
+          </Tooltip>
         </div>
       )}
       <output aria-label="Measurement target">{hover?.label ?? 'Move over artwork'}</output>

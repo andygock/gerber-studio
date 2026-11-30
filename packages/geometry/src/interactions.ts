@@ -7,30 +7,9 @@ interface BoundsNode {
   readonly children?: readonly BoundsNode[];
 }
 
-/** The tree only prunes impossible pairs; inclusive source bounds and the grid margin
- * remain the authority, including clear operands and bridges appearing later in the file.
- */
-export function interactionRoots(
-  bounds: readonly BoundsMm[],
-  margin: number,
-  onProgress?: (completed: number) => void,
-): readonly number[] {
-  const parents = bounds.map((_, i) => i);
-  const root = (index: number): number => {
-    let current = index;
-    while (parents[current] !== current) {
-      const next = parents[current];
-      if (next === undefined) throw new Error('Missing interaction group.');
-      current = next;
-    }
-    while (index !== current) {
-      const next = parents[index];
-      if (next === undefined) throw new Error('Missing interaction group.');
-      parents[index] = current;
-      index = next;
-    }
-    return current;
-  };
+// A query stops as soon as its visitor finds enough evidence. The source order limit
+// keeps the interaction grouping pass from visiting the same pair twice.
+export function boundsQuery(bounds: readonly BoundsMm[], margin: number) {
   const intersects = (a: BoundsMm, b: BoundsMm) =>
     a.min.x <= b.max.x + margin &&
     a.max.x + margin >= b.min.x &&
@@ -63,23 +42,57 @@ export function interactionRoots(
       children: [build(indices.slice(0, half)), build(indices.slice(half))],
     };
   };
-  onProgress?.(0);
-  if (!bounds.length) return parents;
-  const tree = build(bounds.map((_, index) => index));
-  for (const [index, query] of bounds.entries()) {
-    const visit = (node: BoundsNode) => {
-      if (node.firstIndex >= index || !intersects(query, node.bounds)) return;
+  const tree = bounds.length ? build(bounds.map((_, index) => index)) : undefined;
+  return (query: BoundsMm, before: number, found: (index: number) => boolean): boolean => {
+    const visit = (node: BoundsNode): boolean => {
+      if (node.firstIndex >= before || !intersects(query, node.bounds)) return false;
       if (node.indices) {
         for (const candidate of node.indices) {
           const b = bounds[candidate];
-          if (candidate >= index || !b || !intersects(query, b)) continue;
-          const left = root(index),
-            right = root(candidate);
-          parents[Math.max(left, right)] = Math.min(left, right);
+          if (candidate < before && b && intersects(query, b) && found(candidate)) return true;
         }
-      } else for (const child of node.children ?? []) visit(child);
+      } else {
+        for (const child of node.children ?? []) if (visit(child)) return true;
+      }
+      return false;
     };
-    visit(tree);
+    return tree !== undefined && visit(tree);
+  };
+}
+
+/** The tree only prunes impossible pairs; inclusive source bounds and the grid margin
+ * remain the authority, including clear operands and bridges appearing later in the file.
+ */
+export function interactionRoots(
+  bounds: readonly BoundsMm[],
+  margin: number,
+  onProgress?: (completed: number) => void,
+): readonly number[] {
+  const parents = bounds.map((_, i) => i);
+  const root = (index: number): number => {
+    let current = index;
+    while (parents[current] !== current) {
+      const next = parents[current];
+      if (next === undefined) throw new Error('Missing interaction group.');
+      current = next;
+    }
+    while (index !== current) {
+      const next = parents[index];
+      if (next === undefined) throw new Error('Missing interaction group.');
+      parents[index] = current;
+      index = next;
+    }
+    return current;
+  };
+  onProgress?.(0);
+  const queryBounds = boundsQuery(bounds, margin);
+  for (const [index, query] of bounds.entries()) {
+    queryBounds(query, index, (candidate) => {
+      const left = root(index),
+        right = root(candidate);
+      parents[Math.max(left, right)] = Math.min(left, right);
+      return false;
+    });
     if (index % 64 === 0 || index === bounds.length - 1) onProgress?.(index + 1);
   }
   return parents.map((_, index) => root(index));

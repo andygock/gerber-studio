@@ -1,6 +1,6 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import styles from './DCodesPanel.module.css';
 import type { InspectPick } from './inspection';
 import { SplitPanels } from './SplitPanels';
@@ -10,17 +10,18 @@ export function DCodesPanel({
   layer,
   sources,
   onHighlight,
+  selectedOffset,
   ratio,
   onRatio,
 }: {
   layer: BoardLayer<GeometryDocument> | undefined;
   sources: readonly InspectPick[];
-  onHighlight: (picks: readonly InspectPick[]) => void;
+  selectedOffset: number | null;
+  onHighlight: (picks: readonly InspectPick[], offset: number | null) => void;
   ratio?: number | undefined;
   onRatio?: ((ratio: number) => void) | undefined;
 }) {
   const rowButtons = useRef(new Map<number, HTMLButtonElement>());
-  const [selected, setSelected] = useState<number | null>(null);
   const definitions =
     layer?.parseResult?.commands.filter(
       (command) =>
@@ -39,7 +40,7 @@ export function DCodesPanel({
     }
     return index;
   }, [sources]);
-  const command = selected === null ? undefined : definitions[selected];
+  const command = definitions.find((entry) => entry.span.startOffset === selectedOffset);
   return (
     <section className={styles.panel} aria-label="D-code definitions">
       <header className={styles.header}>
@@ -49,8 +50,7 @@ export function DCodesPanel({
         <button
           type="button"
           onClick={() => {
-            setSelected(null);
-            onHighlight([]);
+            onHighlight([], null);
           }}
         >
           Clear highlight
@@ -59,7 +59,7 @@ export function DCodesPanel({
       <SplitPanels
         primaryLabel="D-code table"
         secondaryLabel="D-code properties"
-        resetKey={selected}
+        resetKey={selectedOffset}
         ratio={ratio}
         onRatio={onRatio}
         primary={
@@ -88,10 +88,9 @@ export function DCodesPanel({
                   // Native row buttons retain keyboard activation alongside full-row pointer activation.
                   <tr
                     key={entry.span.startOffset}
-                    aria-selected={selected === index}
+                    aria-selected={selectedOffset === entry.span.startOffset}
                     onClick={() => {
-                      setSelected(index);
-                      onHighlight(picks);
+                      onHighlight(picks, entry.span.startOffset);
                     }}
                   >
                     <td>
@@ -170,7 +169,7 @@ export function DCodesPanel({
                   <dd>{command.span.startLine}</dd>
                 </dl>
               )}
-            {selected === null && <p>Select a tool to view properties.</p>}
+            {selectedOffset === null && <p>Select a tool to view properties.</p>}
             <p>
               {layer?.artworkEdited
                 ? 'Original definitions; edited artwork has no tool attribution.'

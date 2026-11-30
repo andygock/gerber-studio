@@ -1,0 +1,273 @@
+/* Only the inspector body scrolls; scope and commit actions remain reachable at 640 px height. */
+.workspace.workspace {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.header,
+.footer {
+  flex: none;
+  padding: 8px;
+  background: var(--colour-surface);
+}
+.header {
+  border-bottom: 1px solid var(--colour-border);
+}
+.scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-block: 6px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+.tabs select {
+  flex: 1;
+  width: auto;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+.body [hidden] {
+  display: none;
+}
+.footer {
+  border-top: 1px solid var(--colour-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.footer p {
+  width: 100%;
+  margin: 0;
+  max-height: 56px;
+  overflow: auto;
+}
+.footer .coverage {
+  padding-block-end: 4px;
+  border-bottom: 1px solid var(--colour-border);
+}
+.workspace button,
+.workspace select,
+.workspace input:not([type="checkbox"]) {
+  min-height: 30px;
+}
+.workspace summary {
+  min-height: 32px;
+  cursor: pointer;
+  padding: 5px 2px;
+}
+.workspace label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  cursor: pointer;
+  margin: 0;
+}
+.workspace button:hover:not(:disabled),
+.workspace summary:hover {
+  background: var(--colour-border);
+}
+.workspace textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 8px;
+}
+
+/* Fitted numbers stay readable while sharing the disabled appearance of fixed dimensions. */
+.shapeEditor .proportionField input[type="number"]:disabled {
+  background: var(--colour-surface);
+  color: var(--colour-muted);
+}
+
+.thumbnail {
+  width: 48px;
+  height: 36px;
+  flex: none;
+  color: var(--colour-accent);
+}
+.presetList {
+  max-height: 240px;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.presetRow {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.presetRow > button:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+.presetRow small {
+  display: block;
+  color: var(--colour-muted);
+}
+.presetRow button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+}
+
+.operationStack {
+  border-bottom: 1px solid var(--colour-border);
+  padding: 2px 4px 4px 24px;
+}
+.operationRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.operationRow button {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  text-align: left;
+}
+.operationRow small {
+  display: block;
+  color: var(--colour-muted);
+  font-size: 11px;
+}
+
+.footerActions {
+  display: contents;
+}
+.footerActions[hidden] {
+  display: none;
+}
+.footer > div:not(.footerActions) {
+  width: 100%;
+}
+.footer > div[hidden] {
+  display: none;
+}
+.footer .footer {
+  border: 0;
+  padding: 0;
+}
+
+/* Plain section headings identify visible controls without adding a disclosure or oversized spacing. */
+.workspace h4 {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.header > strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keep the range and exact value together without associating two controls with one label. */
+.proportionField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.proportionField > span,
+.proportionField input:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.proportionField input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Keep pair decisions beside the shape before its dimension controls. */
+.pairFacing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  padding: 0;
+  margin: var(--spacing-1) 0;
+  border: 0;
+}
+
+.pairFacing button[aria-pressed="true"] {
+  border-color: var(--colour-accent);
+  color: var(--colour-accent);
+}
+
+.pairFacing span {
+  flex: 1;
+  font-size: 12px;
+}
+
+/* Keep the shape selector and its mixed-unit groups spaced inside the scrolling body. */
+.shapeEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1);
+}
+
+/* Let preview display controls share the action rows rather than reserving a third footer row. */
+.footerActions > .tabs {
+  display: contents;
+}
+
+.modificationModes {
+  margin-bottom: var(--spacing-1);
+}
+.modeGlyphs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--colour-border);
+  margin-bottom: var(--spacing-1);
+}
+/* Match the tool dock's underline and keep the focus ring inside the scrolling body. */
+.workspace .modeGlyphs button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--colour-muted);
+  background: var(--colour-surface);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  outline-offset: -3px;
+  cursor: pointer;
+}
+.workspace .modeGlyphs button:hover:not(:disabled) {
+  color: var(--colour-foreground);
+  background: var(--colour-background);
+}
+.workspace .modeGlyphs button[aria-checked="true"] {
+  color: var(--colour-accent);
+  background: var(--colour-background);
+  border-bottom-color: currentColor;
+}
+@media (forced-colors: active) {
+  .workspace .modeGlyphs button[aria-checked="true"] {
+    border-bottom-color: Highlight;
+  }
+}

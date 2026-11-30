@@ -1,0 +1,71 @@
+/* Physical results wrap inside the compact dock; table contents must not widen the canvas workspace. */
+.results {
+  table-layout: fixed;
+}
+.results th,
+.results td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.results button {
+  max-width: 100%;
+  text-align: left;
+}
+.results small {
+  display: block;
+}
+/* Checkbox labels remain one compact row instead of inheriting full-width numeric field layout. */
+.toggle:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.toggle input[type="checkbox"] {
+  width: auto;
+  flex: none;
+}
+
+.foilFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-2);
+}
+
+/* Keep the status, override badge and reset control slots stable while the user edits. */
+.checkStatus {
+  min-block-size: 2lh;
+  margin-block: var(--spacing-2);
+}
+.reportBody {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.hiddenAction {
+  visibility: hidden;
+}
+.fieldTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-1);
+}
+.fieldWithReset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-1);
+}
+.fieldWithReset > button {
+  align-self: end;
+  margin-block-end: var(--spacing-2);
+}
+
+.overrideField {
+  --override-colour: #ff9393;
+}
+.overrideField input {
+  border-color: var(--override-colour);
+}
+.overrideText {
+  color: var(--override-colour);
+}

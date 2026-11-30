@@ -23,6 +23,14 @@ function fixture(path: string) {
   return geometry;
 }
 
+it('assigns unused layer colours through full board capacity, including hidden custom colours', () => {
+  const layers = [{ ...newArtworkLayer('hidden', 'Hidden'), colour: '#8EE1BF', visible: false }];
+  for (let index = 1; index < 32; index++)
+    layers.push(newArtworkLayer(`layer-${index}`, `Layer ${index}`, undefined, layers));
+  expect(new Set(layers.map(({ colour }) => colour.toLowerCase())).size).toBe(layers.length);
+  expect(layers.every(({ colour }) => /^#[0-9a-f]{6}$/i.test(colour))).toBe(true);
+});
+
 describe('resolved artwork editing against approved mathematical references', () => {
   it('copies F004 with its exact hole and cuts to an empty layer', () => {
     const source = fixture('tests/fixtures/gerber/f004-clear-hole.gbr');
@@ -123,33 +131,81 @@ describe('resolved artwork editing against approved mathematical references', ()
     if (!ring) throw new Error('Missing ring.');
     const copied = transferToNewLayer(
       [layer],
-      layer.id,
-      source,
-      [ring.id, ring.id],
+      [{ layerId: layer.id, geometry: source, ids: [ring.id, ring.id] }],
       'copied',
       false,
     );
     expect(copied[0]).toBe(layer);
+    expect(copied[1]?.colour).not.toBe(layer.colour);
     expect(copied[1]?.geometry?.areaMm2).toBe(64);
-    const moved = transferToNewLayer([layer], layer.id, source, [ring.id], 'moved', true);
+    const moved = transferToNewLayer(
+      [layer],
+      [{ layerId: layer.id, geometry: source, ids: [ring.id] }],
+      'moved',
+      true,
+    );
     expect(moved[0]?.geometry?.areaMm2).toBe(4);
     expect(moved[0]?.geometry?.contourParents).toEqual([null]);
     expect(moved[1]?.geometry?.areaMm2).toBe(64);
+    expect(moved[1]?.colour).not.toBe(layer.colour);
     expect(moved[1]?.geometry?.holes).toBe(1);
     expect(moved[1]?.geometry?.boundsMm).toEqual(ring.bounds);
     expect(moved[1]?.source).toBe('');
     expect(source.areaMm2).toBe(68);
-    expect(() => transferToNewLayer([layer], layer.id, source, [ring.id], 'full', true, 1)).toThrow(
-      'layer limit',
-    );
     expect(() =>
-      transferToNewLayer([layer], layer.id, { ...source }, [ring.id], 'stale', true),
+      transferToNewLayer(
+        [layer],
+        [{ layerId: layer.id, geometry: source, ids: [ring.id] }],
+        'full',
+        true,
+        1,
+      ),
+    ).toThrow('layer limit');
+    expect(() =>
+      transferToNewLayer(
+        [layer],
+        [{ layerId: layer.id, geometry: { ...source }, ids: [ring.id] }],
+        'stale',
+        true,
+      ),
     ).toThrow('no longer');
     expect(layer.geometry).toBe(source);
   });
 });
 
 describe('artwork undo and redo transactions', () => {
+  it('restores non-adjacent removed layers, selection and preceding import history', () => {
+    const layers = ['a', 'b', 'c', 'd'].map((id) => newArtworkLayer(id, id));
+    const imported = recordArtworkEdit(
+      emptyArtworkHistory,
+      'Import layers',
+      layers.slice(0, 1),
+      layers,
+      'a',
+      'd',
+    );
+    const remaining = layers.filter((layer) => !['b', 'd'].includes(layer.id));
+    const removed = recordArtworkEdit(
+      imported,
+      'Remove layers',
+      layers,
+      remaining,
+      'd',
+      'c',
+      ['b', 'd'],
+      ['c'],
+    );
+    const restored = replayArtworkEdit(removed, remaining, 'undo');
+    if (!restored) throw new Error('Missing restored layers.');
+    expect(restored.layers).toEqual(layers);
+    expect(restored.selection).toEqual(['b', 'd']);
+    expect(restored.active).toBe('d');
+    expect(replayArtworkEdit(restored.history, restored.layers, 'redo')?.layers).toEqual(remaining);
+    expect(replayArtworkEdit(restored.history, restored.layers, 'undo')?.layers).toEqual(
+      layers.slice(0, 1),
+    );
+  });
+
   it('restores immutable geometry without reverting later presentation changes', () => {
     const original = fixture('tests/fixtures/gerber/f004-clear-hole.gbr');
     const layer = newArtworkLayer('source', 'Original', original);
@@ -181,7 +237,12 @@ describe('artwork undo and redo transactions', () => {
     const layer = newArtworkLayer('source', 'Original', original);
     const ring = selectionItems(original).find((item) => item.geometry.holes === 1);
     if (!ring) throw new Error('Missing ring.');
-    const moved = transferToNewLayer([layer], layer.id, original, [ring.id], 'destination', true);
+    const moved = transferToNewLayer(
+      [layer],
+      [{ layerId: layer.id, geometry: original, ids: [ring.id] }],
+      'destination',
+      true,
+    );
     const history = recordArtworkEdit(
       emptyArtworkHistory,
       'Move to new layer',
@@ -252,9 +313,11 @@ describe('whole-layer copying and material union', () => {
     expect(copies[2]?.geometry).toBe(ring);
     expect(copies[3]?.geometry).toBe(rectangle);
     expect(copies[2]?.source).toBe('');
+    expect(new Set(copies.map(({ colour }) => colour)).size).toBe(3);
     const merged = copySelectedLayers(layers, ['a', 'b'], true, id);
     expect(merged).toHaveLength(3);
     expect(merged.slice(0, 2)).toEqual(layers);
+    expect(merged[2]?.colour).not.toBe(layers[0]?.colour);
     expect(merged[2]?.geometry?.areaMm2).toBe(56);
     expect(merged[2]?.geometry?.boundsMm).toEqual(ring.boundsMm);
     expect(containsPoint(merged[2]?.geometry as typeof ring, { x: 5, y: 5 })).toBe(true);

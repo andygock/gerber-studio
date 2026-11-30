@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { containsPoint, resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { describe, expect, it } from 'vitest';
 import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
+import { mirrorArtwork } from '../../apps/web/artwork/mirror';
 import {
   alignmentTransform,
   defaultAlignment,
@@ -58,6 +59,44 @@ describe('S001 rigid alignment and pattern replacement', () => {
     expect(moved.boundsMm?.min.y).toBeCloseTo(-2, 10);
     expect(semicircle.boundsMm?.max.x).toBe(4);
   });
+  it('reflects only the selected semicircle and retains its analytic arc', () => {
+    const base = resolveShapes([
+      {
+        kind: 'region',
+        contours: [
+          [
+            [0, 0, 1],
+            [4, 0, 0],
+          ],
+        ],
+      },
+      { kind: 'circle', centre: { x: 10, y: 0 }, radius: 1 },
+    ]);
+    const item = selectionItems(base).find(({ bounds }) => bounds.max.x === 4);
+    if (!item) throw new Error('Missing reference semicircle.');
+    // Reflect about y = 1. Its lower half-disk becomes the upper half of a circle centred at (2, 2).
+    const result = mirrorArtwork(
+      base,
+      [item.id],
+      [
+        { x: 0, y: 1 },
+        { x: 1, y: 1 },
+      ],
+      false,
+    );
+    const [semicircle, circle] = [...selectionItems(result)].sort(
+      (a, b) => a.centre.x - b.centre.x,
+    );
+    expect(semicircle?.bounds.min.y).toBeCloseTo(2, 12);
+    expect(semicircle?.bounds.max.y).toBeCloseTo(4, 12);
+    expect(semicircle?.geometry.areaMm2).toBeCloseTo(2 * Math.PI, 12);
+    const contour = semicircle?.geometry.contours[0];
+    expect(
+      contour?.kind === 'path' && contour.vertices.some(([, , bulge]) => Math.abs(bulge) === 1),
+    ).toBe(true);
+    expect(circle?.bounds).toEqual({ min: { x: 9, y: -1 }, max: { x: 11, y: 1 } });
+    expect(result.approximated).toBe(false);
+  });
   it('replaces two rotated sets and retains neighbouring openings', () => {
     const base = resolveShapes([
       rectangle(0, 0, 4, 2),
@@ -112,6 +151,7 @@ describe('S001 rigid alignment and pattern replacement', () => {
     });
     expect(cleared.geometry.areaMm2).toBe(1);
     expect(cleared.removed.areaMm2).toBe(8);
+    expect(cleared.sourcePattern).toMatchObject({ areaMm2: 4, components: 1 });
   });
   it('rejects shared/stale/ambiguous matches and reports neighbouring overlap', () => {
     const base = resolveShapes([rectangle(0, 0, 2, 2), rectangle(3, 0, 2, 2)]),

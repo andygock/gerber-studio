@@ -21,6 +21,7 @@ export async function processSvgInWorker(
 // Minimal transport boundary permits local test doubles without coupling imports to browser globals.
 export interface WorkerTransport {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
+  onmessageerror?: ((event: MessageEvent) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   postMessage(message: WorkerRequest): void;
   terminate(): void;
@@ -55,12 +56,19 @@ export function processInWorker(
       worker.terminate();
       worker.onmessage = null;
       worker.onerror = null;
+      worker.onmessageerror = null;
     };
     const cancel = () => {
       clean();
       reject(abortError());
     };
     signal.addEventListener('abort', cancel, { once: true });
+    // A failed structured clone delivers no normal response; release the job so its batch can settle.
+    worker.onmessageerror = () => {
+      if (!active) return;
+      clean();
+      reject(new Error('Unable to read the Worker response.'));
+    };
     worker.onerror = (event) => {
       if (!active) return;
       clean();

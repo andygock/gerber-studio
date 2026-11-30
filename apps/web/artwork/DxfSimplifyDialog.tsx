@@ -1,0 +1,670 @@
+'use client';
+
+import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
+import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
+import { strToU8, zipSync } from 'fflate';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { ImportFile } from '../import/board';
+import type { DxfSimplification, ReplacementJob } from '../workers/replacement';
+import { DxfImportFields } from './DxfImportFields';
+import styles from './DxfSimplifyDialog.module.css';
+import type { DxfImportSettings, DxfPattern } from './dxf';
+import type { DxfGerber } from './dxf/gerber';
+import { replacementInWorker } from './replacement-worker';
+
+// SVG uses a camera-only Y flip; the authoritative primitives and downloaded coordinates stay Y up.
+export function dxfPath(p: DxfPrimitive): string {
+  if (p.type === 'LINE') return `M${p.start.join(',')} L${p.end.join(',')}`;
+  if (p.type === 'CIRCLE') return '';
+  if (p.type === 'ARC') {
+    const a = (p.start * Math.PI) / 180,
+      b = (p.end * Math.PI) / 180,
+      sweep = (((p.end - p.start) % 360) + 360) % 360;
+    return `M${p.centre[0] + p.radius * Math.cos(a)},${p.centre[1] + p.radius * Math.sin(a)} A${p.radius},${p.radius} 0 ${sweep > 180 ? 1 : 0} 1 ${p.centre[0] + p.radius * Math.cos(b)},${p.centre[1] + p.radius * Math.sin(b)}`;
+  }
+  let path = `M${p.vertices[0]?.[0]},${p.vertices[0]?.[1]}`;
+  for (let i = 0; i < p.vertices.length - (p.closed ? 0 : 1); i++) {
+    const a = p.vertices[i],
+      b = p.vertices[(i + 1) % p.vertices.length];
+    if (!a || !b) continue;
+    if (!a[2]) path += ` L${b[0]},${b[1]}`;
+    else {
+      const chord = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        radius = (chord * (1 + a[2] ** 2)) / (4 * Math.abs(a[2]));
+      path += ` A${radius},${radius} 0 ${Math.abs(a[2]) > 1 ? 1 : 0} ${a[2] > 0 ? 1 : 0} ${b[0]},${b[1]}`;
+    }
+  }
+  return path + (p.closed ? ' Z' : '');
+}
+export function DxfSimplifyDialog({
+  onClose,
+  onImport,
+  onGerberImport,
+  initialFile,
+}: {
+  initialFile?: ImportFile | undefined;
+  onClose: () => void;
+  onImport: (geometry: GeometryDocument, name: string) => boolean;
+  onGerberImport?: (
+    files: readonly { readonly name: string; readonly text: string }[],
+    signal: AbortSignal,
+  ) => Promise<void>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    controller = useRef<AbortController | null>(null),
+    title = useId();
+  const [separateFrames, setSeparateFrames] = useState(true);
+  const [lineWidthMm, setLineWidthMm] = useState(0.05);
+  const [recognised, setRecognised] = useState<{ job: ReplacementJob; result: DxfGerber } | null>(
+    null,
+  );
+  const [gerberFailure, setGerberFailure] = useState('');
+  const [unitsConfirmed, setUnitsConfirmed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [failure, setFailure] = useState<{ operation: string; details: string } | null>(null);
+  const [mergeOuter, setMergeOuter] = useState(true);
+  const [pattern, setPattern] = useState<DxfPattern | null>(null),
+    [name, setName] = useState('drawing');
+  const [units, setUnits] = useState<'mm' | 'in'>('mm'),
+    [layers, setLayers] = useState<readonly string[]>([]);
+  const [settings, setSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
+  const [indices, setIndices] = useState<readonly number[]>([]),
+    [unique, setUnique] = useState(false);
+  const [outside, setOutside] = useState(false),
+    [page, setPage] = useState(0);
+  const [result, setResult] = useState<DxfSimplification | null>(null),
+    [status, setStatus] = useState(''),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const element = dialog.current;
+    element?.showModal();
+    return () => {
+      controller.current?.abort();
+      element?.close();
+      opener?.focus();
+    };
+  }, []);
+  const invalidate = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    setBusy(false);
+    setResult(null);
+    setStatus('');
+    setFailure(null);
+  }, []);
+  // Every new job owns its publication; cancellation/changed controls cannot publish a stale preview.
+  const run = useCallback(
+    async (action: (signal: AbortSignal) => Promise<void>, operation = 'Process DXF') => {
+      controller.current?.abort();
+      const owner = new AbortController();
+      controller.current = owner;
+      setBusy(true);
+      setFailure(null);
+      setStatus(`${operation}…`);
+      try {
+        await action(owner.signal);
+      } catch (error) {
+        if (!owner.signal.aborted) {
+          // Keep the original technical cause and operation visible; transient busy-state changes must not
+          // erase a failure or masquerade as a successful return to the previous preview.
+          const details =
+            error instanceof Error
+              ? `${error.name}: ${error.message}${error.cause ? `\nCause: ${String(error.cause)}` : ''}`
+              : String(error);
+          setStatus('');
+          setFailure({ operation, details });
+        }
+      } finally {
+        if (controller.current === owner) {
+          controller.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [],
+  );
+  const load = useCallback(
+    (file: ImportFile) => {
+      invalidate();
+      setPattern(null);
+      void run(async (signal) => {
+        if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+        const text = await file.text();
+        if (signal.aborted) return;
+        const next = await replacementInWorker({ kind: 'read', text }, signal);
+        if (signal.aborted) return;
+        setPattern(next);
+        setPage(0);
+        setName(file.name.replace(/\.dxf$/i, ''));
+        setUnits(next.units ?? 'mm');
+        setUnitsConfirmed(next.units !== null);
+        setLayers(next.layers);
+        const types = [...new Set(next.entities.map((e) => e.type))];
+        setSettings({ mode: 'nested', types });
+        setIndices(next.entities.map((_, i) => i));
+        setMergeOuter(true);
+        setUnique(false);
+        setOutside(false);
+        // Known header units can show a provisional linework preview without guessing material polarity.
+        // Missing units still require an explicit choice; every later setting change invalidates this result.
+        if (next.units) {
+          const result = await replacementInWorker(
+            {
+              kind: 'simplifyDxf',
+              pattern: next,
+              units: next.units,
+              layers: next.layers,
+              types,
+              unique: false,
+            },
+            signal,
+          );
+          if (signal.aborted) return;
+          setResult(result);
+          setStatus('Preview uses header units. Confirm units before importing or downloading.');
+        } else setStatus('Choose drawing units, then preview.');
+      }, 'Read and preview DXF');
+    },
+    [invalidate, run],
+  );
+  useEffect(() => {
+    if (initialFile) load(initialFile);
+  }, [initialFile, load]);
+  const supportsGerber = !!onGerberImport;
+  // Object identity ties a completed review to the exact inputs synchronously, before effects
+  // run. A changed unit/selection can never enable importing an earlier reviewed source.
+  const gerberJob = useMemo(
+    () =>
+      pattern && unitsConfirmed
+        ? {
+            kind: 'dxfGerber' as const,
+            pattern,
+            units,
+            layers,
+            settings: { ...settings, indices },
+            separateFrames,
+            lineWidthMm,
+          }
+        : null,
+    [pattern, unitsConfirmed, units, layers, settings, indices, separateFrames, lineWidthMm],
+  );
+  const gerberReview = recognised?.job === gerberJob ? recognised.result : null;
+  useEffect(() => {
+    if (!supportsGerber || !gerberJob) {
+      setGerberFailure('Choose drawing units, then preview.');
+      return;
+    }
+    // Recognition has its own cancellable Worker. Failed material admission leaves ordinary
+    // DXF linework export available, and a cancelled/replaced job cannot publish a late result.
+    const owner = new AbortController();
+    setGerberFailure('');
+    void replacementInWorker(gerberJob, owner.signal).then(
+      (result) => {
+        if (!owner.signal.aborted) setRecognised({ job: gerberJob, result });
+      },
+      (error: unknown) => {
+        if (!owner.signal.aborted)
+          setGerberFailure(error instanceof Error ? error.message : String(error));
+      },
+    );
+    return () => owner.abort();
+  }, [supportsGerber, gerberJob]);
+  const preview = () => {
+    setUnitsConfirmed(true);
+    if (pattern)
+      void run(async (signal) => {
+        const next = await replacementInWorker(
+          {
+            kind: 'simplifyDxf',
+            pattern,
+            units,
+            layers,
+            types: settings.types,
+            indices,
+            unique,
+            outside,
+          },
+          signal,
+        );
+        if (!signal.aborted) {
+          setResult(next);
+          setStatus('Preview complete.');
+        }
+      }, 'Preview simplified DXF');
+  };
+  const importMaterial = (selection: DxfImportSettings = settings) => {
+    if (pattern)
+      void run(async (signal) => {
+        let geometry: GeometryDocument;
+        try {
+          geometry = await replacementInWorker(
+            {
+              kind: 'import',
+              pattern,
+              units,
+              layers,
+              dxfSettings: { ...selection, indices },
+              mergeTouchingOuter: mergeOuter && selection.mode === 'nested',
+            },
+            signal,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (message.includes('DXF boundaries cross or touch'))
+            throw new Error(
+              `${message} Choose openings to union filled shapes, or Add circles as openings to omit enclosing outlines. Linework can still be downloaded.`,
+            );
+          throw error;
+        }
+        if (!signal.aborted) {
+          if (onImport(geometry, name)) onClose();
+          else
+            throw new Error(
+              'The workspace refused the imported layer: it is busy or at its layer limit.',
+            );
+        }
+      }, 'Add DXF material as new layer');
+  };
+  // Generated sources enter the ordinary Gerber importer atomically, retaining selectable D-codes.
+  // Only the current reviewed sources enter interpretation; its owner signal prevents late publication.
+  const importGerber = () => {
+    if (!gerberReview || !onGerberImport) return;
+    void run(async (signal) => {
+      await onGerberImport(
+        gerberReview.files.map((file) => ({ name: `${name}-${file.suffix}.gbr`, text: file.text })),
+        signal,
+      );
+      if (!signal.aborted) onClose();
+    }, 'Import DXF as Gerber');
+  };
+  const save = () => {
+    if (!result) return;
+    void run(async () => {
+      const url = URL.createObjectURL(new Blob([result.text], { type: 'application/dxf' }));
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name}-simplified.dxf`;
+        a.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatus('Download requested.');
+    }, 'Download simplified DXF');
+  };
+  const saveGerber = () => {
+    if (!gerberReview) return;
+    void run(async () => {
+      // Store without compression to bound main-thread work. Fixed suffixes and a sanitised base
+      // prevent a crafted input filename from introducing paths into the downloadable archive.
+      const base = name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'drawing';
+      const files = Object.fromEntries(
+        gerberReview.files.map((file) => [`${base}-${file.suffix}.gbr`, strToU8(file.text)]),
+      );
+      const bytes = zipSync(files, { level: 0 });
+      const url = URL.createObjectURL(
+        new Blob([Uint8Array.from(bytes).buffer], { type: 'application/zip' }),
+      );
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `${base}-gerber.zip`;
+        anchor.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatus('Gerber ZIP download requested.');
+    }, 'Download recognised Gerber');
+  };
+  const bounds = result?.drawing.bounds,
+    w = bounds ? bounds.max.x - bounds.min.x : 1,
+    h = bounds ? bounds.max.y - bounds.min.y : 1,
+    pad = Math.max(w, h, 1) * 0.05;
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby={title}
+      data-dragging={dragging}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = 'copy';
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragging(false);
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length !== 1 || !files[0]?.name.toLowerCase().endsWith('.dxf')) {
+          setFailure({ operation: 'Open dropped DXF', details: 'Drop one DXF file at a time.' });
+          return;
+        }
+        load(files[0]);
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={title}>Import / simplify DXF</h2>
+      {failure ? (
+        <div className={styles.failure} role="alert" aria-live="assertive">
+          <strong>{failure.operation} failed</strong>
+          <pre>{failure.details}</pre>
+        </div>
+      ) : (
+        <p role="status">{status}</p>
+      )}
+      <div className={styles.layout}>
+        <div className={styles.controls}>
+          <label>
+            Open or drop one DXF
+            <input
+              aria-label="Open DXF"
+              type="file"
+              accept=".dxf"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) load(file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {pattern && (
+            <>
+              <label>
+                Drawing units
+                <select
+                  value={units}
+                  aria-label="DXF drawing units"
+                  onChange={(e) => {
+                    invalidate();
+                    setUnits(e.target.value as 'mm' | 'in');
+                  }}
+                >
+                  <option value="mm">Millimetres</option>
+                  <option value="in">Inches</option>
+                </select>
+              </label>
+              <p>
+                {pattern.units
+                  ? `Header: ${pattern.units}`
+                  : 'Header units missing or unsupported; choose units explicitly.'}
+              </p>
+              <fieldset>
+                <legend>Layers</legend>
+                {pattern.layers.map((layer) => (
+                  <label key={layer}>
+                    <input
+                      type="checkbox"
+                      checked={layers.includes(layer)}
+                      onChange={() => {
+                        invalidate();
+                        setLayers(
+                          layers.includes(layer)
+                            ? layers.filter((l) => l !== layer)
+                            : [...layers, layer],
+                        );
+                      }}
+                    />
+                    {layer}
+                  </label>
+                ))}
+              </fieldset>
+              <DxfImportFields
+                pattern={pattern}
+                value={settings}
+                onChange={(value) => {
+                  invalidate();
+                  setSettings(value);
+                }}
+              />
+              {settings.mode === 'nested' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={mergeOuter}
+                    onChange={(event) => {
+                      invalidate();
+                      setMergeOuter(event.target.checked);
+                    }}
+                  />
+                  Merge touching outer boundaries for material
+                </label>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={outside}
+                  onChange={(e) => {
+                    invalidate();
+                    setOutside(e.target.checked);
+                  }}
+                />
+                Outside perimeter of selected polylines
+              </label>
+              {outside && (
+                <p>
+                  Closed straight polylines only. Removes internal boundaries and holes; other
+                  entity types remain separate. Boolean coordinate grid: {GEOMETRY_GRID_MM} mm.
+                </p>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={unique}
+                  onChange={(e) => {
+                    invalidate();
+                    setUnique(e.target.checked);
+                  }}
+                />
+                Unique cutting edges
+              </label>
+              <p>
+                Unique edges split closed polylines into lines/arcs. Nearby edges are not snapped.
+              </p>
+              <button
+                type="button"
+                onClick={preview}
+                disabled={busy || !layers.length || !settings.types.length || !indices.length}
+              >
+                Preview simplified DXF
+              </button>
+            </>
+          )}
+        </div>
+        <div className={styles.review}>
+          <svg
+            className={styles.preview}
+            role="img"
+            aria-label="Simplified DXF linework preview"
+            viewBox={
+              bounds
+                ? `${bounds.min.x - pad} ${-bounds.max.y - pad} ${w + 2 * pad} ${h + 2 * pad}`
+                : '0 0 1 1'
+            }
+          >
+            <g transform="scale(1,-1)">
+              {result?.drawing.entities.map(({ id, primitive: p }) =>
+                p.type === 'CIRCLE' ? (
+                  <circle key={id} cx={p.centre[0]} cy={p.centre[1]} r={p.radius} />
+                ) : (
+                  <path key={id} d={dxfPath(p)} />
+                ),
+              )}
+            </g>
+          </svg>
+          {result && (
+            <output>
+              {result.drawing.entities.length} entities · {w.toFixed(3)} × {h.toFixed(3)} mm ·{' '}
+              {result.duplicates} duplicate edges removed
+            </output>
+          )}
+          {pattern && (
+            <>
+              <p>{pattern.entities.length} expanded entities. Choose individual source entities:</p>
+              <button
+                type="button"
+                onClick={() => {
+                  invalidate();
+                  setIndices(pattern.entities.map((_, i) => i));
+                }}
+              >
+                Select all entities
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  invalidate();
+                  setIndices([]);
+                }}
+              >
+                Clear entity selection
+              </button>
+              <div>
+                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                  Previous entities
+                </button>{' '}
+                <span>
+                  {page + 1}/{Math.ceil(pattern.entities.length / 100)}
+                </span>{' '}
+                <button
+                  type="button"
+                  disabled={(page + 1) * 100 >= pattern.entities.length}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next entities
+                </button>
+              </div>
+              <div className={styles.entities}>
+                {pattern.entities
+                  .map((e, i) => ({ entity: e, index: i }))
+                  .slice(page * 100, (page + 1) * 100)
+                  .map(({ entity: e, index: i }) => (
+                    <label key={e.sourceId}>
+                      <input
+                        type="checkbox"
+                        checked={indices.includes(i)}
+                        onChange={() => {
+                          invalidate();
+                          setIndices(
+                            indices.includes(i) ? indices.filter((n) => n !== i) : [...indices, i],
+                          );
+                        }}
+                      />
+                      {i + 1} · {e.layer} · {e.type}
+                    </label>
+                  ))}
+              </div>
+            </>
+          )}
+          <p>
+            Static geometry only. Layer visibility, colours, line styles and editing metadata are
+            normalised; selected layers are included and stored block geometry is expanded.
+          </p>
+          <p>
+            Material import uses the boundary interpretation above. Linework export preserves
+            independent entities.
+          </p>
+        </div>
+      </div>
+      {onGerberImport && (
+        <div className={styles.gerber}>
+          <label>
+            <input
+              type="checkbox"
+              checked={separateFrames}
+              onChange={(event) => {
+                invalidate();
+                setSeparateFrames(event.target.checked);
+              }}
+            />{' '}
+            Separate enclosing rectangular frame as outline
+          </label>{' '}
+          <label>
+            Outline line width (mm){' '}
+            <input
+              aria-label="Outline line width (mm)"
+              type="number"
+              min="0.001"
+              max="10"
+              step="0.01"
+              value={lineWidthMm}
+              onChange={(event) => {
+                invalidate();
+                setLineWidthMm(Number(event.target.value));
+              }}
+            />
+          </label>
+          <p>
+            Gerber import recognises shared circle and translated boundary apertures. Closed
+            boundaries use the chosen material interpretation; open linework becomes a separate
+            outline layer.
+          </p>
+          <output aria-label="Gerber recognition">
+            {gerberReview?.summary ??
+              (gerberFailure
+                ? `Gerber recognition: ${gerberFailure}`
+                : 'Recognising Gerber apertures…')}
+          </output>
+        </div>
+      )}
+      <footer>
+        {onGerberImport && (
+          <button type="button" disabled={busy || !gerberReview} onClick={importGerber}>
+            Import as Gerber
+          </button>
+        )}
+        {onGerberImport && (
+          <button type="button" disabled={busy || !gerberReview} onClick={saveGerber}>
+            Download Gerber ZIP
+          </button>
+        )}
+        {busy && (
+          <button
+            type="button"
+            onClick={() => {
+              invalidate();
+              setStatus('Cancelled.');
+            }}
+          >
+            Cancel processing
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy || !pattern || !indices.length || !layers.length || !settings.types.length}
+          onClick={() => importMaterial()}
+        >
+          Add material as new layer
+        </button>
+        <button
+          type="button"
+          disabled={
+            busy ||
+            !pattern?.entities.some(
+              (e, i) => e.type === 'CIRCLE' && layers.includes(e.layer) && indices.includes(i),
+            )
+          }
+          onClick={() => importMaterial({ mode: 'openings', types: ['CIRCLE'] })}
+        >
+          Add circles as openings
+        </button>
+        <button type="button" disabled={busy || !result} onClick={save}>
+          Download simplified DXF
+        </button>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </footer>
+    </dialog>
+  );
+}

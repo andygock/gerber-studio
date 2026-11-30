@@ -216,6 +216,35 @@ describe('geometry-based arbitrary-angle patterns', () => {
 });
 
 describe('single resolved aperture matching', () => {
+  it('rebuilds boundary data when mutable input changes between searches', () => {
+    const vertices: [number, number, number][] = [
+      [19, -1, 0],
+      [21, -1, 0],
+      [21, 1, 0],
+      [19, 1, 0],
+    ];
+    const geometry = document([
+      {
+        kind: 'path',
+        depth: 0,
+        vertices: [
+          [-1, -1, 0],
+          [1, -1, 0],
+          [1, 1, 0],
+          [-1, 1, 0],
+        ],
+      },
+      { kind: 'path', depth: 0, vertices },
+    ]);
+    const search = () =>
+      findPatternMatches(selectionItems(geometry), ['item-0'], { toleranceMm: 0.005 });
+    expect(search().matches).toHaveLength(1);
+    // A 2 × 2 square becomes a 2 × 1 rectangle; neither rotation nor translation
+    // can restore congruence. The same vertices array must not reuse old edges.
+    vertices[2] = [21, 0, 0];
+    vertices[3] = [19, 0, 0];
+    expect(search().matches).toHaveLength(0);
+  });
   it.each(['item-0', 'item-2', 'item-3'])(
     'finds the seven independent F045 copies of %s, including rotated copies',
     (id) => {

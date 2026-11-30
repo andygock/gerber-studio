@@ -8,6 +8,8 @@ import {
   navigationActions,
   navigationProfileIds,
   navigationProfiles,
+  type StencilShortcutAction,
+  stencilShortcutLabels,
   validNavigationBinding,
 } from '../viewer/navigation';
 import styles from './PreferencesDialog.module.css';
@@ -128,13 +130,14 @@ export function PreferencesDialog({
             <summary>Keyboard mappings</summary>
             <p>
               Use F, Ctrl+Shift+Z or V F (sequence). Empty disables a key. Changes apply on blur.
-              Menus remain available; browsers may reserve function keys.
+              Browsers may reserve function keys. Stencil shortcuts work with canvas focus. Assign
+              recipes to slots in Find stencil preset.
             </p>
             {navigationActions.map((action) => (
               <label
                 key={`${preferences.navigation.profile}-${action}-${effectiveBindings(preferences.navigation)[action] ?? ''}`}
               >
-                {action}
+                {stencilShortcutLabels[action as StencilShortcutAction] ?? action}
                 <input
                   aria-label={`Navigation ${action} shortcut`}
                   defaultValue={effectiveBindings(preferences.navigation)[action] ?? ''}

@@ -145,11 +145,6 @@ export function InspectorPanel({
                       <dd>{((shape.sweep * 180) / Math.PI).toFixed(6)}°</dd>
                     </>
                   )}
-                  <dt>Size mm</dt>
-                  <dd>
-                    {(bounds.max.x - bounds.min.x).toFixed(6)} ×{' '}
-                    {(bounds.max.y - bounds.min.y).toFixed(6)}
-                  </dd>
                   <dt>Bounds mm</dt>
                   <dd>
                     {bounds.min.x.toFixed(6)}, {bounds.min.y.toFixed(6)} → {bounds.max.x.toFixed(6)}
@@ -157,10 +152,6 @@ export function InspectorPanel({
                   </dd>
                   {pick.item && (
                     <>
-                      <dt>Centroid mm</dt>
-                      <dd>
-                        {pick.item.centre.x.toFixed(6)}, {pick.item.centre.y.toFixed(6)}
-                      </dd>
                       <dt>Perimeter mm</dt>
                       <dd>{pick.item.perimeter.toFixed(6)}</dd>
                     </>
