@@ -123,26 +123,65 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 function fail(message: string): never {
   throw new Error(message);
 }
-// JSON must be finite and shallow enough for recursive consumers/freezing. Reject prototype keys even
-// in unknown extensions; validation never coerces values or assigns an untrusted prototype.
-function boundedJson(value: unknown): void {
+type JsonContext =
+  | 'manifest'
+  | 'layers'
+  | 'layer'
+  | 'records'
+  | 'record'
+  | 'attributes'
+  | 'geometry'
+  | 'operations'
+  | 'operation';
+function childContext(context: JsonContext | undefined, key: string): JsonContext | undefined {
+  if (context === 'manifest' && key === 'layers') return 'layers';
+  if (context === 'layers') return 'layer';
+  if (context === 'layer' && key === 'attributes') return 'attributes';
+  if (context === 'layer' && key === 'objectMetadata') return 'records';
+  if (context === 'geometry' && key === 'sourceOperations') return 'operations';
+  if (context === 'operations') return 'operation';
+  if (context === 'operation' && key === 'metadata') return 'record';
+  if (context === 'records') return 'record';
+  if (context === 'record' && key === 'contained') return 'records';
+  if (context === 'record' && ['apertureAttributes', 'objectAttributes'].includes(key))
+    return 'attributes';
+}
+
+// Attribute names are source data in these dictionaries. Other objects, including unknown
+// extensions, still reject prototype keys. Never assign an untrusted key to another object.
+function boundedJson(value: unknown, root?: JsonContext): void {
   let nodes = 0;
-  const visit = (item: unknown, depth: number) => {
+  let characters = 0;
+  const charge = (length: number) => {
+    characters += length;
+    if (characters > projectLimits.entry) fail('Project JSON exceeds its entry size limit.');
+  };
+  const visit = (item: unknown, depth: number, context?: JsonContext) => {
     if (++nodes > 2_000_000 || depth > 64) fail('Project JSON exceeds structural limits.');
     if (typeof item === 'number' && !Number.isFinite(item))
       fail('Project contains a non-finite number.');
+    if (typeof item === 'string') charge(item.length);
     if (item && typeof item === 'object')
       for (const [key, child] of Object.entries(item)) {
-        if (['__proto__', 'constructor', 'prototype'].includes(key))
+        if (!Array.isArray(item)) charge(key.length);
+        if (
+          (key === '__proto__' || key === 'constructor' || key === 'prototype') &&
+          (context !== 'attributes' ||
+            !Array.isArray(child) ||
+            child.length > 1000 ||
+            !child.every(
+              (field) => typeof field === 'string' && field.length <= importLimits.bytes,
+            ))
+        )
           fail('Unsafe project JSON key.');
-        visit(child, depth + 1);
+        visit(child, depth + 1, childContext(context, key));
       }
   };
-  visit(value, 0);
+  visit(value, 0, root);
 }
-function readJson(bytes: Uint8Array): unknown {
+function readJson(bytes: Uint8Array, root?: JsonContext): unknown {
   const value: unknown = JSON.parse(decoder.decode(bytes));
-  boundedJson(value);
+  boundedJson(value, root);
   return value;
 }
 // A JavaScript string uses at most two bytes per UTF-16 code unit. Use the same conservative
@@ -303,7 +342,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (!document) return null;
     const cached = seenGeometry.get(document);
     if (cached) return cached;
-    boundedJson(document);
+    boundedJson(document, 'geometry');
     validateDocument(document);
     const reference = await asset('geometry', strToU8(JSON.stringify(document)), 'json');
     seenGeometry.set(document, reference);
@@ -421,8 +460,8 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     interpretationOptions: snapshot.interpretationOptions,
     extensions: snapshot.extras?.extensions ?? {},
   };
-  const bytes = strToU8(JSON.stringify(manifest));
-  boundedJson(manifest);
+  // Shared provenance can expand during JSON serialization. Bound it before allocating the string.
+  boundedJson(manifest, 'manifest');
   validateHeader(manifest);
   if (
     new Set(layers.map((layer) => layer.id)).size !== layers.length ||
@@ -434,7 +473,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     fail('Duplicate saved measurement ID.');
   // Reuse archive admission without reparsing every source/geometry: keeping a second complete decoded
   // project alive during save would unnecessarily multiply memory for large artwork.
-  add('project.json', bytes);
+  add('project.json', strToU8(JSON.stringify(manifest)));
   const result = zipSync(files, { level: 6 });
   if (result.length > projectLimits.compressed)
     fail(`Compressed project exceeds ${projectLimits.compressed} bytes.`);
@@ -458,7 +497,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
         fail('Project asset checksum mismatch.');
     }
   }
-  const manifest = readJson(files.get('project.json') ?? fail('Missing project.json.'));
+  const manifest = readJson(files.get('project.json') ?? fail('Missing project.json.'), 'manifest');
   validateHeader(manifest);
   const geometries = new Map<string, GeometryDocument>();
   const geometry = (reference: string | null | undefined) => {
@@ -467,7 +506,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     const cached = geometries.get(reference);
     if (cached) return cached;
     const result = validateDocument(
-      readJson(files.get(reference) ?? fail('Missing geometry asset.')),
+      readJson(files.get(reference) ?? fail('Missing geometry asset.'), 'geometry'),
     );
     geometries.set(reference, result);
     return result;

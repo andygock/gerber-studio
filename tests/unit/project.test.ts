@@ -90,6 +90,27 @@ it('loads and runs all generated validators with string compilation disabled', (
 });
 
 describe('versioned compressed project persistence', () => {
+  it('round-trips source attribute names that are reserved as structural JSON keys', async () => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%TFconstructor,file*%%TAprototype,aperture*%%ADD10C,1*%%TO__proto__,object*%D10*X0Y0D03*M02*';
+    const original = await snapshot();
+    const layers = await importFiles(
+      [{ name: 'attributes.gbr', size: source.length, text: async () => source }],
+      () => 'attributes',
+    );
+    expect(layers[0]?.state).toBe('ready');
+    original.board = withLayers(layers);
+    original.selected = 'attributes';
+    const restored = (await decodeProject(await encodeProject(original))).board.layers[0];
+    expect(Object.entries(restored?.attributes ?? {})).toEqual([['constructor', ['file']]]);
+    expect(Object.entries(restored?.objectMetadata?.[0]?.apertureAttributes ?? {})).toEqual([
+      ['prototype', ['aperture']],
+    ]);
+    expect(Object.entries(restored?.objectMetadata?.[0]?.objectAttributes ?? {})).toEqual([
+      ['__proto__', ['object']],
+    ]);
+  });
+
   it('retains a custom Gerber reference in a saved project', async () => {
     const original = await snapshot();
     const layer = original.board.layers[0];

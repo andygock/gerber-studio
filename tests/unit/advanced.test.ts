@@ -57,6 +57,31 @@ describe('independently approved advanced geometry', () => {
       parameter: { code: 'TF', name: '.User', fields: ['a', '', 'c'] },
     });
   });
+  it('shares unchanged attribute snapshots and preserves earlier values after a change', () => {
+    const result = interpretGerber(
+      `${header}%ADD10C,1*%%TO.Net,first*%D10*X0Y0D03*X2000000Y0D03*%TO.Net,second*%X4000000Y0D03*M02*`,
+    );
+    expect(result.diagnostics).toEqual([]);
+    const [first, second, third] = result.objects;
+    expect(first?.objectAttributes).toBe(second?.objectAttributes);
+    expect(first?.objectAttributes['.Net']).toEqual(['first']);
+    expect(third?.objectAttributes['.Net']).toEqual(['second']);
+  });
+  it('reports the attribute snapshot entry limit before publishing geometry', () => {
+    const attributes = Array.from({ length: 500 }, (_, index) => `%TO.Net${index},original*%`);
+    const changes = Array.from({ length: 401 }, (_, index) => `%TO.Net0,${index}*%X0Y0D03*`);
+    const result = interpretGerber(
+      `${header}%ADD10C,1*%D10*${attributes.join('')}${changes.join('')}M02*`,
+    );
+    expect(result.geometry).toBeNull();
+    expect(result.objects).toHaveLength(400);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'RESOURCE_LIMIT',
+        message: expect.stringContaining('Attribute snapshots'),
+      }),
+    );
+  });
   it('uses source units and aperture scale without transforming the drawn centreline', () => {
     const result = interpretGerber(
       '%FSLAX36Y36*%%MOIN*%%ADD10C,0.1*%%LS2*%D10*X0Y0D02*X100000Y0D01*M02*',

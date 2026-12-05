@@ -11,7 +11,7 @@ import {
 } from '@gerber-studio/geometry';
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, PointMm } from '@gerber-studio/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DxfSimplifyDialog } from '../artwork/DxfSimplifyDialog';
 import { freezeDrawings } from '../artwork/drawing';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
@@ -62,7 +62,7 @@ import {
 } from '../import/board';
 import { gerberOptions, projectLimits } from '../import/config';
 import { progressPercent } from '../import/progress';
-import { processInWorker, processSvgInWorker } from '../import/worker';
+import { abortError, processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
 import { type LayerDrop, reorderLayer } from '../layers/order';
 import {
@@ -88,6 +88,7 @@ import {
   convertCentroidUnits,
   suggestCentroidUnit,
 } from '../pick-and-place/units';
+import { parseCentroidsInWorker } from '../pick-and-place/worker';
 import { PreferencesDialog } from '../preferences/PreferencesDialog';
 import { defaultExportSettings } from '../preferences/settings';
 import { usePreferences } from '../preferences/usePreferences';
@@ -373,7 +374,11 @@ export default function Home() {
           if (token !== generation.current) return;
           if (placementsOnly || centroidCandidate(file.name)) {
             try {
-              const parsed = await readCentroidFile(file, placementsOnly);
+              setStatus(`Reading placement data: ${file.name}`);
+              const parsed = await readCentroidFile(file, placementsOnly, (input) =>
+                parseCentroidsInWorker(input, abort.signal),
+              );
+              if (abort.signal.aborted) throw abortError();
               if (parsed) {
                 if (currentCentroids.current.length + centroids.length >= centroidLimits.files)
                   throw new Error(
@@ -392,6 +397,7 @@ export default function Home() {
                 continue;
               }
             } catch (error) {
+              if (abort.signal.aborted) throw error;
               centroidIssues.push({
                 name: file.archivePath ?? file.name,
                 ...(file.failure ? {} : { bytes: file.size }),
@@ -1519,20 +1525,19 @@ export default function Home() {
   };
   const inspected = board.layers.find((l) => l.id === selected),
     bounds = board.boundsMm;
-  // Repeated/block-expanded operands may share metadata; deduplicate the compact source summary only.
-  const attributeObjects = [
-    ...new Map(
-      (inspected?.objectMetadata ?? [])
-        .filter((object) => Object.keys(object.objectAttributes).length > 0)
-        .map(
-          (object) =>
-            [
-              JSON.stringify([object.span.startOffset, object.aperture, object.objectAttributes]),
-              object,
-            ] as const,
-        ),
-    ).entries(),
-  ];
+  const objectMetadata = inspected?.objectMetadata;
+  const attributeObjects = useMemo(() => {
+    const nonempty = new WeakMap<object, boolean>();
+    const records = new Map<string, NonNullable<typeof objectMetadata>[number]>();
+    for (const object of objectMetadata ?? []) {
+      const attributes = object.objectAttributes;
+      const hasAttributes = nonempty.get(attributes) ?? Object.keys(attributes).length > 0;
+      nonempty.set(attributes, hasAttributes);
+      // Expanded operands from one command share its attributes and source position.
+      if (hasAttributes) records.set(`${object.span.startOffset}:${object.aperture}`, object);
+    }
+    return [...records];
+  }, [objectMetadata]);
   const snapShortcut = effectiveBindings(preferences.navigation).snap;
 
   // Nested drop zones prevent default; the workspace handles only unclaimed drops to avoid duplicate jobs.

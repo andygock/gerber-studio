@@ -1,3 +1,4 @@
+import { SaxesParser, type SaxesTagNS } from 'saxes';
 import { extractZip } from '../import/zip';
 import { type CentroidSourceRow, centroidLimits } from './model';
 
@@ -22,106 +23,209 @@ function resolvePart(source: string, target: string): string {
   return path.join('/');
 }
 
-const elements = (root: Document | Element, name: string) =>
-  Array.from(root.getElementsByTagNameNS('*', name));
-const cellText = (element: Element) =>
-  elements(element, 't')
-    .filter((node) => node.parentElement?.localName !== 'rPh')
-    .map((node) => node.textContent)
-    .join('');
+const attribute = (tag: SaxesTagNS, name: string) => tag.attributes[name]?.value;
+type XmlHandlers = {
+  open?: (tag: SaxesTagNS, parent?: SaxesTagNS) => void;
+  close?: (tag: SaxesTagNS, parent?: SaxesTagNS) => void;
+  text?: (text: string, tag?: SaxesTagNS, parent?: SaxesTagNS) => void;
+};
 
 export function firstWorksheet(bytes: Uint8Array): { name: string; rows: CentroidSourceRow[] } {
-  const entries = new Map(
-    extractZip(bytes, undefined, spreadsheetLimits).map((entry) => [entry.name, entry]),
-  );
-  const xml = (path: string) => {
+  const entries = new Map<string, Uint8Array>();
+  for (const entry of extractZip(bytes, undefined, spreadsheetLimits)) {
+    if (entries.has(entry.name)) throw new Error(`Duplicate workbook part ${entry.name}.`);
+    entries.set(entry.name, entry.bytes);
+  }
+  const xml = (path: string, handlers: XmlHandlers) => {
     const entry = entries.get(path);
     if (!entry) throw new Error(`Workbook is missing the required part ${path}.`);
-    const content = new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes);
-    if (/<!DOCTYPE|<!ENTITY/i.test(content))
+    const stack: SaxesTagNS[] = [];
+    const parser = new SaxesParser({ xmlns: true });
+    let elements = 0;
+    parser.on('doctype', () => {
       throw new Error(`Unsafe workbook XML declaration in ${path}.`);
-    const doc = new DOMParser().parseFromString(content, 'application/xml');
-    if (elements(doc, 'parsererror').length) throw new Error(`Invalid workbook XML in ${path}.`);
-    return doc;
+    });
+    parser.on('error', () => {
+      throw new Error(`Invalid workbook XML in ${path}.`);
+    });
+    parser.on('opentag', (tag) => {
+      if (++elements > 1_000_000 || stack.length >= 64)
+        throw new Error(`Workbook XML exceeds structural limits in ${path}.`);
+      handlers.open?.(tag, stack.at(-1));
+      stack.push(tag);
+    });
+    parser.on('closetag', (tag) => {
+      stack.pop();
+      handlers.close?.(tag, stack.at(-1));
+    });
+    const text = (value: string) => handlers.text?.(value, stack.at(-1), stack.at(-2));
+    parser.on('text', text);
+    parser.on('cdata', text);
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    for (let i = 0; i < entry.length; i += 65536)
+      parser.write(decoder.decode(entry.subarray(i, i + 65536), { stream: true }));
+    parser.write(decoder.decode()).close();
   };
-  const packageRelation = elements(xml('_rels/.rels'), 'Relationship').find((relation) =>
-    relation.getAttribute('Type')?.endsWith('/officeDocument'),
+
+  const relationships = (path: string) => {
+    const relations: SaxesTagNS[] = [];
+    xml(path, {
+      open: (tag, parent) => {
+        if (tag.local !== 'Relationship' || parent?.local !== 'Relationships') return;
+        if (relations.length >= 4096) throw new Error('Workbook has too many relationships.');
+        relations.push(tag);
+      },
+    });
+    return relations;
+  };
+  const packageRelation = relationships('_rels/.rels').find((relation) =>
+    attribute(relation, 'Type')?.endsWith('/officeDocument'),
   );
-  if (!packageRelation || packageRelation.getAttribute('TargetMode') === 'External')
+  if (!packageRelation || attribute(packageRelation, 'TargetMode') === 'External')
     throw new Error('Workbook part is unavailable.');
-  const workbook = resolvePart('', packageRelation.getAttribute('Target') ?? '');
-  const first = elements(xml(workbook), 'sheet')[0];
-  // The workbook owns tab order. The first tab need not be worksheets/sheet1.xml.
-  const sheetId =
-    first && Array.from(first.attributes).find((attribute) => attribute.localName === 'id')?.value;
+  const workbook = resolvePart('', attribute(packageRelation, 'Target') ?? '');
+  let name = '',
+    sheetId: string | undefined,
+    foundSheet = false;
+  xml(workbook, {
+    open: (tag, parent) => {
+      // Tab order may differ from worksheet part numbering.
+      if (foundSheet || tag.local !== 'sheet' || parent?.local !== 'sheets') return;
+      foundSheet = true;
+      name = (attribute(tag, 'name') ?? '').slice(0, centroidLimits.fieldLength);
+      sheetId = Object.values(tag.attributes).find((attr) => attr.local === 'id')?.value;
+    },
+  });
   const slash = workbook.lastIndexOf('/') + 1;
-  const relations = elements(
-    xml(`${workbook.slice(0, slash)}_rels/${workbook.slice(slash)}.rels`),
-    'Relationship',
-  );
+  const relations = relationships(`${workbook.slice(0, slash)}_rels/${workbook.slice(slash)}.rels`);
   const sheet = relations.find(
     (relation) =>
-      relation.getAttribute('Id') === sheetId &&
-      relation.getAttribute('Type')?.endsWith('/worksheet'),
+      !!sheetId &&
+      attribute(relation, 'Id') === sheetId &&
+      attribute(relation, 'Type')?.endsWith('/worksheet'),
   );
-  if (!sheet || sheet.getAttribute('TargetMode') === 'External')
+  if (!sheet || attribute(sheet, 'TargetMode') === 'External')
     throw new Error('The first workbook tab must be a worksheet.');
   const strings = relations.find((relation) =>
-    relation.getAttribute('Type')?.endsWith('/sharedStrings'),
+    attribute(relation, 'Type')?.endsWith('/sharedStrings'),
   );
-  if (strings?.getAttribute('TargetMode') === 'External')
-    throw new Error('External workbook strings are unsupported.');
-  const shared = strings
-    ? elements(xml(resolvePart(workbook, strings.getAttribute('Target') ?? '')), 'si').map(cellText)
-    : [];
-  const sheetData = elements(
-    xml(resolvePart(workbook, sheet.getAttribute('Target') ?? '')),
-    'sheetData',
-  )[0];
-  if (!sheetData) throw new Error('The first worksheet is empty.');
-  const name = first?.getAttribute('name') ?? '';
+  const shared: string[] = [];
+  if (strings) {
+    if (attribute(strings, 'TargetMode') === 'External')
+      throw new Error('External workbook strings are unsupported.');
+    let current: string[] | null = null;
+    xml(resolvePart(workbook, attribute(strings, 'Target') ?? ''), {
+      open: (tag, parent) => {
+        if (tag.local === 'si' && parent?.local === 'sst') current = [];
+      },
+      text: (text, tag, parent) => {
+        if (tag?.local === 't' && parent?.local !== 'rPh') current?.push(text);
+      },
+      close: (tag, parent) => {
+        if (current && tag.local === 'si' && parent?.local === 'sst') {
+          shared.push(current.join(''));
+          current = null;
+        }
+      },
+    });
+  }
+
   const rows: CentroidSourceRow[] = [];
-  let line = 0;
-  for (const row of elements(sheetData, 'row')) {
-    // Sparse worksheets may omit rows. Prefer the sheet's row number over the XML entry index.
-    const rowNumber = Number(row.getAttribute('r'));
-    line = Number.isSafeInteger(rowNumber) && rowNumber > 0 ? rowNumber : line + 1;
-    const values: string[] = [];
-    for (const cell of elements(row, 'c')) {
-      const ref = cell.getAttribute('r');
-      const letters = ref?.match(/^([A-Z]{1,3})[1-9]\d*$/)?.[1];
-      if (ref && !letters) throw new Error(`Invalid cell reference in worksheet row ${line}.`);
-      const column = letters
-        ? [...letters].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 1
-        : values.length;
-      const type = cell.getAttribute('t');
-      // Only cached cell values are read. Workbook formulas and links never execute.
-      const value = elements(cell, 'v')[0]?.textContent ?? '';
-      const text =
-        type === 'inlineStr'
-          ? cellText(cell)
-          : type === 's'
+  let line = 0,
+    loadedCharacters = 0,
+    values: string[] | null = null,
+    nextColumn = 0;
+  let sheetData: SaxesTagNS | undefined;
+  let rowTag: SaxesTagNS | undefined;
+  const columns = new Set<number>();
+  let cell: {
+    tag: SaxesTagNS;
+    ref: string | undefined;
+    column: number;
+    type: string | undefined;
+    text: string[];
+    valueSeen: boolean;
+  } | null = null;
+  xml(resolvePart(workbook, attribute(sheet, 'Target') ?? ''), {
+    open: (tag, parent) => {
+      if (tag.local === 'sheetData' && parent?.local === 'worksheet') {
+        if (sheetData) throw new Error('Worksheet has more than one sheetData element.');
+        sheetData = tag;
+      } else if (tag.local === 'row' && sheetData && parent === sheetData) {
+        const rowNumber = Number(attribute(tag, 'r'));
+        line = Number.isSafeInteger(rowNumber) && rowNumber > 0 ? rowNumber : line + 1;
+        rowTag = tag;
+        values = [];
+        nextColumn = 0;
+        columns.clear();
+      } else if (values && tag.local === 'c' && parent === rowTag) {
+        const ref = attribute(tag, 'r');
+        const letters = ref?.match(/^([A-Z]{1,3})[1-9]\d*$/)?.[1];
+        if (ref && !letters) throw new Error(`Invalid cell reference in worksheet row ${line}.`);
+        const column = letters
+          ? [...letters].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 1
+          : nextColumn;
+        if (columns.has(column))
+          throw new Error(
+            `Duplicate worksheet cell ${ref || `column ${column + 1}`} in row ${line}.`,
+          );
+        columns.add(column);
+        nextColumn = column + 1;
+        cell = { tag, ref, column, type: attribute(tag, 't'), text: [], valueSeen: false };
+      } else if (cell && tag.local === 'v' && parent === cell.tag) {
+        if (cell.valueSeen)
+          throw new Error(`Worksheet cell ${cell.ref || line} has more than one cached value.`);
+        cell.valueSeen = true;
+      }
+    },
+    text: (text, tag, parent) => {
+      if (!cell) return;
+      // Read cached values and inline strings. Formula elements and phonetic annotations are ignored.
+      if (
+        cell.type === 'inlineStr'
+          ? tag?.local === 't' && parent?.local !== 'rPh'
+          : tag?.local === 'v' && parent === cell.tag
+      )
+        cell.text.push(text);
+    },
+    close: (tag) => {
+      if (cell && values && tag === cell.tag) {
+        const { ref, column, type } = cell;
+        const value = cell.text.join('');
+        cell = null;
+        const text =
+          type === 's'
             ? /^\d+$/.test(value)
               ? shared[Number(value)]
               : undefined
             : type === 'e' || type === 'b'
               ? ''
               : value;
-      if (text === undefined)
-        throw new Error(`Invalid workbook shared string index in worksheet cell ${ref || line}.`);
-      if (!text.trim()) continue;
-      if (column >= centroidLimits.columns)
-        throw new Error(
-          `Worksheet row ${line} exceeds the ${centroidLimits.columns}-column limit.`,
-        );
-      values[column] = text;
-    }
-    if (!values.length) continue;
-    if (rows.length >= centroidLimits.rows + 100)
-      throw new Error(
-        `Worksheet row ${line} exceeds the ${centroidLimits.rows + 100} non-empty row limit.`,
-      );
-    rows.push({ cells: Array.from(values, (value) => value ?? ''), line });
-  }
+        if (text === undefined)
+          throw new Error(`Invalid workbook shared string index in worksheet cell ${ref || line}.`);
+        // Charge each use of shared text before scanning it or retaining it in a row.
+        loadedCharacters += text.length;
+        if (loadedCharacters > spreadsheetLimits.entry)
+          throw new Error('Worksheet exceeds its decoded cell text limit.');
+        if (!text.trim()) return;
+        if (column >= centroidLimits.columns)
+          throw new Error(
+            `Worksheet row ${line} exceeds the ${centroidLimits.columns}-column limit.`,
+          );
+        values[column] = text;
+      } else if (values && tag === rowTag) {
+        if (values.length) {
+          if (rows.length >= centroidLimits.rows + 100)
+            throw new Error(
+              `Worksheet row ${line} exceeds the ${centroidLimits.rows + 100} non-empty row limit.`,
+            );
+          rows.push({ cells: Array.from(values, (value) => value ?? ''), line });
+        }
+        values = null;
+        rowTag = undefined;
+      }
+    },
+  });
+  if (!sheetData) throw new Error('The first workbook is missing worksheet data.');
   return { name, rows };
 }

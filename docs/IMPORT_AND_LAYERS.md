@@ -8,7 +8,7 @@
 
 The **Pick and place** tool is available once artwork has loaded, including when its layers are hidden. If no centroid file is loaded, the dock offers **Import pick and place…** and **Supported formats and headers**. The help dialog lists required and optional columns, units and header aliases, with a CSV example.
 
-Drop a centroid file on the canvas or Layers, or use **File → Import pick and place…**. CSV, TSV, XLSX, POS, MNT, MNB, PNP, CENTROID, XY and recognised TXT exports can share a drop with artwork. Text tables accept comma, tab, semicolon or whitespace separators and quoted fields. XLSX reads the first tab in workbook order, including cached cell values.
+Drop a centroid file on the canvas or Layers, or use **File → Import pick and place…**. CSV, TSV, XLSX, POS, MNT, MNB, PNP, CENTROID, XY and recognised TXT exports can share a drop with artwork. Text tables accept comma, tab, semicolon or whitespace separators and quoted fields. A cancellable Worker parses placement data. XLSX reads the first tab in workbook order, including cached cell values, and rejects duplicate workbook parts or worksheet cells.
 
 Headers can appear after a preamble and can reorder columns. Designator aliases include `RefDes`, `Placement ID`, `Placement Identifier`, `Placement Designator` and `Placement Reference`. An explicit designator heading takes precedence when a placement ID column is also present. Position and rotation aliases include `Mid X`, `PosY` and `Rotation`. Headerless tables can use designator, X, Y, optional angle and side. The KiCad-style designator, value, package, X, Y, angle and side layout is also recognised. A file can contribute up to 5,000 points. The import status reports skipped invalid rows and rejected files.
 
