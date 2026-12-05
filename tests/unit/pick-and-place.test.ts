@@ -30,6 +30,33 @@ import { exportCentroidMapSvg } from '../../apps/web/pick-and-place/map-svg';
 import { centroidBounds } from '../../apps/web/pick-and-place/model';
 import { drawCentroids, drawLocatedCentroids } from '../../apps/web/pick-and-place/overlay';
 import { convertCentroidUnits, suggestCentroidUnit } from '../../apps/web/pick-and-place/units';
+import { parseCentroidsInWorker } from '../../apps/web/pick-and-place/worker';
+
+it('terminates a placement Worker on cancel and ignores its late result', async () => {
+  const controller = new AbortController();
+  const worker: Pick<
+    Worker,
+    'onmessage' | 'onmessageerror' | 'onerror' | 'postMessage' | 'terminate'
+  > = {
+    onmessage: null,
+    onmessageerror: null,
+    onerror: null,
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+  };
+  const bytes = new ArrayBuffer(8);
+  const input = { bytes, name: 'board.xlsx', text: '', required: true };
+  const job = parseCentroidsInWorker(input, controller.signal, () => worker);
+  const receive = worker.onmessage;
+  expect(worker.postMessage).toHaveBeenCalledWith(input, [bytes]);
+  expect(receive).toBeTypeOf('function');
+  const cancelled = expect(job).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort();
+  receive?.call(worker as Worker, new MessageEvent('message', { data: { result: null } }));
+  await cancelled;
+  expect(worker.terminate).toHaveBeenCalledTimes(1);
+  expect(worker.onmessage).toBeNull();
+});
 
 describe('centroid formats', () => {
   it.each([
@@ -167,6 +194,26 @@ describe('centroid formats', () => {
         text: async () => '',
       }),
     ).rejects.toThrow(/First worksheet "Centroids"[\s\S]*Worksheet row 17: X "bad" is invalid/);
+  });
+
+  it('rejects a repeated worksheet cell instead of replacing its value', async () => {
+    const parts = unzipSync(readFileSync('tests/fixtures/pick-and-place/first-tab.xlsx'));
+    const sheet = 'xl/worksheets/sheet2.xml';
+    parts[sheet] = strToU8(
+      strFromU8(parts[sheet] ?? new Uint8Array()).replace(
+        '<c r="F3" t="n"><v>2</v></c>',
+        '<c r="F3" t="n"><v>2</v></c><c r="F3" t="n"><v>4</v></c>',
+      ),
+    );
+    const bytes = Uint8Array.from(zipSync(parts));
+    await expect(
+      readCentroidFile({
+        name: 'board.xlsx',
+        size: bytes.length,
+        arrayBuffer: async () => bytes.buffer,
+        text: async () => '',
+      }),
+    ).rejects.toThrow('Duplicate worksheet cell F3 in row 3.');
   });
 });
 

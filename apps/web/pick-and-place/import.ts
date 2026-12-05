@@ -12,7 +12,6 @@ import {
   millimetresPerCentroidUnit,
   parseCentroidUnit,
 } from './units';
-import { firstWorksheet } from './xlsx';
 
 export const centroidFileExtensions = '.csv,.tsv,.xlsx,.pos,.mnt,.mnb,.pnp,.centroid,.xy,.txt';
 const explicitExtensions = /\.(csv|tsv|xlsx|pos|mnt|mnb|pnp|centroid|xy)$/i;
@@ -450,8 +449,19 @@ function columnsLookLikeArtwork(rows: CentroidSourceRow[]) {
     .some(({ cells }) => /^\s*(?:%FS|%MO|%ADD|G04.*\*)/i.test(cells[0] ?? ''));
 }
 
+export type CentroidInput = {
+  name: string;
+  required: boolean;
+  bytes: ArrayBuffer | null;
+  text: string;
+};
+
 // The shared picker may send a .txt Gerber. Only claim ambiguous text after recognising a layout.
-export async function readCentroidFile(file: ImportFile, required = false) {
+export async function readCentroidFile(
+  file: ImportFile,
+  required = false,
+  parse: (input: CentroidInput) => ReturnType<typeof parseCentroidInput> = parseCentroidInput,
+) {
   if (!centroidCandidate(file.name)) {
     if (!required) return null;
     throw new Error(
@@ -471,10 +481,15 @@ export async function readCentroidFile(file: ImportFile, required = false) {
     throw new Error(
       `File size mismatch. Expected ${file.size} bytes and read ${bytes.byteLength} bytes.`,
     );
-  if (/\.xlsx$/i.test(file.name)) {
+  return parse({ name: file.name, required, bytes, text: bytes ? '' : await file.text() });
+}
+
+export async function parseCentroidInput({ name, required, bytes, text }: CentroidInput) {
+  if (/\.xlsx$/i.test(name)) {
     if (!bytes) throw new Error('Workbook cannot be read.');
     let worksheet = 'XLSX workbook';
     try {
+      const { firstWorksheet } = await import('./xlsx');
       const { name, rows } = firstWorksheet(new Uint8Array(bytes));
       worksheet = name ? `First worksheet ${fieldSample(name)}` : 'First worksheet';
       const layout = firstHeader(rows) ?? headerlessLayout(rows);
@@ -495,9 +510,9 @@ export async function readCentroidFile(file: ImportFile, required = false) {
         ? 'utf-16be'
         : 'utf-8',
   );
-  const source = bytes ? decoder.decode(bytes) : await file.text();
+  const source = bytes ? decoder.decode(bytes) : text;
   try {
-    return parseCentroidText(source, file.name, required);
+    return parseCentroidText(source, name, required);
   } catch (error) {
     throw new Error(
       `Text encoding: ${bytes ? decoder.encoding.toUpperCase() : 'browser-decoded text'}\n${error instanceof Error ? error.message : String(error)}`,

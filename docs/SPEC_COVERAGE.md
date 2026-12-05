@@ -82,7 +82,7 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
 | SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; historical identity/transition/EOF forms verified by L020; SR within AB rejected |
 | LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
-| X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, immutable snapshots, inspector; geometry unaffected, no export metadata round-trip promise |
+| X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, shared immutable snapshots and inspector. Distinct aperture and object snapshots have a combined 200,000-entry budget per layer. Geometry is unaffected; artwork export does not promise metadata round-tripping. |
 | Image polarity/negative image | Y | V | V | V | V | L022/L023; explicit configured frame required for unbounded IPNEG |
 | Legacy/deprecated input handling | Y | V | V | V | V | L001–L026; Chapter8 inventory, context/config limits below; real Worker/configuration checks recorded |
 | Multi-file aligned Gerber layer import (M01) | V | V | V | V | P | Approved A001; grouped/per-layer SVG and DXF; mm/in; HATCH odd parity |

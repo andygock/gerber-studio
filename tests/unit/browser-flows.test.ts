@@ -44,6 +44,10 @@ vi.mock('../../apps/web/artwork/replacement-worker', async () => {
 });
 
 const projectMode = vi.hoisted(() => ({ delay: false, bytes: null as Uint8Array | null }));
+vi.mock('../../apps/web/pick-and-place/worker', async () => {
+  const { parseCentroidInput } = await import('../../apps/web/pick-and-place/import');
+  return { parseCentroidsInWorker: parseCentroidInput };
+});
 // Exercise actual project persistence behind the transport seam; separate Worker tests cover termination
 // and late callbacks, while these DOM cases cover menu/download/drop routing and atomic publication.
 vi.mock('../../apps/web/project/worker', async () => {

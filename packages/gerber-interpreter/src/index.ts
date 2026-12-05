@@ -125,10 +125,23 @@ export function interpretGerber(
   const fileAttributes = new Map<string, readonly string[]>(),
     apertureAttributes = new Map<string, readonly string[]>(),
     objectAttributes = new Map<string, readonly string[]>();
-  const snapshot = (map: ReadonlyMap<string, readonly string[]>): Attributes =>
-    Object.freeze(
-      Object.fromEntries([...map].map(([name, fields]) => [name, Object.freeze([...fields])])),
-    );
+  const attributeSnapshots = new Map<ReadonlyMap<string, readonly string[]>, Attributes>();
+  const maxSnapshotEntries = 200_000;
+  let snapshotEntries = 0;
+  let exceededSnapshotBudget = false;
+  const snapshot = (map: ReadonlyMap<string, readonly string[]>): Attributes => {
+    const cached = attributeSnapshots.get(map);
+    if (cached) return cached;
+    // Charge copied map entries across distinct states. Field arrays are frozen when assigned.
+    snapshotEntries += map.size;
+    if (map !== fileAttributes && snapshotEntries > maxSnapshotEntries) {
+      exceededSnapshotBudget = true;
+      throw new Error(`Attribute snapshots exceed the ${maxSnapshotEntries}-entry limit.`);
+    }
+    const result = Object.freeze(Object.fromEntries(map));
+    attributeSnapshots.set(map, result);
+    return result;
+  };
   const objects: ObjectMetadata[] = [];
   const sourceRecords: ObjectMetadata[] = [];
   const previewHairlines: { start: PointMm; end: PointMm }[] = [];
@@ -366,6 +379,7 @@ export function interpretGerber(
   };
   let commandsProcessed = 0;
   for (const [index, command] of parseResult.commands.entries()) {
+    if (exceededSnapshotBudget) break;
     if (index % 64 === 0)
       onProgress?.({
         stage: 'Interpreting commands',
@@ -426,8 +440,8 @@ export function interpretGerber(
           if (graphicStarted || frames.length || imageHeaders.has(p.code))
             throw new Error(`${p.code} must occur once before graphical objects.`);
           imageHeaders.add(p.code);
-          if (p.code === 'AS') fileAttributes.set('Legacy.AS', [p.axes]);
-          else if (p.code === 'IN') fileAttributes.set('Legacy.IN', [p.name]);
+          if (p.code === 'AS') fileAttributes.set('Legacy.AS', Object.freeze([p.axes]));
+          else if (p.code === 'IN') fileAttributes.set('Legacy.IN', Object.freeze([p.name]));
           else if (p.code === 'IP') negativeImage = p.polarity === 'negative';
           else if (p.code === 'IR') imageRotation = p.rotation;
           else if (p.code === 'MI') {
@@ -444,7 +458,7 @@ export function interpretGerber(
           }
         } else if (p.code === 'IC') {
           // Only the named inert ICAS exporter marker is accepted by the parser.
-        } else if (p.code === 'LN') fileAttributes.set('Legacy.LN', [p.name]);
+        } else if (p.code === 'LN') fileAttributes.set('Legacy.LN', Object.freeze([p.name]));
         else if (p.code === 'AM') {
           if (macros.has(p.name)) throw new Error('Macro name already defined.');
           macros.set(p.name, p.statements);
@@ -582,11 +596,13 @@ export function interpretGerber(
           if (p.code === 'TD') {
             if (p.fields.length) throw new Error('TD accepts a name or an empty body.');
             if (p.name) {
-              apertureAttributes.delete(p.name);
-              objectAttributes.delete(p.name);
+              if (apertureAttributes.delete(p.name)) attributeSnapshots.delete(apertureAttributes);
+              if (objectAttributes.delete(p.name)) attributeSnapshots.delete(objectAttributes);
             } else {
               apertureAttributes.clear();
               objectAttributes.clear();
+              attributeSnapshots.delete(apertureAttributes);
+              attributeSnapshots.delete(objectAttributes);
             }
           } else {
             const map =
@@ -618,11 +634,16 @@ export function interpretGerber(
                 span: command.span,
               });
             map.set(p.name, Object.freeze([...p.fields]));
+            attributeSnapshots.delete(map);
           }
         }
       } catch (cause) {
         error(
-          p.code === 'AD' ? 'UNSUPPORTED_APERTURE' : 'INVALID_ADVANCED_STATE',
+          exceededSnapshotBudget
+            ? 'RESOURCE_LIMIT'
+            : p.code === 'AD'
+              ? 'UNSUPPORTED_APERTURE'
+              : 'INVALID_ADVANCED_STATE',
           cause instanceof Error ? cause.message : 'Invalid advanced state.',
         );
       }
