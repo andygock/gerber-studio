@@ -158,8 +158,8 @@ export function dxfToGerber(
           lines.push(
             `${start}D02*`,
             arc
-              ? `${arc.sweep > 0 ? 'G03' : 'G02'}${end}I${coord(arc.centre.x - a[0])}J${coord(arc.centre.y - a[1])}D01*`
-              : `G01${end}D01*`,
+              ? `${arc.sweep > 0 ? 'G03' : 'G02'}*${end}I${coord(arc.centre.x - a[0])}J${coord(arc.centre.y - a[1])}D01*`
+              : `G01*${end}D01*`,
           );
           if (++edges > 200000) throw new Error('Gerber outline exceeds 200000 edges.');
         }

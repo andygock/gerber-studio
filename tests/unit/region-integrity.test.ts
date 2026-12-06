@@ -356,3 +356,22 @@ describe('specification-derived region integrity', () => {
     expect(interpretGerber(source).geometry?.areaMm2).toBeCloseTo(Math.PI, 12);
   });
 });
+
+it('admits a sole full region arc but rejects an attached loop without a cut-in', () => {
+  const start = header + 'G75*G36*X1000000Y0D02*G03*X1000000Y0I-1000000J0D01*';
+  const strict = { allowLegacySyntax: false };
+  expect(interpretGerber(start + 'G37*M02*', strict).geometry?.areaMm2).toBeCloseTo(Math.PI, 2);
+  expect(
+    interpretGerber(
+      start + 'G01*X2000000Y0D01*Y1000000D01*X1000000Y0D01*G37*M02*',
+      strict,
+    ).diagnostics.some((d) => d.code === 'INVALID_REGION'),
+  ).toBe(true);
+});
+
+it('distinguishes an interior curved tangency from a micrometre clearance', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%G75*G01*G36*X0Y3000000D02*X6000000D01*Y6000000D01*G02*X0I-3000000J0D01*G01*Y3000000D01*G37*M02*';
+  expect(errors(source).length).toBeGreaterThan(0);
+  expect(errors(source.replaceAll('Y3000000', 'Y2999000'))).toEqual([]);
+});

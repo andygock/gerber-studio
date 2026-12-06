@@ -46,12 +46,23 @@ export function inspectionLayers(
       let artwork: InspectPick[] = [],
         error: string | null = null;
       try {
+        const retained = new Map<string, ObjectAttributeSnapshot>();
+        for (const anchor of geometry.gerberAnchors ?? []) {
+          if (anchor.provenance)
+            retained.set(`item-${anchor.contour}`, {
+              span: anchor.provenance.span,
+              aperture: anchor.provenance.aperture,
+              polarity: 'dark',
+              apertureAttributes: anchor.apertureAttributes ?? {},
+              objectAttributes: anchor.objectAttributes ?? {},
+            });
+        }
         artwork = selectionItems(geometry).map((item) => ({
           key: `${layer.id}:${item.id}`,
           layer,
           item,
           geometry: item.geometry,
-          metadata: null,
+          metadata: retained.get(item.id) ?? null,
           sourceIndex: null,
           label: `${layer.displayName} · ${item.id}`,
         }));
@@ -127,17 +138,21 @@ export function sourceText(pick: InspectPick): string {
     typeof pick.layer.source === 'string'
       ? pick.layer.source
       : new TextDecoder().decode(pick.layer.source);
-  const span = pick.metadata?.span;
+  // A transferred contour may originate in a different layer.
+  const span = pick.sourceIndex === null ? undefined : pick.metadata?.span;
   return span ? source.slice(span.startOffset, span.endOffset) : '';
 }
 export type RelatedCriterion = 'dcode' | 'net' | 'component';
 export function relatedValue(pick: InspectPick, criterion: RelatedCriterion): string | null {
   const metadata = pick.metadata;
   if (!metadata) return null;
-  if (criterion === 'dcode') return metadata.aperture === null ? null : String(metadata.aperture);
+  if (criterion === 'dcode')
+    return pick.sourceIndex === null || metadata.aperture === null
+      ? null
+      : String(metadata.aperture);
   return (
     (criterion === 'net'
-      ? metadata.objectAttributes['.N']?.[0]
+      ? metadata.objectAttributes['.N']?.find(Boolean)
       : (metadata.objectAttributes['.C']?.[0] ?? metadata.objectAttributes['.P']?.[0])) || null
   );
 }
@@ -149,13 +164,24 @@ export function relatedSources(
 ): readonly InspectPick[] {
   const value = relatedValue(pick, criterion);
   if (value === null) return [];
-  return layers
-    .flatMap(({ sources }) => sources)
-    .filter(
-      (source) =>
-        (criterion !== 'dcode' || source.layer.id === pick.layer.id) &&
-        relatedValue(source, criterion) === value,
+  const candidates = layers.flatMap(({ sources, artwork }) => (sources.length ? sources : artwork));
+  if (criterion === 'net') {
+    const nets = new Set(pick.metadata?.objectAttributes['.N']?.filter(Boolean));
+    const pin = pick.metadata?.objectAttributes['.P'];
+    return candidates.filter((source) =>
+      source.metadata?.objectAttributes['.N']?.some((net) => {
+        if (!nets.has(net)) return false;
+        if (net !== 'N/C' || source.key === pick.key) return true;
+        const other = source.metadata?.objectAttributes['.P'];
+        return !!pin?.[1] && pin[0] === other?.[0] && pin[1] === other?.[1];
+      }),
     );
+  }
+  return candidates.filter(
+    (source) =>
+      (criterion !== 'dcode' || source.layer.id === pick.layer.id) &&
+      relatedValue(source, criterion) === value,
+  );
 }
 export function apertureDescription(metadata: ObjectAttributeSnapshot): string {
   const definition = metadata.definition;
@@ -184,7 +210,8 @@ export function sourceContext(pick: InspectPick): string {
     typeof pick.layer.source === 'string'
       ? pick.layer.source
       : new TextDecoder().decode(pick.layer.source);
-  const span = pick.metadata?.span;
+  // A transferred contour may originate in a different layer.
+  const span = pick.sourceIndex === null ? undefined : pick.metadata?.span;
   if (!span) return '';
   const start = Math.max(0, span.startLine - 3),
     end = span.endLine + 2;

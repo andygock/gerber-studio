@@ -75,6 +75,9 @@ export interface GeometryDocument {
     readonly contour: number;
     readonly point: PointMm;
     readonly custom?: true;
+    readonly provenance?: Pick<ObjectAttributeSnapshot, 'span' | 'aperture'> & {
+      readonly nonFlash: boolean;
+    };
     readonly apertureAttributes?: Readonly<Record<string, readonly string[]>>;
     readonly objectAttributes?: Readonly<Record<string, readonly string[]>>;
   }[];

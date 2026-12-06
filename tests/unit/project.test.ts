@@ -131,7 +131,7 @@ describe('versioned compressed project persistence', () => {
     const original = await snapshot();
     const layer = original.board.layers[0];
     const source =
-      '%FSLAX26Y26*%%MOMM*%%TA.AperFunction,ComponentPad*%%ADD10C,1*%D10*%TO.N,A*%%TO.P,J1,1*%X0Y0D03*%TO.N,B*%%TO.P,J1,2*%X3000000Y0D03*M02*';
+      '%FSLAX26Y26*%%MOMM*%%TAconstructor,custom*%%TA.AperFunction,ComponentPad*%%ADD10C,1*%D10*%TO.N,A*%%TO.P,J1,1*%X0Y0D03*%TO.N,B*%%TO.P,J1,2*%X3000000Y0D03*M02*';
     const base = interpretGerber(source).geometry;
     const item = base && selectionItems(base)[0];
     if (!layer || !base || !item) throw new Error('Missing pad');
@@ -167,6 +167,7 @@ describe('versioned compressed project persistence', () => {
     for (const pad of restored.gerberAnchors) {
       expect(pad.objectAttributes?.['.N']).toEqual([pad.point.x ? 'B' : 'A']);
       expect(pad.objectAttributes?.['.P']).toEqual(['J1', pad.point.x ? '2' : '1']);
+      expect(pad.apertureAttributes?.constructor).toEqual(['custom']);
       expect(pad.apertureAttributes?.['.AperFunction']).toEqual(['ComponentPad']);
     }
   });

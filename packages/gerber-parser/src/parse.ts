@@ -45,8 +45,8 @@ function validAperture(template: string, modifiers: readonly string[], legacy: b
     return (
       count >= 1 &&
       count <= (legacy ? 3 : 2) &&
-      (values[0] ?? 0) >= (legacy ? 0 : Number.MIN_VALUE) &&
-      values.slice(1).every((v) => v >= 0)
+      (values[0] ?? 0) >= 0 &&
+      values.slice(1).every((v) => (legacy ? v >= 0 : v > 0))
     );
   if (template === 'R' || template === 'O')
     return (
@@ -54,7 +54,7 @@ function validAperture(template: string, modifiers: readonly string[], legacy: b
       count <= (legacy ? 4 : 3) &&
       (values[0] ?? 0) > 0 &&
       (values[1] ?? 0) > 0 &&
-      values.slice(2).every((v) => v >= 0)
+      values.slice(2).every((v) => (legacy ? v >= 0 : v > 0))
     );
   return (
     count >= 2 &&
@@ -63,7 +63,7 @@ function validAperture(template: string, modifiers: readonly string[], legacy: b
     Number.isInteger(values[1]) &&
     (values[1] ?? 0) >= 3 &&
     (values[1] ?? 0) <= 12 &&
-    values.slice(3).every((v) => v >= 0)
+    values.slice(3).every((v) => (legacy ? v >= 0 : v > 0))
   );
 }
 
@@ -219,6 +219,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     location: SourceSpan,
     blockSpan: SourceSpan,
   ) => {
+    value = value.replace(/,[\r\n]+/g, ',');
     let parameter: GerberParameter | undefined;
     const fs = value.match(/^FS([LTD])([AI])(?:N\d+)?X([1-6])([0-6])Y([1-6])([0-6])$/);
     const ad = value.match(aperturePattern);
@@ -231,6 +232,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         x: [Number(fs[3]), Number(fs[4])],
         y: [Number(fs[5]), Number(fs[6])],
       };
+      if (fs[3] !== fs[5] || fs[4] !== fs[6])
+        compatibility('X and Y coordinate formats must match.', location);
       if (fs[1] !== 'L' || fs[2] !== 'A' || fs[4] !== '6' || fs[6] !== '6')
         report(
           'LEGACY_FORMAT',
@@ -285,11 +288,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         );
       parameter = { code: 'AD', aperture, template, modifiers };
       const modernCount = template === 'C' ? 2 : template === 'P' ? 4 : 3;
-      if (
-        ['C', 'R', 'O', 'P'].includes(template) &&
-        (modifiers.length > modernCount || (template === 'C' && Number(modifiers[0]) === 0))
-      )
-        compatibility('Deprecated rectangular hole or zero-size aperture.', location);
+      if (['C', 'R', 'O', 'P'].includes(template) && modifiers.length > modernCount)
+        compatibility('Deprecated rectangular hole.', location);
     } else if (value.startsWith('AD'))
       report('INVALID_APERTURE', 'Malformed AD decimal syntax.', location);
     else if (value === 'LPD' || value === 'LPC')
@@ -315,7 +315,9 @@ export const parseGerber: GerberParser = (source, options = {}) => {
               !region;
         if (valid) block += body === '' ? -1 : 1;
       } else if (code === 'SR') {
-        const sr = body.match(new RegExp(`^X([1-9]\\d*)Y([1-9]\\d*)I(${decimal})J(${decimal})$`));
+        const sr = body.match(
+          new RegExp(`^X(0*[1-9]\\d*)Y(0*[1-9]\\d*)I(${decimal})J(${decimal})$`),
+        );
         valid =
           body === ''
             ? repeat || legacy
@@ -327,9 +329,11 @@ export const parseGerber: GerberParser = (source, options = {}) => {
               Number.isFinite(Number(sr[4])) &&
               Number(sr[3]) >= 0 &&
               Number(sr[4]) >= 0 &&
+              Number(sr[1]) <= 2147483647 &&
+              Number(sr[2]) <= 2147483647 &&
               Number.isSafeInteger(Number(sr[1])) &&
               Number.isSafeInteger(Number(sr[2]));
-        const identityRepeat = !!sr && Number(sr[1]) === 1 && Number(sr[2]) === 1;
+        const identityRepeat = legacy && !!sr && Number(sr[1]) === 1 && Number(sr[2]) === 1;
         if ((repeat && body !== '') || identityRepeat || (!repeat && body === ''))
           compatibility('Historical SR close/restart or identity header.', location);
         repeat = body !== '' && !identityRepeat;
@@ -351,7 +355,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         };
       else if (code === 'SR') {
         const match = body.match(
-          new RegExp(`^X([1-9]\\d*)Y([1-9]\\d*)I(${decimal})J(${decimal})$`),
+          new RegExp(`^X(0*[1-9]\\d*)Y(0*[1-9]\\d*)I(${decimal})J(${decimal})$`),
         );
         parameter = {
           code,
@@ -387,6 +391,12 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   const parseMacro = (body: string, start: number, raw: string, location: SourceSpan) => {
     const first = body.indexOf('*');
     const name = body.slice(2, first).trim();
+    if (!legacy && !/^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name))
+      report('INVALID_MACRO', 'Invalid macro name.', location);
+    if (region)
+      report('INVALID_REGION', 'Macro definitions are forbidden inside regions.', location);
+    if (['C', 'R', 'O', 'P'].includes(name))
+      report('INVALID_APERTURE', 'Macro name shadows a standard aperture.', location);
     const statements: MacroStatement[] = [];
     const budgetUnit = `statements in aperture macro "${name}"`;
     if (!/^[A-Za-z_.$][A-Za-z0-9_.$]*$/.test(name))
@@ -402,6 +412,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         break;
       }
       const value = body.slice(cursor, end);
+      if (!legacy && !/^\s*0/.test(value) && value.includes('X'))
+        report('INVALID_MACRO', 'Use lowercase x for multiplication.', location);
       const rawStatement = body.slice(cursor, end + 1);
       // Macro statement spans point into the original source, excluding the enclosing parameter delimiters.
       const statementSpan = span(start + 1 + cursor, start + 1 + end + 1);
@@ -452,6 +464,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   };
   while (!stoppedAtLimit && offset < text.length) {
     if (/[\r\n\t ]/.test(text[offset] ?? '')) {
+      if (!legacy && (text[offset] === ' ' || text[offset] === '\t'))
+        report('INVALID_WHITESPACE', 'Unexpected horizontal whitespace.', span(offset, offset + 1));
       offset++;
       continue;
     }
@@ -508,6 +522,12 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
     } else {
       const originalValue = raw.slice(0, -1);
+      if (!legacy && region && !/^(?:G0[123]|G37|[XYIJ+\-0-9]*D0[12])$/.test(originalValue))
+        report(
+          'INVALID_REGION',
+          'Only plot commands, moves and draws are allowed before G37.',
+          location,
+        );
       const sequence = originalValue.match(/^N\d+/i);
       const value = originalValue.replace(/^N\d+/i, '').toUpperCase();
       if (sequence) compatibility('Historical sequence number metadata.', location);
@@ -612,6 +632,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           );
         if (dCode !== undefined && Number(dCode) >= 10 && Object.keys(coordinates).length)
           report('INVALID_SELECTION', 'Aperture selection cannot contain coordinates.', location);
+        if (!legacy && gCodes.length && dCode !== undefined)
+          compatibility('Plot state and operations require separate commands.', location);
         if (dCode === undefined && Object.keys(coordinates).length)
           compatibility('Deprecated coordinate word without explicit operation code.', location);
         commands.push({

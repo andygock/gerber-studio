@@ -271,3 +271,30 @@ describe('resolved Gerber export', () => {
     expect(() => exportGerber(tiny)).toThrow('collapses');
   });
 });
+
+it('keeps region snapshots through translation without inventing a pad', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TA.AperFunction,Conductor*%%TO.N,GND*%G01*G36*X0Y0D02*X2000000Y0D01*X0Y2000000D01*X0Y0D01*G37*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing region');
+  const translated = transformGeometry(base, { angle: 0, translation: { x: 1, y: 2 } });
+  const output = exportGerber(translated, true);
+  expect(output).not.toContain('D03*');
+  const result = interpretGerber(output);
+  expect(result.geometry?.areaMm2).toBeCloseTo(2);
+  expect(result.objects[0]?.objectAttributes['.N']).toEqual(['GND']);
+  expect(result.objects[0]?.apertureAttributes['.AperFunction']).toEqual(['Conductor']);
+});
+
+it('strips structured and native attributes from verified byte sources without flattening operands', () => {
+  const source = '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*G04 #@! TO.N,A*X0Y0D03*%TO.N,B*%X0Y0D03*M02*';
+  const layer = {
+    source: new TextEncoder().encode(source),
+    visible: true,
+    geometry: interpretGerber(source).geometry,
+  };
+  const x1 = exportGerberLayers([layer], 'x1');
+  expect(x1).not.toContain('TO.N');
+  expect(interpretGerber(x1).objects).toHaveLength(2);
+  expect(exportGerberLayers([layer], 'x2')).toBe(source);
+});

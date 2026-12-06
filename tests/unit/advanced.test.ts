@@ -59,13 +59,13 @@ describe('independently approved advanced geometry', () => {
   });
   it('shares unchanged attribute snapshots and preserves earlier values after a change', () => {
     const result = interpretGerber(
-      `${header}%ADD10C,1*%%TO.Net,first*%D10*X0Y0D03*X2000000Y0D03*%TO.Net,second*%X4000000Y0D03*M02*`,
+      `${header}%ADD10C,1*%%TONet,first*%D10*X0Y0D03*X2000000Y0D03*%TONet,second*%X4000000Y0D03*M02*`,
     );
     expect(result.diagnostics).toEqual([]);
     const [first, second, third] = result.objects;
     expect(first?.objectAttributes).toBe(second?.objectAttributes);
-    expect(first?.objectAttributes['.Net']).toEqual(['first']);
-    expect(third?.objectAttributes['.Net']).toEqual(['second']);
+    expect(first?.objectAttributes['Net']).toEqual(['first']);
+    expect(third?.objectAttributes['Net']).toEqual(['second']);
   });
   it('reports the attribute snapshot entry limit before publishing geometry', () => {
     const attributes = Array.from({ length: 500 }, (_, index) => `%TO.Net${index},original*%`);

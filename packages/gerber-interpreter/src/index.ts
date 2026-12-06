@@ -37,7 +37,7 @@ import {
   type ResolvedArc,
   reconstructArc,
 } from './arcs.js';
-import { attributeIssue } from './attributes.js';
+import { attributeIssue, objectIssues } from './attributes.js';
 
 export { validateFabricationSet } from './attributes.js';
 
@@ -246,7 +246,7 @@ export function interpretGerber(
   let exactPoint: ExactPoint | null = null;
   const exposures: Exposure[] = [];
   let polarity: 'dark' | 'clear' = 'dark';
-  let interpolation = 1;
+  let interpolation = options.allowLegacySyntax === false ? 0 : 1;
   let quadrant: 74 | 75 | null = null;
   let region: Vertex[][] | null = null;
   let contour: Vertex[] = [];
@@ -289,6 +289,22 @@ export function interpretGerber(
       fail('INVALID_REGION', 'Region contour must be explicitly closed before D02 or G37.', span);
       contour = [];
       return;
+    }
+    // Section 4.10.3 permits a full arc alone or between both traversals
+    // of a cut-in. Check the cyclic neighbours after the contour closes.
+    const n = contourSegments.length;
+    if (options.allowLegacySyntax === false && n > 1) {
+      for (const [i, segment] of contourSegments.entries()) {
+        const start = contourPoints[i],
+          end = contourPoints[i + 1];
+        if (segment.interpolation === 1 || !start || !end || !sameExactPoint(start, end)) continue;
+        const prev = (i + n - 1) % n,
+          next = (i + 1) % n;
+        const a = contourPoints[prev],
+          b = contourPoints[next + 1];
+        if (!a || !b || !contourLinear[prev] || !contourLinear[next] || !sameExactPoint(a, b))
+          fail('INVALID_REGION', 'Full arc must stand alone or terminate a cut-in.', span);
+      }
     }
     // A paired reverse edge at the source seam is as inert as an interior spike.
     // Check explicit source closure first and retain the original current point.
@@ -345,7 +361,16 @@ export function interpretGerber(
       throw new Error(
         `Step-and-repeat would produce ${repeatExposures} exposures (limit ${maxExpandedExposures}) from ${frame.operations.length} exposures repeated ${repeat.xCount} × ${repeat.yCount}.`,
       );
+    if (exposures.length + repeatExposures > maxExpandedExposures)
+      throw new Error(
+        `This command would bring the expanded exposure count to ${exposures.length + repeatExposures} (limit ${maxExpandedExposures}).`,
+      );
     // Coordinate-only MI/SF was applied when plotting; I/J copy distances remain physical.
+    if (
+      objects.length + repeat.xCount * repeat.yCount * frame.objects.length >
+      maxExpandedExposures
+    )
+      throw new Error('Step-and-repeat object metadata exceeds the expansion limit.');
     for (let x = 0; x < repeat.xCount; x++)
       for (let y = 0; y < repeat.yCount; y++)
         append(
@@ -475,6 +500,8 @@ export function interpretGerber(
             values = p.modifiers.map(Number);
           if (!units || number < 10 || values.some((v) => !Number.isFinite(v)))
             throw new Error('Require aperture D10+ after units.');
+          if (frames.some((f) => f.kind === 'AB' && f.aperture === number))
+            throw new Error('Aperture identifier reserved by open block.');
           if (apertures.has(number)) {
             if (options.allowLegacySyntax === false)
               throw new Error('Aperture identifier already defined.');
@@ -496,7 +523,8 @@ export function interpretGerber(
                   values,
                   scale,
                   attributes,
-                  options.allowMacroVariableReassignment !== false,
+                  options.allowLegacySyntax !== false &&
+                    options.allowMacroVariableReassignment !== false,
                   (span) =>
                     diagnostics.push({
                       severity: 'warning',
@@ -582,7 +610,10 @@ export function interpretGerber(
         } else if (p.code === 'SR') {
           if (frames.at(-1)?.kind === 'SR') closeRepeat();
           const repeat = p.repeat;
-          if (repeat && (repeat.xCount !== 1 || repeat.yCount !== 1)) {
+          if (
+            repeat &&
+            (options.allowLegacySyntax === false || repeat.xCount !== 1 || repeat.yCount !== 1)
+          ) {
             if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
             const scale = units === 'in' ? 25.4 : 1;
@@ -641,7 +672,11 @@ export function interpretGerber(
                   span: command.span,
                 });
             }
-            const issue = attributeIssue(p.code, p.name, p.fields);
+            const issue =
+              attributeIssue(p.code, p.name, p.fields) ??
+              (graphicStarted && p.code === 'TF' && p.name.startsWith('.') && p.name !== '.MD5'
+                ? p.name + ' belongs in the file header.'
+                : undefined);
             if (issue && diagnostics.length < limits.maxDiagnostics)
               diagnostics.push({
                 severity: 'warning',
@@ -862,7 +897,18 @@ export function interpretGerber(
     const next = { x, y };
     let arcs: readonly ResolvedArc[] | null = null;
     let arcCircle: ExactPoint | null = null;
+    if (d === 1 && !interpolation) {
+      error('UNDEFINED_PLOT_STATE', 'Set G01, G02 or G03 before D01.');
+      continue;
+    }
     if (d === 1 && interpolation !== 1 && point) {
+      if (
+        options.allowLegacySyntax === false &&
+        (command.coordinates.i === undefined || command.coordinates.j === undefined)
+      ) {
+        error('INVALID_ARC', 'Circular interpolation requires explicit I and J.');
+        continue;
+      }
       const exactI = decode(command.coordinates.i, 'x', true),
         exactJ = decode(command.coordinates.j, 'y', true);
       const i = exactI === null ? 0 : exactNumber(exactI),
@@ -1135,6 +1181,15 @@ export function interpretGerber(
           }
         } else if (!point) error('MISSING_POSITION', 'D01 requires an initial D02 position.');
         else if (aperture.empty) {
+          try {
+            append([], [metadata(selected)]);
+          } catch (cause) {
+            error(
+              'APERTURE_FAILURE',
+              cause instanceof Error ? cause.message : 'Invalid zero-width draw.',
+            );
+            continue;
+          }
           // Legacy frame guides use dark, straight D01 draws with C,0. Keep each move gap,
           // and keep the guides out of polarity resolution, aperture composition and exports.
           if (
@@ -1364,6 +1419,10 @@ export function interpretGerber(
         message: error instanceof Error ? error.message : 'Geometry resolution failed.',
       });
     }
+  }
+  for (const issue of objectIssues(fileAttributes.get('.FileFunction') ?? [], objects)) {
+    if (diagnostics.length >= limits.maxDiagnostics) break;
+    diagnostics.push({ severity: 'warning', code: 'OBJECT_SEMANTICS', ...issue });
   }
   return {
     parseResult,

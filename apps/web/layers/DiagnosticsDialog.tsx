@@ -1,5 +1,6 @@
 'use client';
 
+import { validateFabricationSet } from '@gerber-studio/gerber-interpreter';
 import { useEffect, useId, useRef, useState } from 'react';
 import { diagnosticDisplaySeverity, isDiagnosticVisible } from '../import/config';
 import styles from './DiagnosticsDialog.module.css';
@@ -7,7 +8,21 @@ import type { Layer } from './order';
 
 const severityLabels = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
 
-export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: () => void }) {
+export function DiagnosticsDialog({
+  layer,
+  layers = [layer],
+  onClose,
+}: {
+  layer: Layer;
+  layers?: readonly Layer[];
+  onClose: () => void;
+}) {
+  const files = layers.filter((item) => item.sourceFormat !== 'svg' && item.source !== undefined);
+  const [complete, setComplete] = useState(false);
+  const setIssues = validateFabricationSet(
+    files.map((item) => item.attributes),
+    complete,
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const copyText = useRef<HTMLTextAreaElement>(null);
@@ -79,6 +94,31 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
         </button>
       </header>
       <div className={styles.body}>
+        {files.length > 0 && (
+          <details>
+            <summary>
+              Fabrication metadata · {files.length} files · {setIssues.length} findings
+            </summary>
+            <label>
+              <input
+                type="checkbox"
+                checked={complete}
+                onChange={(e) => setComplete(e.target.checked)}
+              />
+              Check as a complete fabrication set
+            </label>
+            <ol>
+              {files.map((file) => (
+                <li key={file.id}>{file.displayName}</li>
+              ))}
+            </ol>
+            <ul>
+              {setIssues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         <strong className={styles.name}>{layer.displayName}</strong>
         <p className={styles.source}>
           {layer.sourceName}

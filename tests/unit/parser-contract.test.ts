@@ -116,7 +116,7 @@ describe('AD standard syntax, grammar and source locations', () => {
   it('G02/G03 and I/J lexemes parse, including a retraced wide semicircle', () => {
     const source =
       '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*G75*X0Y0D02*G02X1000000Y0I500000J0D01*G03X0Y0I-500000J0D01*M02*';
-    expect(errors(source)).toEqual([]);
+    expect(errors(source.replace('G02X', 'G02*X').replace('G03X', 'G03*X'))).toEqual([]);
     expect(
       parseGerber(source).commands.find(
         (command) => command.kind === 'operation' && command.gCodes.includes('02'),

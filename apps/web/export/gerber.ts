@@ -57,9 +57,20 @@ export function exportGerberLayers(
   if (!geometry) throw new Error('No resolved artwork.');
   // Projects retain historical source after edits. Verify material before replay.
   const fileAttributes: string[] = [];
-  if (profile === 'x2' && selected.length === 1) {
+  if (selected.length === 1) {
     const layer = layers.find((item) => item.visible && item.geometry === geometry);
-    const source = layer?.source;
+    let source = typeof layer?.source === 'string' ? layer.source : undefined;
+    if (
+      !layer?.artworkEdited &&
+      layer?.sourceFormat !== 'svg' &&
+      layer?.source instanceof Uint8Array
+    ) {
+      try {
+        source = new TextDecoder('utf-8', { fatal: true }).decode(layer.source);
+      } catch {
+        /* Historical bytes are optional. Regenerate from admitted geometry. */
+      }
+    }
     if (
       !layer?.artworkEdited &&
       !geometry.gerberAnchors?.length &&
@@ -67,7 +78,7 @@ export function exportGerberLayers(
       typeof source === 'string' &&
       /(?:%|#@! +)T[FAO]/.test(source)
     ) {
-      const original = interpretGerber(source);
+      const original = interpretGerber(source, { allowLegacySyntax: false });
       if (
         !original.diagnostics.length &&
         original.geometry &&
@@ -75,16 +86,37 @@ export function exportGerberLayers(
           JSON.stringify(layer.attributes) === JSON.stringify(original.fileAttributes)) &&
         geometry.sourceOperations?.length === original.geometry.sourceOperations?.length &&
         original.geometry.sourceOperations?.every(
-          (op, i) =>
-            JSON.stringify(op.metadata) ===
-            JSON.stringify(geometry.sourceOperations?.[i]?.metadata),
+          (op, i) => JSON.stringify(op) === JSON.stringify(geometry.sourceOperations?.[i]),
         ) &&
         original.geometry.contours.length === geometry.contours.length &&
         original.geometry.contours.every(
           (contour, i) => JSON.stringify(contour) === JSON.stringify(geometry.contours[i]),
         )
-      )
-        return source;
+      ) {
+        if (profile === 'x2') return source;
+        // Remove whole attribute commands by original spans, including structured
+        // comments. Reuse the exact drawing stream, preserving hidden operands.
+        const parts: string[] = [];
+        let cursor = 0;
+        let safe = true;
+        for (const command of original.parseResult.commands) {
+          if (
+            command.kind !== 'parameter' ||
+            !['TF', 'TA', 'TO', 'TD'].includes(command.parameter.code)
+          )
+            continue;
+          if (
+            command.span.startOffset !== command.blockSpan.startOffset ||
+            command.span.endOffset !== command.blockSpan.endOffset
+          ) {
+            safe = false;
+            break;
+          }
+          parts.push(source.slice(cursor, command.span.startOffset));
+          cursor = command.span.endOffset;
+        }
+        if (safe) return parts.join('') + source.slice(cursor);
+      }
     }
     // Layer identity survives material edits. Generation details, checksums and
     // object associations describe the original file and must not be copied.
@@ -93,7 +125,8 @@ export function exportGerberLayers(
         ([name]) => !['.CreationDate', '.GenerationSoftware', '.MD5'].includes(name),
       ),
     );
-    for (const command of attributeCommands('TF', retained)) fileAttributes.push(command + '\n');
+    if (profile === 'x2')
+      for (const command of attributeCommands('TF', retained)) fileAttributes.push(command + '\n');
   }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
@@ -247,10 +280,12 @@ export function exportGerber(
   const counts = new Map<string, number>();
   for (const { path } of entries) if (path) counts.set(path.key, (counts.get(path.key) ?? 0) + 1);
   const writesFlash = ({ path, contour, anchor }: (typeof entries)[number]) =>
-    !path ||
-    !!anchor ||
-    (flashSingletons && contour.depth % 2 === 0) ||
-    (counts.get(path.key) ?? 0) > 1;
+    path && anchor?.provenance?.nonFlash && !anchor.custom
+      ? false
+      : !path ||
+        !!anchor ||
+        (flashSingletons && contour.depth % 2 === 0) ||
+        (counts.get(path.key) ?? 0) > 1;
   const fitsOutlineMacro = ({ path, obround }: (typeof entries)[number]) =>
     path &&
     !obround &&
@@ -282,9 +317,9 @@ export function exportGerber(
       if (start[2]) {
         const arc = bulgeArc(start, end);
         append(
-          `${arc.sweep > 0 ? 'G03' : 'G02'}${position(end[0], end[1])}I${coordinate(arc.centre.x - start[0])}J${coordinate(arc.centre.y - start[1])}D01*`,
+          `${arc.sweep > 0 ? 'G03' : 'G02'}*${position(end[0], end[1])}I${coordinate(arc.centre.x - start[0])}J${coordinate(arc.centre.y - start[1])}D01*`,
         );
-      } else append(`G01${position(end[0], end[1])}D01*`);
+      } else append(`G01*${position(end[0], end[1])}D01*`);
     }
     append('G37*');
   };
@@ -332,21 +367,38 @@ export function exportGerber(
     }
     if (ta.length) append('%TD*%');
   }
+  let lastPolarity: string | undefined;
+  let selectedTool: number | undefined;
+  const selectTool = (tool: number) => {
+    if (tool !== selectedTool) append(`D${tool}*`);
+    selectedTool = tool;
+  };
   // Sibling material boundaries have disjoint interiors. Depth order restores islands after clear holes.
   // This applies to regions and flashes alike; historical source commands are never reused after edits.
   for (const entry of entries) {
     const { contour, point, key } = entry;
-    append(contour.depth % 2 ? '%LPC*%' : '%LPD*%');
+    const polarity = contour.depth % 2 ? '%LPC*%' : '%LPD*%';
+    if (polarity !== lastPolarity) append(polarity);
+    lastPolarity = polarity;
     const dcode = writesFlash(entry) && key !== undefined ? apertures.get(key) : undefined;
     if (dcode !== undefined) {
-      append(`D${dcode}*`);
+      selectTool(dcode);
       const to = profile === 'x2' ? attributeCommands('TO', entry.anchor?.objectAttributes) : [];
       for (const command of to) append(command);
       append(`${position(point.x, point.y)}D03*`);
       if (to.length) append('%TD*%');
     } else if (contour.kind === 'path') {
-      append('D10*');
+      selectTool(10);
+      const attrs =
+        profile === 'x2'
+          ? [
+              ...attributeCommands('TA', entry.anchor?.apertureAttributes),
+              ...attributeCommands('TO', entry.anchor?.objectAttributes),
+            ]
+          : [];
+      for (const command of attrs) append(command);
       region(contour.vertices);
+      if (attrs.length) append('%TD*%');
     }
   }
   append('M02*');

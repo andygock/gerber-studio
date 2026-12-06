@@ -734,6 +734,7 @@ export function LayersPanel({
       {diagnosticLayer && (
         <DiagnosticsDialog
           key={diagnosticLayer.id}
+          layers={layers}
           layer={diagnosticLayer}
           onClose={() => setDiagnosticId(null)}
         />

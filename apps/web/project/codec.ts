@@ -138,6 +138,7 @@ function childContext(context: JsonContext | undefined, key: string): JsonContex
   if (context === 'layers') return 'layer';
   if (context === 'layer' && key === 'attributes') return 'attributes';
   if (context === 'layer' && key === 'objectMetadata') return 'records';
+  if (context === 'geometry' && key === 'gerberAnchors') return 'records';
   if (context === 'geometry' && key === 'sourceOperations') return 'operations';
   if (context === 'operations') return 'operation';
   if (context === 'operation' && key === 'metadata') return 'record';

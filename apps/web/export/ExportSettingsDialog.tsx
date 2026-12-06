@@ -183,7 +183,7 @@ export function ExportSettingsDialog({
             </select>
             {gerberProfile === 'x1'
               ? 'All attributes will be removed.'
-              : 'Regeneration retains identifiable pad attributes. Draws, regions and merged objects may lose attributes. Combined layers lose file attributes.'}
+              : 'Regeneration retains identifiable object attributes. Split, merged or covered objects may lose attributes. Combined layers lose file attributes.'}
           </label>
         )}
         {scope === 'zip' && (

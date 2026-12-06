@@ -134,3 +134,24 @@ describe('explicit historical syntax', () => {
     expect(interpretGerber(`${header}G99X0Y0D03*M02*`).geometry).toBeNull();
   });
 });
+
+it('accepts current zero-size markers, wrapped fields and padded repeat counts', () => {
+  const result = parseGerber(
+    '%FSLAX26Y26*%%MOMM*%%TFUser,one,\r\ntwo*%%ADD10C,0*%D10*%SRX02Y01I1J0*%X0Y0D03*%SR*%M02*',
+    { allowLegacySyntax: false },
+  );
+  expect(result.diagnostics).toEqual([]);
+});
+it.each([
+  '%AMC*1,1,2,0,0*%',
+  '%ABD11*%%ADD11C,1*%%AB*%',
+  'X0Y0D02*X1000000Y0D01*',
+  'X0Y0D02*G75*G03*X2000000Y0I1000000D01*',
+  'G01X0Y0D01*',
+])('rejects invalid modern state %s', (body) => {
+  expect(
+    interpretGerber(header + body + 'M02*', { allowLegacySyntax: false }).diagnostics.some(
+      (d) => d.severity === 'error',
+    ),
+  ).toBe(true);
+});

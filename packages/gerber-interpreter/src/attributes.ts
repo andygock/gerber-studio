@@ -11,7 +11,9 @@ const scopes = new Map(
   ),
 );
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-const positive = /^[1-9]\d*$/;
+const positive = (v: string) => /^\d+$/.test(v) && Number(v) > 0 && Number(v) <= 2147483647;
+const layerNumber = (v: string | undefined) =>
+  v?.startsWith('L') && positive(v.slice(1)) ? Number(v.slice(1)) : 0;
 const oneOf = (value: string | undefined, options: string) =>
   value !== undefined && options.split(' ').includes(value);
 
@@ -21,17 +23,17 @@ function fileFunction(f: Fields): boolean {
   switch (kind) {
     case 'Copper':
       return (
-        /^L[1-9]\d*$/.test(layer ?? '') &&
-        (layer === 'L1' ? side === 'Top' : oneOf(side, 'Inr Bot')) &&
+        layerNumber(layer) > 0 &&
+        (layerNumber(layer) === 1 ? side === 'Top' : oneOf(side, 'Inr Bot')) &&
         (n === 3 || (n === 4 && oneOf(type, 'Plane Signal Mixed Hatched')))
       );
     case 'Component':
-      return n === 3 && /^L[1-9]\d*$/.test(layer ?? '') && oneOf(side, 'Top Bot');
+      return n === 3 && layerNumber(layer) > 0 && oneOf(side, 'Top Bot');
     case 'Plated':
     case 'NonPlated':
       return (
-        positive.test(layer ?? '') &&
-        positive.test(side ?? '') &&
+        positive(layer ?? '') &&
+        positive(side ?? '') &&
         oneOf(type, kind === 'Plated' ? 'PTH Blind Buried' : 'NPTH Blind Buried') &&
         (n === 4 || (n === 5 && oneOf(label, 'Drill Rout Mixed')))
       );
@@ -43,9 +45,14 @@ function fileFunction(f: Fields): boolean {
     case 'Vcut':
       return n === 1 || (n === 2 && oneOf(layer, 'Top Bot'));
     default:
-      if (oneOf(kind, 'Soldermask Legend Carbonmask Goldmask Peelablemask Silvermask Tinmask'))
-        return oneOf(layer, 'Top Bot') && (n === 2 || (n === 3 && positive.test(side ?? '')));
-      if (oneOf(kind, 'Paste Depthrout Pads AssemblyDrawing'))
+      if (
+        oneOf(
+          kind,
+          'Soldermask Legend Carbonmask Heatsinkmask Goldmask Peelablemask Silvermask Tinmask',
+        )
+      )
+        return oneOf(layer, 'Top Bot') && (n === 2 || (n === 3 && positive(side ?? '')));
+      if (oneOf(kind, 'Paste Glue Depthrout Pads AssemblyDrawing'))
         return n === 2 && oneOf(layer, 'Top Bot');
       return n === 1 && oneOf(kind, 'Viafill Drillmap FabricationDrawing Vcutmap ArrayDrawing');
   }
@@ -73,7 +80,7 @@ function apertureFunction(f: Fields): boolean {
     f.length === 1 &&
     oneOf(
       kind,
-      'BackDrill ComponentPad ConnectorPad HeatsinkPad ViaPad TestPad CastellatedPad ThermalReliefPad AntiPad Conductor EtchedComponent NonConductor CopperBalancing Border ComponentMain ComponentPin Profile NonMaterial Material',
+      'BackDrill CastellatedDrill WasherPad ComponentPad ConnectorPad HeatsinkPad ViaPad TestPad CastellatedPad ThermalReliefPad AntiPad Conductor EtchedComponent NonConductor CopperBalancing Border ComponentMain ComponentPin Profile NonMaterial Material',
     )
   );
 }
@@ -99,17 +106,22 @@ function validFields(name: string, f: Fields): boolean {
       return (
         n === 1 &&
         /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/.test(a) &&
-        Number.isFinite(Date.parse(a))
+        Number.isFinite(Date.parse(a)) &&
+        Number(a.slice(11, 13)) < 24 &&
+        new Date(a.slice(0, 10)).toISOString().slice(0, 10) === a.slice(0, 10)
       );
     case '.GenerationSoftware':
-      return n >= 2 && n <= 3;
-    case '.ProjectId':
       return n === 3;
+    case '.ProjectId':
+      return (
+        n === 3 &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[14][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(f[1] ?? '')
+      );
     case '.MD5':
       return n === 1 && /^[a-f0-9]{32}$/i.test(a);
     case '.DrillTolerance':
       return (
-        n === 2 && f.every((v) => decimal.test(v) && Number.isFinite(Number(v)) && Number(v) >= 0)
+        n === 2 && f.every((v) => decimal.test(v) && Number.isFinite(Number(v)) && Number(v) > 0)
       );
     case '.FlashText':
       return n >= 2 && n <= 6 && oneOf(f[1], 'B C') && (!f[2] || oneOf(f[2], 'R M'));
@@ -143,7 +155,7 @@ export function attributeIssue(scope: string, name: string, fields: Fields): str
 }
 
 // A standalone layer need not describe a complete fabrication set.
-export function validateFabricationSet(layers: readonly Attributes[]): string[] {
+export function validateFabricationSet(layers: readonly Attributes[], complete = false): string[] {
   const issues: string[] = [];
   const coordinates = new Set<string>();
   const copper: number[] = [];
@@ -155,10 +167,114 @@ export function validateFabricationSet(layers: readonly Attributes[]): string[] 
     }
     if (layer['.SameCoordinates']) coordinates.add(layer['.SameCoordinates'][0] ?? '');
     const fn = layer['.FileFunction'];
+    if (oneOf(fn?.[0], 'Plated NonPlated') && layer['.FilePolarity']?.[0] === 'Negative')
+      issues.push(`Layer ${i + 1}: Drill/rout polarity must be positive.`);
     if (fn?.[0] === 'Copper') copper.push(Number(fn[1]?.slice(1)));
   }
   if (coordinates.size > 1) issues.push('Conflicting coordinate identifiers.');
-  if (copper.sort((a, b) => a - b).some((v, i) => v !== i + 1))
+  copper.sort((a, b) => a - b);
+  if (complete && !layers.some((l) => l['.FileFunction']?.[0] === 'Profile'))
+    issues.push('Missing separate profile.');
+  if (copper.some((v, i) => (complete ? v !== i + 1 : v === copper[i - 1])))
     issues.push('Duplicate or missing copper layer numbers.');
+  const last = copper.at(-1);
+  if (last && complete)
+    for (const [i, layer] of layers.entries()) {
+      const [kind, a, b, type] = layer['.FileFunction'] ?? [];
+      const index = Number(a?.slice(1));
+      const prefix = `Layer ${i + 1}: `;
+      if (kind === 'Copper' && index > 1 && b !== (index === last ? 'Bot' : 'Inr'))
+        issues.push(prefix + 'Copper side conflicts with stack.');
+      if (kind === 'Component' && index > last)
+        issues.push(prefix + 'Component layer references missing copper.');
+      if (kind === 'Plated' || kind === 'NonPlated') {
+        const low = Math.min(Number(a), Number(b)),
+          high = Math.max(Number(a), Number(b));
+        const expected =
+          low === 1 && high === last
+            ? kind === 'Plated'
+              ? 'PTH'
+              : 'NPTH'
+            : low === 1 || high === last
+              ? 'Blind'
+              : 'Buried';
+        if (high > last || low < 1 || type !== expected)
+          issues.push(prefix + 'Drill span conflicts with stack.');
+      }
+    }
   return issues;
+}
+
+// Contextual checks use original objects, including invisible component markers.
+export function* objectIssues(
+  file: Fields,
+  objects: readonly import('./apertures.js').ObjectMetadata[],
+) {
+  const mains = new Set<string>();
+  const pins = new Map<string, string>();
+  const refs = new Map<string, (typeof objects)[number]>();
+  for (const object of objects) {
+    const { apertureAttributes: ta, objectAttributes: to, flash, definition, polarity } = object;
+    const [role, qualifier] = ta['.AperFunction'] ?? [];
+    const pin = to['.P'],
+      net = to['.N'],
+      ref = to['.C']?.[0];
+    const issue = (message: string) => ({ message, span: object.span });
+    if (role === 'AntiPad' && polarity !== 'clear') yield issue('AntiPad requires clear polarity.');
+    if (pin && oneOf(role, 'ViaPad WasherPad EtchedComponent ViaDrill'))
+      yield issue('Non-terminal object carries a pin.');
+    if (pin?.[1] && net?.length === 1 && net[0]) {
+      const id = JSON.stringify(pin.slice(0, 2)),
+        old = pins.get(id);
+      if (old && old !== net[0]) yield issue('Conflicting net assignments for the same pin.');
+      pins.set(id, net[0]);
+    }
+    if (!file.length) continue;
+    if (
+      net &&
+      !oneOf(file[0], 'Copper Plated') &&
+      !(file[0] === 'Component' && oneOf(role, 'ComponentMain ComponentPin'))
+    )
+      yield issue('Net attribute outside electrical artwork.');
+    if (oneOf(role, 'ViaDrill CastellatedDrill') && file[0] !== 'Plated')
+      yield issue('Drill function requires plated data.');
+    if (role === 'ComponentDrill' && qualifier === 'PressFit' && file[3] !== 'PTH')
+      yield issue('PressFit requires a plated through hole.');
+    if (oneOf(file[0], 'Plated NonPlated') && definition?.template !== 'C')
+      yield issue('Drill/rout objects require circular apertures.');
+    if (file[0] !== 'Component') continue;
+    const inch = definition?.units === 'in';
+    const diameter = Number(definition?.modifiers[0]);
+    const circle = (mm: number, inches: number) =>
+      definition?.template === 'C' &&
+      definition.modifiers.length === 1 &&
+      diameter === (inch ? inches : mm);
+    if (role === 'ComponentMain') {
+      if (!flash || !ref || !circle(0.3, 0.012))
+        yield issue('ComponentMain requires a circular centroid flash and .C.');
+      if (ref && mains.has(ref)) yield issue('Duplicate component main reference.');
+      if (ref) mains.add(ref);
+    } else if (role === 'ComponentOutline') {
+      if (flash || !ref || !circle(0.1, 0.004))
+        yield issue('ComponentOutline requires circular draws and .C.');
+      if (ref) refs.set(ref, object);
+    } else if (role === 'ComponentPin') {
+      const key =
+        definition?.template === 'P' &&
+        diameter === (inch ? 0.014 : 0.36) &&
+        Number(definition.modifiers[1]) === 4 &&
+        Number(definition.modifiers[2] ?? 0) === 0 &&
+        definition.modifiers.length <= 3;
+      if (!flash || !pin?.[0] || !(key || circle(0.1, 0.004)))
+        yield issue('ComponentPin requires a pin marker flash and .P.');
+      if (pin?.[0]) refs.set(pin[0], object);
+    } else if (role === 'FiducialPad' && qualifier === 'Local') {
+      if (!flash || !ref || !circle(0, 0))
+        yield issue('Local component fiducial requires a zero-size flash and .C.');
+      if (ref) refs.set(ref, object);
+    }
+  }
+  for (const [ref, object] of refs)
+    if (!mains.has(ref))
+      yield { message: 'Missing ComponentMain for ' + ref + '.', span: object.span };
 }

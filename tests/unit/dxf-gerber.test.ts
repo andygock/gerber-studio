@@ -116,7 +116,7 @@ it('shares translated closed boundary blocks across cyclic starts and reversed w
 it('keeps open lines in a separate outline without inventing filled regions', () => {
   const output = convert(`${circle(0)}0\nLINE\n8\n0\n10\n0\n20\n0\n11\n4\n21\n0\n`);
   expect(output.files).toHaveLength(2);
-  expect(output.files[1]?.text).toContain('G01X4000000Y0D01*');
+  expect(output.files[1]?.text).toContain('G01*X4000000Y0D01*');
   expect(output.files[1]?.text).not.toContain('G36');
 });
 

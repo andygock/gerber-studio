@@ -27,8 +27,8 @@ function crosses(a: Arc, edge: Edge) {
       v = dy / length;
     const along = (x - sx) * u + (y - sy) * v;
     const distance = Math.abs((x - sx) * v - (y - sy) * u);
-    if (distance >= a.radius - epsilon) return false;
-    const half = Math.sqrt((a.radius - distance) * (a.radius + distance));
+    if (distance > a.radius + epsilon) return false;
+    const half = Math.sqrt(Math.max(0, (a.radius - distance) * (a.radius + distance)));
     return [along - half, along + half].some(
       (t) => t > epsilon && t < length - epsilon && inside(a, sx + t * u, sy + t * v, epsilon),
     );
@@ -38,7 +38,22 @@ function crosses(a: Arc, edge: Edge) {
   const distance = Math.hypot(dx, dy);
   const sum = a.radius + b.radius,
     difference = a.radius - b.radius;
-  if (distance >= sum - epsilon || distance <= Math.abs(difference) + epsilon) return false;
+  if (distance <= epsilon && Math.abs(difference) <= epsilon) {
+    // Coincident circles overlap only where their angular intervals overlap.
+    const overlaps = (outer: Arc, inner: Arc) =>
+      [0, 0.5, 1].some((t) => {
+        const angle = inner.startAngle + t * inner.sweep;
+        return inside(
+          outer,
+          inner.centre.x + inner.radius * Math.cos(angle),
+          inner.centre.y + inner.radius * Math.sin(angle),
+          epsilon,
+        );
+      });
+    return overlaps(a, b) || overlaps(b, a);
+  }
+  if (distance > sum + epsilon || distance < Math.abs(difference) - epsilon || !distance)
+    return false;
   // Intersections lie on the common chord perpendicular to the line of centres.
   const along = (distance + (difference * sum) / distance) / 2;
   const half = Math.sqrt(Math.max(0, (a.radius - along) * (a.radius + along)));

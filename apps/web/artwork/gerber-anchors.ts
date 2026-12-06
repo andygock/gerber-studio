@@ -52,6 +52,7 @@ export function gerberPadHoles(
   document: GeometryDocument,
 ): ReadonlyMap<number, readonly Contour[]> {
   const holes = new Map<number, Contour[]>();
+  let remaining = 4_000_000;
   for (const [index, contour] of document.contours.entries()) {
     if (contour.depth % 2 === 0) continue;
     let parent = document.contourParents?.[index];
@@ -62,9 +63,12 @@ export function gerberPadHoles(
         contour.kind === 'circle' ? contour.centre : first && { x: first[0], y: first[1] };
       parent =
         point &&
-        document.contours.findIndex(
-          (candidate) => candidate.depth === contour.depth - 1 && contourContains(candidate, point),
-        );
+        document.contours.findIndex((candidate) => {
+          remaining -= candidate.kind === 'path' ? candidate.vertices.length : 1;
+          if (remaining < 0)
+            throw new Error('Legacy contour ownership search exceeds 4000000 vertices.');
+          return candidate.depth === contour.depth - 1 && contourContains(candidate, point);
+        });
     }
     // Strict DXF geometry retains source order and can list a parent after its child.
     if (
@@ -107,6 +111,7 @@ function addCandidate(
   else if (
     previous &&
     candidate &&
+    previous.provenance?.nonFlash === candidate.provenance?.nonFlash &&
     JSON.stringify(previous.objectAttributes) === JSON.stringify(candidate.objectAttributes) &&
     JSON.stringify(previous.apertureAttributes) === JSON.stringify(candidate.apertureAttributes) &&
     scaledCoordinate(previous.point.x) === scaledCoordinate(candidate.point.x) &&
@@ -148,7 +153,11 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
   if (
     !geometry.sourceOperations.some(
       ({ polarity, metadata }) =>
-        polarity === 'dark' && (metadata.flash || metadata.blockFlashOrigin),
+        polarity === 'dark' &&
+        (metadata.flash ||
+          metadata.blockFlashOrigin ||
+          Object.keys(metadata.apertureAttributes).length ||
+          Object.keys(metadata.objectAttributes).length),
     )
   )
     return [];
@@ -162,17 +171,31 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
     const key = padKey(outer, contours.slice(1));
     const point = operation.metadata.flash?.origin ?? operation.metadata.blockFlashOrigin;
     const { apertureAttributes, objectAttributes } = operation.metadata;
-    const candidate = point
-      ? {
-          point,
-          ...(Object.keys(apertureAttributes).length ? { apertureAttributes } : {}),
-          ...(Object.keys(objectAttributes).length ? { objectAttributes } : {}),
-        }
-      : null;
+    const attributed =
+      Object.keys(apertureAttributes).length || Object.keys(objectAttributes).length;
+    // Non-flash centres only locate intact attributed contours through edits.
+    // They must not turn a surviving region into a source flash.
+    const candidate =
+      point || attributed
+        ? {
+            point: point ?? gerberPadCentre(outer, contours.slice(1)),
+            ...(attributed
+              ? {
+                  provenance: {
+                    span: operation.metadata.span,
+                    aperture: operation.metadata.aperture,
+                    nonFlash: !point,
+                  },
+                }
+              : {}),
+            ...(Object.keys(apertureAttributes).length ? { apertureAttributes } : {}),
+            ...(Object.keys(objectAttributes).length ? { objectAttributes } : {}),
+          }
+        : null;
     if (key !== null) addCandidate(candidates, key, candidate);
     const boundary = boundaryKey(outer);
     if (boundary !== null)
-      addCandidate(flashedOuters, boundary, contours.length === 1 ? candidate : null);
+      addCandidate(flashedOuters, boundary, point && contours.length === 1 ? candidate : null);
   }
   const anchors = matchingAnchors(geometry, candidates, flashedOuters);
   importedAnchors.set(geometry, anchors);
@@ -195,6 +218,18 @@ function transferredAnchors(
       const outer = input.contours[anchor.contour];
       const key = outer && padKey(outer, holes.get(anchor.contour) ?? []);
       if (key !== null && key !== undefined) addCandidate(candidates, key, anchor);
+    }
+  }
+  if (!customOnly && candidates.size) {
+    for (const input of inputs) {
+      const known = new Set(gerberAnchors(input).map((a) => a.contour));
+      if (known.size === input.components) continue;
+      const holes = gerberPadHoles(input);
+      for (const [i, outer] of input.contours.entries()) {
+        if (outer.depth % 2 || known.has(i)) continue;
+        const key = padKey(outer, holes.get(i) ?? []);
+        if (key !== null && candidates.has(key)) candidates.set(key, null);
+      }
     }
   }
   return matchingAnchors(resolved, candidates);

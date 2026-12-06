@@ -130,6 +130,11 @@ const geometry = object(
           point,
           apertureAttributes: attributes,
           objectAttributes: attributes,
+          provenance: object({
+            span,
+            aperture: nullable({ type: 'integer', minimum: 10, maximum: 2147483647 }),
+            nonFlash: boolean,
+          }),
           custom: { const: true },
         },
         ['contour', 'point'],
