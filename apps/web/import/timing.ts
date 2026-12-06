@@ -9,7 +9,9 @@ export function recordReceipt(geometry: object, finishedAt: number, processingMs
   const received = performance.now();
   // Workers have their own time origin. Clock precision can vary across contexts.
   const finished = Math.max(0, Math.min(received, finishedAt - performance.timeOrigin));
-  if (Number.isFinite(finished)) receipts.set(geometry, { finished, received, processingMs });
+  if (!Number.isFinite(finished)) return undefined;
+  receipts.set(geometry, { finished, received, processingMs });
+  return finished;
 }
 
 export function recordFirstDraw(geometry: object, name: string) {

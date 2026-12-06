@@ -4,6 +4,16 @@ import { type ImportInterpretation, svgInterpretation, svgTree } from '../artwor
 import type { WorkerRequest, WorkerResponse } from '../workers/protocol';
 import { recordReceipt } from './timing';
 
+export interface GerberWorkerTiming {
+  readonly readyAt: number;
+  readonly finishedAt: number;
+}
+
+type TimedGerberInterpretation = Interpretation & {
+  processingMs: number;
+  workerTiming?: GerberWorkerTiming;
+};
+
 // Reuse the cancellable vector Worker; only bounded XML reading happens on the browser thread.
 export async function processSvgInWorker(
   source: string,
@@ -39,8 +49,8 @@ export function processInWorker(
   onProgress: (message: string, progress?: ProcessingProgress) => void,
   makeWorker: () => WorkerTransport = () =>
     new Worker(new URL('../workers/gerber.ts', import.meta.url), { type: 'module' }),
-): Promise<Interpretation & { processingMs: number }> {
-  const run = (retry: boolean): Promise<Interpretation & { processingMs: number }> => {
+): Promise<TimedGerberInterpretation> {
+  const run = (retry: boolean): Promise<TimedGerberInterpretation> => {
     if (signal.aborted) return Promise.reject(abortError());
     return new Promise((resolve, reject) => {
       let active = true;
@@ -52,7 +62,7 @@ export function processInWorker(
         return;
       }
       // Only time out bootstrap. A valid clipping operation can run for minutes.
-      let started = false;
+      let readyAt: number | undefined;
       const startup = setTimeout(() => {
         clean();
         if (retry) {
@@ -91,8 +101,8 @@ export function processInWorker(
         if (!active) return;
         const response = event.data;
         if (response.kind === 'ready') {
-          if (started) return;
-          started = true;
+          if (readyAt !== undefined) return;
+          readyAt = performance.now();
           clearTimeout(startup);
           try {
             worker.postMessage({ source });
@@ -106,13 +116,18 @@ export function processInWorker(
           reject(new Error(response.message));
         } else {
           clean();
-          if (response.interpretation.geometry)
-            recordReceipt(
-              response.interpretation.geometry,
-              response.finishedAt,
-              response.processingMs,
-            );
-          resolve({ ...response.interpretation, processingMs: response.processingMs });
+          const { interpretation, processingMs } = response;
+          const finishedAt = interpretation.geometry
+            ? recordReceipt(interpretation.geometry, response.finishedAt, processingMs)
+            : undefined;
+          resolve({
+            ...interpretation,
+            processingMs,
+            ...(readyAt !== undefined &&
+              finishedAt !== undefined && {
+                workerTiming: { readyAt, finishedAt },
+              }),
+          });
         }
       };
     });

@@ -97,6 +97,7 @@ type StoredLayer = Omit<
   | 'artworkReplacements'
   | 'parseResult'
   | 'boundsMm'
+  | 'loadTiming'
   | 'processingMs'
 > & {
   source: string;
@@ -359,6 +360,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
       artworkReplacements = [],
       parseResult: _parse,
       boundsMm: _bounds,
+      loadTiming: _loadTiming,
       processingMs: _time,
       ...data
     } = layer;

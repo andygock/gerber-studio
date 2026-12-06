@@ -93,6 +93,13 @@ it('loads and runs all generated validators with string compilation disabled', (
 });
 
 describe('versioned compressed project persistence', () => {
+  it('omits session load timings when saving', async () => {
+    const original = await snapshot();
+    expect(original.board.layers[0]?.loadTiming?.totalMs).toEqual(expect.any(Number));
+    const reopened = await decodeProject(await encodeProject(original));
+    expect(reopened.board.layers[0]).not.toHaveProperty('loadTiming');
+  });
+
   it('round-trips source attribute names that are reserved as structural JSON keys', async () => {
     const source =
       '%FSLAX36Y36*%%MOMM*%%TFconstructor,file*%%TAprototype,aperture*%%ADD10C,1*%%TO__proto__,object*%D10*X0Y0D03*M02*';

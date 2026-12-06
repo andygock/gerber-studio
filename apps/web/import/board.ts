@@ -5,7 +5,7 @@ import { type ImportInterpretation, interpretSvgTree, svgTree } from '../artwork
 import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
 import { gerberOptions, importLimits, maxImportWorkers } from './config';
-import { abortError } from './worker';
+import { abortError, type GerberWorkerTiming } from './worker';
 
 // File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
 export interface ImportFile {
@@ -16,6 +16,12 @@ export interface ImportFile {
   readonly archivePath?: string;
   readonly failure?: string;
 }
+
+type TimedImportInterpretation = ImportInterpretation & {
+  processingMs?: number;
+  workerTiming?: GerberWorkerTiming;
+};
+
 export const emptyBoard: BoardDocument<GeometryDocument> = {
   id: 'board',
   worldUnits: 'mm',
@@ -49,12 +55,14 @@ export async function importFiles(
       source: string,
       file: ImportFile,
       index: number,
-    ) => Promise<ImportInterpretation & { processingMs?: number }>;
+    ) => Promise<TimedImportInterpretation>;
+    readonly batchTiming?: { readonly requestedAt: number; readonly startedAt: number };
     readonly concurrency?: number;
     readonly onProgress?: (completed: number, total: number, name: string, index: number) => void;
     readonly onSettled?: (completed: number, total: number, index: number) => void;
   } = {},
 ): Promise<readonly BoardLayer<GeometryDocument>[]> {
+  const queuedAt = performance.now();
   let total = 0;
   const concurrency = options.concurrency ?? 1;
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > maxImportWorkers)
@@ -75,6 +83,7 @@ export async function importFiles(
     id,
   }: (typeof plans)[number]): Promise<BoardLayer<GeometryDocument>> => {
     if (options.signal?.aborted) throw abortError();
+    const startedAt = performance.now();
     options.onProgress?.(completed, files.length, file.name, index);
     const base = {
       id,
@@ -151,14 +160,16 @@ export async function importFiles(
           );
         if (source.startsWith('PK\x03\x04'))
           return reject('UNSUPPORTED_FILE', 'Expand ZIP archives before Gerber interpretation.');
-        const interpreted = options.process
+        const readAt = performance.now();
+        const interpreted: TimedImportInterpretation = options.process
           ? await options.process(source, file, index)
           : file.name.toLowerCase().endsWith('.svg')
             ? interpretSvgTree(svgTree(source))
             : interpretGerber(source, gerberOptions);
+        const processedAt = performance.now();
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
         const filenameAdvisory = geometry && parseResult && !/\.gbr$/i.test(file.name);
-        return {
+        const layer: BoardLayer<GeometryDocument> = {
           ...base,
           source,
           sourceUnits,
@@ -186,10 +197,44 @@ export async function importFiles(
           geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,
           state: geometry ? 'ready' : 'error',
-          ...('processingMs' in interpreted && typeof interpreted.processingMs === 'number'
+          ...(typeof interpreted.processingMs === 'number'
             ? { processingMs: interpreted.processingMs }
             : {}),
         };
+        if (!geometry) return layer;
+        const finishedAt = performance.now();
+        const { batchTiming } = options;
+        const requestedAt = batchTiming?.requestedAt ?? queuedAt;
+        const phases = [
+          ...(batchTiming
+            ? [
+                { label: 'Batch queue', durationMs: batchTiming.startedAt - requestedAt },
+                { label: 'Batch preparation', durationMs: queuedAt - batchTiming.startedAt },
+              ]
+            : []),
+          { label: 'File queue', durationMs: startedAt - queuedAt },
+          { label: 'Read and decode', durationMs: readAt - startedAt },
+        ];
+        const worker = interpreted.workerTiming;
+        if (worker && layer.processingMs !== undefined) {
+          // Worker and page clocks can have different precision, so keep boundaries ordered.
+          const readyAt = Math.min(processedAt, Math.max(readAt, worker.readyAt));
+          const workerFinished = Math.min(processedAt, Math.max(readyAt, worker.finishedAt));
+          const workerStarted = Math.max(readyAt, workerFinished - layer.processingMs);
+          phases.push(
+            { label: 'Worker startup', durationMs: readyAt - readAt },
+            { label: 'Send source', durationMs: workerStarted - readyAt },
+            { label: 'Process Gerber', durationMs: workerFinished - workerStarted },
+            { label: 'Receive result', durationMs: processedAt - workerFinished },
+          );
+        } else {
+          phases.push({
+            label: base.sourceFormat === 'svg' ? 'Process SVG' : 'Process Gerber',
+            durationMs: processedAt - readAt,
+          });
+        }
+        phases.push({ label: 'Prepare layer', durationMs: finishedAt - processedAt });
+        return { ...layer, loadTiming: { totalMs: finishedAt - requestedAt, phases } };
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') throw error;
         return reject(

@@ -156,6 +156,10 @@ export interface BoardLayer<Geometry> {
   readonly viewMode?: 'filled' | 'outlines';
   readonly colour: string;
   readonly opacity: number;
+  readonly loadTiming?: {
+    readonly totalMs: number;
+    readonly phases: readonly { readonly label: string; readonly durationMs: number }[];
+  };
   readonly processingMs?: number;
   readonly artworkEdited?: boolean;
   readonly artworkReplacementBase?: Geometry | null;

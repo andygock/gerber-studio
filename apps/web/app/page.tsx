@@ -118,6 +118,47 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
   // Give the browser time to start consuming the Blob before releasing its session URL.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function LayerLoadTime({ timing }: { timing: BoardLayer<GeometryDocument>['loadTiming'] }) {
+  if (!timing) return <dd>—</dd>;
+  const { totalMs, phases } = timing;
+  const displayTime = (ms: number) => `${ms.toFixed(2)} ms`;
+  const percent = (ms: number) => `${totalMs > 0 ? (100 * ms) / totalMs : 0}%`;
+  let elapsed = 0;
+  return (
+    <Tooltip
+      asChild
+      heading="Load time breakdown"
+      description={phases
+        .map(({ label, durationMs }) => `${label} ${displayTime(durationMs)}`)
+        .join('. ')}
+      content={
+        <div className={styles.loadWaterfall} aria-hidden="true">
+          {phases.map(({ label, durationMs }) => {
+            const offset = elapsed;
+            elapsed += durationMs;
+            return (
+              <div key={label} className={styles.loadPhase}>
+                <span>{label}</span>
+                <span className={styles.loadTrack}>
+                  <span
+                    style={{ marginInlineStart: percent(offset), width: percent(durationMs) }}
+                  />
+                </span>
+                <span>{displayTime(durationMs)}</span>
+              </div>
+            );
+          })}
+        </div>
+      }
+    >
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The focusable value exposes the timing breakdown by keyboard. */}
+      <dd tabIndex={0} className={styles.loadTime}>
+        {displayTime(totalMs)}
+      </dd>
+    </Tooltip>
+  );
+}
+
 // Owns the board and publishes edits. The viewer owns camera state and tab-local tool settings.
 export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
@@ -327,6 +368,7 @@ export default function Home() {
       return;
     }
     if (!files.length) return;
+    const requestedAt = performance.now();
     // Cancellation invalidates queued batches as well as callbacks from the currently running Workers.
     const token = generation.current;
     pending.current++;
@@ -334,6 +376,7 @@ export default function Home() {
     queue.current = queue.current
       .then(async () => {
         if (token !== generation.current) return;
+        const startedAt = performance.now();
         const capacity = Math.max(0, importLimits.files - layerCount.current);
         const mayContainCentroids =
           placementsOnly || files.some((file) => centroidCandidate(file.name));
@@ -482,6 +525,7 @@ export default function Home() {
         try {
           const layers = await importFiles(chosen, () => crypto.randomUUID(), layerCount.current, {
             signal: abort.signal,
+            batchTiming: { requestedAt, startedAt },
             concurrency: importConcurrency(navigator.hardwareConcurrency ?? 4),
             onProgress: (_completed, _total, name, index) => {
               active.set(index, { name, message: 'Reading source' });
@@ -1916,6 +1960,8 @@ export default function Home() {
                       </dd>
                       <dt>Processing</dt>
                       <dd>{inspected.processingMs?.toFixed(2) ?? '—'} ms</dd>
+                      <dt>Load time</dt>
+                      <LayerLoadTime timing={inspected.loadTiming} />
                     </dl>
                   )}
                   {Object.keys(inspected.attributes).length > 0 && (

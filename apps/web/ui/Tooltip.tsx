@@ -5,6 +5,7 @@ import {
   createContext,
   type HTMLAttributes,
   type ReactElement,
+  type ReactNode,
   type RefObject,
   useCallback,
   useContext,
@@ -38,12 +39,14 @@ type TriggerProps = Pick<
 export function Tooltip({
   heading,
   description,
+  content,
   placementBoundary,
   asChild = false,
   children,
 }: {
   heading?: string;
   description: string | undefined;
+  content?: ReactNode;
   // Use this group for keyboard placement and when weighing overlap for hover tips.
   placementBoundary?: RefObject<HTMLElement | null>;
   // Anchor to the DOM child when a wrapper would change layout or HTML semantics.
@@ -300,9 +303,15 @@ export function Tooltip({
       {visible &&
         portalHost &&
         createPortal(
-          <div id={id} ref={popup} className={styles.popup} role="tooltip">
+          <div
+            id={id}
+            ref={popup}
+            className={styles.popup}
+            role="tooltip"
+            aria-label={content == null ? undefined : description}
+          >
             {heading && <strong aria-hidden="true">{heading}</strong>}
-            {description}
+            {content ?? description}
           </div>,
           portalHost,
         )}

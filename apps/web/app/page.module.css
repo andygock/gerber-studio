@@ -105,6 +105,38 @@
 .inspector dd {
   margin: 0;
 }
+.loadTime {
+  justify-self: start;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.loadWaterfall {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-2);
+  width: 216px;
+  max-width: 100%;
+  margin-top: var(--spacing-1);
+  font-variant-numeric: tabular-nums;
+}
+.loadPhase {
+  display: contents;
+}
+.loadPhase > :last-child {
+  text-align: end;
+}
+.loadTrack {
+  height: 6px;
+  overflow: hidden;
+  background: var(--colour-border);
+}
+.loadTrack > span {
+  display: block;
+  height: 100%;
+  background: var(--colour-accent);
+}
 .preview {
   position: relative;
   min-width: 0;

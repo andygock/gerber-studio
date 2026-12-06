@@ -14,6 +14,56 @@ const file = (name: string, source = mm, size = source.length): ImportFile => ({
 });
 
 describe('bounded parallel imports', () => {
+  it('reports ordered wall-clock phases for each file, including time in the batch and file queues', async () => {
+    let now = 10;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const layers = await importFiles(
+        [4, 7].map((readMs, index) => ({
+          ...file(`layer-${index}.gbr`),
+          text: async () => {
+            now += readMs;
+            return mm;
+          },
+        })),
+        () => 'id',
+        0,
+        {
+          batchTiming: { requestedAt: 0, startedAt: 3 },
+          process: async (source) => {
+            const readyAt = now + 2;
+            const finishedAt = readyAt + 11;
+            now = finishedAt + 4;
+            return {
+              ...interpretGerber(source),
+              processingMs: 10,
+              workerTiming: { readyAt, finishedAt },
+            };
+          },
+        },
+      );
+      expect(layers.map((layer) => layer.loadTiming?.totalMs)).toEqual([31, 55]);
+      expect(
+        layers[0]?.loadTiming?.phases.map(({ label, durationMs }) => [label, durationMs]),
+      ).toEqual([
+        ['Batch queue', 3],
+        ['Batch preparation', 7],
+        ['File queue', 0],
+        ['Read and decode', 4],
+        ['Worker startup', 2],
+        ['Send source', 1],
+        ['Process Gerber', 10],
+        ['Receive result', 4],
+        ['Prepare layer', 0],
+      ]);
+      expect(
+        layers[1]?.loadTiming?.phases.find(({ label }) => label === 'File queue')?.durationMs,
+      ).toBe(21);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('limits active jobs and preserves duplicate names, IDs, colours, order and approved physical alignment', async () => {
     const files = [file('same.gbr'), file('inch.gbr', inch), file('same.gbr')];
     const started: number[] = [],
