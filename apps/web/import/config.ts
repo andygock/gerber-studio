@@ -5,6 +5,8 @@ import {
 import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import configuration from '../../../gerber.config';
 
+export const maxImportWorkers = 8;
+
 // Separate app policy from interpreter options and validate once for both UI and Worker bundles.
 export function validateGerberConfiguration(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -35,7 +37,8 @@ export function validateGerberConfiguration(input: unknown) {
     return Object.freeze(resolved);
   };
   const importLimits = group('imports', imports, configuration.imports);
-  if (importLimits.workers > 4) throw new Error('imports.workers must be between 1 and 4.');
+  if (importLimits.workers > maxImportWorkers)
+    throw new Error(`imports.workers must be between 1 and ${maxImportWorkers}.`);
   const zipLimits = group('zip', zip, configuration.zip);
   const projectLimits = group('project', project, configuration.project);
   if (typeof hideDeprecationWarnings !== 'boolean')

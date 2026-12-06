@@ -4,8 +4,8 @@
 export default {
   // Layers include rejected rows and existing layers. Bytes are decimal, not MiB.
   imports: {
-    // Serial imports avoid concurrent clipping and result copies on memory-constrained browsers.
-    workers: 1,
+    // Lower this limit on memory-constrained browsers to reduce concurrent clipping and result copies.
+    workers: 8,
     // Maximum workspace layers and root input files per batch.
     files: 32,
     // File bytes before reading, and decoded characters after reading.

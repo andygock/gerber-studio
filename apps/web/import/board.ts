@@ -4,7 +4,7 @@ import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
 import { type ImportInterpretation, interpretSvgTree, svgTree } from '../artwork/svg';
 import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
-import { gerberOptions, importLimits } from './config';
+import { gerberOptions, importLimits, maxImportWorkers } from './config';
 import { abortError } from './worker';
 
 // File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
@@ -32,7 +32,7 @@ export function importConcurrency(
   workers: number = importLimits.workers,
 ): number {
   const available = Number.isFinite(logicalProcessors)
-    ? Math.max(1, Math.min(4, Math.floor(logicalProcessors) - 1))
+    ? Math.max(1, Math.min(maxImportWorkers, Math.floor(logicalProcessors) - 1))
     : 2;
   return Math.min(workers, available);
 }
@@ -57,8 +57,8 @@ export async function importFiles(
 ): Promise<readonly BoardLayer<GeometryDocument>[]> {
   let total = 0;
   const concurrency = options.concurrency ?? 1;
-  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4)
-    throw new Error('Import concurrency must be an integer from 1 to 4.');
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > maxImportWorkers)
+    throw new Error(`Import concurrency must be an integer from 1 to ${maxImportWorkers}.`);
   // Reserve IDs, colours, row capacity and cumulative bytes in source order before
   // any parallel reads. Completion order must not decide which files fit the limits.
   const plans = files.map((file, index) => {

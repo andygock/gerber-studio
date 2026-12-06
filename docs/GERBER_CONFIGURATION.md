@@ -12,7 +12,7 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 
 | Variable | Default | Scope and enforcement |
 | --- | ---: | --- |
-| `imports.workers` | 1 | Maximum simultaneous artwork imports (1–4). The default processes files in order, one at a time. Higher values allow parallel processing up to the CPU limit and can increase peak memory use. |
+| `imports.workers` | 8 | Maximum simultaneous artwork imports (1–8). The app leaves one reported logical processor available for the UI where possible. Lower values reduce peak memory from concurrent geometry jobs and result copies. |
 | `imports.files` | 32 | Workspace layer capacity including existing/rejected rows, root input count per batch. Import adapters, layer-create/copy UI and project layer schema. |
 | `imports.bytes` | 1,000,000 | Declared file bytes and actual decoded characters; original Gerber/replacement source bytes on project save/open. `import/board.ts`, `project/codec.ts`. |
 | `imports.totalBytes` | 8,000,000 | Cumulative bytes per batch; input and expanded archive batches. `import/board.ts`, `import/archive.ts`. |

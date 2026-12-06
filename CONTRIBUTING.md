@@ -22,7 +22,7 @@ Run `pnpm bench:load` for a quick comparison using four BeagleBone Black layers 
 
 - `single` loads `lyr3.art` into an empty board, or `lyr1.art` with `--full`.
 - `sequential` adds each file in the selected profile as a separate import, in filename order, keeping previously imported layers in the board.
-- `batch-1`, `batch-2` and `batch-4` import the same files as one batch at the specified worker concurrency. The suite also includes the app's configured default if it differs from those values.
+- `batch-1`, `batch-2` and `batch-4` import the same files as one batch at the specified worker concurrency. The full profile also offers `batch-8`. Each profile includes the app's effective concurrency for that batch size if it differs from the listed cases.
 
 Use `--case NAME` to select individual cases. Repeat the flag to compare several. Use `--report PATH` to save a JSON report with per-file preparation, startup, processing and delivery timings alongside board timings, input hashes, load results and environment details. Compare the median and range on the same machine and Node.js version, with the same cases, sample hashes and run counts. The benchmark checks the layer order, successful loads and consistent per-layer results across cases.
 

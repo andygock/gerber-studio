@@ -8,6 +8,7 @@ import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { expandArchives } from '../apps/web/import/archive';
 import { emptyBoard, importConcurrency, importFiles, withLayers } from '../apps/web/import/board';
+import { maxImportWorkers } from '../apps/web/import/config';
 import { processInWorker, type WorkerTransport } from '../apps/web/import/worker';
 import type { WorkerResponse } from '../apps/web/workers/protocol';
 
@@ -169,10 +170,12 @@ async function main() {
   const single = files.find(({ name }) => name === singleName);
   if (!single || files.length < 2)
     throw new Error(`Expected ${singleName} and other samples/*.art files.`);
+  const batchConcurrencies = new Set([1, 2, 4, Math.min(defaultConcurrency, files.length)]);
+  if (values.full) batchConcurrencies.add(maxImportWorkers);
   const available: Scenario[] = [
     { name: 'single', batches: [[single]], concurrency: 1 },
     { name: 'sequential', batches: files.map((file) => [file]), concurrency: 1 },
-    ...[...new Set([defaultConcurrency, 1, 2, 4])].map((concurrency) => ({
+    ...[...batchConcurrencies].map((concurrency) => ({
       name: `batch-${concurrency}`,
       batches: [files],
       concurrency,

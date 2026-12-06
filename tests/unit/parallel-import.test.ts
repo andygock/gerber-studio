@@ -86,10 +86,10 @@ describe('bounded parallel imports', () => {
     }
     const workers: Transport[] = [],
       progress = vi.fn();
-    const files = [file('a.gbr'), file('b.gbr'), file('c.gbr')];
+    const files = Array.from({ length: 9 }, (_, index) => file(`${index}.gbr`));
     const controller = new AbortController();
     const result = importFiles(files, () => 'id', 0, {
-      concurrency: 2,
+      concurrency: importConcurrency(16),
       signal: controller.signal,
       process: (source) =>
         processInWorker(source, controller.signal, progress, () => {
@@ -98,12 +98,12 @@ describe('bounded parallel imports', () => {
           return worker;
         }),
     });
-    await vi.waitFor(() => expect(workers).toHaveLength(2));
+    await vi.waitFor(() => expect(workers).toHaveLength(8));
     const late = workers.map((worker) => worker.onmessage);
     controller.abort();
     await expect(result).rejects.toMatchObject({ name: 'AbortError' });
     expect(workers.every((worker) => worker.terminate.mock.calls.length === 1)).toBe(true);
-    expect(files[2]?.text).not.toHaveBeenCalled();
+    expect(files[8]?.text).not.toHaveBeenCalled();
     for (const message of late)
       message?.({ data: { kind: 'progress', message: 'Late' } } as MessageEvent<WorkerResponse>);
     expect(progress).not.toHaveBeenCalled();
@@ -138,10 +138,11 @@ describe('bounded parallel imports', () => {
   });
 
   it('selects bounded CPU concurrency and rejects invalid requested parallelism', async () => {
-    expect(importConcurrency(32)).toBe(1);
+    expect([1, 2, 4, 8, 9, 16, NaN].map((cores) => importConcurrency(cores))).toEqual([
+      1, 1, 3, 7, 8, 8, 2,
+    ]);
     expect(importConcurrency(32, 2)).toBe(2);
-    expect([1, 2, 4, 32, NaN].map((cores) => importConcurrency(cores, 4))).toEqual([1, 1, 3, 4, 2]);
-    await expect(importFiles([], () => 'id', 0, { concurrency: 5 })).rejects.toThrow('1 to 4');
+    await expect(importFiles([], () => 'id', 0, { concurrency: 9 })).rejects.toThrow('1 to 8');
   });
 });
 
