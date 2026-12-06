@@ -9,6 +9,7 @@ import {
   edgePoint,
   freezeGeometry,
   type GeometryDocument,
+  resolveExposures,
   reverseVertices,
   scaledCoordinate,
   unionBounds,
@@ -19,6 +20,7 @@ import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
 import { type DxfBlock, expandDxf } from './dxf/expand';
+import { hatchContours } from './dxf/hatch';
 import { combineArtwork } from './replacement';
 
 // Retain source-unit tags; stored block expansion precedes confirmed physical-unit/material admission.
@@ -210,6 +212,7 @@ function intersections(a: BoundaryEdge, b: BoundaryEdge): PointMm[] {
 }
 
 // Interpret selected closed CAD outlines as nested material boundaries in physical millimetres.
+// Closed DXF outlines do not declare Gerber polarity. Nesting supplies even/odd material and hole ownership.
 // Crossing/touching outlines have no unambiguous nesting contract and therefore fail admission.
 export function resolveDxf(
   pattern: DxfPattern,
@@ -236,6 +239,8 @@ export function resolveDxf(
     if (!entities.length || entities.length > 10000)
       throw new Error('No DXF boundaries selected or selection exceeds 10000 entities.');
     const selected = { ...pattern, entities };
+    if (entities.some((entity) => entity.type === 'HATCH'))
+      return resolveWithHatches(selected, units, layers, settings.mode);
     // Openings are independent positive operands. Nesting is meaningful only within the legacy strict mode.
     if (settings.mode === 'openings')
       return combineArtwork(
@@ -246,7 +251,51 @@ export function resolveDxf(
       );
     return resolveDxf(selected, units, layers);
   }
+  if (pattern.entities.some((entity) => entity.type === 'HATCH' && layers.includes(entity.layer)))
+    return resolveWithHatches(pattern, units, layers, 'nested');
   return resolveNestedDxf(pattern, units, layers).geometry;
+}
+
+// Each HATCH contributes its own odd-parity image, independently of the outline interpretation.
+function resolveWithHatches(
+  pattern: DxfPattern,
+  units: 'mm' | 'in',
+  layers: readonly string[],
+  mode: DxfImportSettings['mode'],
+  mergeTouchingOuter = false,
+): GeometryDocument {
+  if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
+    throw new Error('Choose available DXF layers.');
+  const entities = pattern.entities.filter((entity) => layers.includes(entity.layer));
+  const outlines = entities.filter((entity) => entity.type !== 'HATCH');
+  const material = resolveDxfHatches(entities, units).map(({ geometry }) => geometry);
+  if (outlines.length) {
+    const source = { ...pattern, entities: outlines };
+    material.push(
+      mergeTouchingOuter
+        ? resolveMergedDxf(source, units, layers)
+        : resolveDxf(source, units, layers, {
+            mode,
+            types: [...new Set(outlines.map(({ type }) => type))],
+          }),
+    );
+  }
+  return combineArtwork(material.map((geometry) => ({ geometry, polarity: 'dark' })));
+}
+
+export function resolveDxfHatches(entities: readonly DxfEntity[], units: 'mm' | 'in') {
+  const tick = boundaryBudget();
+  return entities
+    .filter(({ type }) => type === 'HATCH')
+    .map((entity) => {
+      try {
+        const contours = hatchContours(entity, units === 'in' ? 25.4 : 1);
+        return { id: entity.sourceId, geometry: nestContours(contours, tick, true).geometry };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`HATCH on layer "${entity.layer}": ${message}`);
+      }
+    });
 }
 
 // SVG nonzero fills need the original winding for each boundary after parent-first ordering.
@@ -322,11 +371,19 @@ export function resolveNestedDxf(
       return { kind: 'path', vertices, depth: 0 };
     });
   if (!contours.length) throw new Error('No DXF opening boundaries selected.');
-  const edges = contours.map(boundaryEdges);
+  return nestContours(contours, boundaryBudget());
+}
+
+function boundaryBudget() {
   let work = 0;
-  const tick = () => {
+  return () => {
     if (++work > 200000) throw new Error('DXF validation exceeds 200000 boundary pairs.');
   };
+}
+
+function nestContours(contours: readonly Contour[], tick: () => void, explicitParity = false) {
+  const edges = contours.map(boundaryEdges);
+  let needsParityResolution = false;
   for (const [k, contour] of contours.entries()) {
     const bounds = contourBounds(contour);
     for (const p of [bounds.min, bounds.max]) {
@@ -355,15 +412,35 @@ export function resolveNestedDxf(
             throw new Error('DXF boundary crosses, touches or overlaps itself.');
         }
     }
-    for (let j = 0; j < k; j++)
+    for (let j = 0; j < k && !needsParityResolution; j++)
       for (const a of edges[k] ?? [])
         for (const b of edges[j] ?? []) {
           tick();
-          if (closestEdges(a, b).distance <= EPS)
-            throw new Error('DXF boundaries cross or touch; separate the openings.');
+          if (closestEdges(a, b).distance <= EPS) {
+            if (!explicitParity)
+              throw new Error('DXF boundaries cross or touch; separate the openings.');
+            needsParityResolution = true;
+          }
         }
   }
-  // Closed DXF outlines do not declare Gerber polarity. Nesting supplies even/odd material and hole ownership.
+  if (needsParityResolution) {
+    // Explicit hatch parity determines the material even when strict containment is ambiguous.
+    // The shared resolver reconstructs analytic boundaries where the Boolean result permits it.
+    const geometry = resolveExposures([
+      {
+        polarity: 'dark',
+        shape: {
+          kind: 'region',
+          contours: contours.map((contour) => {
+            if (contour.kind !== 'path') throw new Error('Expected a HATCH polyline boundary.');
+            return contour.vertices;
+          }),
+        },
+      },
+    ]);
+    if (!geometry.boundsMm) throw new Error('HATCH defines no material.');
+    return { geometry, sourceIndices: [] };
+  }
   // Crossing/touching has already failed validation, so one boundary point identifies strict containment.
   // Choose the smallest containing loop as the immediate parent, preserving islands inside holes.
   const parents = contours.map((contour, i) => {
@@ -456,6 +533,8 @@ export function resolveMergedDxf(
   );
   if (!entities.length || entities.length > 10000)
     throw new Error('Choose 1–10000 closed DXF boundaries.');
+  if (entities.some((entity) => entity.type === 'HATCH'))
+    return resolveWithHatches({ ...pattern, entities }, units, layers, 'nested', true);
   // Reuse all existing entity, self-intersection, coordinate-range and analytic-curve validation.
   const contours = entities.map((entity) => {
     const contour = resolveDxf({ ...pattern, entities: [entity] }, units, layers).contours[0];

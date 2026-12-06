@@ -79,6 +79,10 @@
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
+.preview .hatch {
+  fill: var(--colour-accent);
+  fill-opacity: 0.35;
+}
 .entities {
   max-height: 120px;
   overflow: auto;

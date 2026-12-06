@@ -26,6 +26,9 @@ export function DxfImportFields({
           <option value="openings">Selected shapes are openings (union)</option>
         </select>
       </label>
+      {types.includes('HATCH') && (
+        <p>Solid hatches retain their own material, holes and islands in either mode.</p>
+      )}
       <fieldset>
         <legend>Entity types</legend>
         {types.map((type) => (

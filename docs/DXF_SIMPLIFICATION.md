@@ -12,7 +12,9 @@ The review automatically recognises shared apertures after units are available. 
 
 The [synthetic cases and reader checks](DXF_GERBER_REFERENCE.md) cover shared apertures and curved boundaries. Older readers may lack aperture-block support. Straight repeated polygons use outline macros for wider compatibility.
 
-Recognised header units show an immediate provisional linework preview. Confirm units, layers, entity types and individual entities before importing or downloading; changed settings invalidate that preview. Missing/unsupported header units require a manual units choice and Preview. Source placement is preserved; fitting changes only the camera.
+Recognised header units show an immediate provisional preview. Confirm units, layers, entity types and individual entities before importing or downloading. Changed settings invalidate that preview. Missing or unsupported header units require a manual units choice and Preview. Source placement is preserved and fitting changes only the camera.
+
+Normal solid HATCH entities with closed polyline paths appear filled in the preview. Each hatch contributes its own material, holes and islands to **Add material as new layer** and **Import as Gerber**, independently of the outline interpretation. Automatic rectangular-frame separation applies to selections made entirely of independent boundary and line entities. Simplified DXF downloads require a linework-only selection. To export imported hatches, use the **Filled material** DXF mode from the workspace.
 
 Default output retains independent circles, arcs, lines and polylines, including separate closed shapes with shared edges. **Unique cutting edges** splits polylines into analytic edges and removes exact coincident copies within each layer. It never snaps nearby endpoints, bridges gaps or merges partial overlaps. Output is static R2013 DXF; layer visibility, colours, line styles and editing metadata are normalised, and all selected layers are included.
 
@@ -24,7 +26,7 @@ Default output retains independent circles, arcs, lines and polylines, including
 
 Replacement and aperture-library DXF imports expose the same boundary controls. Project adjustment retains choices; older recipes retain strict nesting. Capability admission prevents older applications from silently adjusting unsupported interpretation. Canonical material/library snapshots use existing geometry, undo and exports.
 
-Supported blocks use base offsets, translation, rotation, uniform scale/reflection, layer-0 inheritance and bounded row/column INSERT repetition. Stored geometry is authoritative; associative regeneration is not implemented. Missing/cyclic/external blocks, attributed inserts, non-uniform scaling, tilted/non-zero-Z geometry, hidden entities and wide polylines fail where they affect selected output. Other selected entity types fail explicitly. General DWG, ellipse, spline, text, hatch and dynamic-object interpretation are outside scope.
+Supported blocks use base offsets, translation, rotation, uniform scale/reflection, layer-0 inheritance and bounded row/column INSERT repetition. Stored geometry is authoritative; associative regeneration is not implemented. Missing/cyclic/external blocks, attributed inserts, non-uniform scaling, tilted/non-zero-Z geometry, hidden entities and wide polylines fail where they affect selected output. Other selected entity types fail explicitly. See the [2D DXF coverage matrix](DXF_COVERAGE.md) for supported hatch paths and entity variants.
 
 Limits: 1 MB source, 2,000 top-level entities/block definitions, depth 32, 10,000 expanded/output entities, 50,000 expanded vertices, one million expansion/cleanup steps and 8 MB output. Dedicated Workers support cancellation; changed controls invalidate stale previews/downloads. The dialog is session-local. Added material stores resolved geometry, not an editable CAD document. Files use standard inputs and Blob downloads.
 

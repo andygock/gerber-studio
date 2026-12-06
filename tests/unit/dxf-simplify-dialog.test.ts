@@ -156,6 +156,30 @@ it('previews independent linework and invalidates downloads on changed settings'
   fireEvent.click(screen.getByText('Preview simplified DXF'));
   await screen.findByText(/16 entities .*4 duplicate edges removed/);
 });
+it('previews filled hatch paths and publishes the reviewed material only after confirmation', async () => {
+  const text = readFileSync('tests/fixtures/dxf-hatch/nested-in.dxf', 'utf8');
+  const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'stencil.dxf', size: text.length, text: async () => text },
+      onImport: imported,
+      onClose: vi.fn(),
+    }),
+  );
+  await screen.findByText(/2 entities · 20.000 × 16.000 mm/);
+  expect(
+    screen.getByRole('img', { name: 'DXF preview' }).querySelectorAll('[fill-rule="evenodd"]'),
+  ).toHaveLength(2);
+  expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
+  expect(imported).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText('Marks', { exact: true }));
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/1 entities · 20.000 × 16.000 mm/);
+  fireEvent.click(screen.getByText('Add material as new layer'));
+  await waitFor(() => expect(imported).toHaveBeenCalledOnce());
+  expect(imported.mock.calls[0]?.[0].areaMm2).toBeCloseTo(320 - 21 * Math.PI, 9);
+  expect(imported.mock.calls[0]?.[0].holes).toBe(1);
+});
 it('imports selected circles as openings while strict touching-boundary admission still fails', async () => {
   const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
   render(createElement(DxfSimplifyDialog, { onClose: vi.fn(), onImport: imported }));

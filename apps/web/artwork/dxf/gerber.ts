@@ -30,9 +30,14 @@ export function dxfToGerber(
       settings.types.includes(e.type) &&
       (!settings.indices || settings.indices.includes(i)),
   );
-  const source = { ...pattern, entities: selected };
+  const hatches = selected.filter(({ type }) => type === 'HATCH');
+  const primitives = selected.filter(({ type }) => type !== 'HATCH');
+  const source = { ...pattern, entities: primitives };
   // Reuse strict planar/width/unit/coordinate and entity validation before any classification.
-  const drawing = dxfLinework(source, units, layers, settings.types);
+  const drawing =
+    primitives.length || !hatches.length
+      ? dxfLinework(source, units, layers, settings.types)
+      : { entities: [], bounds: null };
   const contours = drawing.entities.map(({ primitive: p }): Contour | null =>
     p.type === 'CIRCLE'
       ? { kind: 'circle', centre: { x: p.centre[0], y: p.centre[1] }, radius: p.radius, depth: 0 }
@@ -58,7 +63,7 @@ export function dxfToGerber(
     };
   });
   const frames = new Set<number>();
-  if (separateFrames && contours.filter(Boolean).length >= 3)
+  if (separateFrames && !hatches.length && contours.filter(Boolean).length >= 3)
     for (const [i, c] of contours.entries()) {
       if (c?.kind !== 'path' || c.vertices.length !== 4 || c.vertices.some((v) => v[2] !== 0))
         continue;
@@ -92,7 +97,7 @@ export function dxfToGerber(
       )
         frames.add(i);
     }
-  const material = selected.filter((_, i) => contours[i] && !frames.has(i));
+  const material = [...hatches, ...primitives.filter((_, i) => contours[i] && !frames.has(i))];
   const files: { suffix: string; text: string }[] = [];
   if (material.length) {
     // Nested mode preserves inner cutouts; explicit openings mode unions positive shapes.

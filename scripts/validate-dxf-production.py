@@ -1,5 +1,6 @@
 """Independent ezdxf reader reconstructs physical signed areas, HATCH paths and CAD layers."""
 
+import hashlib
 import json, math, sys
 from pathlib import Path
 import ezdxf
@@ -130,3 +131,69 @@ for units in ["mm", "in"]:
             units,
             "distinct duplicate-safe layers and shared absolute coordinates",
         )
+
+fixture_hashes = {
+    "mm": "d239cb6aaa7304a10a4dcaa6ee003104c63d92da65b682724b1c7c540baf40b4",
+    "in": "21beb286bb9f252d11634c155b65ace461184530c525f852b2eff99386289e3b",
+}
+
+
+def check_hatches(path, units, scale, reexported):
+    doc = read(path, units)
+    box = bbox.extents(doc.modelspace())
+    bounds = [box.extmin.x, box.extmin.y, box.extmax.x, box.extmax.y]
+    assert all(abs(a * scale - b) < 1e-9 for a, b in zip(bounds, [20, -10, 40, 6]))
+    stencil, marks = list(doc.modelspace())
+    assert [stencil.dxf.layer, marks.dxf.layer] == ["Stencil", "Marks"]
+    assert sorted(p.path_type_flags for p in stencil.paths) == [2, 3, 18]
+    assert [p.path_type_flags for p in marks.paths] == [3]
+    expected = {
+        3: (320, 0),
+        18: (25 * math.pi, -1 if reexported else 1),
+        2: (4 * math.pi, 1),
+    }
+    for h in (stencil, marks):
+        assert (
+            h.dxftype() == "HATCH" and h.dxf.solid_fill == 1 and h.dxf.hatch_style == 0
+        )
+        for p in h.paths:
+            value, bulge = (
+                expected[p.path_type_flags] if h is stencil else (math.pi / 4, 1)
+            )
+            points = [(x * scale, y * scale, b) for x, y, b in p.vertices]
+            assert p.is_closed and all(b == bulge for _, _, b in points)
+            assert abs(area(points) - value) < 1e-9, (path, points)
+
+
+for units, sha256 in fixture_hashes.items():
+    scale = 25.4 if units == "in" else 1
+    fixture = Path(f"tests/fixtures/dxf-hatch/nested-{units}.dxf")
+    assert hashlib.sha256(fixture.read_bytes()).hexdigest() == sha256
+    check_hatches(fixture, units, scale, reexported=False)
+    check_hatches(
+        directory / f"nested-hatch-{units}.dxf", units, scale, reexported=True
+    )
+    print(
+        "PASS nested hatch",
+        units,
+        "independent fixture and imported material re-export",
+    )
+
+    linework = read(directory / f"open-linework-{units}.dxf", units)
+    arc, line = list(linework.modelspace())
+    assert [arc.dxftype(), line.dxftype()] == ["ARC", "LINE"]
+    assert [arc.dxf.layer, line.dxf.layer] == ["Cut", "Guide"]
+    assert [arc.dxf.start_angle, arc.dxf.end_angle] == [270, 0]
+    points = [
+        arc.dxf.center.x,
+        arc.dxf.center.y,
+        arc.dxf.radius,
+        line.dxf.start.x,
+        line.dxf.start.y,
+        line.dxf.end.x,
+        line.dxf.end.y,
+    ]
+    assert all(
+        abs(a * scale - b) < 1e-9 for a, b in zip(points, [22, -2, 2, 20, -2, 23, -2])
+    )
+    print("PASS linework", units, "offset coordinates, signed sweep and layers")

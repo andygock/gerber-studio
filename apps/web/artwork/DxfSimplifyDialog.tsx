@@ -1,6 +1,7 @@
 'use client';
 
 import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
+import { contourPath } from '@gerber-studio/exporter-svg';
 import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
 import { strToU8, zipSync } from 'fflate';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -279,9 +280,10 @@ export function DxfSimplifyDialog({
     }, 'Import DXF as Gerber');
   };
   const save = () => {
-    if (!result) return;
+    const text = result?.text;
+    if (!text) return;
     void run(async () => {
-      const url = URL.createObjectURL(new Blob([result.text], { type: 'application/dxf' }));
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/dxf' }));
       try {
         const a = document.createElement('a');
         a.href = url;
@@ -317,7 +319,7 @@ export function DxfSimplifyDialog({
       setStatus('Gerber ZIP download requested.');
     }, 'Download recognised Gerber');
   };
-  const bounds = result?.drawing.bounds,
+  const bounds = result?.bounds,
     w = bounds ? bounds.max.x - bounds.min.x : 1,
     h = bounds ? bounds.max.y - bounds.min.y : 1,
     pad = Math.max(w, h, 1) * 0.05;
@@ -485,7 +487,7 @@ export function DxfSimplifyDialog({
           <svg
             className={styles.preview}
             role="img"
-            aria-label="Simplified DXF linework preview"
+            aria-label="DXF preview"
             viewBox={
               bounds
                 ? `${bounds.min.x - pad} ${-bounds.max.y - pad} ${w + 2 * pad} ${h + 2 * pad}`
@@ -493,6 +495,14 @@ export function DxfSimplifyDialog({
             }
           >
             <g transform="scale(1,-1)">
+              {result?.hatches.map(({ id, geometry }) => (
+                <path
+                  key={id}
+                  className={styles.hatch}
+                  fillRule="evenodd"
+                  d={geometry.contours.map(contourPath).join(' ')}
+                />
+              ))}
               {result?.drawing.entities.map(({ id, primitive: p }) =>
                 p.type === 'CIRCLE' ? (
                   <circle key={id} cx={p.centre[0]} cy={p.centre[1]} r={p.radius} />
@@ -504,9 +514,12 @@ export function DxfSimplifyDialog({
           </svg>
           {result && (
             <output>
-              {result.drawing.entities.length} entities · {w.toFixed(3)} × {h.toFixed(3)} mm ·{' '}
-              {result.duplicates} duplicate edges removed
+              {result.drawing.entities.length + result.hatches.length} entities · {w.toFixed(3)} ×{' '}
+              {h.toFixed(3)} mm · {result.duplicates} duplicate edges removed
             </output>
+          )}
+          {!!result?.hatches.length && (
+            <p>Simplified DXF downloads require a linework-only selection.</p>
           )}
           {pattern && (
             <>
@@ -658,7 +671,7 @@ export function DxfSimplifyDialog({
         >
           Add circles as openings
         </button>
-        <button type="button" disabled={busy || !result} onClick={save}>
+        <button type="button" disabled={busy || !result?.text} onClick={save}>
           Download simplified DXF
         </button>
         <button type="button" onClick={onClose}>

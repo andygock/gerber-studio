@@ -1,4 +1,4 @@
-import type { GeometryDocument } from '@gerber-studio/geometry';
+import { type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type {
   ArtworkReplacement,
@@ -13,6 +13,7 @@ import {
   type DxfPattern,
   readDxf,
   resolveDxf,
+  resolveDxfHatches,
   resolveMergedDxf,
 } from '../artwork/dxf';
 import { type DxfGerber, dxfToGerber } from '../artwork/dxf/gerber';
@@ -71,7 +72,9 @@ import { type DcodeSettings, previewDcode } from '../library/dcodes';
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
 export interface DxfSimplification {
   readonly drawing: DxfLinework;
-  readonly text: string;
+  readonly hatches: ReturnType<typeof resolveDxfHatches>;
+  readonly bounds: DxfLinework['bounds'];
+  readonly text: string | null;
   readonly duplicates: number;
 }
 export interface StencilAssignmentPreview {
@@ -278,6 +281,10 @@ export type ReplacementResponse =
         | StencilAssignmentPreview;
     };
 // Pure job dispatcher shared by the actual Worker and transport-independent regression tests.
+export function executeReplacementJob<T extends ReplacementJob>(
+  job: T,
+  onPreview?: (preview: StencilVisualPreview) => void,
+): ReplacementResult<T>;
 export function executeReplacementJob(
   job: ReplacementJob,
   onPreview?: (preview: StencilVisualPreview) => void,
@@ -453,12 +460,25 @@ export function executeReplacementJob(
           entities: job.pattern.entities.filter((_, i) => job.indices?.includes(i)),
         }
       : job.pattern;
-    const raw = dxfLinework(pattern, job.units, job.layers, job.types);
+    const selected = pattern.entities.filter(
+      (entity) => job.layers.includes(entity.layer) && job.types.includes(entity.type),
+    );
+    const hatches = resolveDxfHatches(selected, job.units);
+    const primitives = selected.filter(({ type }) => type !== 'HATCH');
+    const raw =
+      primitives.length || !hatches.length
+        ? dxfLinework({ ...pattern, entities: primitives }, job.units, job.layers, job.types)
+        : { entities: [], bounds: null };
     const drawing = job.outside ? outsideDxfPolylines(raw) : raw;
     const result = job.unique ? uniqueDxfEdges(drawing) : { drawing, removed: 0 };
     return {
       drawing: result.drawing,
-      text: writeDxfLinework(result.drawing, job.units),
+      hatches,
+      bounds: unionBounds([
+        result.drawing.bounds,
+        ...hatches.map(({ geometry }) => geometry.boundsMm),
+      ]),
+      text: hatches.length ? null : writeDxfLinework(result.drawing, job.units),
       duplicates: result.removed,
     };
   }

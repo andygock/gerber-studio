@@ -1,5 +1,19 @@
 # Independently verified reference fixtures
 
+## Solid DXF hatch import — 2026-12-07
+
+Codex authored and reviewed these ASCII AC1027 fixtures using ezdxf 1.4.3, independently of the production importer and exporter. Reopening both drawings with ezdxf confirmed clean audits, layer assignments, closed paths, signed bulges and physical bounds. Rectangle and circle formulae establish the expected geometry.
+
+- `Stencil` bounds (20, −10)–(40, 6) mm. A 20 × 16 mm rectangle surrounds a radius 5 mm hole and a radius 2 mm island, both centred at (29, −2) mm. The area is 320 − 21π mm², with one hole and two material components. The child-first boundary order and common positive winding exercise parity independently of traversal order.
+- `Marks` is a separate radius 0.5 mm hatch centred at (32.5, −2) mm, inside the first hatch's void. Selecting both layers yields 320 − 20.75π mm², one hole and three components.
+- Physical read-back tolerances are 10⁻⁹ mm for independent fixture coordinates and 10⁻⁹ mm² for analytic areas. Generated Gerber round trips use 10⁻⁶ mm for bounds and 10⁻⁵ mm² for area to allow for the 1 nm coordinate grid.
+- The synthetic linework check uses a radius 2 mm arc from (22, −4) to (24, −2) mm, counterclockwise about (22, −2) mm on `Cut`, and a horizontal line from (20, −2) to (23, −2) mm on `Guide`. Cardinal-point arithmetic gives bounds (20, −4)–(24, −2) mm. Both export units use the 10⁻⁹ mm coordinate tolerance.
+
+| Fixture | LF SHA-256 |
+| --- | --- |
+| [Millimetres](../tests/fixtures/dxf-hatch/nested-mm.dxf) | `d239cb6aaa7304a10a4dcaa6ee003104c63d92da65b682724b1c7c540baf40b4` |
+| [Inches](../tests/fixtures/dxf-hatch/nested-in.dxf) | `21beb286bb9f252d11634c155b65ace461184530c525f852b2eff99386289e3b` |
+
 ## Gerber 2026.05 acceptance regressions — 2026-12-06
 
 Codex derived these cases from the local specification and cross-checked the coordinate and arc arithmetic using Python fractions. Test generators hold the source strings and check the results through the normal importer, the interpreter and regenerated output as applicable. Existing approved fixture hashes are intact.
