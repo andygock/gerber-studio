@@ -27,6 +27,27 @@ it.skipIf(!existsSync(path))(
       const digest = createHash('sha256').update(JSON.stringify(g.contours)).digest('hex');
       if (images.has(id)) expect(digest, name).toBe(images.get(id));
       images.set(id, digest);
+      if (name === 'A_drill_file.gbr' || name === 'Block_with_different_orientations.gbr') {
+        const regenerated = interpretGerber(exportGerber(g)).geometry;
+        for (const image of [g, regenerated]) {
+          if (!image) throw new Error('Missing regenerated ' + name);
+          if (name === 'A_drill_file.gbr') {
+            // Four non-overlapping tool groups with 8, 8, 2 and 11 flashes.
+            expect(image.components).toBe(29);
+            expect(image.holes).toBe(0);
+            expect(image.areaMm2).toBeCloseTo(
+              Math.PI * (8 * 0.07 ** 2 + 8 * 0.12 ** 2 + 2 * 0.215 ** 2 + 11 * 0.11 ** 2),
+              8,
+            );
+          } else {
+            // Each rotated copy contains a ring, a disc and a disconnected bent stroke.
+            expect(image.components).toBe(12);
+            expect(image.holes).toBe(4);
+            expect(containsPoint(image, { x: -2.5, y: -1 })).toBe(false);
+            expect(containsPoint(image, { x: 12.5, y: 1 })).toBe(true);
+          }
+        }
+      }
       if (name === 'Two_square_boxes.gbr' || name === 'Polarities_and_Apertures.gbr') {
         const regenerated = interpretGerber(exportGerber(g)).geometry;
         for (const image of [g, regenerated]) {

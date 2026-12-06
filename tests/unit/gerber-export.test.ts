@@ -356,3 +356,17 @@ it('moves a component pin while retaining its invisible fiducial and unchanged t
     { x: 1, y: 2 },
   ]);
 });
+
+it('keeps identical aperture shapes distinct when their functions differ', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TA.AperFunction,ViaPad*%%ADD10C,1*%%TA.AperFunction,ComponentPad*%%ADD11C,1*%%TD*%D10*X0Y0D03*D11*X2000000Y0D03*M02*';
+  const geometry = interpretGerber(source).geometry;
+  if (!geometry) throw new Error('Missing pads');
+  const result = interpretGerber(exportGerber(geometry), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(new Set(result.objects.map((o) => o.aperture)).size).toBe(2);
+  expect(result.objects.map((o) => o.apertureAttributes['.AperFunction']?.[0]).sort()).toEqual([
+    'ComponentPad',
+    'ViaPad',
+  ]);
+});

@@ -6,12 +6,17 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 
 ## Stage log
 
-- [x] 1. Index specification sections and identify inherited gaps. No product tests for this documentation stage.
-- [ ] 2. Carry aperture and object snapshots through edits and project persistence.
-- [ ] 3. Verify modern and deprecated syntax and state.
-- [ ] 4. Verify geometry and cumulative accuracy.
-- [ ] 5. Validate attributes and manufacturing sets.
-- [ ] 6. Regenerate and verify X1 and X2.
+All six stages have committed implementations. The [feature inventory](#feature-implementation-and-evidence) separates implemented behaviour from partial coverage. The [follow-up log](#follow-up-verification) records subsequent fixes and test results.
+
+| Stage | Delivered | Remaining verification |
+| --- | --- | --- |
+| 1 | Clause index, inherited evidence and feature inventory | Reconcile individual exceptions as new evidence arrives |
+| 2 | Retained pad and contour snapshots, project persistence and inspection | Provenance through ambiguous Boolean edits |
+| 3 | Modern and legacy readers, diagnostics and state checks | Exhaustive grammar and historical variants |
+| 4 | Topology, clearance, affine accuracy and independent examples | Composite error bounds across the full coordinate range |
+| 5 | Attribute, manufacturing, registration and electrical checks | Uncertain contacts and physical alignment without matching references |
+| 6 | X1/X2 regeneration, verified source moves and loss reports | Full tool-stream preservation after arbitrary edits |
+
 - [x] Stage 2 pad milestone. Optional anchor snapshots survive subset edits, transforms and project admission. Distinct pin regression passed in project.test.ts. Conflicting coincident candidates are discarded. General split/merge provenance remains open.
 
 - [x] Stage 3 name grammar and TD arity, including structured comments. Rebuilt stale dist with pnpm test:parser-package (passed), then 61 legacy tests passed. Exhaustive transition audit open.
@@ -24,14 +29,14 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 
 ## Resume points
 
-| Commit | Evidence and next check |
+| Specification stage | Evidence and next check |
 | --- | --- |
-| 32bbd20 | Initial index. Reconcile each clause against its prose, tables and examples. |
-| c1ae7f0 | tests/unit/project.test.ts. Extend provenance to draws, regions and ambiguous merges. |
-| fb5dcb7 | tests/unit/legacy-parser.test.ts. Audit all state transitions. |
-| 879b572 | tests/unit/region-integrity.test.ts. Expand independent numerical bounds. |
-| 3fa87a2 | tests/unit/attribute-semantics.test.ts. Audit qualifiers and cross-layer constraints. |
-| 7d18ba9 | tests/unit/gerber-export.test.ts and project.test.ts. Check regenerated metadata beyond pads. |
+| 1 | Initial index. Reconcile each clause against its prose, tables and examples. |
+| 2 | tests/unit/project.test.ts. Extend provenance to draws, regions and ambiguous merges. |
+| 3 | tests/unit/legacy-parser.test.ts. Audit all state transitions. |
+| 4 | tests/unit/region-integrity.test.ts. Expand independent numerical bounds. |
+| 5 | tests/unit/attribute-semantics.test.ts. Audit qualifiers and cross-layer constraints. |
+| 6 | tests/unit/gerber-export.test.ts and project.test.ts. Check regenerated metadata beyond pads. |
 
 ## Inherited implementation inventory
 
@@ -59,7 +64,7 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 
 | Implemented | Partial | Open | Reference |
 | ---: | ---: | ---: | ---: |
-| 428 | 55 | 0 | 26 |
+| 441 | 42 | 0 | 26 |
 
 - A tick means the stated behaviour is implemented. For attribute tables it covers recognition, storage and value validation. For historical syntax it covers reading.
 - **Partial** means only some cases or workflows are supported.
@@ -213,9 +218,9 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 
 Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
 
-- [ ] **Partial** · Signed 32-bit integer range
+- [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Signed 32-bit integer range
 - [x] Unsigned and strictly positive integers
-- [ ] **Partial** · Signed and unsigned decimals within the IEEE double range, using a decimal point
+- [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Signed and unsigned decimals within the IEEE double range, using a decimal point
 - [x] Coordinate numbers
 - [x] Case-sensitive names, initial `$` position, reserved dot prefix and positive-integer macro variable identifiers
 - [x] Strings
@@ -223,8 +228,8 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Four-digit `\u` and eight-digit `\U` escapes. See [parser contract tests](../tests/unit/parser-contract.test.ts) for decoded fields and UTF-8 spans.
 - [x] Reserved delimiters and literal backslash escapes, including escaped commas within fields
 - [ ] **Partial** · Length and range limits
-- [ ] **Partial** · Integers (p. 36)
-- [ ] **Partial** · Decimals (p. 36)
+- [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Integers (p. 36)
+- [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Decimals (p. 36)
 - [x] Strings (p. 36)
 - [x] Fields (p. 37)
 - [x] Names (p. 37)
@@ -407,17 +412,17 @@ Evidence for this section includes [region-integrity.test.ts](../tests/unit/regi
 - [x] Circular edges
 - [x] Exact closure in command order. Consecutive segments meet at their shared endpoint and zero-length edges are forbidden. See [region integrity tests](../tests/unit/region-integrity.test.ts).
 - [x] Each contour fills independently and contributes in order, including coincident, overlapping and touching separate contours. See [independent contour fill expectations](REFERENCE_FIXTURES.md#independent-region-contour-fill--2026-10-13).
-- [ ] **Partial** · Cut-ins use exactly reversed, fully coincident linear segments. They are horizontal or vertical, share one direction within a contour and meet the boundary only at their endpoints.
+- [x] Cut-ins use exactly reversed, fully coincident linear segments. They are horizontal or vertical, share one direction within a contour and meet the boundary only at their endpoints.
 - [x] Islands
 - [x] Orientation independence
-- [ ] **Partial** · Reject partially overlapping edges, coincident curves, diagonal paired segments, tangencies within a contour, vertex-to-edge contacts and invalid multi-edge junctions. See [region integrity tests](../tests/unit/region-integrity.test.ts) for crossings, tangency and positive clearance.
+- [x] Reject partially overlapping edges, coincident curves, diagonal paired segments, tangencies within a contour, vertex-to-edge contacts and invalid multi-edge junctions. See [region integrity tests](../tests/unit/region-integrity.test.ts) for crossings, tangency and positive clearance.
 - [x] A full arc may form a whole contour or sit at the end of a valid cut-in. Other attached full arcs are invalid (pp. 98–99). See [region integrity tests](../tests/unit/region-integrity.test.ts) for the sole-arc, attached-loop and cut-in cases.
 - [x] Diagnosed legacy cancellation of exactly reversed paired circular segments, including full arcs. Strict mode rejects these coincident pairs. See [arc contour compatibility tests](../tests/unit/arc-contour-compatibility.test.ts).
 - [x] Forbidden commands
 - [x] Region attribute snapshots
 - [x] Region Overview (p. 96)
 - [x] Region Statement Syntax (p. 96)
-- [ ] **Partial** · Valid Contours (p. 98)
+- [x] Valid Contours (p. 98)
 - [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Worked contour examples (pp. 100–116), including a simple contour, D02 starting another contour, overlapping contours, touching contours with and without overlap, polarity holes, a simple cut-in, fully coincident segments and valid and invalid cut-ins
 - **Reference** · Copper Pours, Power and Ground Planes (p. 117)
 
@@ -436,7 +441,7 @@ Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.tes
 - **Reference** · Overview of block apertures (p. 120)
 - [x] AB Statement Syntax (p. 120)
 - **Reference** · Usage of Block Apertures (p. 123)
-- [ ] **Partial** · Example (p. 124)
+- [x] [Official archive](../tests/unit/official-gerber.test.ts) · Example (p. 124)
 
 ### 4.12 Step and Repeat (SR) (p. 126)
 
@@ -466,12 +471,12 @@ Evidence for this section includes [region-integrity.test.ts](../tests/unit/regi
 
 - [x] Input precision
 - [x] Arc admission
-- [ ] **Partial** · Coincident points
+- [x] Coincident points
 - [x] Chord error
-- [ ] **Partial** · Cumulative transforms
+- [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Cumulative transforms
 - [ ] **Partial** · Boolean topology
-- [ ] **Partial** · Output quantisation
-- [ ] **Partial** · Physical bounds
+- [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Output quantisation
+- [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Physical bounds
 - [ ] **Partial** · Per-object device accuracy, invisible zero-size objects and absence of spurious objects or holes
 - [ ] **Partial** · Image-processing perturbations within ±0.5 µm, with coincident coordinates remaining coincident and robust contours separated by at least 1 µm outside intended joins
 - [ ] **Partial** · Robust conductor overlap, minimum feature size and arcs with near-coincident endpoints. The [transformed annulus regression](../tests/unit/region-integrity.test.ts) covers one cumulative radius and hole-topology case.
@@ -715,7 +720,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [x] Tool tolerances
 - [x] Via protection
 - [x] [Circular bore checks](../tests/unit/registration.test.ts) · Backdrilling (p. 172)
-- [ ] **Partial** · Example Drill File (p. 173)
+- [x] [Official archive](../tests/unit/official-gerber.test.ts) · Example Drill File (p. 173)
 
 ### 6.7 Drawings and Data (p. 176)
 
@@ -903,3 +908,33 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 - [x] Electrical replay excludes etched devices while preserving shared regular copper. Straight slots use conservative enclosing disks and arbitrary pad shapes require an unambiguous material reference. Five netlist tests passed. Partial annular contacts, curved slots and board repeats can still be inconclusive.
 
 - [x] Added contextual mask, paste and inner-copper pad checks, connected pin naming and duplicate key-pin identification. Historical mount type retained with a semantic warning. 103 semantic, worked example, electrical and registration tests passed.
+
+- [x] Independent affine sweep passed all 240 combinations of FS width, units, reflection and rotation before and after regeneration. General error guarantees remain open for composite Boolean geometry.
+
+- [x] Official drill and oriented block examples passed independently derived area, topology and material probes on import and regeneration.
+
+- [x] Modern numeric boundary tests cover maximum D-code, overflow in AD/AB/SR/Dnn, 12-digit FS coordinates, nonfinite decimals and malformed specification examples. Identical shapes with distinct aperture functions regenerate as distinct D-codes. 66 parser/export tests passed.
+
+- [x] Count exact arc endpoints alongside straight edges at cut-ins and shared joins. Reject arc endpoints on line interiors and distinguish a four-edge self-join from two touching contours. 64 focused tests passed, including a rerun of the stencil-panel test that timed out under concurrent load.
+
+## Milestone commits
+
+| Commit | Milestone |
+| --- | --- |
+| `41a3172` | Establish Gerber 2026.05 coverage and attributed X1/X2 export |
+| `12ff487` | Validate Gerber inputs and preserve drawing provenance through edits |
+| `fac9232` | Verify manufacturing paths, connectivity and Gerber export fidelity |
+| `98c8c93` | Extend Gerber registration, marker and connectivity checks |
+| Introduces this index | Record Gerber numerical and integrated verification |
+
+## Integrated verification on 6 December 2026
+
+The product and test files match the final milestone in the index. This run used a consistent build after earlier concurrent runs encountered stale package output and a transient stencil-panel failure.
+
+- [x] `pnpm format:check`, `pnpm lint` including styles and browser API checks, and `pnpm typecheck`.
+- [x] `pnpm test:parser-package` including the isolated packed consumer.
+- [x] `pnpm test:reference` including the approved manifest and checksums.
+- [x] `pnpm test` passed all 1,337 tests in 136 files. The registered official archive was available locally.
+- [x] All local checklist links resolve. Fixture generator hashes match the register. No browser smoke tests, network downloads or pushes were performed.
+
+The 42 partial entries remain the next work queue. Prioritise arbitrary-edit provenance and tool paths, then independent composite geometry bounds, ambiguous drill contacts and assembly registration. The passing suite does not establish full conformance.

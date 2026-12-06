@@ -392,3 +392,10 @@ it('enforces the modern contour clearance at the one micrometre boundary', () =>
     9,
   );
 });
+
+it('distinguishes a four-arc self-join from two touching contours', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%G75*G03*G36*X0Y0D02*X2000000I1000000J0D01*X0I-1000000J0D01*X-2000000I-1000000J0D01*X0I1000000J0D01*G37*M02*';
+  expect(errors(source).length).toBeGreaterThan(0);
+  expect(errors(source.replace('X-2000000', 'X0Y0D02*X-2000000'))).toEqual([]);
+});

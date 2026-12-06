@@ -203,3 +203,29 @@ it('distinguishes an explicitly closed identity repeat from a historical marker'
   expect(interpretGerber(body + 'M02*').diagnostics).toEqual([]);
   expect(interpretGerber(body + 'X1000000D03*M02*').geometry).toBeNull();
 });
+
+it.each([
+  '%ICAS*%',
+  '%FSDAX26Y26*%',
+  '%FSLAN2X26Y26*%',
+  'X0Y0IJ0D01*',
+  'M02*%MOMM*',
+  '%ADD2147483648C,1*%',
+  'D2147483648*',
+  '%ABD2147483648*%%AB*%',
+  '%SRX2147483648Y1I0J0*%%SR*%',
+  '%ADD10C,1e-3*%',
+  '%LS' + '9'.repeat(309) + '*%',
+])('rejects malformed or out-of-range modern words: %s', (body) => {
+  expect(
+    parseGerber(body + 'M02*', { allowLegacySyntax: false }).diagnostics.some(
+      (d) => d.severity === 'error',
+    ),
+  ).toBe(true);
+});
+
+it('admits the maximum D-code and twelve-digit FS coordinates independently', () => {
+  const source =
+    '%FSLAX66Y66*%%MOMM*%%ADD2147483647C,0.1*%D2147483647*X123456789012Y-123456789012D03*M02*';
+  expect(parseGerber(source, { allowLegacySyntax: false }).diagnostics).toEqual([]);
+});

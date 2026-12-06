@@ -122,19 +122,21 @@ export function validateRegionLines(
     directed.set(key, segment);
   }
   const incident = new Map<string, number>();
-  for (const segment of segments) {
-    if (bridges.has(segment.index)) continue;
-    for (const point of [segment.a, segment.b]) {
+  // Count source arc endpoints as well as line endpoints. A full arc
+  // contributes twice at its join. Exclude paired cut-in traversals.
+  for (let i = 0; i < points.length - 1; i++) {
+    if (bridges.has(i)) continue;
+    for (const point of [points[i], points[i + 1]]) {
+      if (!point) continue;
       const key = exactPointKey(point);
       incident.set(key, (incident.get(key) ?? 0) + 1);
     }
   }
-  // Only all-line contours can prove a cut-in's two bridge endpoints each connect exactly two remaining
-  // boundary edges.
-  if (linear.every(Boolean))
-    for (const key of bridgePoints)
-      if (incident.get(key) !== 2)
-        throw new Error('Region cut-ins must connect complete contour boundaries.');
+  for (const key of bridgePoints)
+    if (incident.get(key) !== 2)
+      throw new Error('Region cut-ins must connect complete contour boundaries.');
+  if (!linear.every(Boolean) && [...incident.values()].some((n) => n > 2))
+    throw new Error('Region contour self-touches without a valid cut-in.');
   // This balanced AABB tree is a broad phase: split on the widest axis until leaves contain at most eight
   // segments.
   const build = (items: Segment[]): Node => {

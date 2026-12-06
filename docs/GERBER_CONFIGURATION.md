@@ -27,7 +27,7 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 | `project.entries` | 4096 | Maximum project archive entries. |
 | `project.ratio` | 2000 | Per-member expansion ratio for repetitive artwork. |
 | `maxSourceLength` | 1,000,000 | Parser characters for strings / bytes for Uint8Array; interpretation and project syntax reconstruction. |
-| `maxCommands` | 20,000 | Parser command/extended-block statement budget per source. |
+| `maxCommands` | 40,000 | Parser command/extended-block statement budget per source. |
 | `maxDiagnostics` | 1000 | Parser diagnostic budget; exhaustion fails as incomplete input. Interpreter diagnostics remain separately reported. |
 | `maxExpandedExposures` | 40,000 | Expanded operations per layer/aperture/repeat frame, including aperture-local and final Boolean resolution. |
 | `maxRegionVertices` | 20,000 | Vertices across a region under construction; transformed regions share the budget. |

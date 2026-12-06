@@ -1,8 +1,8 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
-16 October DXF follow-up: a single `.dxf` selected/dropped through the workspace, canvas or layers opens the cancellable simplification review rather than the Gerber importer. Review does not append a rejected layer or mutate existing artwork. Mixed DXF/other-file batches fail before any publication. The dialog also accepts one dropped DXF. Existing multiple-Gerber/SVG/ZIP and atomic project routes remain separate. Scope: [DXF_SIMPLIFICATION.md](DXF_SIMPLIFICATION.md).
+Import Gerber, SVG and supported ZIP archives through the file picker or by dropping files into the workspace. Each accepted artwork source becomes a separate, editable layer in shared board coordinates.
 
-**Status:** M04 implements aligned multi-file drop/picker paths, editable ordered layers, visibility/colour/opacity, physical measurement, grouped SVG and per-layer SVG/DXF. Workers report progress and terminate on cancellation. Authorised in-app browser and DOM handler evidence are recorded; ZIP remains unsupported until M07.
+A single `.dxf` selected or dropped into the workspace opens the cancellable simplification review. The review leaves existing artwork intact until import is confirmed. Mixed DXF and other-file batches fail before any layers are added. The review dialog also accepts one dropped DXF. See [Import and simplify DXF](DXF_SIMPLIFICATION.md).
 
 ## Pick and place centroids
 
@@ -57,7 +57,7 @@ Centroid files, headings, visibility and alignment save with the project. Artwor
 - Open a layer's context menu and choose **Select all objects** to select its resolved artwork. If artwork is already selected, **Add all objects to selection** keeps those objects and includes the clicked layer's artwork. The action applies to the clicked layer in either **Select mode** and is available for visible, non-empty layers with non-zero opacity.
 - Document bounds fit the union of all included layers. Support viewing a single layer or all layers, and persistent visibility toggles during a session.
 - Preserve original file contents and source metadata in memory only until the session/user removes them; do not upload by default.
-- A dropped ZIP should be recognised as an archive, not parsed as Gerber. Secure archive handling is mandatory for M07; M01 may show an explicit 'ZIP import not yet available' message rather than silently ignoring it.
+- The importer extracts supported ZIP members and processes each artwork source separately. Invalid or unsupported archives produce an import diagnostic.
 - File type detection must inspect content and use extensions only as heuristics; do not blindly accept arbitrary text or claim all CAM formats are Gerber.
 
 ## Multi-file document and alignment
@@ -70,25 +70,13 @@ Centroid files, headings, visibility and alignment save with the project. Artwor
 - Use X2 metadata for layer name/type if present; use filename patterns as a fallback and allow explicit user correction. Avoid inferring a guaranteed stack-up/order from incomplete filenames.
 - Treat `.GTL`, `.GBL`, `.GTS`, `.GBS`, `.GTO`, `.GBO`, `.GKO`, `.GM1`, `.GBR` and similarly common Gerber extensions as candidates, not guarantees. Excellon `.DRL` and unrelated files must be flagged separately until formally supported.
 - Duplicate filenames (including repeated drops) retain independent IDs and can be renamed/replaced/removed deliberately; exact duplicate content may be detected via hash but must not be silently discarded.
-- The output modes should include SVG single grouped file vs per-layer SVG; DXF one drawing with separate CAD layers vs per-layer DXF. M01 can support a deliberately limited subset; complete options are gated in M04/M05/M07.
+- SVG and DXF can export layers together or as separate files. Combined SVG groups and DXF layers retain the artwork's shared board coordinates. See [Vector interchange](VECTOR_INTERCHANGE.md) for format limits.
 
 ## Web import adapter boundary
 
 `apps/web` is responsible for `DragEvent` / `DataTransfer`, `FileList`, browser `File`/`Blob` decoding and worker dispatch. `packages/gerber-parser` **must never import DOM/File APIs** and must accept plain `string` or `Uint8Array`. ZIP extraction also remains an import-layer concern; it supplies independent byte buffers to the parser for each extracted file.
 
 Avoid parsing on the main thread for large inputs. Set max-file count, max compressed/uncompressed size and expansion ratio and fail recoverably with per-file error output. Sanitize ZIP entry paths and display names. No filesystem writes are required in browser mode.
-
-## Staged implementation
-
-**M00:** document `BoardDocument`, `BoardLayer` and import adapter interfaces; draft aligned mixed-unit multi-file fixture (`A001`) and source provenance.
-
-**M01 (mandatory):** add HTML file input with `multiple`, drag-and-drop handling for at least two Gerber sources, parse each independently, create two aligned layers, list layers, toggle visibility, choose distinct colours and preview shared bounds. Preserve per-file diagnostics. Basic SVG/DXF can export the currently selected layer only if combined output is not ready, but UI must clearly state that limitation.
-
-**M04:** complete accessibility, keyboard fallback, drag-active feedback, repeated-drop append, remove/rename/reorder, opacity controls, combined SVG grouping, fit-to-all and per-layer measurements, worker progress/cancellation.
-
-**M05:** preserve imported layer distinctions in DXF tables/entities; verify separate DXF layers align and individual-layer exports do not get shifted.
-
-**M07:** add safe ZIP drops/extraction, batch and combined exports, layer classification/override, duplicate filename policies, invalid archive diagnostics and resource protection.
 
 ## Independent alignment reference cases and testing
 
@@ -100,12 +88,16 @@ Avoid parsing on the main thread for large inputs. Set max-file count, max compr
 - Toggle/reorder layers; assert source physical coordinate data is unchanged.
 - Use an inch input and mm input with shared fiducial; measure aligned positions after unit conversion, SVG output and DXF output.
 - One valid + one malformed Gerber; report per-file failures, preserve the valid layer, and prevent silently exporting the malformed file as if successful.
-- Playwright `setInputFiles` and simulated drag-and-drop must exercise the **same** import pathway. Cover keyboard access, hover state and multiple input handling.
-- ZIP tests in M07 include path traversal, nested folders, duplicate entry names, oversized decompression and malformed contents. Accepted sources within ZIP become distinct layers just like ordinary drops.
+- File picker and simulated drop tests exercise the same import pathway. Cover keyboard access, drag feedback and multiple input handling.
+- ZIP tests cover path traversal, nested folders, duplicate entry names, oversized decompression and malformed contents. Accepted sources within a ZIP become distinct layers just like ordinary drops.
 
-M02 local processing limits: 1 MB per source, 20,000 commands and 1,000 exposures per layer; excess input returns errors. Coordinates are decoded from bounded integers, scaled once to mm using IEEE-754 numbers without quantisation, and checked against 1e-10 mm fixture comparisons. M03 uses a 1 nm integer clipping grid and bounded curve tessellation. M04 dispatches each file to a dedicated Worker and discards cancelled batches while preserving existing layers. The UI bounds batches to available row capacity; rejected inputs consume rows. Layer rows, including rejected inputs, count towards the current 32-layer session limit.
+## Resource limits and archive handling
 
-M07 archive policy: bounded ZIP32 stored/DEFLATE, UTF-8/ASCII safe names, full local/central record validation and CRC; no ZIP64/encryption/symlinks/nested ZIP. Limits: 8 MB compressed or expanded batch, 1 MB entry, 128 entries/archive, 100:1 declared ratio, 32 retained rows. Paths are provenance only. Exact duplicate paths/basenames are retained; display names may be overridden. `.FileFunction` overrides extension heuristics; manual type changes retain source attributes. Archive/import/export Workers terminate on cancellation. Exports include indexed ASCII filenames and report.json with settings and per-source selected/hidden/rejected status/diagnostics; 8 MB/export entry and 32 MB aggregate. Grouped layers retain separate colours, names and absolute geometry.
+The [Gerber configuration](GERBER_CONFIGURATION.md) lists the current file, command, exposure, archive and layer limits. Rejected layers count towards the workspace layer limit. Artwork import uses Workers and discards cancelled batches while preserving existing layers.
+
+ZIP import accepts stored and DEFLATE entries in ZIP32 archives with safe UTF-8 or ASCII names. It validates local and central records and CRCs, and rejects ZIP64, encrypted entries, symlinks and nested archives. Paths are retained as provenance. Exact duplicate paths and basenames are retained, and display names can be changed. `.FileFunction` overrides extension heuristics, and manual type changes retain source attributes.
+
+Archive import and export Workers terminate on cancellation. ZIP exports use indexed ASCII filenames and include `report.json` with settings, per-source status and diagnostics. Export ZIPs have separate limits of 8 MB per entry and 32 MB in total. Grouped layers retain separate colours, names and absolute geometry.
 
 ## SVG layer input — 14 October 2026
 

@@ -53,7 +53,7 @@ function tooClose(a: Edge, b: Edge, limit: number) {
   return directed(a, b) || directed(b, a);
 }
 
-function crosses(a: Arc, edge: Edge) {
+function crosses(a: Arc, edge: Edge, source: Edge) {
   const { x, y } = a.centre;
   const b = edge.arc;
   const epsilon =
@@ -69,6 +69,11 @@ function crosses(a: Arc, edge: Edge) {
     const length = Math.hypot(dx, dy);
     const u = dx / length,
       v = dy / length;
+    for (const [px, py] of [source.start, source.end]) {
+      const t = (px - sx) * u + (py - sy) * v;
+      if (t > epsilon && t < length - epsilon && Math.abs((px - sx) * v - (py - sy) * u) <= epsilon)
+        return true;
+    }
     const along = (x - sx) * u + (y - sy) * v;
     const distance = Math.abs((x - sx) * v - (y - sy) * u);
     if (distance > a.radius + epsilon) return false;
@@ -153,7 +158,7 @@ export function validateRegionCurves(vertices: readonly Vertex[], robust = false
         return (
           !!other &&
           (!other.arc || j < i) &&
-          (crosses(arc, other) || (!!other.arc && crosses(other.arc, edge)))
+          (crosses(arc, other, edge) || (!!other.arc && crosses(other.arc, edge, other)))
         );
       })
     )
