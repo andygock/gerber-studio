@@ -60,7 +60,7 @@ import {
   selectedFiles,
   withLayers,
 } from '../import/board';
-import { gerberOptions, projectLimits } from '../import/config';
+import { gerberOptions, isDiagnosticVisible, projectLimits } from '../import/config';
 import { progressPercent } from '../import/progress';
 import { abortError, processInWorker, processSvgInWorker } from '../import/worker';
 import { LayersPanel } from '../layers/LayersPanel';
@@ -1758,7 +1758,13 @@ export default function Home() {
             // One transaction: an unsupported generated aperture or cancelled outline must never
             // leave only half the requested stencil import in the board or undo history.
             const failed = layers.find((layer) => layer.state !== 'ready');
-            if (failed) throw new Error(failed.diagnostics.map((d) => d.message).join('; '));
+            if (failed)
+              throw new Error(
+                failed.diagnostics
+                  .filter((diagnostic) => isDiagnosticVisible(diagnostic))
+                  .map((diagnostic) => diagnostic.message)
+                  .join('; ') || 'Generated Gerber contains no supported material.',
+              );
             publishArtworkEdit(
               'Import DXF as Gerber',
               [...board.layers, ...layers],

@@ -8,7 +8,7 @@ import {
 import type { InterpretationOptions } from '@gerber-studio/gerber-interpreter';
 import type { ArtworkReplacement, BoardLayer, BoundsMm, PointMm } from '@gerber-studio/shared';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { gerberOptions } from '../import/config';
+import { gerberOptions, isDiagnosticVisible } from '../import/config';
 import { DcodeReplacementPanel } from '../library/DcodeReplacementPanel';
 import type { DcodeSettings } from '../library/dcodes';
 import { relativeLibraryMatches } from '../library/matching';
@@ -993,9 +993,9 @@ export function ReplacementPanel({
               {filename && <p>{filename}</p>}
               {[
                 ...new Set(
-                  cad?.diagnostics?.map(
-                    (diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`,
-                  ) ?? [],
+                  cad?.diagnostics
+                    ?.filter((diagnostic) => isDiagnosticVisible(diagnostic))
+                    .map((diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`) ?? [],
                 ),
               ].map((message) => (
                 <p key={message}>{message}</p>

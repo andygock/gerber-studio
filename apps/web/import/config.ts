@@ -74,10 +74,34 @@ const deprecationCodes = new Set([
   'MACRO_VARIABLE_REASSIGNMENT',
 ]);
 
+// These diagnostics describe successful interpretation and need no action during import.
+const importNoteCodes = new Set([
+  'ARC_ROUNDING',
+  'ARC_QUADRANT_ROUNDING',
+  'FIELD_ORDER',
+  'LEGACY_MACRO_OUTLINE_NOOP',
+  'LEGACY_MACRO_OUTLINE_RETRACE',
+  'LEGACY_REGION_NOOP',
+  'LEGACY_REGION_RETRACE',
+  'STANDARD_GERBER_CONTEXT',
+]);
+
+export function diagnosticDisplaySeverity(
+  diagnostic: GerberDiagnostic,
+): GerberDiagnostic['severity'] {
+  return diagnostic.severity === 'warning' && importNoteCodes.has(diagnostic.code)
+    ? 'info'
+    : diagnostic.severity;
+}
+
 /** Filter presentation only: reports retain diagnostics and errors always remain visible. */
 export function isDiagnosticVisible(
   diagnostic: GerberDiagnostic,
   hide = hideDeprecationWarnings,
 ): boolean {
-  return !hide || diagnostic.severity !== 'warning' || !deprecationCodes.has(diagnostic.code);
+  const severity = diagnosticDisplaySeverity(diagnostic);
+  return (
+    severity === 'error' ||
+    (severity === 'warning' && (!hide || !deprecationCodes.has(diagnostic.code)))
+  );
 }

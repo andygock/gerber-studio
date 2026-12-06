@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { isDiagnosticVisible } from '../import/config';
+import { diagnosticDisplaySeverity, isDiagnosticVisible } from '../import/config';
 import styles from './DiagnosticsDialog.module.css';
 import type { Layer } from './order';
+
+const severityLabels = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
 
 export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -13,9 +15,13 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
   const [copyStatus, setCopyStatus] = useState('');
   // Clipboard access can fail in local/insecure contexts; retain a selectable report fallback.
   const [manualCopy, setManualCopy] = useState(false);
-  const [severity, setSeverity] = useState('error');
-  const diagnostics = layer.diagnostics.filter((diagnostic) => isDiagnosticVisible(diagnostic));
+  const [severity, setSeverity] = useState<keyof typeof severityLabels | 'all'>('error');
+  const diagnostics = layer.diagnostics
+    .map((diagnostic) => ({ diagnostic, severity: diagnosticDisplaySeverity(diagnostic) }))
+    .filter(({ diagnostic, severity }) => severity === 'info' || isDiagnosticVisible(diagnostic));
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error').length;
+  const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === 'warning').length;
+  const notes = diagnostics.length - errors - warnings;
   const filtered = diagnostics.filter(
     (diagnostic) => severity === 'all' || diagnostic.severity === severity,
   );
@@ -23,18 +29,18 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
     ? severity === 'error'
       ? 'No errors reported.'
       : 'No diagnostics match this filter.'
-    : 'No errors or warnings reported.';
+    : 'No diagnostics reported.';
   // Copy exactly the displayed severity filter; the full immutable diagnostics remain on the layer.
   const report = [
     `Layer: ${layer.displayName}`,
     `Source: ${layer.sourceName}`,
     ...(layer.archivePath ? [`Archive path: ${layer.archivePath}`] : []),
     `State: ${layer.state}`,
-    `Filter: ${severity === 'all' ? 'All' : severity === 'error' ? 'Errors' : 'Warnings'}`,
+    `Filter: ${severity === 'all' ? 'All' : `${severityLabels[severity]}s`}`,
     '',
     ...filtered.map(
-      (diagnostic) =>
-        `${diagnostic.severity.toUpperCase()} ${diagnostic.code}${diagnostic.span ? ` · ${diagnostic.span.startLine}:${diagnostic.span.startColumn}` : ''}: ${diagnostic.message}`,
+      ({ diagnostic, severity }) =>
+        `${severityLabels[severity].toUpperCase()} ${diagnostic.code}${diagnostic.span ? ` · ${diagnostic.span.startLine}:${diagnostic.span.startColumn}` : ''}: ${diagnostic.message}`,
     ),
     ...(filtered.length ? [] : [emptyMessage]),
   ].join('\n');
@@ -79,8 +85,9 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
           {layer.archivePath ? ` · ${layer.archivePath}` : ''}
         </p>
         <p>
-          {errors} {errors === 1 ? 'error' : 'errors'} · {diagnostics.length - errors}{' '}
-          {diagnostics.length - errors === 1 ? 'warning' : 'warnings'}
+          {errors} {errors === 1 ? 'error' : 'errors'} · {warnings}{' '}
+          {warnings === 1 ? 'warning' : 'warnings'}
+          {notes > 0 && ` · ${notes} ${notes === 1 ? 'note' : 'notes'}`}
         </p>
         <label className={styles.filter}>
           Show
@@ -88,25 +95,24 @@ export function DiagnosticsDialog({ layer, onClose }: { layer: Layer; onClose: (
             aria-label="Diagnostic severity"
             value={severity}
             onChange={(event) => {
-              setSeverity(event.currentTarget.value);
+              setSeverity(event.currentTarget.value as typeof severity);
               setCopyStatus('');
               setManualCopy(false);
             }}
           >
             <option value="error">Errors ({errors})</option>
-            <option value="warning">Warnings ({diagnostics.length - errors})</option>
+            <option value="warning">Warnings ({warnings})</option>
+            {notes > 0 && <option value="info">Notes ({notes})</option>}
             <option value="all">All ({diagnostics.length})</option>
           </select>
         </label>
         {filtered.length ? (
           <ol className={styles.diagnostics}>
-            {filtered.map((diagnostic, index) => (
+            {filtered.map(({ diagnostic, severity }, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: Immutable import diagnostics can repeat at identical source spans.
               <li key={`${diagnostic.code}-${diagnostic.span?.startOffset}-${index}`}>
                 <div className={styles.metadata}>
-                  <strong data-severity={diagnostic.severity}>
-                    {diagnostic.severity === 'error' ? 'Error' : 'Warning'}
-                  </strong>
+                  <strong data-severity={severity}>{severityLabels[severity]}</strong>
                   <code>{diagnostic.code}</code>
                   {diagnostic.span && (
                     <span>

@@ -1985,6 +1985,23 @@ describe('DOM picker/drop and desktop controls', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
     expect(screen.queryByText(/LEGACY_SYNTAX:/)).toBeNull();
   });
+  it('shows accepted arc rounding only as a note in layer diagnostics', async () => {
+    render(createElement(Home));
+    picker([file('rounded.gbr', 'tests/fixtures/arc-compatibility/f047.gbr')]);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /^Layer 1:.*warnings/ })).toBeNull();
+    expect(screen.queryByText(/ARC_ROUNDING/)).toBeNull();
+
+    layerAction(1, 'Layer diagnostics…');
+    const dialog = within(screen.getByRole('dialog', { name: 'Layer diagnostics' }));
+    expect(dialog.getByText('0 errors · 0 warnings · 1 note')).toBeTruthy();
+    expect(dialog.queryByText('ARC_ROUNDING')).toBeNull();
+    fireEvent.change(dialog.getByRole('combobox', { name: 'Diagnostic severity' }), {
+      target: { value: 'info' },
+    });
+    expect(dialog.getByText('ARC_ROUNDING')).toBeTruthy();
+    expect(dialog.getByText('Note')).toBeTruthy();
+  });
   it('renders repeated macro warnings without duplicate keys through layer updates', async () => {
     const originalVisibility = config.isDiagnosticVisible;
     const visibility = vi

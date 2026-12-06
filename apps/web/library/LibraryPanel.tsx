@@ -8,7 +8,7 @@ import { artworkSubset } from '../artwork/geometry';
 import { geometryCentre } from '../artwork/replacement';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { svgTree } from '../artwork/svg';
-import { gerberOptions } from '../import/config';
+import { gerberOptions, isDiagnosticVisible } from '../import/config';
 import { defaultPreferences } from '../preferences/settings';
 import { handleDeleteKey } from '../ui/delete-shortcut';
 import {
@@ -347,7 +347,12 @@ export function LibraryPanel({
         signal,
       );
       if (signal.aborted) return;
-      setStatus(input.diagnostics?.map((d) => `${d.severity}: ${d.message}`).join('\n') ?? '');
+      setStatus(
+        input.diagnostics
+          ?.filter((diagnostic) => isDiagnosticVisible(diagnostic))
+          .map((d) => `${d.severity}: ${d.message}`)
+          .join('\n') ?? '',
+      );
       if (input.geometry)
         editGeometry(input.geometry, file.name.replace(/\.[^.]+$/, ''), {
           format,

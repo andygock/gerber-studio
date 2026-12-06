@@ -65,7 +65,7 @@ import {
 } from '../artwork/stencil-rules';
 import { readSvg, type SvgNode } from '../artwork/svg';
 import type { ArtworkSelection } from '../artwork/types';
-import { gerberOptions } from '../import/config';
+import { gerberOptions, isDiagnosticVisible } from '../import/config';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
 
 // Separate syntax reading from explicitly confirmed unit/layer admission; previews/replay return canonical geometry.
@@ -531,8 +531,10 @@ export function executeReplacementJob(
         result.diagnostics.some((item) => item.severity === 'error')
       )
         throw new Error(
-          result.diagnostics.map((item) => item.message).join('\n') ||
-            'Gerber contains no supported material.',
+          result.diagnostics
+            .filter((diagnostic) => isDiagnosticVisible(diagnostic))
+            .map((item) => item.message)
+            .join('\n') || 'Gerber contains no supported material.',
         );
       return {
         entities: [],

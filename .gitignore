@@ -11,3 +11,4 @@ test-results/
 .env*
 *.tsbuildinfo
 tests/fixtures/official/downloads/
+reference/

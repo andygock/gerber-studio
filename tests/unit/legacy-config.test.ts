@@ -3,6 +3,7 @@ import { interpretGerber, validateInterpretationOptions } from '@gerber-studio/g
 import { describe, expect, it } from 'vitest';
 import { importFiles } from '../../apps/web/import/board';
 import {
+  diagnosticDisplaySeverity,
   gerberOptions,
   hideDeprecationWarnings,
   isDiagnosticVisible,
@@ -33,10 +34,32 @@ describe('deprecation warning display configuration', () => {
       expect(isDiagnosticVisible(warning, false)).toBe(true);
       expect(isDiagnosticVisible({ ...warning, severity: 'error' })).toBe(true);
     }
-    for (const code of ['ARC_ROUNDING', 'STANDARD_GERBER_CONTEXT', 'FUTURE_WARNING'])
+    for (const code of ['CHECKSUM_MISMATCH', 'FUTURE_WARNING'])
       expect(isDiagnosticVisible({ severity: 'warning', code, message: 'Keep visible' })).toBe(
         true,
       );
+  });
+
+  it('shows accepted import recoveries as notes only and keeps errors visible', () => {
+    for (const code of [
+      'ARC_ROUNDING',
+      'ARC_QUADRANT_ROUNDING',
+      'FIELD_ORDER',
+      'LEGACY_MACRO_OUTLINE_NOOP',
+      'LEGACY_MACRO_OUTLINE_RETRACE',
+      'LEGACY_REGION_NOOP',
+      'LEGACY_REGION_RETRACE',
+      'STANDARD_GERBER_CONTEXT',
+    ]) {
+      const warning = { severity: 'warning', code, message: 'Import note' } as const;
+      expect(diagnosticDisplaySeverity(warning)).toBe('info');
+      expect(isDiagnosticVisible(warning)).toBe(false);
+      expect(isDiagnosticVisible(warning, false)).toBe(false);
+      expect(isDiagnosticVisible({ ...warning, severity: 'error' })).toBe(true);
+    }
+    expect(
+      isDiagnosticVisible({ severity: 'error', code: 'INVALID_ARC', message: 'Rejected' }),
+    ).toBe(true);
   });
 });
 
