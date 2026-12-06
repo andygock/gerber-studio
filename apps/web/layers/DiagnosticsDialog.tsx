@@ -1,9 +1,10 @@
 'use client';
 
 import { validateFabricationSet } from '@gerber-studio/gerber-interpreter';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { diagnosticDisplaySeverity, isDiagnosticVisible } from '../import/config';
 import styles from './DiagnosticsDialog.module.css';
+import { validateGerberNetlist } from './netlist';
 import type { Layer } from './order';
 
 const severityLabels = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
@@ -17,11 +18,18 @@ export function DiagnosticsDialog({
   layers?: readonly Layer[];
   onClose: () => void;
 }) {
-  const files = layers.filter((item) => item.sourceFormat !== 'svg' && item.source !== undefined);
+  const files = useMemo(
+    () => layers.filter((item) => item.sourceFormat !== 'svg' && item.source !== undefined),
+    [layers],
+  );
   const [complete, setComplete] = useState(false);
   const setIssues = validateFabricationSet(
     files.map((item) => item.attributes),
     complete,
+  );
+  const netIssues = useMemo(
+    () => (complete ? validateGerberNetlist(files) : []),
+    [complete, files],
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -107,6 +115,14 @@ export function DiagnosticsDialog({
               />
               Check as a complete fabrication set
             </label>
+            {complete && (
+              <p>
+                {netIssues.length
+                  ? netIssues.slice(0, 50).join(' ')
+                  : 'No connectivity conflicts found among the supplied terminals.'}
+                {netIssues.length > 50 ? ' Additional findings omitted.' : ''}
+              </p>
+            )}
             <ol>
               {files.map((file) => (
                 <li key={file.id}>{file.displayName}</li>

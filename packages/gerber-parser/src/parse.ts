@@ -22,6 +22,8 @@ function expressionValid(expression: string): boolean {
   let operand = true;
   let depth = 0;
   for (const token of tokens) {
+    if (/^[\d.]/.test(token) && !Number.isFinite(Number(token))) return false;
+    if (token.startsWith('$') && Number(token.slice(1)) > 2147483647) return false;
     if (operand) {
       if (token === '+' || token === '-') continue;
       if (token === '(') {
@@ -34,6 +36,34 @@ function expressionValid(expression: string): boolean {
     else return false;
   }
   return !operand && depth === 0;
+}
+
+// Validate even unused templates. An expression for the outline vertex count
+// can only be checked against the actual modifiers when AD binds its variables.
+function validPrimitive(code: number, fields: readonly string[]) {
+  const n = fields.length;
+  switch (code) {
+    case 1:
+      return n === 4 || n === 5;
+    case 20:
+      return n === 7;
+    case 21:
+    case 5:
+    case 7:
+      return n === 6;
+    case 4: {
+      const vertices = (n - 5) / 2;
+      const count = fields[1] ?? '';
+      return (
+        Number.isInteger(vertices) &&
+        vertices >= 3 &&
+        vertices <= 5000 &&
+        (!decimalPattern.test(count) || Number(count) === vertices)
+      );
+    }
+    default:
+      return false;
+  }
 }
 
 function validAperture(template: string, modifiers: readonly string[], legacy: boolean): boolean {
@@ -208,11 +238,18 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       break;
     }
   }
-  const decodeString = (value: string) =>
-    value.replace(/\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g, (raw, short, long) => {
+  const decodeString = (value: string, location: SourceSpan) => {
+    if (!legacy && /\\(?!u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})/.test(value))
+      report('INVALID_ESCAPE', 'A literal backslash requires a Unicode escape.', location);
+    return value.replace(/\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g, (raw, short, long) => {
       const code = Number.parseInt(short ?? long, 16);
-      return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
+      if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        if (!legacy) report('INVALID_ESCAPE', 'Invalid Unicode scalar value.', location);
+        return raw;
+      }
+      return String.fromCodePoint(code);
     });
+  };
   const parseParameter = (
     value: string,
     raw: string,
@@ -275,6 +312,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     else if (ad) {
       const aperture = ad[1] ?? '';
       const template = ad[2] ?? '';
+      if (!legacy && !/^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(template))
+        report('INVALID_APERTURE', 'Invalid aperture template name.', location);
       const modifiers = ad[3]?.split('X') ?? [];
       if (
         Number(aperture) < 10 ||
@@ -333,7 +372,13 @@ export const parseGerber: GerberParser = (source, options = {}) => {
               Number(sr[2]) <= 2147483647 &&
               Number.isSafeInteger(Number(sr[1])) &&
               Number.isSafeInteger(Number(sr[2]));
-        const identityRepeat = legacy && !!sr && Number(sr[1]) === 1 && Number(sr[2]) === 1;
+        const identityRepeat =
+          legacy &&
+          !!sr &&
+          Number(sr[3]) === 0 &&
+          Number(sr[4]) === 0 &&
+          Number(sr[1]) === 1 &&
+          Number(sr[2]) === 1;
         if ((repeat && body !== '') || identityRepeat || (!repeat && body === ''))
           compatibility('Historical SR close/restart or identity header.', location);
         repeat = body !== '' && !identityRepeat;
@@ -376,7 +421,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           code,
           body,
           name: fields[0] ?? '',
-          fields: fields.slice(1).map(decodeString),
+          fields: fields.slice(1).map((field) => decodeString(field, location)),
         };
     }
     if (region)
@@ -388,6 +433,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     if (parameter) commands.push({ kind: 'parameter', raw, span: location, blockSpan, parameter });
     else unknown(raw, location);
   };
+  const macroNames = new Set<string>();
   const parseMacro = (body: string, start: number, raw: string, location: SourceSpan) => {
     const first = body.indexOf('*');
     const name = body.slice(2, first).trim();
@@ -397,6 +443,10 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       report('INVALID_REGION', 'Macro definitions are forbidden inside regions.', location);
     if (['C', 'R', 'O', 'P'].includes(name))
       report('INVALID_APERTURE', 'Macro name shadows a standard aperture.', location);
+    if (!legacy && (macroNames.has(name) || name !== body.slice(2, first)))
+      report('INVALID_MACRO', 'Duplicate or malformed macro name.', location);
+    macroNames.add(name);
+    const assigned = new Set<number>();
     const statements: MacroStatement[] = [];
     const budgetUnit = `statements in aperture macro "${name}"`;
     if (!/^[A-Za-z_.$][A-Za-z0-9_.$]*$/.test(name))
@@ -411,22 +461,30 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         report('INVALID_MACRO', 'Macro statement terminator missing.', location);
         break;
       }
-      const value = body.slice(cursor, end);
-      if (!legacy && !/^\s*0/.test(value) && value.includes('X'))
-        report('INVALID_MACRO', 'Use lowercase x for multiplication.', location);
+      const value = body.slice(cursor, end).replace(/,[\r\n]+/g, ',');
       const rawStatement = body.slice(cursor, end + 1);
       // Macro statement spans point into the original source, excluding the enclosing parameter delimiters.
       const statementSpan = span(start + 1 + cursor, start + 1 + end + 1);
+      if (!legacy && (value.startsWith('0') ? !/^0 [^\r\n]*$/.test(value) : /[\sX]/.test(value)))
+        report(
+          'INVALID_MACRO',
+          'Invalid macro spacing, comment or multiplication sign.',
+          statementSpan,
+        );
       const assignment = value.match(/^\$(0*[1-9]\d*)\s*=([\s\S]*)$/);
       const primitive = value.match(/^(\d+)\s*,([\s\S]*)$/);
       if (/^0/.test(value))
         statements.push({
           kind: 'comment',
-          text: value.slice(1).trimStart(),
+          text: decodeString(value.slice(1).trimStart(), statementSpan),
           raw: rawStatement,
           span: statementSpan,
         });
       else if (assignment) {
+        const variable = Number(assignment[1]);
+        if (!legacy && (assigned.has(variable) || variable > 2147483647))
+          report('INVALID_MACRO', 'Repeated or oversized macro variable.', statementSpan);
+        assigned.add(variable);
         const expression = assignment[2] ?? '';
         if (!expressionValid(expression))
           report('INVALID_EXPRESSION', 'Malformed macro expression.', statementSpan);
@@ -439,6 +497,8 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         });
       } else if (primitive) {
         const expressions = (primitive[2] ?? '').split(',');
+        if (!legacy && !validPrimitive(Number(primitive[1]), expressions))
+          report('INVALID_MACRO', 'Invalid primitive code or modifier count.', statementSpan);
         if (expressions.some((expression) => !expressionValid(expression)))
           report('INVALID_EXPRESSION', 'Malformed macro primitive expression.', statementSpan);
         if ([2, 6, 22].includes(Number(primitive[1])))
@@ -500,6 +560,12 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
       let cursor = 0;
       const single = body.indexOf('*') === body.lastIndexOf('*');
+      if (!legacy && !single)
+        report(
+          'INVALID_PARAMETER',
+          'Separate extended commands require separate delimiters.',
+          location,
+        );
       while (cursor < body.length) {
         while (/[\r\n\t ]/.test(body[cursor] ?? '') && cursor < body.length) cursor++;
         if (cursor >= body.length) break;
@@ -539,12 +605,14 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         if (!/^G04/.test(originalValue.replace(/^N\d+/i, '')))
           compatibility('Historical comment-code spelling.', location);
         const comment = originalValue.replace(/^N\d+/i, '').replace(/^G0*4\s?/i, '');
-        const attribute = /^#@!\s+(T[FAOD].*)$/.exec(comment)?.[1];
+        const attribute = /^#@!\s+(T[FAOD].*)$/.exec(comment.replace(/,[\r\n]+/g, ','))?.[1];
+        if (!legacy && (comment.includes('%') || (comment.startsWith('#@!') && !attribute)))
+          report('INVALID_COMMENT', 'Invalid reserved comment or delimiter.', location);
         if (attribute) parseParameter(attribute, raw, location, location);
         else
           commands.push({
             kind: 'comment',
-            text: decodeString(comment),
+            text: decodeString(comment, location),
             raw,
             span: location,
           });
@@ -632,8 +700,12 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           );
         if (dCode !== undefined && Number(dCode) >= 10 && Object.keys(coordinates).length)
           report('INVALID_SELECTION', 'Aperture selection cannot contain coordinates.', location);
-        if (!legacy && gCodes.length && dCode !== undefined)
+        if (!legacy && (gCodes.length > 1 || (gCodes.length && dCode !== undefined)))
           compatibility('Plot state and operations require separate commands.', location);
+        if (!legacy && dCode !== undefined && Number(dCode) < 10 && !/^0[123]$/.test(dCode))
+          report('INVALID_OPERATION', 'Use D01, D02 or D03.', location);
+        if (!legacy && (coordinates.i === undefined) !== (coordinates.j === undefined))
+          report('INVALID_OPERATION', 'Supply both circular offsets.', location);
         if (dCode === undefined && Object.keys(coordinates).length)
           compatibility('Deprecated coordinate word without explicit operation code.', location);
         commands.push({

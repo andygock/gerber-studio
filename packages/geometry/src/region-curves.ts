@@ -13,11 +13,55 @@ function inside(arc: Arc, x: number, y: number, epsilon: number) {
   return travel > margin && travel < Math.abs(arc.sweep) - margin;
 }
 
+// The minimum distance is attained at an endpoint or at a common normal.
+// Shared joins and the two traversals of a cut-in are intentional coincidences.
+function tooClose(a: Edge, b: Edge, limit: number) {
+  const ends = (e: Edge) => [e.start, e.end];
+  for (const p of ends(a))
+    for (const q of ends(b)) if (p[0] === q[0] && p[1] === q[1]) return false;
+  function near(x: number, y: number, e: Edge) {
+    if (ends(e).some((p) => Math.hypot(p[0] - x, p[1] - y) < limit)) return true;
+    if (e.arc) {
+      const arc = e.arc;
+      return (
+        Math.abs(Math.hypot(x - arc.centre.x, y - arc.centre.y) - arc.radius) < limit &&
+        inside(arc, x, y, 0)
+      );
+    }
+    const dx = e.end[0] - e.start[0],
+      dy = e.end[1] - e.start[1];
+    const u = x - e.start[0],
+      v = y - e.start[1];
+    const t = (u * dx + v * dy) / (dx * dx + dy * dy);
+    return t > 0 && t < 1 && Math.hypot(u - t * dx, v - t * dy) < limit;
+  }
+  function directed(e: Edge, other: Edge) {
+    if (ends(e).some((p) => near(p[0], p[1], other))) return true;
+    if (!e.arc) return false;
+    const { centre, radius } = e.arc;
+    const dx = other.arc ? other.arc.centre.x - centre.x : other.start[1] - other.end[1];
+    const dy = other.arc ? other.arc.centre.y - centre.y : other.end[0] - other.start[0];
+    const length = Math.hypot(dx, dy);
+    if (!length) return false;
+    for (const sign of [-1, 1]) {
+      const x = centre.x + (sign * radius * dx) / length,
+        y = centre.y + (sign * radius * dy) / length;
+      if (inside(e.arc, x, y, 0) && near(x, y, other)) return true;
+    }
+    return false;
+  }
+  return directed(a, b) || directed(b, a);
+}
+
 function crosses(a: Arc, edge: Edge) {
   const { x, y } = a.centre;
   const b = edge.arc;
   const epsilon =
     64 * Number.EPSILON * Math.max(1, Math.abs(x), Math.abs(y), a.radius, b?.radius ?? 0);
+  for (const [px, py] of [edge.start, edge.end]) {
+    if (Math.abs(Math.hypot(px - x, py - y) - a.radius) <= epsilon && inside(a, px, py, epsilon))
+      return true;
+  }
   if (!b) {
     const [sx, sy] = edge.start;
     const dx = edge.end[0] - sx,
@@ -65,8 +109,8 @@ function crosses(a: Arc, edge: Edge) {
 }
 
 /** Requires the repeated closing vertex. Exact line/line checks are separate. */
-export function validateRegionCurves(vertices: readonly Vertex[]) {
-  if (!vertices.some((v) => v[2])) return;
+export function validateRegionCurves(vertices: readonly Vertex[], robust = false) {
+  if (!robust && !vertices.some((v) => v[2])) return;
   const edges: Edge[] = [];
   for (const [i, start] of vertices.entries()) {
     const end = vertices[i + 1];
@@ -79,17 +123,38 @@ export function validateRegionCurves(vertices: readonly Vertex[]) {
       vertices: [start, [end[0], end[1], 0]],
     }),
   );
-  const query = boundsQuery(bounds, 0);
+  // Broad-phase boxes must admit the same rounding margin as the circle tests.
+  const magnitude = edges.reduce(
+    (m, { arc }) =>
+      arc ? Math.max(m, arc.radius, Math.abs(arc.centre.x), Math.abs(arc.centre.y)) : m,
+    1,
+  );
+  const roundoff =
+    64 *
+    Number.EPSILON *
+    bounds.reduce(
+      (m, b) =>
+        Math.max(m, Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.y), Math.abs(b.max.y)),
+      magnitude,
+    );
+  const query = boundsQuery(bounds, roundoff + (robust ? 0.001 : 0));
   let pairs = 0;
   for (const [i, edge] of edges.entries()) {
     const arc = edge.arc,
       box = bounds[i];
-    if (!arc || !box) continue;
+    if ((!arc && !robust) || !box) continue;
     if (
       query(box, edges.length, (j) => {
         if (++pairs > 2_000_000) throw new Error('Region exceeds curved intersection work limit.');
         const other = edges[j];
-        return !!other && (!other.arc || j < i) && crosses(arc, other);
+        if (robust && other && j < i && tooClose(edge, other, 0.001 - roundoff))
+          throw new Error('Non-coincident contour edges require 1 µm clearance.');
+        if (!arc) return false;
+        return (
+          !!other &&
+          (!other.arc || j < i) &&
+          (crosses(arc, other) || (!!other.arc && crosses(other.arc, edge)))
+        );
       })
     )
       throw new Error('Region contour crosses a curved edge.');

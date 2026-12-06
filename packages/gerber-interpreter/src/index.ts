@@ -340,7 +340,7 @@ export function interpretGerber(
     }
     try {
       validateRegionLines(contourPoints, contourLinear);
-      validateRegionCurves(contour);
+      validateRegionCurves(contour, options.allowLegacySyntax === false);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Invalid region contour.';
       fail(message.includes('exceeds') ? 'RESOURCE_LIMIT' : 'INVALID_REGION', message, span);
@@ -350,6 +350,41 @@ export function interpretGerber(
     contour.pop();
     region.push(contour);
     contour = [];
+  };
+  // A stroke's resolved perimeter cannot establish centreline closure, especially
+  // for zero-width profiles. Track original coordinates before sweeping the tool.
+  let chain:
+    | {
+        key: string;
+        role: string;
+        span: SourceSpan;
+        points: ExactPoint[];
+        linear: boolean[];
+        vertices: Vertex[];
+      }
+    | undefined;
+  const finishChain = () => {
+    if (!chain) return;
+    const { role, span, points, linear, vertices } = chain;
+    chain = undefined;
+    const first = points[0],
+      last = points.at(-1);
+    if (!first || !last) return;
+    const closed = sameExactPoint(first, last);
+    let message: string | undefined;
+    if (role === 'Rout' ? closed : !closed)
+      message =
+        role === 'Rout' ? 'Routed slots require open paths.' : role + ' requires a closed path.';
+    else if (closed) {
+      try {
+        validateRegionLines(points, linear);
+        validateRegionCurves(vertices);
+      } catch (cause) {
+        message = role + ' path: ' + (cause instanceof Error ? cause.message : 'Invalid contour.');
+      }
+    }
+    if (message && diagnostics.length < limits.maxDiagnostics)
+      diagnostics.push({ severity: 'warning', code: 'MANUFACTURING_PATH', message, span });
   };
   const closeRepeat = () => {
     const frame = frames.at(-1);
@@ -459,6 +494,7 @@ export function interpretGerber(
     };
     if (command.kind === 'parameter') {
       const p = command.parameter;
+      if (p.code === 'AB' || p.code === 'SR') finishChain();
       try {
         if (p.code === 'FS') {
           if (formatDeclared)
@@ -591,8 +627,6 @@ export function interpretGerber(
                 span: command.span,
               }),
             );
-            point = null;
-            exactPoint = null;
           } else {
             const frame = frames.at(-1);
             if (frame?.kind !== 'AB' || frame.aperture === undefined)
@@ -612,7 +646,11 @@ export function interpretGerber(
           const repeat = p.repeat;
           if (
             repeat &&
-            (options.allowLegacySyntax === false || repeat.xCount !== 1 || repeat.yCount !== 1)
+            (options.allowLegacySyntax === false ||
+              Number(repeat.xStep) !== 0 ||
+              Number(repeat.yStep) !== 0 ||
+              repeat.xCount !== 1 ||
+              repeat.yCount !== 1)
           ) {
             if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
@@ -715,6 +753,7 @@ export function interpretGerber(
       continue;
     }
     if (command.kind === 'end') {
+      finishChain();
       if (frames.at(-1)?.kind === 'SR') {
         try {
           closeRepeat();
@@ -738,6 +777,7 @@ export function interpretGerber(
         // Historical headers may set notation before FS; the later FS declaration wins.
       } else if (g === 74 || g === 75) quadrant = g;
       else if (g === 36) {
+        finishChain();
         if (region) error('INVALID_REGION', 'Nested regions are invalid.');
         region = [];
         contour = [];
@@ -1068,6 +1108,40 @@ export function interpretGerber(
     )
       error('INVALID_ARC', 'G01 cannot contain centre offsets.');
     const aperture = apertures.get(selected);
+    if (!region && !frames.some((f) => f.kind === 'AB')) {
+      const file = fileAttributes.get('.FileFunction')?.[0];
+      const fn = aperture?.attributes['.AperFunction'];
+      const role =
+        file === 'Profile' || fn?.[0] === 'Profile'
+          ? 'Profile'
+          : file === 'Plated' || file === 'NonPlated'
+            ? 'Rout'
+            : fn?.[0] === 'ComponentOutline'
+              ? 'ComponentOutline'
+              : undefined;
+      if (d !== 1 || !role || !point || !exactPoint) finishChain();
+      else {
+        const key = JSON.stringify([role, fn, objectAttributes.get('.C'), polarity]);
+        if (chain?.key !== key) finishChain();
+        chain ??= { key, role, span: command.span, points: [exactPoint], linear: [], vertices: [] };
+        chain.points.push(exactNext);
+        chain.linear.push(!arcs);
+        let start = point;
+        for (const arc of arcs ?? []) {
+          const full = Math.abs(arc.sweep) > Math.PI * 1.999999;
+          const bulge = Math.tan(arc.sweep / (full ? 8 : 4));
+          chain.vertices.push([start.x, start.y, bulge]);
+          if (full)
+            chain.vertices.push([2 * arc.centre.x - start.x, 2 * arc.centre.y - start.y, bulge]);
+          start = arc.end;
+        }
+        if (!arcs) chain.vertices.push([point.x, point.y, 0]);
+        if (chain.points[0] && sameExactPoint(chain.points[0], exactNext)) {
+          chain.vertices.push([x, y, 0]);
+          finishChain();
+        }
+      }
+    }
     if (region) {
       if (d === 3) error('INVALID_REGION', 'Flashes are not permitted in a region.');
       else if (d === 2) {

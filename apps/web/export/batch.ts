@@ -36,8 +36,12 @@ export async function exportBatch(
       throw new Error('Export exceeds 8 MB per file or 32 MB total.');
     files[name] = data;
   };
+  const warnings: string[] = [];
   const render = async (selected: readonly BoardLayer<GeometryDocument>[]) => {
-    if (options.format === 'gbr') return exportGerberLayers(selected, options.gerberProfile);
+    if (options.format === 'gbr')
+      return exportGerberLayers(selected, options.gerberProfile, (message) =>
+        warnings.push((selected.length === 1 ? selected[0]?.displayName + ' — ' : '') + message),
+      );
     if (options.format === 'svg') return exportSvgLayers(selected, options.svg);
     if (options.format === 'dxf') return exportDxfLayers(selected, options.dxf);
     if (options.format !== 'pdf') throw new Error('Unsupported batch export format.');
@@ -53,7 +57,9 @@ export async function exportBatch(
       classification: layer.classification ?? 'Unknown',
       state: !layer.visible
         ? 'hidden'
-        : layer.state === 'ready' && layer.geometry?.boundsMm
+        : layer.state === 'ready' &&
+            (layer.geometry?.boundsMm ||
+              (options.format === 'gbr' && layer.source && layer.geometry?.sourceOperations))
           ? 'selected'
           : 'rejected',
       output: null as string | null,
@@ -86,7 +92,17 @@ export async function exportBatch(
     throw new Error('No visible resolved layers to export.');
   add(
     'report.json',
-    JSON.stringify({ version: 1, worldUnits: 'mm', options, files: records }, null, 2),
+    JSON.stringify(
+      {
+        version: 1,
+        worldUnits: 'mm',
+        options,
+        ...(warnings.length ? { warnings } : {}),
+        files: records,
+      },
+      null,
+      2,
+    ),
   );
   progress('Packing ZIP');
   // Stored output avoids compression latency and has deterministic timestamps; names are unique ASCII.

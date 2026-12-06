@@ -105,8 +105,8 @@ function validFields(name: string, f: Fields): boolean {
     case '.CreationDate':
       return (
         n === 1 &&
-        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/.test(a) &&
-        Number.isFinite(Date.parse(a)) &&
+        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(a) &&
+        Number.isFinite(Date.parse(a.replace(',', '.'))) &&
         Number(a.slice(11, 13)) < 24 &&
         new Date(a.slice(0, 10)).toISOString().slice(0, 10) === a.slice(0, 10)
       );
@@ -177,6 +177,7 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
     issues.push('Missing separate profile.');
   if (copper.some((v, i) => (complete ? v !== i + 1 : v === copper[i - 1])))
     issues.push('Duplicate or missing copper layer numbers.');
+  const present = new Set(copper);
   const last = copper.at(-1);
   if (last && complete)
     for (const [i, layer] of layers.entries()) {
@@ -185,7 +186,7 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
       const prefix = `Layer ${i + 1}: `;
       if (kind === 'Copper' && index > 1 && b !== (index === last ? 'Bot' : 'Inr'))
         issues.push(prefix + 'Copper side conflicts with stack.');
-      if (kind === 'Component' && index > last)
+      if (kind === 'Component' && !present.has(index))
         issues.push(prefix + 'Component layer references missing copper.');
       if (kind === 'Plated' || kind === 'NonPlated') {
         const low = Math.min(Number(a), Number(b)),
@@ -198,7 +199,7 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
             : low === 1 || high === last
               ? 'Blind'
               : 'Buried';
-        if (high > last || low < 1 || type !== expected)
+        if (!present.has(high) || !present.has(low) || type !== expected)
           issues.push(prefix + 'Drill span conflicts with stack.');
       }
     }
@@ -213,7 +214,10 @@ export function* objectIssues(
   const mains = new Set<string>();
   const pins = new Map<string, string>();
   const refs = new Map<string, (typeof objects)[number]>();
+  const seen = new Set<number>();
   for (const object of objects) {
+    if (seen.has(object.span.startOffset)) continue;
+    seen.add(object.span.startOffset);
     const { apertureAttributes: ta, objectAttributes: to, flash, definition, polarity } = object;
     const [role, qualifier] = ta['.AperFunction'] ?? [];
     const pin = to['.P'],
@@ -232,6 +236,13 @@ export function* objectIssues(
     if (!file.length) continue;
     if (
       net &&
+      !(
+        file[0] === 'NonPlated' &&
+        role === 'MechanicalDrill' &&
+        qualifier === 'Tooling' &&
+        net.length === 1 &&
+        net[0] === ''
+      ) &&
       !oneOf(file[0], 'Copper Plated') &&
       !(file[0] === 'Component' && oneOf(role, 'ComponentMain ComponentPin'))
     )
@@ -240,11 +251,21 @@ export function* objectIssues(
       yield issue('Drill function requires plated data.');
     if (role === 'ComponentDrill' && qualifier === 'PressFit' && file[3] !== 'PTH')
       yield issue('PressFit requires a plated through hole.');
-    if (oneOf(file[0], 'Plated NonPlated') && definition?.template !== 'C')
+    if (pin && (!oneOf(file[0], 'Copper Component') || !flash))
+      yield issue('Pin attributes require terminal flashes.');
+    if (file[0] === 'Copper' && role?.endsWith('Pad') && role !== 'AntiPad' && !flash)
+      yield issue('Copper pads require flashes.');
+    if (file[0] === 'Profile' && flash) yield issue('Profile requires a closed path or region.');
+    if (
+      oneOf(file[0], 'Plated NonPlated') &&
+      (definition?.template !== 'C' ||
+        definition.modifiers.length !== 1 ||
+        Number(definition.modifiers[0]) <= 0)
+    )
       yield issue('Drill/rout objects require circular apertures.');
     if (file[0] !== 'Component') continue;
     const inch = definition?.units === 'in';
-    const diameter = Number(definition?.modifiers[0]);
+    const diameter = Number(definition?.modifiers[0]) * (flash?.scale ?? 1);
     const circle = (mm: number, inches: number) =>
       definition?.template === 'C' &&
       definition.modifiers.length === 1 &&

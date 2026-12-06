@@ -267,3 +267,23 @@ The independent arc comparison recorded these source hashes: base source SHA256d
 Codex, 2026-12-06. Stage 4 synthetic repeated annuli (region-integrity.test.ts). Reflection and rotation preserve radii. Scaling by three gives radii 3 and 1.5 mm, centres 10 mm apart, two holes and two components. Check radial extrema on straight chords within 0.0005 mm before and after regeneration. SHA-256 26d14c834c33c3f39f7f8e3dba1a4d9dd65b809374c49a15a85ebcc02e90e72e.
 
 Codex, 2026-12-06. Region self-contact regression (§4.10.3). A lower semicircle centred at (3,6) mm with radius 3 mm touches the horizontal edge y=3 at its interior. Reject it. Lowering the edge by 1 µm gives a simple contour. SHA-256 60046ea11bed629c184cc3ed02729ce395ad2245cd400ee74a87af8efaa5157b.
+
+Codex, 2026-12-06. Companion exact self-contact cases at (3,3) mm. Opposed radius 3 mm semicircles with centres 6 mm apart, then a vertex at the lower extremum of the upper arc. Both invalid. SHA-256 respectively b4b59f8bc192906802488063bc50da59eb0d452a1c767fb751ee177090face2c, 734f540d4c861b016ca8cc25c255c057b92e57e1a27d3e58249e460b6cffd4bd.
+
+Codex, 2026-12-06. Strict contour clearance (§4.14.2). A 2 mm rectangle with width 500 nm violates the 1 µm parallel-edge requirement. Width 1000 nm meets it, area 0.002 mm². SHA-256 e152f256eb8c43f8e0a3a2c8b8d62b1ebe118985727e0a5fa5f28c41babc6ece.
+
+Codex and Sol, 2026-12-06. Synthetic netlist checks in tests/unit/netlist.test.ts. Independent circle arithmetic gives a 0.3 mm ring around the coaxial bore and 1 mm clearance to the isolated land. Contact within 1 µm plus geometry uncertainty is inconclusive. UTF-8 SHA-256 hashes follow.
+
+| Source | SHA-256 |
+| --- | --- |
+| Profile | 943dca13ddd6dbb10b26642ce21f45f7108b8d5bcc02fc1fd43d52c09be664af |
+| Top | 59a674e932dc441d54c75877ab953d7d9a1afd8a5e87f7bc83982277c9e2a603 |
+| Bottom | 7bb2fd5ae338f2c5372864efd4d6ebebac3d0f26ecdeb4231a4b8d9aa3ef7211 |
+| Offset bottom | a832d1c8c40bae1bff52b09669fff01b3b2149012a9271761793fd7a7f714032 |
+| Other net | 6e48422976b1181a70079ad92621e00ed424e06fd6402953cc09f49f8b4e1cac |
+| Drill | ae7c0fa5e9314a0c25f2d588f9cea54f15630935284a40e569214ec590876dc2 |
+| Partial contact | 665505bfd4459da0b014184c46af9a222ec45f33321d424b1a837d0733652239 |
+| Adjacent N/C | 20b447f7c27e089d00dde68dfba3bd83a7c08879e8e87963b7da1871eb209778 |
+| Repeated pin | a214c1fd94102afbaa02c45f9d20a1f0023c0691c4967cbaad08f14847028acf |
+
+Codex, 2026-12-06. Official ZIP SHA-256 7e1e6bacdc24deb92fbf08940d37ccd26cff25fc9e5ca608b919d4d542d2698f, individual provenance in tests/fixtures/official/inventory.json. Two square boxes have two holes and two components. Each area is 25 + 20r + πr² − (5 − 2r)² mm² for r = 0.005 mm, total tolerance 0.00002 mm². Polarity probes in official-gerber.test.ts sample the rectangular pour, clear window and interior and rim of the 2.5 mm circular stroke. Check both original and regenerated images.

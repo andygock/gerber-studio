@@ -265,7 +265,12 @@ export function LayersPanel({
         },
         {
           label: 'Export layer Gerber',
-          disabled: !canExport || !menuLayer.geometry?.boundsMm,
+          disabled:
+            !canExport ||
+            !(
+              menuLayer.geometry?.boundsMm ||
+              (menuLayer.source && menuLayer.geometry?.sourceOperations)
+            ),
           run: () => onExport(menuLayer.id, 'gbr'),
         },
         {

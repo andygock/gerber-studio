@@ -2,7 +2,7 @@
 
 Local reference [gerber-layer-format-specification-revision-2026-05_en.pdf](../reference/gerber-layer-format-specification-revision-2026-05_en.pdf), SHA-256 `ac9e9899f573d69e472b2112f1ae879c70f6cd13e17db41a1c885caf69961662`. Chapters 1 and 9–11 provide context, references and history. Chapter 8 is reader compatibility only.
 
-Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVERAGE.md and docs/REFERENCE_FIXTURES.md for inherited coverage. Checkboxes require evidence. Unchecked clauses remain open for exhaustive verification. RS-274-D, XNC and Job are excluded.
+Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVERAGE.md and docs/REFERENCE_FIXTURES.md for inherited coverage. Feature ticks track implementation. The stage log and verification tasks track remaining work. RS-274-D, XNC and Job are excluded.
 
 ## Stage log
 
@@ -49,677 +49,820 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 - [ ] Audit all standard attribute semantics. Single unedited attributed text layers can replay verified source. Regenerated X2 single layers retain file identity and user fields plus identifiable pad snapshots. Object associations and combined-layer metadata can be lost.
 - [x] Legacy G54/G55/G70/G71/G74/G90/G91, M00/M01, AS/IN/IP/IR/LN/MI/OF/SF, modal draws, older FS/SR forms, rectangular holes and sweeps, macro 2/6/22. IPNEG needs finite configured bounds.
 - [x] Default chord tolerance 0.25 µm, legacy centreline and beam sampling 0.1 µm each. Source arc admission is independent.
-- [x] Reject proper interior line/arc and arc/arc region crossings with bounded spatial queries. Tangencies and coincident arcs need further validation.
+- [x] Reject proper interior crossings, tangencies and coincident curved overlaps with bounded spatial queries. See [region integrity tests](../tests/unit/region-integrity.test.ts). Exhaustive contour and perturbation verification remains open.
 - [ ] Verify coincident points, curved self-intersections, touching contours and cumulative image error within +/-0.5 micrometres.
 - [x] Bounded import defaults to 40,000 commands, 40,000 expanded exposures and 4,000,000 geometry vertices. Regenerated Ucamco sample_macro requires 31,804 terminated words.
 - [ ] Verify all legal state transitions and numerical output against independent references. Enforce resource limits before expansion.
 
 
-## Feature verification
+## Feature implementation and evidence
 
-Each open box requires a positive and negative case where applicable, a source location for diagnostics, an independent image expectation and an export/re-import check. Record test paths and exceptions beside the box. Inherited implementation above does not establish exhaustive conformance. Page references use the printed PDF numbering.
+| Implemented | Partial | Open | Reference |
+| ---: | ---: | ---: | ---: |
+| 403 | 71 | 9 | 26 |
 
+- A tick means the stated behaviour is implemented. For attribute tables it covers recognition, storage and value validation. For historical syntax it covers reading.
+- **Partial** means only some cases or workflows are supported.
+- **Open** means a behaviour or worked example still lacks implementation or direct evidence.
+- **Reference** identifies explanatory material, repeated headings or platform-specific registrations.
+
+Section links locate representative code and tests. They do not certify every combination. Page numbers refer to the printed specification. Counts include overlapping requirements and are not a conformance percentage.
+
+### Verification still required
+
+- [ ] Reconcile every normative rule with positive and negative cases and source-located diagnostics.
+- [ ] Independently measure physical error and topology across the supported numerical range.
+- [ ] Verify editing and regenerated output for each representable object association, including manufacturing paths.
+- [ ] Verify full fabrication and assembly sets, uncertain electrical contacts and unsupported historical variants.
 
 ### 2.1 File Structure (p. 11)
 
-- [ ] Header
-- [ ] Ordered command stream
-- [ ] End marker
-- [ ] Single physical image
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Header
+- [x] Ordered command stream
+- [x] End marker
+- [x] Single physical image
 
 ### 2.2 Apertures (p. 11)
 
-- [ ] Standard apertures
-- [ ] Macro apertures
-- [ ] Block apertures
-- [ ] Local origin
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Standard apertures
+- [x] Macro apertures
+- [x] Block apertures
+- [x] Local origin
 
 ### 2.3 Graphical objects (p. 12)
 
-- [ ] Draw
-- [ ] Arc
-- [ ] Flash
-- [ ] Region
-- [ ] Dark union
-- [ ] Clear subtraction
-- [ ] Transparent aperture holes
-- [ ] Draws and Arcs (p. 13)
-- [ ] Polarity (p. 14)
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Draw
+- [x] Arc
+- [x] Flash
+- [x] Region
+- [x] Dark union
+- [x] Clear subtraction
+- [x] Transparent aperture holes
+- [x] Draws and Arcs (p. 13)
+- [x] Polarity (p. 14)
 
 ### 2.4 Blocks (p. 15)
 
-- [ ] Nested blocks
-- [ ] Ordered instantiation
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Nested blocks
+- [x] Ordered instantiation
 
 ### 2.5 Attributes (p. 15)
 
-- [ ] X1 without attributes
-- [ ] X2 image invariance
-- [ ] User metadata
-- [ ] Reserved namespace
+Evidence for this section includes [project.test.ts](../tests/unit/project.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] X1 without attributes
+- [x] X2 image invariance
+- [x] User metadata
+- [x] Reserved namespace
 
 ### 2.6 Operations (D01, D02, D03) (p. 16)
 
-- [ ] Move
-- [ ] Plot
-- [ ] Flash
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Move
+- [x] Plot
+- [x] Flash
 
 ### 2.7 Graphics State (p. 16)
 
-- [ ] Initial undefined state
-- [ ] Current point
-- [ ] Current aperture
-- [ ] Interpolation
-- [ ] Polarity
-- [ ] Mirroring
-- [ ] Rotation
-- [ ] Scale
-- [ ] Attribute dictionary
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [ ] **Partial** · Undefined initial coordinate format, unit, point, aperture and plot mode. Initial transformations are dark polarity, no mirroring, no rotation and unit scale.
+- [x] Current point
+- [x] Current aperture
+- [x] Interpolation
+- [x] Polarity
+- [x] Mirroring
+- [x] Rotation
+- [x] Scale
+- [x] Attribute dictionary
+- [ ] **Partial** · Required state per operation, including omitted axes taking their current value, D02 and D03 independent of plot mode, and D01 in a region independent of aperture selection
 
 ### 2.8 Commands Overview (p. 19)
 
-- [ ] Verify Commands Overview
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- **Reference** · Verify Commands Overview
 
 ### 2.9 Processing a Gerber File (p. 20)
 
-- [ ] Verify Processing a Gerber File
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Parser produces an ordered command stream, processor updates graphics state, and exposures compose in creation order
+- [x] Standard templates are preloaded, AM adds templates, and AD instantiates them before Dnn can select an aperture
 
 ### 2.10 Glossary (p. 22)
 
-- [ ] Verify Glossary
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- **Reference** · Verify Glossary
 
 ### 2.11 Annotated Example Files (p. 25)
 
-- [ ] Verify Annotated Example Files
-- [ ] Example: Two Square Boxes (p. 25)
-- [ ] Example: Polarities and Apertures (p. 27)
+Evidence for this section includes [official-gerber.test.ts](../tests/unit/official-gerber.test.ts).
+
+- **Reference** · Verify Annotated Example Files
+- [x] Example: Two Square Boxes (p. 25)
+- [x] Example: Polarities and Apertures (p. 27)
 
 ### 2.12 Conformance (p. 31)
 
-- [ ] Writer conformance
-- [ ] Reader conformance
-- [ ] Compatibility diagnostics
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [ ] **Partial** · Writer emits only modern constructs and uses numerically robust geometry
+- [ ] **Partial** · Reader renders valid files and may support deprecated reader constructs
+- [ ] **Open** · Reader warns on unimplemented commands, skips them and continues. Recovery from other invalid inputs is optional.
 
 ### 3.1 Character Set (p. 32)
 
-- [ ] ASCII commands
-- [ ] UTF-8 comments and fields
-- [ ] CR/LF
-- [ ] Invalid encoding
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
+
+- [x] Printable ASCII outside the permitted text fields
+- [x] UTF-8 comments and fields
+- [ ] **Partial** · CR and LF after `*`, `%` or `,`. See [line endings and span tests](../tests/unit/parser-contract.test.ts).
+- [x] Invalid encoding
 
 ### 3.2 Formal Grammar (p. 32)
 
-- [ ] PEG precedence
-- [ ] Ordered choice
-- [ ] Repetition and optional elements
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
+
+- **Reference** · PEG precedence
+- **Reference** · Ordered choice
+- **Reference** · Repetition and optional elements
+- **Reference** · Positive and negative lookahead, commitment to an alternative, end-of-input rule and grammar directives for name guards and whitespace
 
 ### 3.3 Commands (p. 34)
 
-- [ ] Word terminator
-- [ ] Extended delimiters
-- [ ] Macro delimiters
-- [ ] Case sensitivity
-- [ ] Whitespace
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
+
+- [x] Word terminator
+- [x] Extended delimiters
+- [x] Macro delimiters
+- [x] Case sensitivity
+- [ ] **Partial** · Spaces in strings and fields, and permitted line breaks between words or fields
 
 ### 3.4 Data Types (p. 36)
 
-- [ ] Signed integers
-- [ ] Unsigned integers
-- [ ] Decimals
-- [ ] Coordinate numbers
-- [ ] Names
-- [ ] Strings
-- [ ] Fields
-- [ ] Unicode escapes
-- [ ] Reserved characters
-- [ ] Length and range limits
-- [ ] Integers (p. 36)
-- [ ] Decimals (p. 36)
-- [ ] Strings (p. 36)
-- [ ] Fields (p. 37)
-- [ ] Names (p. 37)
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
+
+- [ ] **Partial** · Signed 32-bit integer range
+- [x] Unsigned and strictly positive integers
+- [ ] **Partial** · Signed and unsigned decimals within the IEEE double range, using a decimal point
+- [x] Coordinate numbers
+- [x] Case-sensitive names, initial `$` position, reserved dot prefix and positive-integer macro variable identifiers
+- [x] Strings
+- [x] Fields
+- [x] Four-digit `\u` and eight-digit `\U` escapes. See [parser contract tests](../tests/unit/parser-contract.test.ts) for decoded fields and UTF-8 spans.
+- [x] Reserved delimiters and literal backslash escapes, including escaped commas within fields
+- [ ] **Partial** · Length and range limits
+- [ ] **Partial** · Integers (p. 36)
+- [ ] **Partial** · Decimals (p. 36)
+- [x] Strings (p. 36)
+- [x] Fields (p. 37)
+- [x] Names (p. 37)
 
 ### 3.5 Grammar of the Gerber Layer Format (p. 38)
 
-- [ ] Complete grammar acceptance
-- [ ] Invalid input locations
-- [ ] Truncated input
-- [ ] Unknown commands
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
+
+- [ ] **Partial** · Complete grammar acceptance
+- [x] Invalid input locations
+- [x] Truncated input
+- [x] Unknown commands
 
 ### 3.6 File Extension, MIME Type and UTI (p. 45)
 
-- [ ] .gbr extension
-- [ ] MIME registration
-- [ ] Uniform type identifier
+Evidence for this section includes [page.tsx](../apps/web/app/page.tsx).
+
+- [x] `.gbr` and `.GBR` extensions
+- [x] `application/vnd.gerber` media type
+- **Reference** · `com.ucamco.gerber.image` uniform type identifier
 
 ### 4.1 Comment (G04) (p. 46)
 
-- [ ] G04 text
-- [ ] Structured #@! attribute comments
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] G04 text
+- [x] Structured #@! attribute comments
 
 ### 4.2 Coordinate Commands (p. 47)
 
-- [ ] FS digit ranges
-- [ ] Matching X/Y precision
-- [ ] Leading zero omission
-- [ ] Absolute coordinates
-- [ ] MO millimetres
-- [ ] MO inches
-- [ ] Header order and uniqueness
-- [ ] Unit (MO) (p. 48)
-- [ ] Format Specification (FS) (p. 49)
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] FS permits one to six integer digits and requires six fractional digits for modern files
+- [x] Matching X/Y precision
+- [x] Leading zero omission
+- [x] Absolute coordinates
+- [x] MO millimetres
+- [x] MO inches
+- [ ] **Partial** · One FS and one MO in the header, both before coordinate use. See [parser contract tests](../tests/unit/parser-contract.test.ts) for invalid transitions and exact signed coordinates in both units.
+- [x] Unit (MO) (p. 48)
+- [x] Format Specification (FS) (p. 49)
 
 ### 4.3 Aperture Definition (AD) (p. 50)
 
-- [ ] D-code range
-- [ ] Unique definition
-- [ ] Template lookup
-- [ ] Modifier count
-- [ ] Definition before use
-- [ ] AD Command (p. 50)
-- [ ] Examples (p. 51)
-- [ ] Zero-size Apertures (p. 51)
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] D-code range
+- [x] Unique definition
+- [x] Template lookup
+- [x] Modifier count
+- [x] Definition before use
+- [x] AD Command (p. 50)
+- [ ] **Open** · Examples (p. 51)
+- [x] Zero-size Apertures (p. 51)
 
 ### 4.4 Standard Aperture Templates (p. 52)
 
-- [ ] C diameter
-- [ ] R width and height
-- [ ] O obround
-- [ ] P vertex count
-- [ ] P rotation
-- [ ] Optional circular hole
-- [ ] Hole containment
-- [ ] Zero diameter
-- [ ] Overview (p. 52)
-- [ ] Circle (p. 52)
-- [ ] Rectangle (p. 54)
-- [ ] Obround (p. 55)
-- [ ] Polygon (p. 56)
-- [ ] Transparency of Holes (p. 57)
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] C diameter
+- [x] R width and height
+- [x] O obround
+- [x] P uses a positive circumscribed diameter and three to twelve vertices
+- [x] P rotates anticlockwise from a vertex on the positive X axis
+- [x] Optional circular hole
+- [x] A specified circular hole has positive diameter, is centred and fits strictly within the aperture
+- [x] A zero-diameter C aperture creates no material. Verify retained object metadata and reject zero-size non-circular apertures.
+- **Reference** · Overview (p. 52)
+- [x] Circle (p. 52)
+- [x] Rectangle (p. 54)
+- [x] Obround (p. 55)
+- [x] Polygon (p. 56)
+- [x] Transparency of Holes (p. 57)
 
 ### 4.5 Aperture Macro (AM) (p. 58)
 
-- [ ] Primitive 0 comment
-- [ ] 1 circle
-- [ ] 20 vector line
-- [ ] 21 centre line
-- [ ] 4 closed outline
-- [ ] 5 regular polygon
-- [ ] 7 thermal
-- [ ] Exposure on and off
-- [ ] Local subtraction
-- [ ] Primitive rotation about origin
-- [ ] Variable assignment
-- [ ] Undefined variables
-- [ ] Parameter binding
-- [ ] Unary signs
-- [ ] Addition and subtraction
-- [ ] Multiplication and division
-- [ ] Parentheses and precedence
-- [ ] Division by zero
-- [ ] Outline vertex limits
-- [ ] Primitives (p. 60)
-- [ ] Exposure Parameter (p. 70)
-- [ ] Rotation Parameter (p. 71)
-- [ ] Macro Variables and Expressions (p. 72)
-- [ ] Examples (p. 76)
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [official-gerber.test.ts](../tests/unit/official-gerber.test.ts).
+
+- [x] Primitive 0 comment
+- [x] 1 circle, including optional rotation
+- [x] 20 vector line
+- [x] 21 centre line
+- [x] 4 closed outline
+- [x] 5 regular polygon
+- [x] 7 thermal with intrinsic exposure. See [thermal exposure regression](../tests/unit/advanced.test.ts).
+- [x] Exposure on and off
+- [x] Local subtraction
+- [x] Primitive rotation about origin
+- [x] Unique macro name, definition before use and no shadowing the standard templates
+- [x] Variable assignment without redefining AD parameters or previously assigned variables
+- [x] Undefined variables evaluate to zero
+- [x] Parameter binding
+- [x] Unary signs
+- [x] Addition and subtraction
+- [x] Lower-case `x` multiplication and decimal division without integer rounding
+- [x] Parentheses and precedence
+- [x] Division by zero
+- [ ] **Partial** · Outline vertex count, exact closure and the applicable linear contour validity rules
+- **Reference** · Primitives (p. 60)
+- **Reference** · Exposure Parameter (p. 70)
+- **Reference** · Rotation Parameter (p. 71)
+- **Reference** · Macro Variables and Expressions (p. 72)
+- [ ] **Open** · Worked macro examples for fixed parameters, variable parameters, new variables and the composite macro (pp. 76–78)
 
 ### 4.6 Set Current Aperture (Dnn) (p. 79)
 
-- [ ] Dnn selection
-- [ ] Undefined aperture
-- [ ] Selection persists
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] Dnn selection
+- [x] Undefined aperture
+- [x] Selection persists
 
 ### 4.7 Plot State Commands (G01,G02,G03,G75) (p. 80)
 
-- [ ] G01 linear
-- [ ] G02 clockwise
-- [ ] G03 anticlockwise
-- [ ] G75 multi-quadrant
-- [ ] Signed I/J
-- [ ] Full circles
-- [ ] Rounded endpoint deviation
-- [ ] Near-coincident endpoints
-- [ ] Linear Plotting (G01) (p. 80)
-- [ ] Circular Plotting (G02, G03, G75) (p. 81)
+Evidence for this section includes [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts).
+
+- [x] G01 linear
+- [x] G02 clockwise
+- [x] G03 anticlockwise
+- [x] G75 selects multi-quadrant behaviour and precedes the first circular plot
+- [x] Circular plots have signed I and J from the start point. Both offsets are explicit, including zero. The formal grammar takes precedence over the inconsistent example on p. 87.
+- [x] Equal start and end points describe a full-circle plot. Verify rounded start/centre offsets against the [independent full-circle reference](REFERENCE_FIXTURES.md#full-circle-offset-radius--2026-10-13). Region exceptions are listed in §4.10.
+- [x] Rounded endpoint deviation
+- [ ] **Partial** · Near-coincident endpoints, including unstable short and near-full arcs and the use of lines or split arcs by writers
+- [x] Linear Plotting (G01) (p. 80)
+- [x] Circular Plotting (G02, G03, G75) (p. 81)
 
 ### 4.8 Operations (D01/D02/D03) (p. 86)
 
-- [ ] D01 circular sweep
-- [ ] Zero-length draw
-- [ ] Wide arc
-- [ ] Overlapping arc ends
-- [ ] D02 move
-- [ ] D03 reference point
-- [ ] Omitted X
-- [ ] Omitted Y
-- [ ] Undefined initial point
-- [ ] Non-modal offsets
-- [ ] Zero-width artwork
-- [ ] Overview (p. 86)
-- [ ] Plot (D01) (p. 88)
-- [ ] Move (D02) (p. 88)
-- [ ] Flash (D03) (p. 89)
-- [ ] Example (p. 89)
+Evidence for this section includes [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts), [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts).
+
+- [x] D01 sweeps a solid circular aperture outside a region, including the restrictions on holes and non-circular apertures
+- [x] Outside a region, a zero-length draw has the image of a flash but retains draw identity. Inside a region, modern contours forbid zero-length edges.
+- [x] Wide arc
+- [x] Overlapping arc ends
+- [x] D02 move
+- [x] D03 reference point
+- [x] Omitted X
+- [x] Omitted Y
+- [x] Undefined initial point
+- [x] Non-modal offsets
+- [x] Required coordinate-field order, explicit zero digits and valid field sets for linear plots, moves and flashes
+- [x] Zero-width artwork
+- **Reference** · Overview (p. 86)
+- [x] Plot (D01) (p. 88)
+- [x] Move (D02) (p. 88)
+- [x] Flash (D03) (p. 89)
+- [ ] **Open** · Example (p. 89)
 
 ### 4.9 Aperture Transformations (LP, LM, LR, LS) (p. 90)
 
-- [ ] LPD
-- [ ] LPC
-- [ ] LMN
-- [ ] LMX
-- [ ] LMY
-- [ ] LMXY
-- [ ] LR angle
-- [ ] LS positive factor
-- [ ] Transform order
-- [ ] State replacement
-- [ ] Block polarity inversion
-- [ ] Overview (p. 90)
-- [ ] Load Polarity (LP) (p. 92)
-- [ ] Load Mirroring (LM) (p. 92)
-- [ ] Load Rotation (LR) (p. 92)
-- [ ] Load Scaling (LS) (p. 93)
-- [ ] Example (p. 93)
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] LPD
+- [x] LPC
+- [x] LMN
+- [x] LMX
+- [x] LMY
+- [x] LMXY
+- [x] LR angle
+- [x] LS positive factor
+- [x] Transform order
+- [x] State replacement
+- [x] Block polarity inversion
+- **Reference** · Overview (p. 90)
+- [x] Load Polarity (LP) (p. 92)
+- [x] Load Mirroring (LM) (p. 92)
+- [x] Load Rotation (LR) (p. 92)
+- [x] Load Scaling (LS) (p. 93)
+- [ ] **Open** · Example (p. 93)
 
 ### 4.10 Region Statement (G36/G37) (p. 96)
 
-- [ ] G36 start
-- [ ] G37 end
-- [ ] D02 contour break
-- [ ] Linear edges
-- [ ] Circular edges
-- [ ] Closure
-- [ ] Multiple contours
-- [ ] Cut-ins
-- [ ] Islands
-- [ ] Orientation independence
-- [ ] Coincident edges
-- [ ] Self-intersection
-- [ ] Tangency
-- [ ] Touching contours
-- [ ] Forbidden commands
-- [ ] Region attribute snapshots
-- [ ] Region Overview (p. 96)
-- [ ] Region Statement Syntax (p. 96)
-- [ ] Valid Contours (p. 98)
-- [ ] Examples (p. 100)
-- [ ] Copper Pours, Power and Ground Planes (p. 117)
+Evidence for this section includes [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [arc-contour-compatibility.test.ts](../tests/unit/arc-contour-compatibility.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] G36 start
+- [x] G37 end
+- [x] D02 contour break
+- [x] Linear edges
+- [x] Circular edges
+- [x] Exact closure in command order. Consecutive segments meet at their shared endpoint and zero-length edges are forbidden. See [region integrity tests](../tests/unit/region-integrity.test.ts).
+- [x] Each contour fills independently and contributes in order, including coincident, overlapping and touching separate contours. See [independent contour fill expectations](REFERENCE_FIXTURES.md#independent-region-contour-fill--2026-10-13).
+- [ ] **Partial** · Cut-ins use exactly reversed, fully coincident linear segments. They are horizontal or vertical, share one direction within a contour and meet the boundary only at their endpoints.
+- [x] Islands
+- [x] Orientation independence
+- [ ] **Partial** · Reject partially overlapping edges, coincident curves, diagonal paired segments, tangencies within a contour, vertex-to-edge contacts and invalid multi-edge junctions. See [region integrity tests](../tests/unit/region-integrity.test.ts) for crossings, tangency and positive clearance.
+- [x] A full arc may form a whole contour or sit at the end of a valid cut-in. Other attached full arcs are invalid (pp. 98–99). See [region integrity tests](../tests/unit/region-integrity.test.ts) for the sole-arc, attached-loop and cut-in cases.
+- [x] Diagnosed legacy cancellation of exactly reversed paired circular segments, including full arcs. Strict mode rejects these coincident pairs. See [arc contour compatibility tests](../tests/unit/arc-contour-compatibility.test.ts).
+- [x] Forbidden commands
+- [x] Region attribute snapshots
+- [x] Region Overview (p. 96)
+- [x] Region Statement Syntax (p. 96)
+- [ ] **Partial** · Valid Contours (p. 98)
+- [ ] **Open** · Worked contour examples (pp. 100–116), including a simple contour, D02 starting another contour, overlapping contours, touching contours with and without overlap, polarity holes, a simple cut-in, fully coincident segments and valid and invalid cut-ins
+- **Reference** · Copper Pours, Power and Ground Planes (p. 117)
 
 ### 4.11 Block Aperture (AB) (p. 120)
 
-- [ ] ABD definition
-- [ ] AB close
-- [ ] Nested definitions
-- [ ] Definition scope
-- [ ] State on entry and exit
-- [ ] Flash placement
-- [ ] Clear operands
-- [ ] Transformed blocks
-- [ ] Prohibited SR nesting
-- [ ] Overview of block apertures (p. 120)
-- [ ] AB Statement Syntax (p. 120)
-- [ ] Usage of Block Apertures (p. 123)
-- [ ] Example (p. 124)
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts), [official-gerber.test.ts](../tests/unit/official-gerber.test.ts).
+
+- [x] ABD definition
+- [x] AB close publishes the aperture in the aperture dictionary. It cannot be selected before publication.
+- [x] Nested definitions remain available outside the enclosing block after definition and until EOF. See [nested AB syntax and spans](../tests/unit/advanced-parser.test.ts).
+- [x] Definition state persists after close except that the current point becomes undefined
+- [x] Block origin is file coordinate (0, 0). Flash placement updates the current point and leaves the remaining state intact.
+- [x] A clear flash toggles the polarity of every operand through nested blocks while preserving their order
+- [x] Transformed blocks
+- [x] Prohibited SR nesting
+- **Reference** · Overview of block apertures (p. 120)
+- [x] AB Statement Syntax (p. 120)
+- **Reference** · Usage of Block Apertures (p. 123)
+- [ ] **Partial** · Example (p. 124)
 
 ### 4.12 Step and Repeat (SR) (p. 126)
 
-- [ ] X and Y counts
-- [ ] I and J spacing
-- [ ] Repeat order
-- [ ] Overlapping repeats
-- [ ] Clear objects
-- [ ] AB within repeat
-- [ ] SR close
-- [ ] State after repeat
-- [ ] Expansion budgets
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [exposure-limits.test.ts](../tests/unit/exposure-limits.test.ts).
+
+- [x] X and Y repeat counts are positive integers
+- [x] I and J distances are non-negative decimals in MO units. See [typed SR counts and decimal lexemes](../tests/unit/advanced-parser.test.ts).
+- [x] Copies start at the source location, step in Y before X and retain operand order and polarity
+- [x] Overlapping repeats
+- [x] Clear objects
+- [x] AB definitions within a repeat are allowed. Nested SR statements are forbidden in modern syntax.
+- [ ] **Partial** · SR close
+- [ ] **Partial** · Copies contain resolved objects, independent of later state changes. Closing the repeat resets the current point.
+- [x] Expansion budgets
 
 ### 4.13 End-of-file (M02) (p. 130)
 
-- [ ] Missing M02
-- [ ] Trailing commands
-- [ ] Unclosed constructs
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts).
+
+- [x] Missing M02
+- [x] Only CR and LF may follow M02
+- [x] Unclosed constructs
 
 ### 4.14 Numerical Accuracy (p. 131)
 
-- [ ] Input precision
-- [ ] Arc admission
-- [ ] Coincident points
-- [ ] Chord error
-- [ ] Cumulative transforms
-- [ ] Boolean topology
-- [ ] Output quantisation
-- [ ] Physical bounds
-- [ ] Visualization (p. 131)
-- [ ] Image Processing (p. 131)
+Evidence for this section includes [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Input precision
+- [x] Arc admission
+- [ ] **Partial** · Coincident points
+- [x] Chord error
+- [ ] **Partial** · Cumulative transforms
+- [ ] **Partial** · Boolean topology
+- [ ] **Partial** · Output quantisation
+- [ ] **Partial** · Physical bounds
+- [ ] **Partial** · Per-object device accuracy, invisible zero-size objects and absence of spurious objects or holes
+- [ ] **Partial** · Image-processing perturbations within ±0.5 µm, with coincident coordinates remaining coincident and robust contours separated by at least 1 µm outside intended joins
+- [ ] **Partial** · Robust conductor overlap, minimum feature size and arcs with near-coincident endpoints. The [transformed annulus regression](../tests/unit/region-integrity.test.ts) covers one cumulative radius and hole-topology case.
+- **Reference** · Visualization (p. 131)
+- **Reference** · Image Processing (p. 131)
 
 ### 5.1 Attributes Overview (p. 133)
 
-- [ ] User-defined names
-- [ ] Cross-domain uniqueness
-- [ ] Empty fields
-- [ ] Escaped delimiters
-- [ ] Dictionary lifetime
-- [ ] Comment attributes (p. 135)
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] User-defined names
+- [x] Cross-domain uniqueness
+- [x] Distinguish an absent value, one empty field and several fields containing empty values
+- [x] Escaped delimiters
+- [x] Dictionary starts empty. Publication fixes the applicable attribute values and all attribute commands are forbidden within a region.
+- [x] Native attributes and `G04 #@!` attributes have identical meaning (p. 135). See [parser contract tests](../tests/unit/parser-contract.test.ts) and [X1 stripping tests](../tests/unit/gerber-export.test.ts).
 
 ### 5.2 File Attributes (TF) (p. 136)
 
-- [ ] Immutable TF
-- [ ] File-wide scope
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Immutable TF
+- [x] File-wide scope
 
 ### 5.3 Aperture Attributes (TA) (p. 136)
 
-- [ ] TA at AD
-- [ ] TA at AB
-- [ ] TA on regions
-- [ ] Redefinition
-- [ ] Aperture Attributes on Regions (p. 137)
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] TA at AD
+- [x] TA at AB
+- [x] TA on regions comes from the dictionary at G36 independently of the selected aperture
+- [x] Redefinition
+- [x] Objects made with an aperture inherit its immutable TA snapshot. See [snapshot tests](../tests/unit/advanced.test.ts) and the [translated-region export test](../tests/unit/gerber-export.test.ts).
 
 ### 5.4 Object Attributes (TO) (p. 137)
 
-- [ ] TO snapshots
-- [ ] Redefinition
-- [ ] Block propagation
-- [ ] Repeat propagation
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Each draw, arc and flash carries its TO snapshot. All contours in a single region statement have the same snapshot.
+- [x] Redefinition
+- [x] Block propagation
+- [x] Repeat propagation
 
 ### 5.5 Delete Attribute (TD) (p. 138)
 
-- [ ] Named TD
-- [ ] Complete TD
-- [ ] TF survives deletion
-- [ ] Undefined name
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Named TD
+- [x] Complete TD
+- [x] TF survives deletion
+- [x] Undefined name
+- [x] TD changes future objects and apertures while existing snapshots retain the attached values
 
 ### 5.6 Standard Attributes (p. 139)
 
-- [ ] .Part
-- [ ] .FileFunction
-- [ ] .FilePolarity
-- [ ] .SameCoordinates
-- [ ] .CreationDate
-- [ ] .GenerationSoftware
-- [ ] .ProjectId
-- [ ] .MD5
-- [ ] .AperFunction
-- [ ] .DrillTolerance
-- [ ] .FlashText
-- [ ] .N
-- [ ] .P
-- [ ] .C
-- [ ] .CRot
-- [ ] .CMfr
-- [ ] .CMPN
-- [ ] .CVal
-- [ ] .CMnt
-- [ ] .CFtp
-- [ ] .CPgN
-- [ ] .CPgD
-- [ ] .CHgt
-- [ ] .CLbN
-- [ ] .CLbD
-- [ ] .CSup
-- [ ] MD5 prefix and newline handling
-- [ ] MD5 placement
-- [ ] MD5 mismatch
-- [ ] Stale checksum removal
-- [ ] .FileFunction Copper and permitted qualifiers
-- [ ] .FileFunction Plated and permitted qualifiers
-- [ ] .FileFunction NonPlated and permitted qualifiers
-- [ ] .FileFunction Profile and permitted qualifiers
-- [ ] .FileFunction Soldermask and permitted qualifiers
-- [ ] .FileFunction Legend and permitted qualifiers
-- [ ] .FileFunction Component and permitted qualifiers
-- [ ] .FileFunction Paste and permitted qualifiers
-- [ ] .FileFunction Carbonmask and permitted qualifiers
-- [ ] .FileFunction Goldmask and permitted qualifiers
-- [ ] .FileFunction Peelablemask and permitted qualifiers
-- [ ] .FileFunction Silvermask and permitted qualifiers
-- [ ] .FileFunction Tinmask and permitted qualifiers
-- [ ] .FileFunction Depthrout and permitted qualifiers
-- [ ] .FileFunction Vcut and permitted qualifiers
-- [ ] .FileFunction Viafill and permitted qualifiers
-- [ ] .FileFunction Pads and permitted qualifiers
-- [ ] .FileFunction Glue and permitted qualifiers
-- [ ] .FileFunction Heatsinkmask and permitted qualifiers
-- [ ] .FileFunction Other and permitted qualifiers
-- [ ] .FileFunction Drillmap and permitted qualifiers
-- [ ] .FileFunction FabricationDrawing and permitted qualifiers
-- [ ] .FileFunction Vcutmap and permitted qualifiers
-- [ ] .FileFunction AssemblyDrawing and permitted qualifiers
-- [ ] .FileFunction ArrayDrawing and permitted qualifiers
-- [ ] .FileFunction OtherDrawing and permitted qualifiers
-- [ ] .AperFunction ViaDrill and permitted qualifiers
-- [ ] .AperFunction BackDrill and permitted qualifiers
-- [ ] .AperFunction ComponentDrill and permitted qualifiers
-- [ ] .AperFunction MechanicalDrill and permitted qualifiers
-- [ ] .AperFunction OtherDrill and permitted qualifiers
-- [ ] .AperFunction ComponentPad and permitted qualifiers
-- [ ] .AperFunction SMDPad and permitted qualifiers
-- [ ] .AperFunction BGAPad and permitted qualifiers
-- [ ] .AperFunction ConnectorPad and permitted qualifiers
-- [ ] .AperFunction HeatsinkPad and permitted qualifiers
-- [ ] .AperFunction ViaPad and permitted qualifiers
-- [ ] .AperFunction TestPad and permitted qualifiers
-- [ ] .AperFunction CastellatedPad and permitted qualifiers
-- [ ] .AperFunction FiducialPad and permitted qualifiers
-- [ ] .AperFunction ThermalReliefPad and permitted qualifiers
-- [ ] .AperFunction OtherPad and permitted qualifiers
-- [ ] .AperFunction AntiPad and permitted qualifiers
-- [ ] .AperFunction Conductor and permitted qualifiers
-- [ ] .AperFunction EtchedComponent and permitted qualifiers
-- [ ] .AperFunction NonConductor and permitted qualifiers
-- [ ] .AperFunction CopperBalancing and permitted qualifiers
-- [ ] .AperFunction Border and permitted qualifiers
-- [ ] .AperFunction OtherCopper and permitted qualifiers
-- [ ] .AperFunction ComponentMain and permitted qualifiers
-- [ ] .AperFunction ComponentOutline and permitted qualifiers
-- [ ] .AperFunction ComponentPin and permitted qualifiers
-- [ ] .AperFunction Profile and permitted qualifiers
-- [ ] .AperFunction NonMaterial and permitted qualifiers
-- [ ] .AperFunction Material and permitted qualifiers
-- [ ] .AperFunction WasherPad and permitted qualifiers
-- [ ] .AperFunction CastellatedDrill and permitted qualifiers
-- [ ] .AperFunction Other and permitted qualifiers
-- [ ] Overview (p. 139)
-- [ ] .Part (p. 141)
-- [ ] .FileFunction (p. 142)
-- [ ] .FilePolarity (p. 147)
-- [ ] .SameCoordinates (p. 148)
-- [ ] .CreationDate (p. 148)
-- [ ] .GenerationSoftware (p. 149)
-- [ ] .ProjectId (p. 149)
-- [ ] .MD5 (p. 150)
-- [ ] .AperFunction (p. 151)
-- [ ] .DrillTolerance (p. 160)
-- [ ] .FlashText (p. 160)
-- [ ] .N (Net) (p. 162)
-- [ ] .P (Pin) (p. 164)
-- [ ] .C (Component Refdes) (p. 165)
-- [ ] . Cxxx (Component Characteristics) (p. 166)
+Evidence for this section includes [attributes.ts](../packages/gerber-interpreter/src/attributes.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] `.Part` values Single, Array, FabricationPanel, Coupon and Other with a description
+- [x] .FileFunction
+- [x] `.FilePolarity` defines whether the image represents the presence or absence of material without changing the image. Drill and rout data require Positive.
+- [x] `.SameCoordinates` supports an optional identifier that groups coordinate frames
+- [x] `.CreationDate` uses ISO 8601 date and time with timezone
+- [x] `.GenerationSoftware` gives vendor, application and version
+- [x] `.ProjectId` gives name, RFC 4122 version 1 or 4 GUID, and revision
+- [x] Standard file attributes belong in the header except for the `.MD5` trailer. See [attribute semantic tests](../tests/unit/attribute-semantics.test.ts).
+- [x] .MD5
+- [x] .AperFunction
+- [x] `.DrillTolerance` gives the positive plus and minus tolerances in MO units, in that order
+- [x] `.FlashText` metadata describes existing artwork with text, representation and optional readability, font, size and comment fields
+- [ ] **Partial** · `.N` scope on applicable conductive objects and component markers. Distinguish absent from empty and `N/C` as in §6.8, and include all nets for pieces disconnected by clear objects.
+- [ ] **Partial** · `.P` identifies a component pin by reference and number or name, with optional function. Permit an empty pin field for unconnected footprint pads. Repeat the identifier across flashes of one pad and prevent a single flash from representing several pads.
+- [x] `.C` can identify objects on any layer. On a component layer it links each main flash and outline draw to the same component reference.
+- [ ] **Partial** · `.CRot` follows IPC-7351B top-side zero, flips the zero orientation along X for the bottom side, and measures positive rotation anticlockwise from the top view
+- [x] .CMfr
+- [x] .CMPN
+- [x] .CVal
+- [x] `.CMnt` enumerates TH, SMD, Pressfit and Other. See §8.4 for the historical Fiducial value.
+- [x] .CFtp
+- [x] .CPgN
+- [x] .CPgD
+- [x] `.CHgt` gives height in MO units
+- [x] .CLbN
+- [x] .CLbD
+- [x] `.CSup` accepts one or more supplier name and supplier part name pairs
+- [ ] **Partial** · All `.Cxxx` characteristics apply only to ComponentMain objects. See [semantic and component-marker tests](../tests/unit/attribute-semantics.test.ts) and [retained pad metadata tests](../tests/unit/project.test.ts).
+- [x] MD5 prefix and newline handling
+- [x] MD5 placement
+- [x] MD5 mismatch
+- [x] Stale checksum removal
+- [ ] **Partial** · One semantic function per aperture even when dimensions match. Copper pad functions, non-copper Material, and AntiPad with explicit clear polarity need distinct contextual checks.
+- [x] .FileFunction Copper and permitted qualifiers
+- [x] .FileFunction Plated and permitted qualifiers
+- [x] .FileFunction NonPlated and permitted qualifiers
+- [x] .FileFunction Profile and permitted qualifiers
+- [x] .FileFunction Soldermask and permitted qualifiers
+- [x] .FileFunction Legend and permitted qualifiers
+- [x] .FileFunction Component and permitted qualifiers
+- [x] .FileFunction Paste and permitted qualifiers
+- [x] .FileFunction Carbonmask and permitted qualifiers
+- [x] .FileFunction Goldmask and permitted qualifiers
+- [x] .FileFunction Peelablemask and permitted qualifiers
+- [x] .FileFunction Silvermask and permitted qualifiers
+- [x] .FileFunction Tinmask and permitted qualifiers
+- [x] .FileFunction Depthrout and permitted qualifiers
+- [x] .FileFunction Vcut and permitted qualifiers
+- [x] .FileFunction Viafill and permitted qualifiers
+- [x] .FileFunction Pads and permitted qualifiers
+- [x] .FileFunction Glue and permitted qualifiers
+- [x] .FileFunction Heatsinkmask and permitted qualifiers
+- [x] .FileFunction Other and permitted qualifiers
+- [x] .FileFunction Drillmap and permitted qualifiers
+- [x] .FileFunction FabricationDrawing and permitted qualifiers
+- [x] .FileFunction Vcutmap and permitted qualifiers
+- [x] .FileFunction AssemblyDrawing and permitted qualifiers
+- [x] .FileFunction ArrayDrawing and permitted qualifiers
+- [x] .FileFunction OtherDrawing and permitted qualifiers
+- [x] .AperFunction ViaDrill and optional IPC-4761 type (Ia, Ib, IIa, IIb, IIIa, IIIb, IVa, IVb, V, VI, VII or None)
+- [x] .AperFunction BackDrill and permitted qualifiers
+- [x] .AperFunction ComponentDrill and optional PressFit qualifier limited to plated through holes
+- [x] .AperFunction MechanicalDrill and permitted qualifiers
+- [x] .AperFunction OtherDrill and permitted qualifiers
+- [x] .AperFunction ComponentPad and permitted qualifiers
+- [x] .AperFunction SMDPad and mandatory CuDef or SMDef qualifier
+- [x] .AperFunction BGAPad and mandatory CuDef or SMDef qualifier
+- [x] .AperFunction ConnectorPad and permitted qualifiers
+- [x] .AperFunction HeatsinkPad and permitted qualifiers
+- [x] .AperFunction ViaPad and permitted qualifiers
+- [x] .AperFunction TestPad and permitted qualifiers
+- [x] .AperFunction CastellatedPad and permitted qualifiers
+- [x] .AperFunction FiducialPad and mandatory Local, Global or Panel qualifier
+- [x] .AperFunction ThermalReliefPad and permitted qualifiers
+- [x] .AperFunction OtherPad and permitted qualifiers
+- [x] .AperFunction AntiPad and permitted qualifiers
+- [x] .AperFunction Conductor and permitted qualifiers
+- [x] .AperFunction EtchedComponent and permitted qualifiers
+- [x] .AperFunction NonConductor and permitted qualifiers
+- [x] .AperFunction CopperBalancing and permitted qualifiers
+- [x] .AperFunction Border and permitted qualifiers
+- [x] .AperFunction OtherCopper and permitted qualifiers
+- [x] .AperFunction ComponentMain and permitted qualifiers
+- [x] .AperFunction ComponentOutline and permitted qualifiers
+- [x] .AperFunction ComponentPin and permitted qualifiers
+- [x] .AperFunction Profile and permitted qualifiers
+- [x] .AperFunction NonMaterial and permitted qualifiers
+- [x] .AperFunction Material and permitted qualifiers
+- [x] .AperFunction WasherPad and permitted qualifiers
+- [x] .AperFunction CastellatedDrill and permitted qualifiers
+- [x] .AperFunction Other and permitted qualifiers
+- **Reference** · Overview (p. 139)
+- [x] .Part (p. 141)
+- [x] .FileFunction (p. 142)
+- [x] .FilePolarity (p. 147)
+- [x] .SameCoordinates (p. 148)
+- [x] .CreationDate (p. 148)
+- [x] .GenerationSoftware (p. 149)
+- [x] .ProjectId (p. 149)
+- [x] .MD5 (p. 150)
+- [x] .AperFunction (p. 151)
+- [x] .DrillTolerance (p. 160)
+- [x] .FlashText (p. 160)
+- [ ] **Partial** · .N (Net) (p. 162)
+- [ ] **Partial** · Etched components can connect conductor artwork while having distinct CAD nets on each side and no `.P` (§5.6.13.1)
+- [ ] **Partial** · .P (Pin) (p. 164)
+- [x] .C (Component Refdes) (p. 165)
+- [ ] **Partial** · . Cxxx (Component Characteristics) (p. 166)
 
 ### 5.7 Text in the Image (p. 168)
 
-- [ ] Barcode
-- [ ] Character text
-- [ ] Mirrored text
-- [ ] Font and size
-- [ ] Comments
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [ ] **Partial** · Text is drawn as image geometry. Verify linear or circular approximation of font splines and retention of text attributes on regions and block flashes.
+- [x] Barcode
+- [x] Character text
+- [x] Mirrored text
+- [x] Font and size
+- [x] Comments
 
 ### 5.8 Examples (p. 169)
 
-- [ ] Verify Examples
+Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Worked examples for aperture definition-time snapshots, dictionary redefinition, named and complete deletion, and region inheritance
 
 ### 6.1 Structure (p. 171)
 
-- [ ] Layer stack
-- [ ] Fabrication set completeness
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [x] Layer stack
+- [ ] **Partial** · Fabrication set completeness
+- [ ] **Partial** · Fabrication sets may use a directory or a ZIP archive. Other archive formats are excluded.
 
 ### 6.2 Mandatory Attributes (p. 171)
 
-- [ ] FileFunction
-- [ ] FilePolarity
-- [ ] SameCoordinates
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [x] FileFunction
+- [x] FilePolarity
+- [x] SameCoordinates
 
 ### 6.3 Alignment (p. 171)
 
-- [ ] Shared origin
-- [ ] Top view
-- [ ] No mirroring
-- [ ] Unit scale
-- [ ] Mixed-unit registration
+Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
+
+- [ ] **Partial** · Shared origin
+- [ ] **Partial** · Top view
+- [ ] **Partial** · No mirroring
+- [x] Unit scale
+- [x] Mixed-unit registration
 
 ### 6.4 Pads (p. 171)
 
-- [ ] Flash pads
-- [ ] Embedded pads
-- [ ] Pad function
-- [ ] Reference points
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [ ] **Partial** · Flash all pads as D03 and reserve pad flashes for pads in copper data
+- [ ] **Partial** · Embedded pads
+- [ ] **Partial** · Pad function
+- [x] Reference points
 
 ### 6.5 The Profile (p. 171)
 
-- [ ] Closed profile
-- [ ] Cutouts
-- [ ] Plated edges
-- [ ] Profile centreline
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [ ] **Partial** · Machine-readable profile in a separate file. Copies on other layers require `.AperFunction,Profile`.
+- [x] Profile as a closed region or cleanly connected closed D01 path following the contour rules
+- [ ] **Partial** · Cutouts
+- [ ] **Open** · Plated edges
+- [x] Profile centreline
 
 ### 6.6 Drill/rout files (p. 172)
 
-- [ ] Finished diameter
-- [ ] Plating
-- [ ] Layer span
-- [ ] Through holes
-- [ ] Blind holes
-- [ ] Buried holes
-- [ ] Slots
-- [ ] Routed paths
-- [ ] Back drilling
-- [ ] Tool tolerances
-- [ ] Via protection
-- [ ] Backdrilling (p. 172)
-- [ ] Example Drill File (p. 173)
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [official-gerber.test.ts](../tests/unit/official-gerber.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
+
+- [x] Finished diameter
+- [ ] **Partial** · Positive drill/rout files separated by span and plating class. See [fabrication-set metadata diagnostics](../tests/unit/attribute-semantics.test.ts) for partial stack and layer-span evidence.
+- [x] Through holes
+- [x] Blind holes
+- [x] Buried holes
+- [x] Circular apertures only. Holes are flashes and slots are a single draw or arc or an open chain of them.
+- [ ] **Partial** · Routed widths follow the aperture diameter. General milled openings and cutouts belong to the profile.
+- [ ] **Partial** · Back drilling uses a separate non-plated sub-span file referring to the via diameter, with fabrication determining the back-drill tool diameter
+- [x] Tool tolerances
+- [x] Via protection
+- [ ] **Partial** · Backdrilling (p. 172)
+- [ ] **Partial** · Example Drill File (p. 173)
 
 ### 6.7 Drawings and Data (p. 176)
 
-- [ ] Separate drawings from physical data
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [ ] **Partial** · Separate drawings from physical data
 
 ### 6.8 The CAD Netlist (p. 177)
 
-- [ ] Net names
-- [ ] Multiple nets
-- [ ] No-connect
-- [ ] Pin mapping
-- [ ] Component references
-- [ ] Connectivity consistency
-- [ ] Benefits of Including the CAD Netlist (p. 177)
-- [ ] IP Considerations (p. 178)
+Evidence for this section includes [netlist.test.ts](../tests/unit/netlist.test.ts), [inspection.ts](../apps/web/viewer/inspection.ts).
+
+- [x] Net names
+- [x] Multiple nets
+- [x] Empty net identifies deliberately unconnected objects, missing attribute means unspecified, and `N/C` represents a unique single-pad net
+- [x] Pin mapping
+- [x] Component references
+- [x] Endpoints include component leads, edge connectors and test points. Via and washer pads cannot carry `.P`.
+- [ ] **Partial** · Same reference and pin identify electrically joined flashes. Exclude etched components when checking the artwork for same-net continuity and distinct-net isolation.
+- **Reference** · Benefits of Including the CAD Netlist (p. 177)
+- **Reference** · IP Considerations (p. 178)
 
 ### 6.9 Component Data (p. 179)
 
-- [ ] Top and bottom component layers
-- [ ] Main flash
-- [ ] Outline types
-- [ ] Pin one
-- [ ] Other pins
-- [ ] Mandatory pin identifiers
-- [ ] Component characteristics
-- [ ] Rotation convention
-- [ ] Mount type
-- [ ] Supplier pairs
-- [ ] Assembly set consistency
-- [ ] Overview (p. 179)
-- [ ] Assembly Data Set (p. 179)
-- [ ] Annotated Example Component Layer (p. 180)
+Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
+
+- [x] Top and bottom component layers
+- [x] ComponentMain uses a circular centroid flash, 0.300 mm or 0.012 in, with `.C`
+- [ ] **Partial** · ComponentOutline uses consecutive closed, non-self-intersecting draws and arcs, 0.100 mm or 0.004 in, with `.C`. Types are Body, Lead2Lead, Footprint and Courtyard.
+- [ ] **Partial** · ComponentPin uses a four-vertex diamond of 0.360 mm or 0.014 in for the key pin, and a circle of 0.100 mm or 0.004 in for other pins
+- [ ] **Partial** · Mandatory pin identifiers
+- [ ] **Partial** · Component characteristics
+- [ ] **Partial** · Rotation convention
+- [x] Mount type
+- [x] Supplier pairs
+- [ ] **Partial** · Assembly set consistency
+- [ ] **Partial** · Component layers link to the correct copper layer and side, including embedded placement. Outer copper, solder mask, legend and drill layers provide registration evidence.
+- **Reference** · Overview (p. 179)
+- **Reference** · Assembly Data Set (p. 179)
+- [ ] **Open** · Annotated Example Component Layer (p. 180)
 
 ### 7.1 Errors (p. 182)
 
-- [ ] Missing definitions
-- [ ] Invalid arcs
-- [ ] Invalid contours
-- [ ] Misalignment
-- [ ] Incomplete files
-- [ ] Ambiguous commands
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
+
+- [x] Missing definitions
+- [x] Invalid arcs
+- [x] Invalid contours
+- [ ] **Partial** · Misalignment
+- [x] Incomplete files
+- [ ] **Partial** · Concrete malformed examples include `%ICAS*%`, `%FSD…*%`, `%FSLAN2X26Y26*%` and an I offset without digits. Verify that multiple images and polarity fragments split between files do not pass as one valid layer.
+- [x] Verify polarity through standard and macro holes, macro rotation about the origin, circumscribed polygon diameters, and legacy MI/SF effects on coordinates
 
 ### 7.2 Bad Practices (p. 184)
 
-- [ ] Painted pads
-- [ ] Painted fills
-- [ ] Redundant objects
-- [ ] Poor precision
-- [ ] Mixed drawing and manufacturing data
+Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
+
+- [ ] **Partial** · Painted pads and pads drawn as contours or zero-length strokes instead of flashes
+- [ ] **Open** · Painted copper pours and pours sliced through clearances instead of using contours and holes
+- [ ] **Partial** · Redundant objects
+- [ ] **Partial** · Poor precision
+- [ ] **Partial** · Mixed drawing and manufacturing data
+- [ ] **Partial** · Missing machine-readable profile or netlist, imprecise arc centres, non-standard filename extensions and deprecated writer constructs
 
 ### 8.1 Deprecated Commands (p. 186)
 
-- [ ] G54
-- [ ] G55
-- [ ] G70
-- [ ] G71
-- [ ] G74 centre disambiguation
-- [ ] G90
-- [ ] G91
-- [ ] M00
-- [ ] M01
-- [ ] AS
-- [ ] IN
-- [ ] IPPOS
-- [ ] IPNEG finite bounds
-- [ ] IR
-- [ ] LN
-- [ ] MI
-- [ ] OF
-- [ ] SF
-- [ ] Image transform order
-- [ ] Overview (p. 186)
-- [ ] Axis Select (AS) (p. 188)
-- [ ] Image Name (IN) (p. 189)
-- [ ] Image Polarity (IP) (p. 190)
-- [ ] Image Rotation (IR) (p. 191)
-- [ ] Load Name (LN) (p. 192)
-- [ ] Mirror Image (MI) (p. 193)
-- [ ] Offset (OF) (p. 194)
-- [ ] Scale Factor (SF) (p. 195)
-- [ ] Single-quadrant arc mode (G74) (p. 196)
+Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [legacy-geometry.test.ts](../tests/unit/legacy-geometry.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts).
+
+- [x] G54
+- [x] G55
+- [x] G70
+- [x] G71
+- [x] G74 centre disambiguation
+- [x] G90
+- [x] G91
+- [x] M00
+- [x] M01
+- [x] AS
+- [x] IN
+- [x] IPPOS
+- [x] IPNEG finite bounds
+- [x] IR
+- [x] LN
+- [x] MI
+- [x] OF
+- [x] SF
+- [x] Image transform order
+- **Reference** · Overview (p. 186)
+- [x] Axis Select (AS) (p. 188)
+- [x] Image Name (IN) (p. 189)
+- [x] Image Polarity (IP) (p. 190)
+- [x] Image Rotation (IR) (p. 191)
+- [x] Load Name (LN) (p. 192)
+- [x] Mirror Image (MI) (p. 193)
+- [x] Offset (OF) (p. 194)
+- [x] Scale Factor (SF) (p. 195)
+- [x] Single-quadrant arc mode (G74) (p. 196)
 
 ### 8.2 Deprecated Command Options (p. 200)
 
-- [ ] Trailing zero omission
-- [ ] Incremental FS
-- [ ] Historical precision
-- [ ] Rectangular holes
-- [ ] Rectangular linear sweeps
-- [ ] Rectangular arc sweeps
-- [ ] Primitive 2
-- [ ] Primitive 6
-- [ ] Primitive 22
-- [ ] Format Specification (FS) Options (p. 200)
-- [ ] Rectangular Hole in Standard Apertures (p. 201)
-- [ ] Draws and Arcs with Rectangular Apertures (p. 202)
-- [ ] Macro Primitive Code 2, Vector Line (p. 203)
-- [ ] Macro Primitive Code 22, Lower Left Line (p. 203)
-- [ ] Macro Primitive Code 6, Moiré (p. 204)
+Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [legacy-geometry.test.ts](../tests/unit/legacy-geometry.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts).
+
+- [x] Trailing zero omission
+- [x] Incremental FS
+- [x] Historical precision
+- [x] Rectangular holes
+- [x] Rectangular linear sweeps
+- [x] Rectangular arc sweeps
+- [x] Primitive 2
+- [x] Primitive 6
+- [x] Primitive 22
+- [x] Format Specification (FS) Options (p. 200)
+- [x] Rectangular Hole in Standard Apertures (p. 201)
+- [x] Draws and Arcs with Rectangular Apertures (p. 202)
+- [x] Macro Primitive Code 2, Vector Line (p. 203)
+- [x] Macro Primitive Code 22, Lower Left Line (p. 203)
+- [x] Macro Primitive Code 6, Moiré (p. 204)
 
 ### 8.3 Deprecated Syntax Variations (p. 206)
 
-- [ ] Combined interpolation and operation
-- [ ] Modal D01
-- [ ] Leading zeros in command codes
-- [ ] Implicit SR close
-- [ ] SR restart
-- [ ] Identity SR
-- [ ] Combining G01/G02/G03 and D01 in a single command. (p. 206)
-- [ ] Coordinate Data without Operation Code (p. 206)
-- [ ] Style Variations in Command Codes (p. 206)
-- [ ] Deprecated usage of SR (p. 207)
+Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [legacy-geometry.test.ts](../tests/unit/legacy-geometry.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts).
+
+- [x] Combined interpolation and operation
+- [x] Modal D01
+- [x] Short, lowercase or additionally zero-padded command codes
+- [x] Implicit SR close
+- [x] SR restart
+- [x] Identity SR closes an open repeat and is ignored in the historical header form
+- [x] Combining G01/G02/G03 and D01 in a single command. (p. 206)
+- [x] Coordinate Data without Operation Code (p. 206)
+- [x] Style Variations in Command Codes (p. 206)
+- [x] Deprecated usage of SR (p. 207)
 
 ### 8.4 Deprecated Attribute Values (p. 207)
 
-- [ ] Drawing
-- [ ] CutOut
-- [ ] Slot
-- [ ] Cavity
-- [ ] Historical mount type Fiducial
+Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [legacy-geometry.test.ts](../tests/unit/legacy-geometry.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts).
+
+- [x] Drawing
+- [x] CutOut
+- [x] Slot
+- [x] Cavity
+- [ ] **Partial** · Historical mount type Fiducial
 
 ### 8.5 Standard Gerber (RS-274-D) (p. 208)
 
-- [ ] Identify unsupported external aperture tables
+Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [legacy-geometry.test.ts](../tests/unit/legacy-geometry.test.ts), [arc-compatibility.test.ts](../tests/unit/arc-compatibility.test.ts).
+
+- [x] Identify unsupported external aperture tables
 
 ## Follow-up verification
 
@@ -734,3 +877,15 @@ Each open box requires a positive and negative case where applicable, a source l
 - [x] Geometry follow-up. Reject interior tangencies and coincident curved overlaps. Full arcs allowed alone or terminating cut-ins (§4.10.3 pp. 98–99). Preflight cumulative repeat exposures before metadata to retain precise diagnostics. 122 focused tests and typecheck passed.
 
 - [x] Verify replay against full operations and current grammar. X1 strips native and comment attributes by source spans, preserving coincident operands. Byte replay, reserved JavaScript property names and edited pad cases passed. Suppress redundant LP/tool changes and bound legacy hole searches. Transferred spans cannot be trusted against another layer.
+
+- [x] Source path validation checks closure of profiles and component outlines, open routed slots and closed centreline intersections. Corrected nonzero 1 × 1 SR, AB opening state, repeated component diagnostics, fractional timestamps and embedded layer references. Curved broad-phase roundoff and vertex contacts covered. Strict mode checks 1 µm clearance using endpoints and common normals. 104 focused tests, typecheck, packed parser and reference manifest passed. Earlier concurrent full run used stale geometry and reported two failures, both now covered by passing focused tests.
+
+- [x] Verified whole-layer translations of modern profile, drill and component sources can preserve the original tool stream. Recheck contours and anchors, enforce the source grid, discard stale generation/signature data and strictly re-interpret output. Plated slot translation passed. General rotations, selective edits and AB streams still fall back to image export with a warning.
+
+- [x] Complete-set diagnostics now compare supplied terminals against resolved copper islands and supported circular plated spans. Three independent netlist tests passed. Uncertain contact, unsupported shapes, edited provenance and work limits produce inconclusive results. This does not certify all board connections.
+
+- [x] Modern parser checks unused primitive arities, literal outline counts, assignment aliases, finite tokens, names, operation spelling, paired offsets and escaped scalar values. Folded comment attributes preserve raw spans. 103 parser tests and packed consumer passed. Coordinate words retain FS precision independently of signed integer identifier limits.
+
+- [x] Attribute function table regression covers valid names and wrong domains. Convert inch tolerances and component heights for regenerated metric output, update component rotation during rigid edits and admit zero-material profile replay. 96 focused tests, typecheck and lint passed.
+
+- [x] Registered Gerber media type and direct zero-material export. Direct export status and ZIP report warn on X1 attribute removal, combined metadata and manufacturing fallback. Local official archive regression passed for 11 files, three paired X1 images and two independently checked examples. The optional archive test skips when the unredistributed archive is absent.

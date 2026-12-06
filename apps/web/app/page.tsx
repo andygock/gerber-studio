@@ -1160,7 +1160,12 @@ export default function Home() {
   const save = (id: string, type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
-    if (!layer?.geometry?.boundsMm) return;
+    if (
+      !layer?.geometry ||
+      (!layer.geometry.boundsMm &&
+        !(type === 'gbr' && layer.source && layer.geometry.sourceOperations))
+    )
+      return;
     const name =
       (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
       `.${type}`;
@@ -1171,7 +1176,7 @@ export default function Home() {
     try {
       const data =
         type === 'gbr'
-          ? exportGerberLayers([{ ...layer, visible: true }], gerberProfile)
+          ? exportGerberLayers([{ ...layer, visible: true }], gerberProfile, setStatus)
           : type === 'svg'
             ? exportSvgLayers([{ ...layer, visible: true }], settings)
             : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
@@ -1181,7 +1186,7 @@ export default function Home() {
         type === 'svg'
           ? 'image/svg+xml'
           : type === 'gbr'
-            ? 'application/octet-stream'
+            ? 'application/vnd.gerber'
             : 'application/dxf',
       );
     } catch (error) {
@@ -1197,9 +1202,9 @@ export default function Home() {
     try {
       if (type === 'gbr')
         download(
-          exportGerberLayers(board.layers, gerberProfile),
+          exportGerberLayers(board.layers, gerberProfile, setStatus),
           'board.gbr',
-          'application/octet-stream',
+          'application/vnd.gerber',
         );
       else if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
@@ -2197,7 +2202,11 @@ export default function Home() {
                     busy ||
                     exporting ||
                     replacementApplying ||
-                    !board.layers.some((l) => l.visible && l.geometry?.boundsMm),
+                    !board.layers.some(
+                      (l) =>
+                        l.visible &&
+                        (l.geometry?.boundsMm || (l.source && l.geometry?.sourceOperations)),
+                    ),
                 },
                 {
                   label: 'Export visible PDF',

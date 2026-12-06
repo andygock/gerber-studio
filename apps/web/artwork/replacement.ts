@@ -101,10 +101,29 @@ export function transformGeometry(
     ...clean,
     shapes: [],
     contours,
-    gerberAnchors: gerberAnchors(document).map((anchor) => ({
-      ...anchor,
-      point: point(anchor.point),
-    })),
+    ...(document.previewHairlines
+      ? {
+          previewHairlines: document.previewHairlines.map((line) => ({
+            start: point(line.start),
+            end: point(line.end),
+          })),
+        }
+      : {}),
+    gerberAnchors: gerberAnchors(document).map((anchor) => {
+      const moved = { ...anchor, point: point(anchor.point) };
+      const angle = anchor.objectAttributes?.['.CRot']?.[0];
+      if (angle === undefined || !Number.isFinite(Number(angle)) || (!mirrorX && !transform.angle))
+        return moved;
+      const rotated =
+        (mirrorX ? 180 - Number(angle) : Number(angle)) + (transform.angle * 180) / Math.PI;
+      return {
+        ...moved,
+        objectAttributes: {
+          ...anchor.objectAttributes,
+          '.CRot': [String(Number((((rotated % 360) + 360) % 360).toFixed(9)))],
+        },
+      };
+    }),
     boundsMm: unionBounds(contours.map(contourBounds)),
   });
 }

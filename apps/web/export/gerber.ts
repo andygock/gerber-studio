@@ -10,7 +10,7 @@ import {
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
 import { gerberAnchors, gerberPadCentre, gerberPadHoles } from '../artwork/gerber-anchors';
-import { combineArtwork } from '../artwork/replacement';
+import { combineArtwork, transformGeometry } from '../artwork/replacement';
 
 export type GerberProfile = 'x1' | 'x2';
 function attributeCommands(
@@ -34,6 +34,77 @@ function attributeCommands(
   });
 }
 
+// Manufacturing layers encode tool paths, pin markers and invisible fiducials.
+// A flattened perimeter is not an equivalent drill slot or component outline.
+// Rebase only a verified whole-image translation on the original coordinate grid.
+function translatedManufacturingSource(
+  source: string,
+  target: GeometryDocument,
+  attributes: Readonly<Record<string, readonly string[]>>,
+): string | undefined {
+  const original = interpretGerber(source, { allowLegacySyntax: false });
+  const base = original.geometry;
+  if (
+    !base?.boundsMm ||
+    !target.boundsMm ||
+    original.diagnostics.length ||
+    JSON.stringify(original.fileAttributes) !== JSON.stringify(attributes)
+  )
+    return;
+  const delta = {
+    x: target.boundsMm.min.x - base.boundsMm.min.x,
+    y: target.boundsMm.min.y - base.boundsMm.min.y,
+  };
+  const moved = transformGeometry(base, { angle: 0, translation: delta });
+  // Compare at output resolution, including pad identity and reference points.
+  const serial = (v: unknown) =>
+    JSON.stringify(v, (_key, value) =>
+      typeof value === 'number' ? Number(value.toFixed(9)) : value,
+    );
+  if (
+    serial(moved.previewHairlines) !== serial(target.previewHairlines) ||
+    serial(moved.contours) !== serial(target.contours) ||
+    serial(gerberAnchors(moved)) !== serial(gerberAnchors(target))
+  )
+    return;
+  const scale = 1e6 / (original.sourceUnits === 'in' ? 25.4 : 1);
+  const dx = Math.round(delta.x * scale),
+    dy = Math.round(delta.y * scale);
+  if (Math.abs(dx / scale - delta.x) > 1e-9 || Math.abs(dy / scale - delta.y) > 1e-9) return;
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const command of original.parseResult.commands) {
+    let replacement: string | undefined;
+    if (command.kind === 'parameter') {
+      const p = command.parameter;
+      if (p.code === 'AB') return;
+      if (p.code === 'TF' && ['.MD5', '.CreationDate', '.GenerationSoftware'].includes(p.name))
+        replacement = '';
+      if (p.code === 'FS') replacement = '%FSLAX66Y66*%';
+      if (
+        replacement !== undefined &&
+        (command.span.startOffset !== command.blockSpan.startOffset ||
+          command.span.endOffset !== command.blockSpan.endOffset)
+      )
+        return;
+    } else if (command.kind === 'operation') {
+      replacement = command.raw.replace(
+        /([XY])([+-]?\d+)/g,
+        (_token, axis, digits) => axis + String(Number(digits) + (axis === 'X' ? dx : dy)),
+      );
+    }
+    if (replacement === undefined) continue;
+    parts.push(source.slice(cursor, command.span.startOffset), replacement);
+    cursor = command.span.endOffset;
+  }
+  const output = parts.join('') + source.slice(cursor);
+  const verified = interpretGerber(output, { allowLegacySyntax: false });
+  return !verified.diagnostics.length &&
+    serial(verified.geometry?.contours) === serial(target.contours)
+    ? output
+    : undefined;
+}
+
 // A Gerber file describes one physical image; union complete layers before emitting clear holes.
 export function exportGerberLayers(
   layers: readonly {
@@ -45,9 +116,14 @@ export function exportGerberLayers(
     readonly artworkEdited?: boolean | undefined;
   }[],
   profile: GerberProfile = 'x2',
+  report?: (message: string) => void,
 ): string {
   const selected = layers.flatMap((layer) =>
-    layer.visible && layer.geometry?.boundsMm ? [layer.geometry] : [],
+    layer.visible &&
+    layer.geometry &&
+    (layer.geometry.boundsMm || (layer.source && layer.geometry.sourceOperations))
+      ? [layer.geometry]
+      : [],
   );
   if (!selected.length) throw new Error('No visible resolved layers to export.');
   const geometry =
@@ -55,16 +131,17 @@ export function exportGerberLayers(
       ? selected[0]
       : combineArtwork(selected.map((geometry) => ({ geometry, polarity: 'dark' })));
   if (!geometry) throw new Error('No resolved artwork.');
+  if (profile === 'x1') report?.('X1 output omits file, aperture and object attributes.');
+  else if (selected.length > 1)
+    report?.(
+      'Combined Gerber output omits file attributes and may lose overlapping object associations. Export individual layers to preserve their identities.',
+    );
   // Projects retain historical source after edits. Verify material before replay.
   const fileAttributes: string[] = [];
   if (selected.length === 1) {
     const layer = layers.find((item) => item.visible && item.geometry === geometry);
     let source = typeof layer?.source === 'string' ? layer.source : undefined;
-    if (
-      !layer?.artworkEdited &&
-      layer?.sourceFormat !== 'svg' &&
-      layer?.source instanceof Uint8Array
-    ) {
+    if (layer?.sourceFormat !== 'svg' && layer?.source instanceof Uint8Array) {
       try {
         source = new TextDecoder('utf-8', { fatal: true }).decode(layer.source);
       } catch {
@@ -76,12 +153,14 @@ export function exportGerberLayers(
       !geometry.gerberAnchors?.length &&
       layer?.sourceFormat !== 'svg' &&
       typeof source === 'string' &&
-      /(?:%|#@! +)T[FAO]/.test(source)
+      (!geometry.boundsMm || /(?:%|#@! +)T[FAO]/.test(source))
     ) {
       const original = interpretGerber(source, { allowLegacySyntax: false });
       if (
         !original.diagnostics.length &&
         original.geometry &&
+        JSON.stringify(geometry.previewHairlines) ===
+          JSON.stringify(original.geometry.previewHairlines) &&
         (!layer?.attributes ||
           JSON.stringify(layer.attributes) === JSON.stringify(original.fileAttributes)) &&
         geometry.sourceOperations?.length === original.geometry.sourceOperations?.length &&
@@ -118,6 +197,30 @@ export function exportGerberLayers(
         if (safe) return parts.join('') + source.slice(cursor);
       }
     }
+    const manufacturing = layer?.attributes?.['.FileFunction']?.[0];
+    if (
+      profile === 'x2' &&
+      source &&
+      layer?.attributes &&
+      !geometry.sourceOperations &&
+      manufacturing &&
+      ['Component', 'Profile', 'Plated', 'NonPlated'].includes(manufacturing)
+    ) {
+      const translated = translatedManufacturingSource(source, geometry, layer.attributes);
+      if (translated) return translated;
+    }
+    if (
+      profile === 'x2' &&
+      manufacturing &&
+      ['Component', 'Profile', 'Plated', 'NonPlated'].includes(manufacturing)
+    )
+      report?.(
+        `Regenerated ${manufacturing} image. Original tool paths, marker types and invisible objects may be lost. Verify before fabrication.`,
+      );
+    else if (profile === 'x2' && source && /(?:%|#@! +)T[AO]/.test(source))
+      report?.(
+        'Regenerated X2 retains identifiable contours. Split, covered or merged objects may lose attributes.',
+      );
     // Layer identity survives material edits. Generation details, checksums and
     // object associations describe the original file and must not be copied.
     const retained = Object.fromEntries(

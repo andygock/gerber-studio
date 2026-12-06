@@ -155,3 +155,31 @@ it.each([
     ),
   ).toBe(true);
 });
+
+it.each([
+  '%AMUnused*999,1*%',
+  '%AMUnused*1,1,1,0*%',
+  '%AMUnused*01,1,1,0,0*%',
+  '%AMUnused*$1=1*$01=2*%',
+  '%AMUnused*4,1,4,0,0,1,0,1,1,0,0,0*%',
+  '%ADD10Unused.bad,1*%',
+  'G01G03*',
+  'X0Y0D002*',
+  'X0I0D01*',
+  'G04 invalid %*',
+  'G04 \\u012*',
+  'G04 \\U00110000*',
+])('checks modern grammar even without an instantiated aperture: %s', (body) => {
+  expect(
+    parseGerber(body + 'M02*', { allowLegacySyntax: false }).diagnostics.some(
+      (d) => d.severity === 'error' && !!d.span,
+    ),
+  ).toBe(true);
+});
+it('retains folded comment attributes and raw source spans', () => {
+  const raw = 'G04 #@! TA.AperFunction,SMDPad,\r\nCuDef*';
+  expect(parseGerber(raw + 'M02*', { allowLegacySyntax: false }).commands[0]).toMatchObject({
+    raw,
+    parameter: { code: 'TA', fields: ['SMDPad', 'CuDef'] },
+  });
+});

@@ -298,3 +298,34 @@ it('strips structured and native attributes from verified byte sources without f
   expect(interpretGerber(x1).objects).toHaveLength(2);
   expect(exportGerberLayers([layer], 'x2')).toBe(source);
 });
+
+it('rebases a translated plated slot as a round tool path', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Plated,1,2,PTH,Rout*%%ADD10C,1*%D10*G01*X0Y0D02*X2000000D01*M02*';
+  const original = interpretGerber(source);
+  if (!original.geometry) throw new Error('Missing slot');
+  const geometry = transformGeometry(original.geometry, { angle: 0, translation: { x: 1, y: 3 } });
+  const output = exportGerberLayers([
+    { visible: true, artworkEdited: true, geometry, attributes: original.fileAttributes, source },
+  ]);
+  expect(output).toContain('X1000000Y3000000D02*X3000000D01*');
+  expect(interpretGerber(output).diagnostics).toEqual([]);
+});
+
+it('retains zero-material profiles and converts inch metadata when regenerating', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X1000000D01*Y1000000D01*X0Y0D01*M02*';
+  expect(
+    exportGerberLayers([{ visible: true, geometry: interpretGerber(source).geometry, source }]),
+  ).toBe(source);
+  const base = interpretGerber(
+    '%FSLAX26Y26*%%MOIN*%%TA.DrillTolerance,0.001,0.002*%%ADD10C,0.1*%D10*%TO.CHgt,0.1*%%TO.CRot,30*%X0Y0D03*M02*',
+  ).geometry;
+  if (!base) throw new Error('Missing pad');
+  const output = exportGerber(
+    transformGeometry(base, { angle: Math.PI / 2, translation: { x: 0, y: 1 } }),
+  );
+  expect(output).toContain('TA.DrillTolerance,0.0254,0.0508');
+  expect(output).toContain('TO.CHgt,2.54');
+  expect(output).toContain('TO.CRot,120');
+});

@@ -375,3 +375,20 @@ it('distinguishes an interior curved tangency from a micrometre clearance', () =
   expect(errors(source).length).toBeGreaterThan(0);
   expect(errors(source.replaceAll('Y3000000', 'Y2999000'))).toEqual([]);
 });
+
+it.each([
+  '%FSLAX26Y26*%%MOMM*%G75*G01*G36*X0Y0D02*G02*X6000000I3000000J0D01*G01*Y6000000D01*G02*X0I-3000000J0D01*G01*Y0D01*G37*M02*',
+  '%FSLAX26Y26*%%MOMM*%G75*G01*G36*X0Y0D02*X3000000Y3000000D01*X6000000Y0D01*Y6000000D01*G02*X0I-3000000J0D01*G01*Y0D01*G37*M02*',
+])('rejects contact on a curved interior', (source) => {
+  expect(errors(source).length).toBeGreaterThan(0);
+});
+
+it('enforces the modern contour clearance at the one micrometre boundary', () => {
+  const source = '%FSLAX26Y26*%%MOMM*%G01*G36*X0Y0D02*X500D01*Y2000000D01*X0D01*Y0D01*G37*M02*';
+  const strict = { allowLegacySyntax: false };
+  expect(interpretGerber(source, strict).geometry).toBeNull();
+  expect(interpretGerber(source.replace('X500', 'X1000'), strict).geometry?.areaMm2).toBeCloseTo(
+    0.002,
+    9,
+  );
+});

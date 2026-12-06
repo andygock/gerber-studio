@@ -62,3 +62,61 @@ it.each([
     ),
   ).toBe(true);
 });
+
+it('checks source centreline closure even with zero material', () => {
+  const start =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X1000000D01*Y1000000D01*';
+  const issues = (suffix: string) =>
+    interpretGerber(start + suffix + 'M02*').diagnostics.filter(
+      (d) => d.code === 'MANUFACTURING_PATH',
+    );
+  expect(issues('')).toHaveLength(1);
+  expect(issues('X0Y0D01*')).toEqual([]);
+});
+
+// Exercise each standard function independently. Scope and qualifiers are
+// semantic metadata, so invalid cases must leave the image language usable.
+const functions = {
+  FileFunction: [
+    'Copper,L01,Top,Signal',
+    'Copper,L2,Inr,Plane',
+    'Copper,L3,Bot,Hatched',
+    'Component,L2,Top',
+    'Plated,1,2,PTH,Drill',
+    'NonPlated,1,2,NPTH,Rout',
+    'Profile,NP',
+    ...'Soldermask Legend Carbonmask Goldmask Heatsinkmask Peelablemask Silvermask Tinmask'
+      .split(' ')
+      .map((v) => v + ',Top,1'),
+    ...'Paste Glue Depthrout Pads AssemblyDrawing Vcut'.split(' ').map((v) => v + ',Bot'),
+    ...'Viafill Drillmap FabricationDrawing Vcutmap ArrayDrawing'.split(' '),
+    'Other,Custom',
+    'OtherDrawing,Custom',
+  ],
+  AperFunction: [
+    ...'BackDrill CastellatedDrill WasherPad ComponentPad ConnectorPad HeatsinkPad ViaPad TestPad CastellatedPad ThermalReliefPad AntiPad Conductor EtchedComponent NonConductor CopperBalancing Border ComponentMain ComponentPin Profile NonMaterial Material'.split(
+      ' ',
+    ),
+    'ViaDrill,VII',
+    'ComponentDrill,PressFit',
+    'MechanicalDrill,Tooling',
+    'SMDPad,CuDef',
+    'BGAPad,SMDef',
+    'FiducialPad,Local',
+    'ComponentOutline,Body',
+    ...'Other OtherCopper OtherPad OtherDrill'.split(' ').map((v) => v + ',Custom'),
+  ],
+};
+for (const [name, values] of Object.entries(functions)) {
+  it.each(values)('checks ' + name + ' %s and its scope', (value) => {
+    const scope = name === 'FileFunction' ? 'TF' : 'TA';
+    const source = (domain: string) =>
+      '%FSLAX26Y26*%%MOMM*%%' + domain + '.' + name + ',' + value + '*%M02*';
+    expect(
+      interpretGerber(source(scope)).diagnostics.filter((d) => d.code === 'ATTRIBUTE_SEMANTICS'),
+    ).toEqual([]);
+    expect(
+      interpretGerber(source('TO')).diagnostics.some((d) => d.code === 'ATTRIBUTE_SEMANTICS'),
+    ).toBe(true);
+  });
+}

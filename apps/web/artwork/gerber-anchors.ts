@@ -170,7 +170,20 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
     if (outer?.depth !== 0 || contours.slice(1).some((c) => c.depth !== 1)) continue;
     const key = padKey(outer, contours.slice(1));
     const point = operation.metadata.flash?.origin ?? operation.metadata.blockFlashOrigin;
-    const { apertureAttributes, objectAttributes } = operation.metadata;
+    let { apertureAttributes, objectAttributes } = operation.metadata;
+    // Resolved artwork and regenerated coordinates are in mm. Source replay
+    // still uses the original dictionary and its original MO units.
+    if (operation.metadata.definition?.units === 'in') {
+      const mm = (field: string) =>
+        Number.isFinite(Number(field) * 25.4)
+          ? (Number(field) * 25.4).toFixed(9).replace(/\.?0+$/, '')
+          : field;
+      const tolerance = apertureAttributes['.DrillTolerance'];
+      if (tolerance)
+        apertureAttributes = { ...apertureAttributes, '.DrillTolerance': tolerance.map(mm) };
+      const height = objectAttributes['.CHgt'];
+      if (height) objectAttributes = { ...objectAttributes, '.CHgt': height.map(mm) };
+    }
     const attributed =
       Object.keys(apertureAttributes).length || Object.keys(objectAttributes).length;
     // Non-flash centres only locate intact attributed contours through edits.
