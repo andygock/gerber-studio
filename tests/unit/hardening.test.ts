@@ -148,7 +148,7 @@ describe('deterministic property/resource regression seeds', () => {
     );
     for (const source of [
       'x'.repeat(1_000_001),
-      '%FSLAX36Y36*%%MOMM*%%SRX10001Y1I1J0*%%SR*%M02*',
+      '%FSLAX36Y36*%%MOMM*%%SRX40001Y1I1J0*%%SR*%M02*',
     ]) {
       const result = interpretGerber(source);
       expect(result.geometry).toBeNull();

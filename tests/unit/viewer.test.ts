@@ -132,7 +132,12 @@ describe('Worker processing and cancellation', () => {
       source,
       new AbortController().signal,
       (m) => progress.push(m),
-      () => transport,
+      () => {
+        queueMicrotask(() =>
+          transport.onmessage?.(new MessageEvent('message', { data: { kind: 'ready' as const } })),
+        );
+        return transport;
+      },
     );
     expect(result.geometry?.holes).toBe(2);
     expect(result.processingMs).toBe(3);

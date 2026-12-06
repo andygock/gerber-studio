@@ -111,7 +111,7 @@ describe('real import progress', () => {
     expect(updates.at(-1)).toEqual({ stage: 'Resolving geometry groups', completed: 2, total: 2 });
   });
 
-  it('sends stage transitions and final counts through the actual Worker with bounded traffic', async () => {
+  it('sends current counts when the Worker sampling interval elapses', async () => {
     const messages: WorkerResponse[] = [];
     const scope: {
       postMessage: (message: WorkerResponse) => void;
@@ -121,7 +121,8 @@ describe('real import progress', () => {
       onmessage: null,
     };
     vi.stubGlobal('self', scope);
-    vi.spyOn(performance, 'now').mockReturnValue(0);
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 100));
     await import('../../apps/web/workers/gerber');
     const source = readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8');
     scope.onmessage?.({ data: { source } } as MessageEvent<WorkerRequest>);
@@ -135,7 +136,7 @@ describe('real import progress', () => {
       message: 'Combining geometry operations: 2/2',
       progress: { stage: 'Combining geometry operations', completed: 2, total: 2 },
     });
-    expect(messages).not.toContainEqual(
+    expect(messages).toContainEqual(
       expect.objectContaining({
         kind: 'progress',
         message: 'Combining geometry operations: 1/2',

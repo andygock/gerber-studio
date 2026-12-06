@@ -9,27 +9,28 @@ const scope = self as unknown as {
 };
 scope.onmessage = (event) => {
   const start = performance.now();
-  let lastStage = '',
-    lastSent = -Infinity;
+  let lastSent = -Infinity;
   try {
     const interpretation = interpretGerber(event.data.source, gerberOptions, (progress) => {
       const now = performance.now();
-      // Keep real stage transitions and final counts; bound intermediate message traffic.
-      if (
-        progress.stage !== lastStage ||
-        progress.completed === progress.total ||
-        now - lastSent >= 100
-      ) {
+      // Group transitions can occur thousands of times per second. Sample the
+      // current progress synchronously since timers cannot run during interpretation.
+      if (now - lastSent >= 100) {
         scope.postMessage({
           kind: 'progress',
           message: `${progress.stage}: ${progress.completed.toLocaleString('en-AU')}/${progress.total.toLocaleString('en-AU')}`,
           progress,
         });
-        lastStage = progress.stage;
         lastSent = now;
       }
     });
-    scope.postMessage({ kind: 'result', interpretation, processingMs: performance.now() - start });
+    const finished = performance.now();
+    scope.postMessage({
+      kind: 'result',
+      interpretation,
+      processingMs: finished - start,
+      finishedAt: performance.timeOrigin + finished,
+    });
   } catch (error) {
     scope.postMessage({
       kind: 'error',
@@ -37,3 +38,4 @@ scope.onmessage = (event) => {
     });
   }
 };
+scope.postMessage({ kind: 'ready' });

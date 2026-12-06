@@ -58,7 +58,10 @@ describe('physical precision drawing', () => {
       array: { kind: 'polar', count: 512, centre: { x: 0, y: 0 }, sweep: 360, rotateItems: true },
     };
     expect(() =>
-      replayDrawings(resolveExposures([]), [definition, { ...definition, id: 'second' }]),
+      replayDrawings(
+        resolveExposures([]),
+        Array.from({ length: 31 }, (_, i) => ({ ...definition, id: `array-${i}` })),
+      ),
     ).toThrow('vertex budget');
     const cyclic = { ...line, extension: {} as Record<string, unknown> };
     cyclic.extension.self = cyclic.extension;

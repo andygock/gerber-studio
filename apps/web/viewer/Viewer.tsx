@@ -46,6 +46,7 @@ import {
   isEditingText,
   type PlacementKind,
 } from '../artwork/types';
+import { recordFirstDraw } from '../import/timing';
 import { LibraryPanel } from '../library/LibraryPanel';
 import type { LibraryRevision, LibraryRule } from '../library/model';
 import { CentroidImportPanel } from '../pick-and-place/CentroidImportPanel';
@@ -2391,6 +2392,7 @@ export function Viewer({
         } else {
           paintArtwork(context, layer.geometry, layer.colour);
           strokePreviewHairlines(context, layer.geometry, layer.colour);
+          recordFirstDraw(layer.geometry, layer.sourceName);
         }
       }
     setDrawMs(performance.now() - start);

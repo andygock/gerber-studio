@@ -244,3 +244,21 @@ describe('analytical clipping optimisation regressions', () => {
     expect(geometry.components).toBe(2);
   });
 });
+it('combines overlapping EvenOdd rings without cancelling shared material', () => {
+  const square = (r: number): Vertex[] => [
+    [-r, -r, 0],
+    [r, -r, 0],
+    [r, r, 0],
+    [-r, r, 0],
+  ];
+  const ring: Shape = { kind: 'region', contours: [square(5), square(3)] };
+  const g = resolveExposures([
+    { polarity: 'dark', shape: ring },
+    { polarity: 'dark', shape: ring },
+    { polarity: 'dark', shape: rectangle(0, 0, 2, 2) },
+  ]);
+  // Identical rings cover 100 - 36 mm² once. The central island adds 4 mm².
+  expect(g.areaMm2).toBe(68);
+  expect(g.holes).toBe(1);
+  expect(g.components).toBe(2);
+});

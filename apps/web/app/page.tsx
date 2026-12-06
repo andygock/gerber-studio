@@ -490,8 +490,10 @@ export default function Home() {
               active.delete(index);
               report();
             },
-            process: (source, file, index) =>
-              file.name.toLowerCase().endsWith('.svg')
+            process: (source, file, index) => {
+              active.set(index, { name: file.name, message: 'Starting worker' });
+              report();
+              return file.name.toLowerCase().endsWith('.svg')
                 ? processSvgInWorker(source, abort.signal)
                 : processInWorker(source, abort.signal, (message, progress) => {
                     if (!active.has(index)) return;
@@ -501,7 +503,8 @@ export default function Home() {
                       ...(progress ? { progress } : {}),
                     });
                     report();
-                  }),
+                  });
+            },
           });
           if (token !== generation.current) return;
           // Append only a fully settled batch; partial cancelled work must never enter the board/history.

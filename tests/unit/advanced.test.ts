@@ -172,7 +172,7 @@ describe('independently approved advanced geometry', () => {
     '%AMBad*1,2,2,0,0*%%ADD10Bad*%D10*X0Y0D03*',
     '%AMBad*6,0,0,3,1,1,1,1,1,0*%%ADD10Bad*%D10*X0Y0D03*',
     '%AMBad*4,1,3,0,0,4,0,0,3,1,0,0*%%ADD10Bad*%D10*X0Y0D03*',
-    '%SRX10001Y1I1J0*%%SR*%',
+    '%SRX40001Y1I1J0*%%SR*%',
     '%ABD10*%%SRX2Y1I1J0*%%SR*%%AB*%',
     '%TF.Test,A*%%TF.Test,B*%',
     '%ADD10C,2X2*%D10*X0Y0D03*',

@@ -691,6 +691,7 @@ function resolveInteraction(
   const originalsByBounds = new Map<string, typeof originals>();
   let tree = new Clipper.PolyTree();
   let pending: Clipper.Paths = [],
+    pendingCount = 0,
     pendingPolarity: Exposure['polarity'] = 'dark',
     completed = 0;
   const apply = (
@@ -715,7 +716,8 @@ function resolveInteraction(
   const flush = () => {
     if (!pending.length) return;
     apply(pending, pendingPolarity, Clipper.PolyFillType.pftNonZero);
-    completed += pending.length;
+    completed += pendingCount;
+    pendingCount = 0;
     pending = [];
   };
   for (const exposure of exposures) {
@@ -742,14 +744,33 @@ function resolveInteraction(
       contours.length === 1 &&
       contours[0]?.depth === 0 &&
       (exposure.shape.kind !== 'region' || batchableRegion(contours[0], operand[0]));
-    if (!compatible || pendingPolarity !== exposure.polarity || pending.length >= 2048) flush();
+    // For a pair, direct clipping avoids an extra normalisation pass.
+    const normalise = !compatible && exposure.shape.kind === 'region' && exposures.length > 2;
+    if (
+      (!compatible && !normalise) ||
+      pendingPolarity !== exposure.polarity ||
+      pending.length >= 2048
+    )
+      flush();
     if (!paths.length && !pending.length && exposure.polarity === 'clear') {
       completed++;
       continue;
     }
-    if (compatible) {
+    if (compatible || normalise) {
+      // Resolve EvenOdd within each region. The oriented outer and hole paths then
+      // contribute winding 1 inside material and 0 outside, even where regions overlap.
+      const batch = normalise
+        ? Clipper.Clipper.ClosedPathsFromPolyTree(
+            clip([], operand, Clipper.ClipType.ctUnion, Clipper.PolyFillType.pftEvenOdd),
+          )
+        : operand;
+      if (!batch.length) {
+        completed++;
+        continue;
+      }
       pendingPolarity = exposure.polarity;
-      pending.push(...operand);
+      pendingCount++;
+      for (const path of batch) pending.push(path);
     } else {
       apply(
         operand,

@@ -123,7 +123,14 @@ describe('bounded parallel imports', () => {
       process: (source, _, index) =>
         index
           ? Promise.resolve(interpretGerber(source))
-          : processInWorker(source, new AbortController().signal, vi.fn(), () => worker),
+          : processInWorker(source, new AbortController().signal, vi.fn(), () => {
+              queueMicrotask(() =>
+                worker.onmessage?.(
+                  new MessageEvent('message', { data: { kind: 'ready' as const } }),
+                ),
+              );
+              return worker;
+            }),
     });
     expect(rows.map((row) => row.state)).toEqual(['error', 'ready']);
     expect(worker.terminate).toHaveBeenCalledOnce();
@@ -134,4 +141,34 @@ describe('bounded parallel imports', () => {
     expect([1, 2, 4, 32, NaN].map(importConcurrency)).toEqual([1, 1, 3, 4, 2]);
     await expect(importFiles([], () => 'id', 0, { concurrency: 5 })).rejects.toThrow('1 to 4');
   });
+});
+
+it('retries silent startup once and sends only to a ready worker', async () => {
+  vi.useFakeTimers();
+  const workers: WorkerTransport[] = [];
+  const controller = new AbortController();
+  try {
+    const pending = processInWorker(mm, controller.signal, vi.fn(), () => {
+      const worker = { onmessage: null, onerror: null, terminate: vi.fn(), postMessage: vi.fn() };
+      workers.push(worker);
+      return worker;
+    });
+    const stale = workers[0]?.onmessage;
+    vi.advanceTimersByTime(30000);
+    const ready = new MessageEvent('message', { data: { kind: 'ready' as const } });
+    stale?.(ready);
+    expect(workers[0]?.postMessage).not.toHaveBeenCalled();
+    expect(workers[0]?.terminate).toHaveBeenCalledOnce();
+    const current = workers[1];
+    expect(current?.postMessage).not.toHaveBeenCalled();
+    current?.onmessage?.(ready);
+    current?.onmessage?.(ready);
+    vi.advanceTimersByTime(60000);
+    expect(current?.postMessage).toHaveBeenCalledExactlyOnceWith({ source: mm });
+    expect(current?.terminate).not.toHaveBeenCalled();
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  } finally {
+    vi.useRealTimers();
+  }
 });
