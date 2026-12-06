@@ -11,6 +11,7 @@ export interface BatchOptions {
   svg: SvgOptions;
   dxf: DxfOptions;
   pdf?: PdfOptions;
+  gerberProfile?: 'x1' | 'x2';
 }
 export const batchLimits = { entryBytes: 8_000_000, totalBytes: 32_000_000, layers: 32 } as const;
 // Package canonical visible artwork plus a report accounting for hidden/rejected inputs.
@@ -36,7 +37,7 @@ export async function exportBatch(
     files[name] = data;
   };
   const render = async (selected: readonly BoardLayer<GeometryDocument>[]) => {
-    if (options.format === 'gbr') return exportGerberLayers(selected);
+    if (options.format === 'gbr') return exportGerberLayers(selected, options.gerberProfile);
     if (options.format === 'svg') return exportSvgLayers(selected, options.svg);
     if (options.format === 'dxf') return exportDxfLayers(selected, options.dxf);
     if (options.format !== 'pdf') throw new Error('Unsupported batch export format.');

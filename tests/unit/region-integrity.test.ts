@@ -1,6 +1,40 @@
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 
+import { exportGerber } from '../../apps/web/export/gerber';
+
+it('bounds cumulative radial error through transformed repeated ring regeneration', () => {
+  const first = interpretGerber(
+    '%FSLAX36Y36*%%MOMM*%%ADD10C,2X1*%%LS3*%%LR37*%%LMXY*%D10*%SRX2Y1I10J0*%X0Y0D03*%SR*%M02*',
+  ).geometry;
+  if (!first) throw new Error('Missing rings');
+  for (const g of [first, interpretGerber(exportGerber(first)).geometry]) {
+    expect(g?.components).toBe(2);
+    expect(g?.holes).toBe(2);
+    for (const c of g?.contours ?? []) {
+      const radius = c.depth ? 1.5 : 3;
+      if (c.kind === 'circle') {
+        expect(
+          Math.abs(c.radius - radius) +
+            Math.hypot(c.centre.x - (c.centre.x > 5 ? 10 : 0), c.centre.y),
+        ).toBeLessThanOrEqual(0.0005);
+        continue;
+      }
+      for (const [i, [x, y, b]] of c.vertices.entries()) {
+        expect(b).toBe(0);
+        const next = c.vertices[(i + 1) % c.vertices.length];
+        if (!next) throw new Error('Missing edge');
+        const u = x - (x > 5 ? 10 : 0),
+          dx = next[0] - x,
+          dy = next[1] - y;
+        const t = Math.max(0, Math.min(1, -(u * dx + y * dy) / (dx * dx + dy * dy)));
+        for (const k of [0, t])
+          expect(Math.abs(Math.hypot(u + k * dx, y + k * dy) - radius)).toBeLessThanOrEqual(0.0005);
+      }
+    }
+  }
+});
+
 const header = '%FSLAX36Y36*%%MOMM*%G01*';
 const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
 const rectangle = (x: number, y: number, width: number, height: number, reverse = false) => {

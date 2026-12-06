@@ -1,16 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { containsPoint, type GeometryDocument, selectionItems } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import { freezeDrawings, replayDrawings } from '../../apps/web/artwork/drawing';
 import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
+import { artworkSubset, replaceArtworkSubset } from '../../apps/web/artwork/geometry';
 import { setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
 import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
 import {
   defaultAlignment,
   prepareReplacement,
   referenceInstance,
+  transformGeometry,
 } from '../../apps/web/artwork/replacement';
 import {
   radiusInvertedHomePlateShape,
@@ -122,6 +125,50 @@ describe('versioned compressed project persistence', () => {
     const restored = reopened.board.layers[0]?.geometry;
     expect(restored?.gerberAnchors).toEqual([{ contour: 0, point, custom: true }]);
     expect(restored && exportGerber(restored)).toContain('X4250000Y6500000D03*');
+  });
+
+  it('keeps distinct pin and net snapshots when moving one pad and reopening', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    const source =
+      '%FSLAX26Y26*%%MOMM*%%TA.AperFunction,ComponentPad*%%ADD10C,1*%D10*%TO.N,A*%%TO.P,J1,1*%X0Y0D03*%TO.N,B*%%TO.P,J1,2*%X3000000Y0D03*M02*';
+    const base = interpretGerber(source).geometry;
+    const item = base && selectionItems(base)[0];
+    if (!layer || !base || !item) throw new Error('Missing pad');
+    const ids = [item.id];
+    const moved = transformGeometry(artworkSubset(base, ids), {
+      angle: 0,
+      translation: { x: 0, y: 2 },
+    });
+    const geometry = replaceArtworkSubset(base, ids, moved);
+    original.board = withLayers([
+      { ...layer, source, geometry, artworkEdited: true },
+      ...original.board.layers.slice(1),
+    ]);
+    const reopened = await decodeProject(await encodeProject(original));
+    const restored = reopened.board.layers[0]?.geometry;
+    if (!restored?.gerberAnchors) throw new Error('Missing anchors');
+    const image = interpretGerber(exportGerber(restored, false, 'x1'));
+    const attributed = interpretGerber(exportGerber(restored, false, 'x2'));
+    expect(attributed.diagnostics).toEqual([]);
+    expect(image.geometry?.contours).toEqual(attributed.geometry?.contours);
+    expect(
+      image.geometry?.sourceOperations?.every(
+        (op) => !Object.keys(op.metadata.objectAttributes).length,
+      ),
+    ).toBe(true);
+    expect(attributed.geometry?.sourceOperations).toHaveLength(2);
+    for (const { metadata } of attributed.geometry?.sourceOperations ?? []) {
+      expect(metadata.objectAttributes['.N']).toEqual([metadata.flash?.origin.x ? 'B' : 'A']);
+      expect(metadata.objectAttributes['.P']).toEqual(['J1', metadata.flash?.origin.x ? '2' : '1']);
+      expect(metadata.apertureAttributes['.AperFunction']).toEqual(['ComponentPad']);
+    }
+    expect(restored.gerberAnchors).toHaveLength(2);
+    for (const pad of restored.gerberAnchors) {
+      expect(pad.objectAttributes?.['.N']).toEqual([pad.point.x ? 'B' : 'A']);
+      expect(pad.objectAttributes?.['.P']).toEqual(['J1', pad.point.x ? '2' : '1']);
+      expect(pad.apertureAttributes?.['.AperFunction']).toEqual(['ComponentPad']);
+    }
   });
 
   it('preserves Boolean references and refuses a missing capability', async () => {

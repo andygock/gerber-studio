@@ -12,6 +12,28 @@ import type { PointMm } from '@gerber-studio/shared';
 import { gerberAnchors, gerberPadCentre, gerberPadHoles } from '../artwork/gerber-anchors';
 import { combineArtwork } from '../artwork/replacement';
 
+export type GerberProfile = 'x1' | 'x2';
+function attributeCommands(
+  scope: 'TF' | 'TA' | 'TO',
+  attributes: Readonly<Record<string, readonly string[]>> = {},
+) {
+  return Object.entries(attributes).map(([name, fields]) => {
+    if (!/^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name))
+      throw new Error('Invalid Gerber attribute name.');
+    const escaped = fields.map((field) =>
+      [...field]
+        .map((char) => {
+          const code = char.charCodeAt(0);
+          return code < 32 || code === 127 || '%*,\\'.includes(char)
+            ? '\\u' + code.toString(16).padStart(4, '0')
+            : char;
+        })
+        .join(''),
+    );
+    return '%' + scope + [name, ...escaped].join(',') + '*%';
+  });
+}
+
 // A Gerber file describes one physical image; union complete layers before emitting clear holes.
 export function exportGerberLayers(
   layers: readonly {
@@ -22,6 +44,7 @@ export function exportGerberLayers(
     readonly sourceFormat?: 'gerber' | 'svg';
     readonly artworkEdited?: boolean | undefined;
   }[],
+  profile: GerberProfile = 'x2',
 ): string {
   const selected = layers.flatMap((layer) =>
     layer.visible && layer.geometry?.boundsMm ? [layer.geometry] : [],
@@ -34,7 +57,7 @@ export function exportGerberLayers(
   if (!geometry) throw new Error('No resolved artwork.');
   // Projects retain historical source after edits. Verify material before replay.
   const fileAttributes: string[] = [];
-  if (selected.length === 1) {
+  if (profile === 'x2' && selected.length === 1) {
     const layer = layers.find((item) => item.visible && item.geometry === geometry);
     const source = layer?.source;
     if (
@@ -48,6 +71,14 @@ export function exportGerberLayers(
       if (
         !original.diagnostics.length &&
         original.geometry &&
+        (!layer?.attributes ||
+          JSON.stringify(layer.attributes) === JSON.stringify(original.fileAttributes)) &&
+        geometry.sourceOperations?.length === original.geometry.sourceOperations?.length &&
+        original.geometry.sourceOperations?.every(
+          (op, i) =>
+            JSON.stringify(op.metadata) ===
+            JSON.stringify(geometry.sourceOperations?.[i]?.metadata),
+        ) &&
         original.geometry.contours.length === geometry.contours.length &&
         original.geometry.contours.every(
           (contour, i) => JSON.stringify(contour) === JSON.stringify(geometry.contours[i]),
@@ -57,27 +88,12 @@ export function exportGerberLayers(
     }
     // Layer identity survives material edits. Generation details, checksums and
     // object associations describe the original file and must not be copied.
-    for (const name of [
-      '.FileFunction',
-      '.FilePolarity',
-      '.Part',
-      '.ProjectId',
-      '.SameCoordinates',
-    ]) {
-      const fields = layer?.attributes?.[name];
-      if (!fields) continue;
-      const escaped = fields.map((field) =>
-        [...field]
-          .map((char) => {
-            const code = char.charCodeAt(0);
-            return code < 32 || code === 127 || '%*,\\'.includes(char)
-              ? '\\u' + code.toString(16).padStart(4, '0')
-              : char;
-          })
-          .join(''),
-      );
-      fileAttributes.push('%TF' + [name, ...escaped].join(',') + '*%\n');
-    }
+    const retained = Object.fromEntries(
+      Object.entries(layer?.attributes ?? {}).filter(
+        ([name]) => !['.CreationDate', '.GenerationSoftware', '.MD5'].includes(name),
+      ),
+    );
+    for (const command of attributeCommands('TF', retained)) fileAttributes.push(command + '\n');
   }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
@@ -86,12 +102,17 @@ export function exportGerberLayers(
     exportGerber(
       geometry,
       !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+      profile,
     )
   );
 }
 
 // FS66 uses millimetres and 1 nm integer words. Do not silently wrap, clamp or collapse tiny edges.
-export function exportGerber(geometry: GeometryDocument, flashSingletons = false): string {
+export function exportGerber(
+  geometry: GeometryDocument,
+  flashSingletons = false,
+  profile: GerberProfile = 'x2',
+): string {
   const coordinate = (value: number) => {
     const integer = Math.round(value * 1_000_000);
     if (!Number.isSafeInteger(integer) || Math.abs(integer) >= 1_000_000_000_000)
@@ -157,12 +178,12 @@ export function exportGerber(geometry: GeometryDocument, flashSingletons = false
     200000
   )
     throw new Error('Gerber export exceeds 200000 edges.');
-  const anchors = new Map(gerberAnchors(geometry).map(({ contour, point }) => [contour, point]));
+  const anchors = new Map(gerberAnchors(geometry).map((anchor) => [anchor.contour, anchor]));
   const holes = geometry.contours.some((c) => c.depth % 2) ? gerberPadHoles(geometry) : undefined;
   const entries = geometry.contours
     .map((contour, index) => {
       const anchor = anchors.get(index);
-      const point = anchor ?? gerberPadCentre(contour, holes?.get(index) ?? []);
+      const point = anchor?.point ?? gerberPadCentre(contour, holes?.get(index) ?? []);
       const path = contour.kind === 'path' ? normalise(contour, point) : null;
       if (contour.kind === 'circle') {
         const diameter = Math.round(contour.radius * 2e6) / 1e6;
@@ -215,6 +236,13 @@ export function exportGerber(geometry: GeometryDocument, flashSingletons = false
       }
       return { contour, point, path, anchor, circle: null, obround, key: path?.key };
     })
+    .map((entry) => ({
+      ...entry,
+      key:
+        profile === 'x2' && entry.anchor?.apertureAttributes
+          ? JSON.stringify([entry.key, entry.anchor.apertureAttributes])
+          : entry.key,
+    }))
     .sort((a, b) => a.contour.depth - b.contour.depth);
   const counts = new Map<string, number>();
   for (const { path } of entries) if (path) counts.set(path.key, (counts.get(path.key) ?? 0) + 1);
@@ -277,6 +305,8 @@ export function exportGerber(geometry: GeometryDocument, flashSingletons = false
     if (!writesFlash(entry) || key === undefined || apertures.has(key)) continue;
     const dcode = nextDcode++;
     apertures.set(key, dcode);
+    const ta = profile === 'x2' ? attributeCommands('TA', entry.anchor?.apertureAttributes) : [];
+    for (const command of ta) append(command);
     if (circle) {
       const { diameter, dx, dy } = circle;
       if (dx || dy) {
@@ -300,6 +330,7 @@ export function exportGerber(geometry: GeometryDocument, flashSingletons = false
       region(path.vertices);
       append('%AB*%');
     }
+    if (ta.length) append('%TD*%');
   }
   // Sibling material boundaries have disjoint interiors. Depth order restores islands after clear holes.
   // This applies to regions and flashes alike; historical source commands are never reused after edits.
@@ -309,7 +340,10 @@ export function exportGerber(geometry: GeometryDocument, flashSingletons = false
     const dcode = writesFlash(entry) && key !== undefined ? apertures.get(key) : undefined;
     if (dcode !== undefined) {
       append(`D${dcode}*`);
+      const to = profile === 'x2' ? attributeCommands('TO', entry.anchor?.objectAttributes) : [];
+      for (const command of to) append(command);
       append(`${position(point.x, point.y)}D03*`);
+      if (to.length) append('%TD*%');
     } else if (contour.kind === 'path') {
       append('D10*');
       region(contour.vertices);

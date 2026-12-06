@@ -107,6 +107,8 @@ function addCandidate(
   else if (
     previous &&
     candidate &&
+    JSON.stringify(previous.objectAttributes) === JSON.stringify(candidate.objectAttributes) &&
+    JSON.stringify(previous.apertureAttributes) === JSON.stringify(candidate.apertureAttributes) &&
     scaledCoordinate(previous.point.x) === scaledCoordinate(candidate.point.x) &&
     scaledCoordinate(previous.point.y) === scaledCoordinate(candidate.point.y)
   )
@@ -159,10 +161,18 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
     if (outer?.depth !== 0 || contours.slice(1).some((c) => c.depth !== 1)) continue;
     const key = padKey(outer, contours.slice(1));
     const point = operation.metadata.flash?.origin ?? operation.metadata.blockFlashOrigin;
-    if (key !== null) addCandidate(candidates, key, point ? { point } : null);
+    const { apertureAttributes, objectAttributes } = operation.metadata;
+    const candidate = point
+      ? {
+          point,
+          ...(Object.keys(apertureAttributes).length ? { apertureAttributes } : {}),
+          ...(Object.keys(objectAttributes).length ? { objectAttributes } : {}),
+        }
+      : null;
+    if (key !== null) addCandidate(candidates, key, candidate);
     const boundary = boundaryKey(outer);
     if (boundary !== null)
-      addCandidate(flashedOuters, boundary, point && contours.length === 1 ? { point } : null);
+      addCandidate(flashedOuters, boundary, contours.length === 1 ? candidate : null);
   }
   const anchors = matchingAnchors(geometry, candidates, flashedOuters);
   importedAnchors.set(geometry, anchors);
@@ -229,7 +239,12 @@ export function setGerberAnchor(
     ...geometry,
     gerberAnchors: [
       ...gerberAnchors(geometry).filter((entry) => entry.contour !== contour),
-      { contour, point, custom: true },
+      {
+        ...gerberAnchors(geometry).find((entry) => entry.contour === contour),
+        contour,
+        point,
+        custom: true,
+      },
     ],
   });
 }

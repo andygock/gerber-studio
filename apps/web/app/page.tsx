@@ -120,6 +120,7 @@ function download(data: string | Uint8Array<ArrayBuffer>, name: string, type: st
 // Owns the board and publishes edits. The viewer owns camera state and tab-local tool settings.
 export default function Home() {
   const { preferences, update: updatePreferences, persistent } = usePreferences();
+  const [gerberProfile, setGerberProfile] = useState<'x1' | 'x2'>('x2');
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [dxfOpen, setDxfOpen] = useState(false);
@@ -1170,7 +1171,7 @@ export default function Home() {
     try {
       const data =
         type === 'gbr'
-          ? exportGerberLayers([{ ...layer, visible: true }])
+          ? exportGerberLayers([{ ...layer, visible: true }], gerberProfile)
           : type === 'svg'
             ? exportSvgLayers([{ ...layer, visible: true }], settings)
             : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
@@ -1195,7 +1196,11 @@ export default function Home() {
     }
     try {
       if (type === 'gbr')
-        download(exportGerberLayers(board.layers), 'board.gbr', 'application/octet-stream');
+        download(
+          exportGerberLayers(board.layers, gerberProfile),
+          'board.gbr',
+          'application/octet-stream',
+        );
       else if (type === 'svg')
         download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
       else
@@ -1252,6 +1257,7 @@ export default function Home() {
     const request = {
       layers: exportSnapshot(board.layers),
       options: {
+        gerberProfile,
         format: batchFormat,
         arrangement,
         svg: settings,
@@ -1820,6 +1826,8 @@ export default function Home() {
           setPdf={(patch) => setPdfSettings((current) => ({ ...current, ...patch }))}
           batchFormat={batchFormat}
           setBatchFormat={setBatchFormat}
+          gerberProfile={gerberProfile}
+          setGerberProfile={setGerberProfile}
           arrangement={arrangement}
           setArrangement={setArrangement}
           onClose={() => setSettingsOpen(false)}

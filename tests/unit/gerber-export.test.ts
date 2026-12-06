@@ -16,9 +16,9 @@ it('replays attributed source only for matching unedited material', () => {
   const source = '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*%TO.N,GND*%X0Y0D03*M02*';
   const layer = { source, visible: true, geometry: interpretGerber(source).geometry };
   expect(exportGerberLayers([layer])).toBe(source);
-  expect(exportGerberLayers([{ ...layer, artworkEdited: true }])).not.toContain('TO.N');
+  expect(exportGerberLayers([{ ...layer, artworkEdited: true }])).toContain('TO.N');
   expect(exportGerberLayers([{ ...layer, source: source.replace('C,1', 'C,2') }])).not.toContain(
-    'TO.N',
+    'ADD10C,2',
   );
 });
 

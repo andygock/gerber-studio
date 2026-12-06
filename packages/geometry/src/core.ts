@@ -75,6 +75,8 @@ export interface GeometryDocument {
     readonly contour: number;
     readonly point: PointMm;
     readonly custom?: true;
+    readonly apertureAttributes?: Readonly<Record<string, readonly string[]>>;
+    readonly objectAttributes?: Readonly<Record<string, readonly string[]>>;
   }[];
 }
 export interface Exposure {

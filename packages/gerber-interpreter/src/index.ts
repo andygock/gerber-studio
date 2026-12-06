@@ -37,6 +37,10 @@ import {
   type ResolvedArc,
   reconstructArc,
 } from './arcs.js';
+import { attributeIssue } from './attributes.js';
+
+export { validateFabricationSet } from './attributes.js';
+
 import {
   addExact,
   type ExactCoordinate,
@@ -637,6 +641,14 @@ export function interpretGerber(
                   span: command.span,
                 });
             }
+            const issue = attributeIssue(p.code, p.name, p.fields);
+            if (issue && diagnostics.length < limits.maxDiagnostics)
+              diagnostics.push({
+                severity: 'warning',
+                code: 'ATTRIBUTE_SEMANTICS',
+                message: issue,
+                span: command.span,
+              });
             if (map.size >= 1000 && !map.has(p.name))
               throw new Error(
                 `${p.code} already has ${map.size} attributes (limit 1000). Adding "${p.name}" would exceed that limit.`,

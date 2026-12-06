@@ -4,6 +4,17 @@ import { parseGerber } from '@gerber-studio/gerber-parser';
 import { describe, expect, it } from 'vitest';
 import { importFiles } from '../../apps/web/import/board.js';
 
+it.each(['%TD.N,ignored*%', '%TO.bad.name,x*%', 'G04 #@! TO.,x*'])(
+  'diagnoses invalid attribute syntax %s',
+  (command) => {
+    expect(
+      parseGerber(header + command + 'M02*').diagnostics.some(
+        (d) => d.code === 'INVALID_PARAMETER',
+      ),
+    ).toBe(true);
+  },
+);
+
 const header = '%FSLAX36Y36*%%MOMM*%%ADD10C,2*%D10*';
 describe('explicit historical syntax', () => {
   it('accepts a standalone leading delimiter with lossless spans and unchanged F001 geometry', async () => {

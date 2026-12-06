@@ -18,6 +18,8 @@ interface Props {
   setPdf: (patch: Partial<PdfPrintSettings>) => void;
   batchFormat: 'svg' | 'dxf' | 'pdf' | 'gbr';
   setBatchFormat: (value: 'svg' | 'dxf' | 'pdf' | 'gbr') => void;
+  gerberProfile?: 'x1' | 'x2';
+  setGerberProfile?: (profile: 'x1' | 'x2') => void;
   arrangement: 'individual' | 'grouped';
   setArrangement: (value: 'individual' | 'grouped') => void;
   onClose: () => void;
@@ -37,6 +39,8 @@ export function ExportSettingsDialog({
   setPdf,
   batchFormat,
   setBatchFormat,
+  gerberProfile = 'x2',
+  setGerberProfile,
   arrangement,
   setArrangement,
   onClose,
@@ -168,7 +172,19 @@ export function ExportSettingsDialog({
         )}
         {format === 'pdf' && <PdfSettingsFields pdf={pdf} setPdf={setPdf} />}
         {format === 'gbr' && (
-          <p className={styles.destination}>Exports current resolved artwork in millimetres.</p>
+          <label className={styles.destination}>
+            Gerber output
+            <select
+              value={gerberProfile}
+              onChange={(event) => setGerberProfile?.(event.target.value === 'x1' ? 'x1' : 'x2')}
+            >
+              <option value="x2">X2 · preserve attributes</option>
+              <option value="x1">X1 · image only</option>
+            </select>
+            {gerberProfile === 'x1'
+              ? 'All attributes will be removed.'
+              : 'Regeneration retains identifiable pad attributes. Draws, regions and merged objects may lose attributes. Combined layers lose file attributes.'}
+          </label>
         )}
         {scope === 'zip' && (
           <label className={styles.destination}>

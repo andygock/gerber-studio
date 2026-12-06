@@ -124,7 +124,16 @@ const geometry = object(
     approximated: boolean,
     negativeImage: boolean,
     gerberAnchors: array(
-      object({ contour: integer, point, custom: { const: true } }, ['contour', 'point']),
+      object(
+        {
+          contour: integer,
+          point,
+          apertureAttributes: attributes,
+          objectAttributes: attributes,
+          custom: { const: true },
+        },
+        ['contour', 'point'],
+      ),
     ),
     // There is at most one preview hairline per source command.
     previewHairlines: array(

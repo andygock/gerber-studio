@@ -333,7 +333,13 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         if ((repeat && body !== '') || identityRepeat || (!repeat && body === ''))
           compatibility('Historical SR close/restart or identity header.', location);
         repeat = body !== '' && !identityRepeat;
-      } else valid = (code === 'TD' && body === '') || /^[.A-Za-z_$][^*%]*$/.test(body);
+      } else {
+        const comma = body.indexOf(',');
+        const name = comma === -1 ? body : body.slice(0, comma);
+        valid =
+          (code === 'TD' && body === '') ||
+          ((code !== 'TD' || comma === -1) && /^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name));
+      }
       if (!valid) report('INVALID_PARAMETER', `Invalid ${code} syntax/state.`, location);
       const fields = body.split(',');
       if (code === 'AB')
