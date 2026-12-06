@@ -330,7 +330,7 @@ const transform = object({ angle: number, translation: point });
 const recipe = object({
   text,
   filename: text,
-  units: choices('mm', 'in'),
+  units: choices('mm', 'in', 'header'),
   layers: array(text, 1000),
   referenceIds: array(text, 64),
   instances: array(

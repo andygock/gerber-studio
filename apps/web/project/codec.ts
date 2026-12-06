@@ -44,6 +44,7 @@ const features = [
   'library-pattern-snapshots-v1',
   'dcode-flash-replay-v1',
   'dxf-boundary-selection-v1',
+  'dxf-header-units-v1',
   'stencil-modifications-v1',
   'stencil-shapes-v1',
   'stencil-proportions-v1',
@@ -291,6 +292,10 @@ function inspectRecipe(
   if (recipe.dxfSettings) {
     if (recipe.format !== 'dxf') fail('DXF settings require a DXF source.');
     required.add('dxf-boundary-selection-v1');
+  }
+  if (recipe.units === 'header') {
+    if (recipe.format !== 'dxf') fail('DXF header units require a DXF source.');
+    required.add('dxf-header-units-v1');
   }
   if (recipe.libraryPattern) {
     validateDocument(recipe.libraryPattern);

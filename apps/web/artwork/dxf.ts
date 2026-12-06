@@ -13,24 +13,51 @@ import {
   reverseVertices,
   scaledCoordinate,
   unionBounds,
-  type Vertex,
 } from '@gerber-studio/geometry';
 import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import { onArc } from '../viewer/measurements';
+import type { Affine } from './dxf/coordinates';
+import {
+  approximateEllipse,
+  DXF_CURVE_TOLERANCE_MM,
+  ellipseClosed,
+  readEllipse,
+} from './dxf/ellipse';
 import { type DxfBlock, expandDxf } from './dxf/expand';
 import { hatchContours } from './dxf/hatch';
+import { legacyPolyline } from './dxf/legacy';
+import { hasPolylineWidth, readPlacedPolyline } from './dxf/polyline';
+import { approximateSpline, readSpline } from './dxf/spline';
+import { type DxfHeaderUnit, type DxfInputUnits, dxfHeaderUnit, dxfUnitFactor } from './dxf/units';
 import { combineArtwork } from './replacement';
 
 // Retain source-unit tags; stored block expansion precedes confirmed physical-unit/material admission.
-type Tag = readonly [number, string];
+export type DxfTag = readonly [number, string];
+type Tag = DxfTag;
 export interface DxfEntity {
   // Expanded instance identity is deterministic for a source, including repeated references.
   readonly sourceId?: string;
   readonly layer: string;
   readonly type: string;
   readonly tags: readonly Tag[];
+  readonly source?: {
+    readonly type: string;
+    readonly layer: string;
+    readonly handle: string | undefined;
+    readonly line: number;
+  };
+  readonly issue?: string;
+  readonly hatchPlacement?: Affine;
+  readonly polylinePlacement?: Affine;
+}
+
+export function assertDxfEntity(entity: DxfEntity): void {
+  if (!entity.issue) return;
+  const { source, layer, type } = entity;
+  const identity = source?.handle ? ` #${source.handle}` : '';
+  throw new Error(`${source?.type ?? type}${identity} on layer "${layer}": ${entity.issue}`);
 }
 export interface DxfPattern {
   // Other vector sources already declare their physical units and carry resolved, immutable artwork.
@@ -40,7 +67,8 @@ export interface DxfPattern {
   readonly entities: readonly DxfEntity[];
   readonly layers: readonly string[];
   // Header units are a hint; the editor still requires an explicit unit confirmation.
-  readonly units: 'mm' | 'in' | null;
+  readonly units: DxfInputUnits | null;
+  readonly headerUnit?: DxfHeaderUnit;
 }
 // Absence retains historical strict nesting. Explicit choices must survive saved replacement adjustment.
 export interface DxfImportSettings {
@@ -68,7 +96,8 @@ export function readDxf(text: string): DxfPattern {
     tags.push([code, lines[i + 1]?.trim() ?? '']);
   }
   let section = '',
-    units: DxfPattern['units'] = null,
+    unitCode: string | null = null,
+    conflictingUnits = false,
     eof = false;
   const entities: DxfEntity[] = [];
   const blocks: DxfBlock[] = [];
@@ -88,10 +117,16 @@ export function readDxf(text: string): DxfPattern {
     } else if (section === 'HEADER' && tag[0] === 9 && tag[1] === '$INSUNITS') {
       const value = tags[i + 1];
       if (value?.[0] !== 70) throw new Error('Invalid DXF units header.');
-      units = value[1] === '4' ? 'mm' : value[1] === '1' ? 'in' : null;
+      if (unitCode !== null && unitCode !== value[1]) conflictingUnits = true;
+      unitCode = value[1];
     } else if ((section === 'ENTITIES' || section === 'BLOCKS') && tag[0] === 0) {
-      const body: Tag[] = [];
-      while (tags[i + 1] && tags[i + 1]?.[0] !== 0) body.push(tags[++i] as Tag);
+      const line = i * 2 + 1;
+      const readBody = () => {
+        const body: Tag[] = [];
+        while (tags[i + 1] && tags[i + 1]?.[0] !== 0) body.push(tags[++i] as Tag);
+        return body;
+      };
+      const body = readBody();
       if (section === 'BLOCKS' && tag[1] === 'BLOCK') {
         if (block || blocks.length >= 2000) throw new Error('Invalid or excessive DXF blocks.');
         const name = body.find(([code]) => code === 2)?.[1];
@@ -110,19 +145,47 @@ export function readDxf(text: string): DxfPattern {
         throw new Error('DXF exceeds 2000 entities.');
       if (section === 'ENTITIES' && body.some(([code, value]) => code === 67 && value !== '0'))
         throw new Error('Paper-space DXF entities are unsupported.');
-      (block?.entities ?? entities).push({
-        layer: body.find(([code]) => code === 8)?.[1] ?? '0',
+      const layer = body.find(([code]) => code === 8)?.[1] ?? '0';
+      const entity: DxfEntity = {
+        layer,
         type: tag[1],
         tags: body,
-      });
+        source: { type: tag[1], layer, handle: body.find(([code]) => code === 5)?.[1], line },
+      };
+      const target = block?.entities ?? entities;
+      if (entity.type === 'POLYLINE') {
+        const vertices: Tag[][] = [];
+        while (tags[i + 1]?.[1] === 'VERTEX') {
+          i++;
+          vertices.push(readBody());
+        }
+        if (tags[i + 1]?.[1] === 'SEQEND') {
+          i++;
+          readBody();
+          target.push(legacyPolyline(entity, vertices));
+        } else {
+          target.push({ ...entity, issue: 'POLYLINE is missing its SEQEND record.' });
+        }
+      } else target.push(entity);
     }
   }
   if (!eof || !entities.length) throw new Error('DXF has no complete model-space entities.');
   const expanded = expandDxf(entities, blocks);
   if (!expanded.length) throw new Error('DXF has no expanded model-space entities.');
+  const headerUnit = dxfHeaderUnit(conflictingUnits ? null : unitCode);
+  const units = conflictingUnits
+    ? null
+    : unitCode === '4'
+      ? 'mm'
+      : unitCode === '1'
+        ? 'in'
+        : headerUnit
+          ? 'header'
+          : null;
   return {
     entities: expanded,
     units,
+    ...(headerUnit ? { headerUnit } : {}),
     layers: [...new Set(expanded.map((entity) => entity.layer))],
   };
 }
@@ -216,7 +279,7 @@ function intersections(a: BoundaryEdge, b: BoundaryEdge): PointMm[] {
 // Crossing/touching outlines have no unambiguous nesting contract and therefore fail admission.
 export function resolveDxf(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
   settings?: DxfImportSettings,
 ): GeometryDocument {
@@ -239,8 +302,8 @@ export function resolveDxf(
     if (!entities.length || entities.length > 10000)
       throw new Error('No DXF boundaries selected or selection exceeds 10000 entities.');
     const selected = { ...pattern, entities };
-    if (entities.some((entity) => entity.type === 'HATCH'))
-      return resolveWithHatches(selected, units, layers, settings.mode);
+    if (entities.some(hasExplicitMaterial))
+      return resolveExplicitMaterial(selected, units, layers, settings.mode);
     // Openings are independent positive operands. Nesting is meaningful only within the legacy strict mode.
     if (settings.mode === 'openings')
       return combineArtwork(
@@ -251,15 +314,21 @@ export function resolveDxf(
       );
     return resolveDxf(selected, units, layers);
   }
-  if (pattern.entities.some((entity) => entity.type === 'HATCH' && layers.includes(entity.layer)))
-    return resolveWithHatches(pattern, units, layers, 'nested');
+  if (
+    pattern.entities.some((entity) => hasExplicitMaterial(entity) && layers.includes(entity.layer))
+  )
+    return resolveExplicitMaterial(pattern, units, layers, 'nested');
   return resolveNestedDxf(pattern, units, layers).geometry;
 }
 
+export const hasExplicitMaterial = (entity: DxfEntity) =>
+  entity.type === 'HATCH' || hasPolylineWidth(entity);
+
 // Each HATCH contributes its own odd-parity image, independently of the outline interpretation.
-function resolveWithHatches(
+// A positive-width polyline similarly defines its material on either side of the centreline.
+function resolveExplicitMaterial(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
   mode: DxfImportSettings['mode'],
   mergeTouchingOuter = false,
@@ -267,8 +336,15 @@ function resolveWithHatches(
   if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
     throw new Error('Choose available DXF layers.');
   const entities = pattern.entities.filter((entity) => layers.includes(entity.layer));
-  const outlines = entities.filter((entity) => entity.type !== 'HATCH');
-  const material = resolveDxfHatches(entities, units).map(({ geometry }) => geometry);
+  const outlines = entities.filter((entity) => !hasExplicitMaterial(entity));
+  const factor = dxfUnitFactor(pattern, units);
+  const material = resolveDxfHatches(entities, factor).map(({ geometry }) => geometry);
+  for (const entity of entities.filter(hasPolylineWidth)) {
+    assertDxfEntity(entity);
+    const footprint = readPlacedPolyline(entity, factor).material;
+    if (!footprint) throw new Error('DXF polyline has no positive-width footprint.');
+    material.push(footprint);
+  }
   if (outlines.length) {
     const source = { ...pattern, entities: outlines };
     material.push(
@@ -283,14 +359,26 @@ function resolveWithHatches(
   return combineArtwork(material.map((geometry) => ({ geometry, polarity: 'dark' })));
 }
 
-export function resolveDxfHatches(entities: readonly DxfEntity[], units: 'mm' | 'in') {
+export function resolveDxfHatches(entities: readonly DxfEntity[], factor: number) {
   const tick = boundaryBudget();
   return entities
     .filter(({ type }) => type === 'HATCH')
     .map((entity) => {
       try {
-        const contours = hatchContours(entity, units === 'in' ? 25.4 : 1);
-        return { id: entity.sourceId, geometry: nestContours(contours, tick, true).geometry };
+        assertDxfEntity(entity);
+        const { contours, approximated } = hatchContours(entity, factor);
+        const geometry = nestContours(contours, tick, true).geometry;
+        return {
+          id: entity.sourceId,
+          geometry: approximated
+            ? freezeGeometry({
+                ...geometry,
+                approximated: true,
+                toleranceMm:
+                  DXF_CURVE_TOLERANCE_MM + (geometry.approximated ? geometry.toleranceMm : 0),
+              })
+            : geometry,
+        };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error(`HATCH on layer "${entity.layer}": ${message}`);
@@ -301,19 +389,27 @@ export function resolveDxfHatches(entities: readonly DxfEntity[], units: 'mm' | 
 // SVG nonzero fills need the original winding for each boundary after parent-first ordering.
 export function resolveNestedDxf(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
 ) {
-  const factor = units === 'in' ? 25.4 : 1;
+  const factor = dxfUnitFactor(pattern, units);
   if (!layers.length || layers.some((layer) => !pattern.layers.includes(layer)))
     throw new Error('Choose available DXF layers.');
   let vertexCount = 0;
+  let approximated = false;
   const contours: Contour[] = pattern.entities
     .filter((entity) => layers.includes(entity.layer))
-    .map(({ type, tags }) => {
+    .map((entity) => {
+      assertDxfEntity(entity);
+      const { type, tags } = entity;
       // Width/extrusion would change the filled footprint; group 40 is instead the radius for CIRCLE.
       for (const code of [30, 38, 39, 40, 41, 43, 210, 220, 230]) {
-        if (type === 'CIRCLE' && code === 40) continue;
+        if (
+          (type === 'CIRCLE' && code === 40) ||
+          (['ELLIPSE', 'SPLINE'].includes(type) && [40, 41].includes(code)) ||
+          (type === 'SPLINE' && [210, 220, 230].includes(code))
+        )
+          continue;
         const expected = code === 230 ? 1 : 0;
         for (const [key, value] of tags)
           if (key === code && (!Number.isFinite(Number(value)) || Number(value) !== expected))
@@ -331,35 +427,28 @@ export function resolveNestedDxf(
         scaledCoordinate(centre.y + radius);
         return { kind: 'circle', centre, radius, depth: 0 };
       }
+      if (type === 'ELLIPSE' || type === 'SPLINE') {
+        const curve = type === 'ELLIPSE' ? readEllipse(tags, factor) : readSpline(tags, factor);
+        if (!(curve.type === 'ELLIPSE' ? ellipseClosed(curve) : curve.closed))
+          throw new Error(`Open DXF ${type} can be used as linework.`);
+        const vertices =
+          curve.type === 'ELLIPSE' ? approximateEllipse(curve) : approximateSpline(curve);
+        vertexCount += vertices.length;
+        if (vertexCount > 10000) throw new Error('DXF exceeds 10000 vertices.');
+        approximated = true;
+        return { kind: 'path', vertices, depth: 0 };
+      }
       if (type !== 'LWPOLYLINE')
         throw new Error(
           `Unsupported DXF entity ${type}; use closed LWPOLYLINE or CIRCLE boundaries.`,
         );
-      const flags = number(tags, 70, 0);
-      if (!Number.isInteger(flags) || (flags !== 1 && flags !== 129))
-        throw new Error('DXF polyline must be closed and un-fitted.');
-      const vertices: Vertex[] = [];
-      let body: Tag[] = [];
-      const flush = () => {
-        if (!body.length) return;
-        const x = number(body, 10) * factor,
-          y = number(body, 20) * factor,
-          bulge = number(body, 42, 0);
-        scaledCoordinate(x);
-        scaledCoordinate(y);
-        vertices.push([x, y, bulge]);
-        body = [];
-      };
-      for (const tag of tags) {
-        if (tag[0] === 10) {
-          flush();
-          body = [tag];
-        } else if ([20, 42, 40, 41, 91].includes(tag[0]) && body.length) body.push(tag);
-      }
-      flush();
-      const count = number(tags, 90);
-      if (count !== vertices.length || count < 2) throw new Error('DXF vertex count is invalid.');
-      vertexCount += count;
+      const {
+        primitive: { closed, vertices },
+        output,
+      } = readPlacedPolyline(entity, factor);
+      if (output?.some(({ type }) => type === 'ELLIPSE')) approximated = true;
+      if (!closed) throw new Error('DXF polyline must be closed and un-fitted.');
+      vertexCount += vertices.length;
       if (vertexCount > 10000) throw new Error('DXF exceeds 10000 vertices.');
       if (
         vertices.some((v, i) => {
@@ -371,7 +460,17 @@ export function resolveNestedDxf(
       return { kind: 'path', vertices, depth: 0 };
     });
   if (!contours.length) throw new Error('No DXF opening boundaries selected.');
-  return nestContours(contours, boundaryBudget());
+  const nested = nestContours(contours, boundaryBudget());
+  return approximated
+    ? {
+        ...nested,
+        geometry: freezeGeometry({
+          ...nested.geometry,
+          approximated: true,
+          toleranceMm: DXF_CURVE_TOLERANCE_MM,
+        }),
+      }
+    : nested;
 }
 
 function boundaryBudget() {
@@ -509,7 +608,7 @@ function nestContours(contours: readonly Contour[], tick: () => void, explicitPa
 // SVG, replacement recipes and library imports retain resolveDxf's historical strict contract.
 export function resolveMergedDxf(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
   settings?: DxfImportSettings,
 ): GeometryDocument {
@@ -533,8 +632,8 @@ export function resolveMergedDxf(
   );
   if (!entities.length || entities.length > 10000)
     throw new Error('Choose 1–10000 closed DXF boundaries.');
-  if (entities.some((entity) => entity.type === 'HATCH'))
-    return resolveWithHatches({ ...pattern, entities }, units, layers, 'nested', true);
+  if (entities.some(hasExplicitMaterial))
+    return resolveExplicitMaterial({ ...pattern, entities }, units, layers, 'nested', true);
   // Reuse all existing entity, self-intersection, coordinate-range and analytic-curve validation.
   const contours = entities.map((entity) => {
     const contour = resolveDxf({ ...pattern, entities: [entity] }, units, layers).contours[0];

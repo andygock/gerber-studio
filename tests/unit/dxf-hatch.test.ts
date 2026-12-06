@@ -168,6 +168,24 @@ it('round trips the approved F058 solid hatch with point-contact boundaries', ()
   expect(geometry.components).toBe(2);
 });
 
+it('resolves a planar hatch with negative extrusion in world coordinates', () => {
+  const source = read(fixture('mm'));
+  const entities = source.entities.map((entity) => ({
+    ...entity,
+    tags: entity.tags.map(([code, value]) => [code, code === 230 ? '-1' : value] as const),
+  }));
+  const geometry = executeReplacementJob({
+    kind: 'import',
+    pattern: { ...source, entities },
+    units: 'mm',
+    layers: ['Stencil'],
+  });
+  expect(geometry.boundsMm).toEqual({ min: { x: -40, y: -10 }, max: { x: -20, y: 6 } });
+  expect(geometry.areaMm2).toBeCloseTo(320 - 21 * Math.PI, 9);
+  expect(geometry.holes).toBe(1);
+  expect(geometry.components).toBe(2);
+});
+
 it.each([
   [70, '0', 'solid HATCH'],
   [73, '0', 'open boundary'],
@@ -175,7 +193,7 @@ it.each([
   [91, '4', 'group 92'],
   [92, '0', 'polyline'],
   [93, '1', 'count'],
-  [230, '-1', 'normal +Z'],
+  [220, '1', 'tilted'],
 ] as const)(
   'reports unsupported or malformed hatch group %d without importing it',
   (code, value, message) => {

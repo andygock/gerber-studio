@@ -20,6 +20,7 @@ import { finiteNumberText, oneOf, useSessionSetting } from '../viewer/session-se
 import type { PatternSelection } from '../viewer/usePatternSelection';
 import { DxfImportFields } from './DxfImportFields';
 import type { DxfImportSettings, DxfPattern } from './dxf';
+import type { DxfInputUnits } from './dxf/units';
 import { artworkSubset } from './geometry';
 import { PatternPreview } from './PatternPreview';
 import styles from './ReplacementPanel.module.css';
@@ -77,7 +78,7 @@ interface Recipe {
   readonly interpretationOptions?: InterpretationOptions;
   readonly text: string;
   readonly filename: string;
-  readonly units: 'mm' | 'in';
+  readonly units: DxfInputUnits;
   readonly layers: readonly string[];
   readonly dxfSettings?: DxfImportSettings;
   readonly referenceIds: readonly string[];
@@ -133,7 +134,7 @@ export function ReplacementPanel({
   const [format, setFormat] = useState<'dxf' | 'svg' | 'gbr'>('dxf');
   const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [sourceOptions, setSourceOptions] = useState<InterpretationOptions>(gerberOptions);
-  const [units, setUnits] = useState<'mm' | 'in'>('mm'),
+  const [units, setUnits] = useState<DxfInputUnits>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]),
     [confirmed, setConfirmed] = useState(false);
   const [pattern, setPattern] = useState<GeometryDocument | null>(null),
@@ -1009,18 +1010,19 @@ export function ReplacementPanel({
                       value={units}
                       onChange={(e) => {
                         invalidate();
-                        setUnits(e.target.value as 'mm' | 'in');
+                        setUnits(e.target.value as DxfInputUnits);
                         setConfirmed(false);
                         setPattern(null);
                       }}
                     >
                       <option value="mm">Millimetres</option>
                       <option value="in">Inches</option>
+                      {cad.headerUnit && <option value="header">{cad.headerUnit[0]}</option>}
                     </select>
                   </label>
                   <p>
                     {cad.units
-                      ? `Header: ${cad.units}`
+                      ? `Header: ${cad.headerUnit?.[0] ?? cad.units}`
                       : 'Header units missing or unsupported; choose units explicitly.'}
                   </p>
                   <PanelSection

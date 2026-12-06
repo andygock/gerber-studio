@@ -95,6 +95,68 @@ for (const units of ['mm', 'in'] as const) {
     ),
   );
 }
+const supplier = executeReplacementJob({
+  kind: 'read',
+  text: readFileSync('tests/fixtures/dxf-supplier/annotated-mm.dxf', 'utf8'),
+});
+const curves = executeReplacementJob({
+  kind: 'simplifyDxf',
+  pattern: supplier,
+  units: 'mm',
+  layers: ['Cut'],
+  types: ['ELLIPSE', 'SPLINE'],
+  unique: false,
+}).text;
+if (!curves) throw new Error('Missing native supplier curve export.');
+writeFileSync(resolve(directory, 'supplier-curves-mm.dxf'), curves);
+const strip = executeReplacementJob({
+  kind: 'simplifyDxf',
+  pattern: supplier,
+  units: 'mm',
+  layers: ['Stencil'],
+  types: ['LWPOLYLINE'],
+  unique: false,
+}).text;
+if (!strip) throw new Error('Missing native supplier polyline widths.');
+writeFileSync(resolve(directory, 'supplier-width-mm.dxf'), strip);
+const widthMaterial = executeReplacementJob({
+  kind: 'import',
+  pattern: supplier,
+  units: 'mm',
+  layers: ['Stencil'],
+});
+writeFileSync(
+  resolve(directory, 'supplier-width-filled-mm.dxf'),
+  exportDxf(widthMaterial, { mode: 'filled' }),
+);
+const centimetres = executeReplacementJob({
+  kind: 'read',
+  text: readFileSync('tests/fixtures/dxf-supplier/units-cm.dxf', 'utf8'),
+});
+const converted = executeReplacementJob({
+  kind: 'simplifyDxf',
+  pattern: centimetres,
+  units: 'header',
+  layers: ['0'],
+  types: ['CIRCLE'],
+  unique: false,
+}).text;
+if (!converted) throw new Error('Missing converted centimetre drawing.');
+writeFileSync(resolve(directory, 'supplier-converted-mm.dxf'), converted);
+const affine = executeReplacementJob({
+  kind: 'read',
+  text: readFileSync('tests/fixtures/dxf-supplier/affine-polyline-mm.dxf', 'utf8'),
+});
+const affineOutput = executeReplacementJob({
+  kind: 'simplifyDxf',
+  pattern: affine,
+  units: 'mm',
+  layers: affine.layers,
+  types: ['LWPOLYLINE'],
+  unique: false,
+}).text;
+if (!affineOutput) throw new Error('Missing affine polyline linework.');
+writeFileSync(resolve(directory, 'supplier-affine-polylines-mm.dxf'), affineOutput);
 execFileSync(pythonExecutable(process.cwd()), ['scripts/validate-dxf-production.py', directory], {
   stdio: 'inherit',
   windowsHide: true,

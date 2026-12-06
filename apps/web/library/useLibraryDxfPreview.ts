@@ -1,13 +1,14 @@
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import { useEffect, useMemo, useState } from 'react';
 import type { DxfImportSettings, DxfPattern } from '../artwork/dxf';
+import type { DxfInputUnits } from '../artwork/dxf/units';
 import { replacementInWorker } from '../artwork/replacement-worker';
 
 // Material review uses the existing strict admission Worker, not linework that could hide invalid holes.
 // Every immutable control snapshot owns its result; changing units/layers immediately hides stale material.
 export function useLibraryDxfPreview(
   pattern: DxfPattern | null,
-  units: 'mm' | 'in' | '',
+  units: DxfInputUnits | '',
   layers: readonly string[],
   settings: DxfImportSettings,
 ) {

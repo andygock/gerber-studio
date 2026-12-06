@@ -48,15 +48,21 @@ describe('bounded DXF block expansion', () => {
       expect(centres[i]?.[1]).toBeCloseTo(p[1] ?? 0);
     }
   });
-  it('fails cycles, missing definitions, unsupported transforms and expansion overflow', () => {
+  it('fails cycles, missing definitions, hidden inserts and expansion overflow', () => {
     expect(() => readDxf(document(insert, insert))).toThrow('cycle');
     expect(() => readDxf(document(circle, insert.replace('2\nA', '2\nMISSING')))).toThrow(
       'Missing',
     );
-    expect(() => readDxf(document(circle, `${insert}41\n2\n`))).toThrow('non-uniform');
     expect(() => readDxf(document(circle, `${insert}70\n10000\n71\n2\n`))).toThrow('limit');
-    expect(() => readDxf(document(circle, `${insert}30\n1\n`))).toThrow('zero Z');
     expect(() => readDxf(document(circle, `${insert}60\n1\n`))).toThrow('Hidden');
+  });
+  it('checks the board plane after applying block base and insertion elevations', () => {
+    const raised = `${insert}30\n1\n`;
+    const rejected = readDxf(document(circle, raised));
+    expect(rejected.entities[0]?.issue).toContain('zero Z');
+    const cancelled = readDxf(document(`${circle}30\n-1\n`, raised));
+    expect(cancelled.entities[0]?.issue).toBeUndefined();
+    expect(resolveDxf(cancelled, 'mm', ['Pads']).areaMm2).toBeCloseTo(Math.PI / 4, 10);
   });
   it('reverses analytic ARC orientation and signed bulges under reflection', () => {
     const arc = '0\nARC\n10\n0\n20\n0\n40\n1\n50\n0\n51\n90\n';

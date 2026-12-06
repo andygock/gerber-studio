@@ -1,35 +1,55 @@
 import { boundaryEdges, type Contour, contourBounds } from '@gerber-studio/geometry';
 import { exportGerber } from '../../export/gerber';
 import { type DxfImportSettings, type DxfPattern, resolveDxf } from '../dxf';
+import {
+  approximateEllipse,
+  DXF_CURVE_TOLERANCE_MM,
+  ellipseBounds,
+  ellipseClosed,
+} from './ellipse';
 import { dxfLinework } from './linework';
+import { dxfReviewRole } from './review';
+import { approximateSpline } from './spline';
+import type { DxfInputUnits } from './units';
 
 // Generated Gerber is imported through the normal interpreter, so D-code inspection, persistence,
 // editing and geometry all share the existing contract rather than a parallel DXF-only layer model.
 export interface DxfGerber {
   readonly files: readonly { readonly suffix: string; readonly text: string }[];
   readonly summary: string;
+  readonly frameIds: readonly string[];
 }
 
 // A frame is a geometric candidate, not an inferred manufacturing instruction. The dialogue
 // explicitly exposes separation and stroke width; disabling separation retains nested material.
 export function dxfToGerber(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
   settings: DxfImportSettings,
   separateFrames: boolean,
   lineWidthMm: number,
+  closedAsLinework = false,
 ): DxfGerber {
   if (!Number.isFinite(lineWidthMm) || lineWidthMm < 0.001 || lineWidthMm > 10)
     throw new Error('Outline line width must be between 0.001 and 10 mm.');
   if (settings.indices?.some((i) => !Number.isInteger(i) || i < 0 || i >= pattern.entities.length))
     throw new Error('DXF source selection is unavailable.');
-  const selected = pattern.entities.filter(
-    (e, i) =>
-      layers.includes(e.layer) &&
-      settings.types.includes(e.type) &&
-      (!settings.indices || settings.indices.includes(i)),
-  );
+  const selected = pattern.entities
+    .filter(
+      (e, i) =>
+        layers.includes(e.layer) &&
+        settings.types.includes(e.type) &&
+        (!settings.indices || settings.indices.includes(i)),
+    )
+    .filter((entity) => {
+      const { role, reason } = dxfReviewRole(entity);
+      if (role === 'unsupported')
+        throw new Error(
+          `${entity.source?.type ?? entity.type} on layer "${entity.layer}": ${reason}`,
+        );
+      return role !== 'reference';
+    });
   const hatches = selected.filter(({ type }) => type === 'HATCH');
   const primitives = selected.filter(({ type }) => type !== 'HATCH');
   const source = { ...pattern, entities: primitives };
@@ -38,23 +58,39 @@ export function dxfToGerber(
     primitives.length || !hatches.length
       ? dxfLinework(source, units, layers, settings.types)
       : { entities: [], bounds: null };
-  const contours = drawing.entities.map(({ primitive: p }): Contour | null =>
-    p.type === 'CIRCLE'
-      ? { kind: 'circle', centre: { x: p.centre[0], y: p.centre[1] }, radius: p.radius, depth: 0 }
-      : p.type === 'LWPOLYLINE' && p.closed
-        ? { kind: 'path', vertices: p.vertices, depth: 0 }
-        : null,
+  const contours = drawing.entities.map(
+    ({ primitive: p, material }): Contour | null =>
+      material?.contours[0] ??
+      (closedAsLinework
+        ? null
+        : p.type === 'CIRCLE'
+          ? {
+              kind: 'circle',
+              centre: { x: p.centre[0], y: p.centre[1] },
+              radius: p.radius,
+              depth: 0,
+            }
+          : p.type === 'LWPOLYLINE' && p.closed
+            ? { kind: 'path', vertices: p.vertices, depth: 0 }
+            : p.type === 'ELLIPSE' && ellipseClosed(p)
+              ? { kind: 'path', vertices: approximateEllipse(p), depth: 0 }
+              : p.type === 'SPLINE' && p.closed
+                ? { kind: 'path', vertices: approximateSpline(p), depth: 0 }
+                : null),
   );
-  const bounds = drawing.entities.map(({ primitive: p }, i) => {
+  const bounds = drawing.entities.map(({ primitive: p, material }, i) => {
+    if (material) return material.boundsMm;
     const c = contours[i];
     if (c) return contourBounds(c);
     // Whole-circle bounds conservatively enclose an open arc; they can refuse frame recognition
     // but cannot wrongly classify a frame that intersects that arc.
-    if (p.type === 'ARC')
+    if (p.type === 'ARC' || p.type === 'CIRCLE')
       return {
         min: { x: p.centre[0] - p.radius, y: p.centre[1] - p.radius },
         max: { x: p.centre[0] + p.radius, y: p.centre[1] + p.radius },
       };
+    if (p.type === 'ELLIPSE') return ellipseBounds(p);
+    if (p.type === 'SPLINE') return drawing.bounds;
     const points = p.type === 'LINE' ? [p.start, p.end] : p.type === 'LWPOLYLINE' ? p.vertices : [];
     if (p.type === 'LWPOLYLINE' && p.vertices.some((v) => v[2] !== 0)) return drawing.bounds;
     return {
@@ -65,6 +101,13 @@ export function dxfToGerber(
   const frames = new Set<number>();
   if (separateFrames && !hatches.length && contours.filter(Boolean).length >= 3)
     for (const [i, c] of contours.entries()) {
+      const candidate = drawing.entities[i];
+      if (
+        candidate?.primitive.type !== 'LWPOLYLINE' ||
+        candidate.primitive.widths ||
+        candidate.output
+      )
+        continue;
       if (c?.kind !== 'path' || c.vertices.length !== 4 || c.vertices.some((v) => v[2] !== 0))
         continue;
       const b = bounds[i];
@@ -128,8 +171,14 @@ export function dxfToGerber(
     ];
     let edges = 0;
     for (const { primitive: p } of linework) {
-      if (p.type === 'CIRCLE') throw new Error('Unexpected circle outline classification.');
-      if (p.type === 'ARC') {
+      if (p.type === 'CIRCLE') {
+        const x = Math.round((p.centre[0] + p.radius) * 1e6);
+        const cx = Math.round(p.centre[0] * 1e6);
+        if (x === cx) throw new Error('Gerber outline circle collapses on the output grid.');
+        const start = point(p.centre[0] + p.radius, p.centre[1]);
+        lines.push(`${start}D02*`, `G03${start}I${coord((cx - x) / 1e6)}J0D01*`);
+        edges++;
+      } else if (p.type === 'ARC') {
         const a = (p.start * Math.PI) / 180,
           b = (p.end * Math.PI) / 180;
         const x = p.centre[0] + p.radius * Math.cos(a),
@@ -149,9 +198,14 @@ export function dxfToGerber(
         const vertices =
           p.type === 'LINE'
             ? [[p.start[0], p.start[1], 0] as const, [p.end[0], p.end[1], 0] as const]
-            : p.vertices;
+            : p.type === 'ELLIPSE'
+              ? approximateEllipse(p)
+              : p.type === 'SPLINE'
+                ? approximateSpline(p)
+                : p.vertices;
         // Edge-local boundaries avoid inventing a closing edge for open paths.
-        for (let i = 0; i < vertices.length - (p.type === 'LINE' || !p.closed ? 1 : 0); i++) {
+        const closed = p.type === 'ELLIPSE' ? ellipseClosed(p) : p.type !== 'LINE' && p.closed;
+        for (let i = 0; i < vertices.length - (closed ? 0 : 1); i++) {
           const a = vertices[i],
             b = vertices[(i + 1) % vertices.length];
           if (!a || !b) throw new Error('Missing DXF outline endpoint.');
@@ -188,8 +242,20 @@ export function dxfToGerber(
       tools.add(tool);
     }
   }
+  const curveNote = drawing.entities.some(
+    ({ primitive, material, output }) =>
+      ['ELLIPSE', 'SPLINE'].includes(primitive.type) ||
+      material?.approximated ||
+      output?.some(({ type }) => type === 'ELLIPSE'),
+  )
+    ? ` · Curve chord tolerance: ${DXF_CURVE_TOLERANCE_MM} mm`
+    : '';
   return {
     files,
-    summary: `Flashes: ${flashes} · Aperture types: ${tools.size} · Enclosing frames: ${frames.size} · Outline entities: ${linework.length}`,
+    frameIds: [...frames].flatMap((i) => {
+      const entry = drawing.entities[i];
+      return entry ? [entry.id] : [];
+    }),
+    summary: `Flashes: ${flashes} · Aperture types: ${tools.size} · Enclosing frames: ${frames.size} · Outline entities: ${linework.length}${curveNote}`,
   };
 }

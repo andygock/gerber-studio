@@ -13,9 +13,27 @@ export type DxfPrimitive =
     }
   | { readonly type: 'LINE'; readonly start: Point; readonly end: Point }
   | {
+      readonly type: 'ELLIPSE';
+      readonly centre: Point;
+      readonly major: Point;
+      readonly ratio: number;
+      readonly start: number;
+      readonly end: number;
+    }
+  | {
+      readonly type: 'SPLINE';
+      readonly degree: number;
+      readonly knots: readonly number[];
+      readonly control: readonly Point[];
+      readonly weights: readonly number[];
+      readonly closed: boolean;
+      readonly periodic: boolean;
+    }
+  | {
       readonly type: 'LWPOLYLINE';
       readonly vertices: readonly (readonly [number, number, number])[];
       readonly closed: boolean;
+      readonly widths?: readonly (readonly [number, number])[];
     };
 export interface DxfLineworkLayer {
   readonly name: string;
@@ -83,12 +101,81 @@ export function exportDxfLinework(
           31,
           0,
         );
+      } else if (e.type === 'ELLIPSE') {
+        if (!(e.ratio > 0 && e.ratio <= 1) || !Math.hypot(...e.major))
+          throw new Error('Invalid DXF ellipse axes.');
+        put(
+          100,
+          'AcDbEllipse',
+          10,
+          e.centre[0] * scale,
+          20,
+          e.centre[1] * scale,
+          30,
+          0,
+          11,
+          e.major[0] * scale,
+          21,
+          e.major[1] * scale,
+          31,
+          0,
+          40,
+          e.ratio,
+          41,
+          e.start,
+          42,
+          e.end,
+        );
+      } else if (e.type === 'SPLINE') {
+        vertices += e.control.length;
+        if (
+          e.degree < 1 ||
+          e.control.length <= e.degree ||
+          vertices > 50000 ||
+          e.knots.length !== e.control.length + e.degree + 1 ||
+          (e.weights.length && e.weights.length !== e.control.length)
+        )
+          throw new Error('Invalid DXF spline degree, knot or control point count.');
+        const flags = 8 | (e.closed ? 1 : 0) | (e.periodic ? 2 : 0) | (e.weights.length ? 4 : 0);
+        put(
+          100,
+          'AcDbSpline',
+          210,
+          0,
+          220,
+          0,
+          230,
+          1,
+          70,
+          flags,
+          71,
+          e.degree,
+          72,
+          e.knots.length,
+          73,
+          e.control.length,
+          74,
+          0,
+        );
+        for (const knot of e.knots) put(40, knot);
+        for (const weight of e.weights) put(41, weight);
+        for (const [x, y] of e.control) put(10, x * scale, 20, y * scale, 30, 0);
       } else {
         vertices += e.vertices.length;
         if (e.vertices.length < 2 || vertices > 50000)
           throw new Error('Invalid DXF linework vertex count.');
         put(100, 'AcDbPolyline', 90, e.vertices.length, 70, e.closed ? 1 : 0);
-        for (const [x, y, b] of e.vertices) put(10, x * scale, 20, y * scale, 42, b);
+        if (
+          e.widths &&
+          (e.widths.length !== e.vertices.length || e.widths.some(([a, b]) => a < 0 || b < 0))
+        )
+          throw new Error('Invalid DXF polyline widths.');
+        for (const [i, [x, y, b]] of e.vertices.entries()) {
+          put(10, x * scale, 20, y * scale);
+          const widths = e.widths?.[i];
+          if (widths) put(40, widths[0] * scale, 41, widths[1] * scale);
+          put(42, b);
+        }
       }
     }
   const text = finish();

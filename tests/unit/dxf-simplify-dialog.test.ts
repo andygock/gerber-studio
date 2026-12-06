@@ -169,7 +169,7 @@ it('previews filled hatch paths and publishes the reviewed material only after c
   await screen.findByText(/2 entities · 20.000 × 16.000 mm/);
   expect(
     screen.getByRole('img', { name: 'DXF preview' }).querySelectorAll('[fill-rule="evenodd"]'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
   expect(imported).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText('Marks', { exact: true }));
@@ -198,6 +198,8 @@ it('imports selected circles as openings while strict touching-boundary admissio
   fireEvent.change(screen.getByLabelText('DXF boundary interpretation'), {
     target: { value: 'openings' },
   });
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/4 entities ·/);
   await act(async () => fireEvent.click(screen.getByText('Add material as new layer')));
   await waitFor(() => expect(imported).toHaveBeenCalled());
   const geometry = imported.mock.calls[0]?.[0] as unknown as {
@@ -206,6 +208,35 @@ it('imports selected circles as openings while strict touching-boundary admissio
   };
   expect(geometry.areaMm2).toBeCloseTo(Math.PI, 8);
   expect(geometry.components).toBe(4);
+});
+
+it('reviews references and requires explicit exclusion of off-plane supplier entities', async () => {
+  const text = readFileSync('tests/fixtures/dxf-supplier/annotated-mm.dxf', 'utf8');
+  const imported = vi.fn((_geometry: GeometryDocument, _name: string) => true);
+  render(
+    createElement(DxfSimplifyDialog, {
+      initialFile: { name: 'supplier.dxf', size: text.length, text: async () => text },
+      onClose: vi.fn(),
+      onImport: imported,
+    }),
+  );
+  await screen.findByText(/Exclude or resolve the 2 unsupported/);
+  expect(screen.getByLabelText(/CIRCLE #5D.*unsupported.*tilted/)).toBeTruthy();
+  expect(screen.getByLabelText(/HATCH #5F.*reference/)).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'DXF preview' }).textContent).toContain('Tooling datum');
+  expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByText('Add material as new layer') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText('Reject', { exact: true }));
+  fireEvent.click(screen.getByLabelText('Cut', { exact: true }));
+  fireEvent.click(screen.getByLabelText(/CIRCLE #44.*material/));
+  fireEvent.click(screen.getByText('Preview simplified DXF'));
+  await screen.findByText(/4 entities ·/);
+  expect(imported).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Add material as new layer'));
+  await waitFor(() => expect(imported).toHaveBeenCalledOnce());
+  const geometry = imported.mock.calls[0]?.[0];
+  expect(geometry?.areaMm2).toBeCloseTo(12 + 2 * Math.PI, 8);
+  expect(geometry?.components).toBe(2);
 });
 
 it('previews the explicit outside perimeter without consuming independent circles', async () => {
@@ -272,6 +303,8 @@ it('requires an explicit preview when the source has no physical units', async (
   await screen.findByText('Choose drawing units, then preview.');
   expect((screen.getByText('Download simplified DXF') as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByText('Import as Gerber') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByText('Add material as new layer') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByText('Add circles as openings') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByText('Preview simplified DXF'));
   await screen.findByText(/1 entities · 2.000 × 2.000/);
   await waitFor(() =>

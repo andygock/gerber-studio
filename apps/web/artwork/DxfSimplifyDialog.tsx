@@ -10,13 +10,30 @@ import type { DxfSimplification, ReplacementJob } from '../workers/replacement';
 import { DxfImportFields } from './DxfImportFields';
 import styles from './DxfSimplifyDialog.module.css';
 import type { DxfImportSettings, DxfPattern } from './dxf';
+import { ellipseClosed, ellipsePoint, ellipseSweep } from './dxf/ellipse';
 import type { DxfGerber } from './dxf/gerber';
+import { dxfReviewRole } from './dxf/review';
+import { approximateSpline } from './dxf/spline';
+import type { DxfInputUnits } from './dxf/units';
 import { replacementInWorker } from './replacement-worker';
 
 // SVG uses a camera-only Y flip; the authoritative primitives and downloaded coordinates stay Y up.
 export function dxfPath(p: DxfPrimitive): string {
   if (p.type === 'LINE') return `M${p.start.join(',')} L${p.end.join(',')}`;
   if (p.type === 'CIRCLE') return '';
+  if (p.type === 'SPLINE') {
+    const points = approximateSpline(p).map(([x, y]) => `${x},${y}`);
+    return `M${points.join(' L')}${p.closed ? ' Z' : ''}`;
+  }
+  if (p.type === 'ELLIPSE') {
+    const radius = Math.hypot(...p.major);
+    const rotation = (Math.atan2(p.major[1], p.major[0]) * 180) / Math.PI;
+    const start = ellipsePoint(p, p.start).join(',');
+    const arc = ` A${radius},${radius * p.ratio} ${rotation}`;
+    if (ellipseClosed(p))
+      return `M${start}${arc} 0 1 ${ellipsePoint(p, p.start + Math.PI).join(',')}${arc} 0 1 ${start} Z`;
+    return `M${start}${arc} ${ellipseSweep(p) > Math.PI ? 1 : 0} 1 ${ellipsePoint(p, p.end).join(',')}`;
+  }
   if (p.type === 'ARC') {
     const a = (p.start * Math.PI) / 180,
       b = (p.end * Math.PI) / 180,
@@ -64,9 +81,10 @@ export function DxfSimplifyDialog({
   const [dragging, setDragging] = useState(false);
   const [failure, setFailure] = useState<{ operation: string; details: string } | null>(null);
   const [mergeOuter, setMergeOuter] = useState(true);
+  const [closedAsLinework, setClosedAsLinework] = useState(false);
   const [pattern, setPattern] = useState<DxfPattern | null>(null),
     [name, setName] = useState('drawing');
-  const [units, setUnits] = useState<'mm' | 'in'>('mm'),
+  const [units, setUnits] = useState<DxfInputUnits>('mm'),
     [layers, setLayers] = useState<readonly string[]>([]);
   const [settings, setSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const [indices, setIndices] = useState<readonly number[]>([]),
@@ -145,6 +163,7 @@ export function DxfSimplifyDialog({
         setSettings({ mode: 'nested', types });
         setIndices(next.entities.map((_, i) => i));
         setMergeOuter(true);
+        setClosedAsLinework(false);
         setUnique(false);
         setOutside(false);
         // Known header units can show a provisional linework preview without guessing material polarity.
@@ -158,6 +177,9 @@ export function DxfSimplifyDialog({
               layers: next.layers,
               types,
               unique: false,
+              review: true,
+              materialMode: 'nested',
+              mergeTouchingOuter: true,
             },
             signal,
           );
@@ -185,12 +207,26 @@ export function DxfSimplifyDialog({
             layers,
             settings: { ...settings, indices },
             separateFrames,
+            closedAsLinework,
             lineWidthMm,
           }
         : null,
-    [pattern, unitsConfirmed, units, layers, settings, indices, separateFrames, lineWidthMm],
+    [
+      pattern,
+      unitsConfirmed,
+      units,
+      layers,
+      settings,
+      indices,
+      separateFrames,
+      closedAsLinework,
+      lineWidthMm,
+    ],
   );
-  const gerberReview = recognised?.job === gerberJob ? recognised.result : null;
+  const unresolved = result?.review.filter(({ role }) => role === 'unsupported').length ?? 0;
+  const material = result?.review.filter(({ role }) => role === 'material') ?? [];
+  const gerberReview =
+    result && !unresolved && recognised?.job === gerberJob ? recognised.result : null;
   useEffect(() => {
     if (!supportsGerber || !gerberJob) {
       setGerberFailure('Choose drawing units, then preview.');
@@ -225,6 +261,10 @@ export function DxfSimplifyDialog({
             indices,
             unique,
             outside,
+            review: true,
+            materialMode: settings.mode,
+            mergeTouchingOuter: mergeOuter,
+            closedAsLinework,
           },
           signal,
         );
@@ -235,21 +275,27 @@ export function DxfSimplifyDialog({
       }, 'Preview simplified DXF');
   };
   const importMaterial = (selection: DxfImportSettings = settings) => {
-    if (pattern)
+    if (pattern && result && !unresolved)
       void run(async (signal) => {
         let geometry: GeometryDocument;
         try {
-          geometry = await replacementInWorker(
-            {
-              kind: 'import',
-              pattern,
-              units,
-              layers,
-              dxfSettings: { ...selection, indices },
-              mergeTouchingOuter: mergeOuter && selection.mode === 'nested',
-            },
-            signal,
-          );
+          geometry =
+            selection === settings && result.material
+              ? result.material
+              : await replacementInWorker(
+                  {
+                    kind: 'import',
+                    pattern,
+                    units,
+                    layers,
+                    dxfSettings: {
+                      ...selection,
+                      indices: material.map(({ index }) => index),
+                    },
+                    mergeTouchingOuter: mergeOuter && selection.mode === 'nested',
+                  },
+                  signal,
+                );
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           if (message.includes('DXF boundaries cross or touch'))
@@ -321,8 +367,13 @@ export function DxfSimplifyDialog({
   };
   const bounds = result?.bounds,
     w = bounds ? bounds.max.x - bounds.min.x : 1,
-    h = bounds ? bounds.max.y - bounds.min.y : 1,
-    pad = Math.max(w, h, 1) * 0.05;
+    h = bounds ? bounds.max.y - bounds.min.y : 1;
+  const previewBounds = result?.previewBounds;
+  const previewWidth = previewBounds ? previewBounds.max.x - previewBounds.min.x : 1;
+  const previewHeight = previewBounds ? previewBounds.max.y - previewBounds.min.y : 1;
+  const span = Math.max(previewWidth, previewHeight, 0.01);
+  const pad = span * 0.05;
+  const marker = span * 0.012;
   return (
     <dialog
       ref={dialog}
@@ -389,16 +440,17 @@ export function DxfSimplifyDialog({
                   aria-label="DXF drawing units"
                   onChange={(e) => {
                     invalidate();
-                    setUnits(e.target.value as 'mm' | 'in');
+                    setUnits(e.target.value as DxfInputUnits);
                   }}
                 >
                   <option value="mm">Millimetres</option>
                   <option value="in">Inches</option>
+                  {pattern.headerUnit && <option value="header">{pattern.headerUnit[0]}</option>}
                 </select>
               </label>
               <p>
                 {pattern.units
-                  ? `Header: ${pattern.units}`
+                  ? `Header: ${pattern.headerUnit?.[0] ?? pattern.units}`
                   : 'Header units missing or unsupported; choose units explicitly.'}
               </p>
               <fieldset>
@@ -429,6 +481,17 @@ export function DxfSimplifyDialog({
                   setSettings(value);
                 }}
               />
+              <label>
+                <input
+                  type="checkbox"
+                  checked={closedAsLinework}
+                  onChange={(event) => {
+                    invalidate();
+                    setClosedAsLinework(event.target.checked);
+                  }}
+                />
+                Keep closed boundaries as linework
+              </label>
               {settings.mode === 'nested' && (
                 <label>
                   <input
@@ -489,27 +552,67 @@ export function DxfSimplifyDialog({
             role="img"
             aria-label="DXF preview"
             viewBox={
-              bounds
-                ? `${bounds.min.x - pad} ${-bounds.max.y - pad} ${w + 2 * pad} ${h + 2 * pad}`
+              previewBounds
+                ? `${previewBounds.min.x - pad} ${-previewBounds.max.y - pad} ${previewWidth + 2 * pad} ${previewHeight + 2 * pad}`
                 : '0 0 1 1'
             }
           >
             <g transform="scale(1,-1)">
+              {result?.material && (
+                <path
+                  className={styles.hatch}
+                  fillRule="evenodd"
+                  d={result.material.contours.map(contourPath).join(' ')}
+                />
+              )}
               {result?.hatches.map(({ id, geometry }) => (
                 <path
                   key={id}
-                  className={styles.hatch}
-                  fillRule="evenodd"
+                  className={result.material ? undefined : styles.hatch}
+                  fillRule={result.material ? undefined : 'evenodd'}
                   d={geometry.contours.map(contourPath).join(' ')}
                 />
               ))}
-              {result?.drawing.entities.map(({ id, primitive: p }) =>
-                p.type === 'CIRCLE' ? (
+              {result?.drawing.entities.map(({ id, primitive: p, material }) =>
+                material ? (
+                  <path
+                    key={id}
+                    className={result.material ? undefined : styles.hatch}
+                    fillRule="evenodd"
+                    d={material.contours.map(contourPath).join(' ')}
+                  />
+                ) : p.type === 'CIRCLE' ? (
                   <circle key={id} cx={p.centre[0]} cy={p.centre[1]} r={p.radius} />
                 ) : (
                   <path key={id} d={dxfPath(p)} />
                 ),
               )}
+              {result?.references.map(({ index, anchor, end, label, contours }) => (
+                <g key={index} className={styles.reference}>
+                  {contours && <path d={contours.map(contourPath).join(' ')} />}
+                  {anchor && (
+                    <>
+                      {end ? (
+                        <path d={`M${anchor.x},${anchor.y} L${end.x},${end.y}`} />
+                      ) : (
+                        <path
+                          d={`M${anchor.x - marker},${anchor.y} h${2 * marker} M${anchor.x},${anchor.y - marker} v${2 * marker}`}
+                        />
+                      )}
+                      {label && (
+                        <text
+                          x={anchor.x + marker}
+                          y={-anchor.y - marker}
+                          fontSize={2 * marker}
+                          transform="scale(1,-1)"
+                        >
+                          {label}
+                        </text>
+                      )}
+                    </>
+                  )}
+                </g>
+              ))}
             </g>
           </svg>
           {result && (
@@ -520,6 +623,18 @@ export function DxfSimplifyDialog({
           )}
           {!!result?.hatches.length && (
             <p>Simplified DXF downloads require a linework-only selection.</p>
+          )}
+          {!!unresolved && (
+            <p role="status">
+              Exclude or resolve the {unresolved} unsupported selected entities before importing or
+              downloading.
+            </p>
+          )}
+          {result?.materialIssue && <p role="status">Material preview: {result.materialIssue}</p>}
+          {result?.material?.approximated && (
+            <p>
+              Material approximation tolerance: {result.material.toleranceMm.toPrecision(3)} mm.
+            </p>
           )}
           {pattern && (
             <>
@@ -561,21 +676,37 @@ export function DxfSimplifyDialog({
                 {pattern.entities
                   .map((e, i) => ({ entity: e, index: i }))
                   .slice(page * 100, (page + 1) * 100)
-                  .map(({ entity: e, index: i }) => (
-                    <label key={e.sourceId}>
-                      <input
-                        type="checkbox"
-                        checked={indices.includes(i)}
-                        onChange={() => {
-                          invalidate();
-                          setIndices(
-                            indices.includes(i) ? indices.filter((n) => n !== i) : [...indices, i],
-                          );
-                        }}
-                      />
-                      {i + 1} · {e.layer} · {e.type}
-                    </label>
-                  ))}
+                  .map(({ entity: e, index: i }) => {
+                    const current = result?.review.find(({ index }) => index === i);
+                    const { role, reason } = current ?? dxfReviewRole(e, closedAsLinework);
+                    const included =
+                      indices.includes(i) &&
+                      layers.includes(e.layer) &&
+                      settings.types.includes(e.type);
+                    const identity = e.source?.handle ? ` #${e.source.handle}` : '';
+                    const label = e.source?.type ?? e.type;
+                    const frame = e.sourceId && gerberReview?.frameIds.includes(e.sourceId);
+                    return (
+                      <label key={e.sourceId}>
+                        <input
+                          type="checkbox"
+                          checked={indices.includes(i)}
+                          onChange={() => {
+                            invalidate();
+                            setIndices(
+                              indices.includes(i)
+                                ? indices.filter((n) => n !== i)
+                                : [...indices, i],
+                            );
+                          }}
+                        />
+                        {i + 1} · {e.layer} · {label}
+                        {identity} · {included ? role : 'excluded'}
+                        {included && frame ? ' · Gerber outline' : ''}
+                        {reason ? ` · ${reason}` : ''}
+                      </label>
+                    );
+                  })}
               </div>
             </>
           )}
@@ -654,7 +785,7 @@ export function DxfSimplifyDialog({
         )}
         <button
           type="button"
-          disabled={busy || !pattern || !indices.length || !layers.length || !settings.types.length}
+          disabled={busy || !unitsConfirmed || !!unresolved || !material.length}
           onClick={() => importMaterial()}
         >
           Add material as new layer
@@ -663,6 +794,9 @@ export function DxfSimplifyDialog({
           type="button"
           disabled={
             busy ||
+            !unitsConfirmed ||
+            !result ||
+            !!unresolved ||
             !pattern?.entities.some(
               (e, i) => e.type === 'CIRCLE' && layers.includes(e.layer) && indices.includes(i),
             )

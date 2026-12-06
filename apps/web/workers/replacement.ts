@@ -1,4 +1,4 @@
-import { type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
+import { contourBounds, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { type InterpretationOptions, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type {
   ArtworkReplacement,
@@ -24,6 +24,13 @@ import {
   uniqueDxfEdges,
   writeDxfLinework,
 } from '../artwork/dxf/linework';
+import {
+  type DxfReference,
+  type DxfReviewItem,
+  dxfReference,
+  dxfReviewRole,
+} from '../artwork/dxf/review';
+import { type DxfInputUnits, dxfUnitFactor } from '../artwork/dxf/units';
 import { artworkSubset, pasteArtwork } from '../artwork/geometry';
 import { type MirrorAxis, mirrorArtwork } from '../artwork/mirror';
 import { copyArtwork, mergeArtworkSubsets, moveArtwork } from '../artwork/move';
@@ -74,6 +81,11 @@ export interface DxfSimplification {
   readonly drawing: DxfLinework;
   readonly hatches: ReturnType<typeof resolveDxfHatches>;
   readonly bounds: DxfLinework['bounds'];
+  readonly previewBounds: DxfLinework['bounds'];
+  readonly review: readonly DxfReviewItem[];
+  readonly references: readonly DxfReference[];
+  readonly material: GeometryDocument | null;
+  readonly materialIssue: string | null;
   readonly text: string | null;
   readonly duplicates: number;
 }
@@ -85,10 +97,11 @@ export type ReplacementJob =
   | {
       readonly kind: 'dxfGerber';
       readonly pattern: DxfPattern;
-      readonly units: 'mm' | 'in';
+      readonly units: DxfInputUnits;
       readonly layers: readonly string[];
       readonly settings: DxfImportSettings;
       readonly separateFrames: boolean;
+      readonly closedAsLinework?: boolean;
       readonly lineWidthMm: number;
     }
   | {
@@ -138,10 +151,14 @@ export type ReplacementJob =
       readonly kind: 'simplifyDxf';
       readonly outside?: boolean;
       readonly pattern: DxfPattern;
-      readonly units: 'mm' | 'in';
+      readonly units: DxfInputUnits;
       readonly layers: readonly string[];
       readonly types: readonly string[];
       readonly indices?: readonly number[];
+      readonly review?: boolean;
+      readonly materialMode?: DxfImportSettings['mode'];
+      readonly closedAsLinework?: boolean;
+      readonly mergeTouchingOuter?: boolean;
       readonly unique: boolean;
     }
   | {
@@ -221,7 +238,7 @@ export type ReplacementJob =
       readonly mergeTouchingOuter?: boolean;
       readonly dxfSettings?: DxfImportSettings;
       readonly pattern: DxfPattern;
-      readonly units: 'mm' | 'in';
+      readonly units: DxfInputUnits;
       readonly layers: readonly string[];
     }
   | {
@@ -306,6 +323,7 @@ export function executeReplacementJob(
       job.settings,
       job.separateFrames,
       job.lineWidthMm,
+      job.closedAsLinework,
     );
   if (job.kind === 'stencilAssignments') {
     const assignmentRows = assignStencil(job.input, job.setup);
@@ -454,31 +472,87 @@ export function executeReplacementJob(
     } as StencilModificationPreview;
   }
   if (job.kind === 'simplifyDxf') {
-    const pattern = job.indices
-      ? {
-          ...job.pattern,
-          entities: job.pattern.entities.filter((_, i) => job.indices?.includes(i)),
-        }
-      : job.pattern;
-    const selected = pattern.entities.filter(
-      (entity) => job.layers.includes(entity.layer) && job.types.includes(entity.type),
+    const pattern = job.pattern;
+    const indices = job.indices && new Set(job.indices);
+    const selected = pattern.entities.flatMap((entity, index) =>
+      job.layers.includes(entity.layer) &&
+      job.types.includes(entity.type) &&
+      (!indices || indices.has(index))
+        ? [{ entity, index }]
+        : [],
     );
-    const hatches = resolveDxfHatches(selected, job.units);
-    const primitives = selected.filter(({ type }) => type !== 'HATCH');
+    const factor = dxfUnitFactor(pattern, job.units);
+    const review: DxfReviewItem[] = [];
+    const references: DxfReference[] = [];
+    const admitted = selected.flatMap(({ entity, index }) => {
+      if (!job.review) return [entity];
+      const item: DxfReviewItem = { index, ...dxfReviewRole(entity, job.closedAsLinework) };
+      if (item.role === 'reference') {
+        try {
+          references.push(dxfReference(entity, index, factor));
+        } catch (error) {
+          review.push({ ...item, reason: error instanceof Error ? error.message : String(error) });
+          return [];
+        }
+      }
+      review.push(item);
+      return item.role === 'material' || item.role === 'linework' ? [entity] : [];
+    });
+    const hatches = resolveDxfHatches(admitted, factor);
+    const primitives = admitted.filter(({ type }) => type !== 'HATCH');
     const raw =
-      primitives.length || !hatches.length
+      primitives.length || (!hatches.length && !job.review)
         ? dxfLinework({ ...pattern, entities: primitives }, job.units, job.layers, job.types)
         : { entities: [], bounds: null };
     const drawing = job.outside ? outsideDxfPolylines(raw) : raw;
     const result = job.unique ? uniqueDxfEdges(drawing) : { drawing, removed: 0 };
+    const bounds = unionBounds([
+      result.drawing.bounds,
+      ...hatches.map(({ geometry }) => geometry.boundsMm),
+    ]);
+    const materialEntities = review.flatMap(({ index, role }) => {
+      const entity = pattern.entities[index];
+      return role === 'material' && entity ? [entity] : [];
+    });
+    let material: GeometryDocument | null = null;
+    let materialIssue: string | null = null;
+    if (job.materialMode && materialEntities.length) {
+      const source = { ...pattern, entities: materialEntities };
+      try {
+        material =
+          job.materialMode === 'nested' && job.mergeTouchingOuter
+            ? resolveMergedDxf(source, job.units, job.layers)
+            : resolveDxf(source, job.units, job.layers, {
+                mode: job.materialMode,
+                types: [...new Set(materialEntities.map(({ type }) => type))],
+              });
+      } catch (error) {
+        materialIssue = error instanceof Error ? error.message : String(error);
+      }
+    }
     return {
       drawing: result.drawing,
       hatches,
-      bounds: unionBounds([
-        result.drawing.bounds,
-        ...hatches.map(({ geometry }) => geometry.boundsMm),
+      bounds,
+      previewBounds: unionBounds([
+        bounds,
+        material?.boundsMm ?? null,
+        ...references.flatMap(({ anchor, end, contours }) => [
+          ...(anchor ? [{ min: anchor, max: anchor }] : []),
+          ...(end ? [{ min: end, max: end }] : []),
+          ...(contours?.map(contourBounds) ?? []),
+        ]),
       ]),
-      text: hatches.length ? null : writeDxfLinework(result.drawing, job.units),
+      review,
+      references,
+      material,
+      materialIssue,
+      text:
+        hatches.length ||
+        !result.drawing.entities.length ||
+        review.some(({ role }) => role === 'unsupported')
+          ? null
+          : writeDxfLinework(result.drawing, job.units === 'in' ? 'in' : 'mm'),
       duplicates: result.removed,
     };
   }

@@ -1,5 +1,24 @@
 # Independently verified reference fixtures
 
+## Annotated supplier DXF — 2026-12-07
+
+Codex authored [annotated-mm.dxf](../tests/fixtures/dxf-supplier/annotated-mm.dxf) in ezdxf 1.4.3 and reopened the ASCII AC1027 drawing with a clean audit. LF SHA-256 `391a446409b449cdc105a234101d7909d614d3866ecfc8ef1fa30774b443036c`. Elementary circle, affine, and trapezoid calculations give the following expectations. Use 10⁻⁹ mm for analytic coordinates and 10⁻⁹ mm² for analytic areas.
+
+| Source | Independent result |
+| --- | --- |
+| Board legacy polyline `35` | A positive unit bulge from (10, −6) to (14, −6) mm followed by the closing chord encloses the lower half of a radius 2 mm circle. Bounds (10, −8)–(14, −6) mm and area 2π mm². |
+| Stencil legacy polyline `39` | An open 4 mm straight span widens from 2 to 4 mm. Its four corners are (20, −7), (20, −5), (24, −4), (24, −8) mm and its area is 12 mm². ezdxf TraceBuilder confirms the same footprint. |
+| Array insert `42` | Base point (1, 1) mm, scale (−2, 3), rotation 90° and unscaled column offset (0, 8) mm yield lines (30, 5)–(24, 3) and (30, 13)–(24, 11) mm. The reflected quarter arcs become elliptical arcs centred at (30, 3) and (30, 11) mm, with endpoints (30, 1) and (27, 3), and the same endpoints translated by (0, 8) mm. ezdxf virtual inserts confirm both instances. The lines inherit Board and the arcs retain Cut. |
+| Marks circle `44` | The OCS basis for extrusion (0, 0, −1) maps the source centre (−45, 2) to world (45, 2) mm. The radius remains 1 mm. ezdxf OCS conversion confirms the centre. |
+| Cut ellipse `45` and rational spline `46` | The ellipse bounds (46, 3)–(54, 7) mm with area 8π mm². The spline is a radius 2 mm quarter circle about (60, 0) mm with endpoints (62, 0) and (60, 2) mm and midpoint (60 + √2, √2) mm, confirmed by ezdxf spline evaluation. |
+| Review entities | Point `47`, text `48`, dimension `49` and ANSI31 hatch `5F` describe reference features. Circle `5D` is tilted by 45° and line `5E` is at world Z = 1 mm. Both belong to Reject. |
+
+The [centimetre drawing](../tests/fixtures/dxf-supplier/units-cm.dxf) uses `$INSUNITS=5`. A centre of (2.5, −1.2) cm and radius of 0.3 cm convert to (25, −12) mm and 3 mm, with bounds (22, −15)–(28, −9) mm and area 9π mm². ezdxf 1.4.3 independently reopened and audited the file and confirmed the bounds. LF SHA-256 `2c00e32a8338196e58802e46a5af60fd730f36011bfc767a501609bd59619b8b`.
+
+For the supplier circle `44`, a 0.05 mm drawn outline has radii 0.975 and 1.025 mm, one hole and area 0.1π mm². That cross-check distinguishes an independent closed cut path from a filled disc.
+
+The [affine polyline drawing](../tests/fixtures/dxf-supplier/affine-polyline-mm.dxf) uses block scales (2, 3). The 2 mm-radius lower half-disc becomes a half-ellipse with bounds (100, 14)–(108, 20) mm and area 12π mm². The tapered strip becomes a trapezoid with corners (10, −8), (10, −2), (18, −11), (18, 1) mm and area 72 mm². Codex verified the affine coordinates and area scaling independently and cross-checked the insert transforms and strip with ezdxf 1.4.3 and TraceBuilder. LF SHA-256 `346cd9e4f7e6dc87ec8bc4c524833c607401b5ed683daebc95497912bcc57212`.
+
 ## Solid DXF hatch import — 2026-12-07
 
 Codex authored and reviewed these ASCII AC1027 fixtures using ezdxf 1.4.3, independently of the production importer and exporter. Reopening both drawings with ezdxf confirmed clean audits, layer assignments, closed paths, signed bulges and physical bounds. Rectangle and circle formulae establish the expected geometry.
@@ -13,6 +32,8 @@ Codex authored and reviewed these ASCII AC1027 fixtures using ezdxf 1.4.3, indep
 | --- | --- |
 | [Millimetres](../tests/fixtures/dxf-hatch/nested-mm.dxf) | `d239cb6aaa7304a10a4dcaa6ee003104c63d92da65b682724b1c7c540baf40b4` |
 | [Inches](../tests/fixtures/dxf-hatch/nested-in.dxf) | `21beb286bb9f252d11634c155b65ace461184530c525f852b2eff99386289e3b` |
+
+The negative-extrusion regression changes the two millimetre hatches' OCS normals to (0, 0, −1). The DXF arbitrary-axis basis reflects X. ezdxf 1.4.3 independently confirmed the resulting bounds (−40, −10)–(−20, 6) mm and the hole centre (−29, −2) mm. Both areas and the hole and island counts carry over unchanged.
 
 ## Gerber 2026.05 acceptance regressions — 2026-12-06
 

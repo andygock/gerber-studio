@@ -83,6 +83,13 @@
   fill: var(--colour-accent);
   fill-opacity: 0.35;
 }
+.reference path {
+  stroke: var(--colour-muted);
+  stroke-dasharray: 3 2;
+}
+.reference text {
+  fill: var(--colour-foreground);
+}
 .entities {
   max-height: 120px;
   overflow: auto;

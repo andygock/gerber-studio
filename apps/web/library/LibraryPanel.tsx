@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DxfImportFields } from '../artwork/DxfImportFields';
 import type { DxfImportSettings, DxfPattern } from '../artwork/dxf';
+import type { DxfInputUnits } from '../artwork/dxf/units';
 import { artworkSubset } from '../artwork/geometry';
 import { geometryCentre } from '../artwork/replacement';
 import { replacementInWorker } from '../artwork/replacement-worker';
@@ -130,7 +131,7 @@ export function LibraryPanel({
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   draftActive.current = !!editor || !!ruleEditor || !!pendingDelete || busy;
   const [cad, setCad] = useState<{ pattern: DxfPattern; filename: string } | null>(null),
-    [units, setUnits] = useState<'mm' | 'in' | ''>(''),
+    [units, setUnits] = useState<DxfInputUnits | ''>(''),
     [layers, setLayers] = useState<readonly string[]>([]);
   const [dxfSettings, setDxfSettings] = useState<DxfImportSettings>({ mode: 'nested', types: [] });
   const cadPreview = useLibraryDxfPreview(cad?.pattern ?? null, units, layers, dxfSettings);
@@ -1161,20 +1162,23 @@ export function LibraryPanel({
                       <legend>Confirm DXF units and layers</legend>
                       <p>
                         {cad.pattern.units
-                          ? `Source header: ${cad.pattern.units}. Confirm the intended units and material interpretation.`
+                          ? `Source header: ${cad.pattern.headerUnit?.[0] ?? cad.pattern.units}. Confirm the intended units and material interpretation.`
                           : 'No recognised source units. Choose the drawing units explicitly.'}
                       </p>
                       <label>
                         Drawing units
                         <select
                           value={units}
-                          onChange={(e) => setUnits(e.target.value as 'mm' | 'in' | '')}
+                          onChange={(e) => setUnits(e.target.value as DxfInputUnits | '')}
                         >
                           <option value="" disabled>
                             Choose units…
                           </option>
                           <option value="mm">Millimetres</option>
                           <option value="in">Inches</option>
+                          {cad.pattern.headerUnit && (
+                            <option value="header">{cad.pattern.headerUnit[0]}</option>
+                          )}
                         </select>
                       </label>
                       <div className={styles.layerList}>

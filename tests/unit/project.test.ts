@@ -601,7 +601,7 @@ describe('versioned compressed project persistence', () => {
       vi.resetModules();
     }
   });
-  it.each(['dxf', 'dxf-openings', 'svg', 'gbr', 'library', 'dcode'] as const)(
+  it.each(['dxf', 'dxf-openings', 'dxf-header', 'svg', 'gbr', 'library', 'dcode'] as const)(
     'keeps %s replacement bases, masks and adjustment recipes independently of undo',
     async (format) => {
       const original = await snapshot();
@@ -614,7 +614,13 @@ describe('versioned compressed project persistence', () => {
               ['0'],
               { mode: 'openings', types: ['CIRCLE'] },
             )
-          : original.board.layers[0]?.geometry;
+          : format === 'dxf-header'
+            ? resolveDxf(
+                readDxf(readFileSync('tests/fixtures/dxf-supplier/units-cm.dxf', 'utf8')),
+                'header',
+                ['0'],
+              )
+            : original.board.layers[0]?.geometry;
       if (!layer?.geometry || !pattern) throw new Error('Missing reference geometry');
       const items = selectionItems(layer.geometry);
       const referenceIds = items.map((item) => item.id);
@@ -630,8 +636,9 @@ describe('versioned compressed project persistence', () => {
       };
       const preview = prepareReplacement(request);
       const recipe = JSON.stringify({
-        format:
-          format === 'library' || format === 'dcode' || format === 'dxf-openings' ? 'dxf' : format,
+        format: ['library', 'dcode', 'dxf-openings', 'dxf-header'].includes(format)
+          ? 'dxf'
+          : format,
         ...(format === 'dxf-openings'
           ? { dxfSettings: { mode: 'openings', types: ['CIRCLE'] } }
           : {}),
@@ -653,10 +660,12 @@ describe('versioned compressed project persistence', () => {
               ? '<svg xmlns="http://www.w3.org/2000/svg" width="8mm" height="8mm" viewBox="0 0 8 8"><path fill-rule="evenodd" d="M0 0H8V8H0Z M2 2H6V6H2Z"/></svg>'
               : format === 'gbr'
                 ? readFileSync('tests/fixtures/gerber/f004-clear-hole.gbr', 'utf8')
-                : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
+                : format === 'dxf-header'
+                  ? readFileSync('tests/fixtures/dxf-supplier/units-cm.dxf', 'utf8')
+                  : readFileSync('tests/fixtures/stencil/windows.dxf', 'utf8'),
         filename: `pattern.${format}`,
         ...(format === 'gbr' ? { interpretationOptions: gerberOptions } : {}),
-        units: 'mm',
+        units: format === 'dxf-header' ? 'header' : 'mm',
         layers: ['0'],
         referenceIds,
         instances,
@@ -697,6 +706,16 @@ describe('versioned compressed project persistence', () => {
             await modifyManifest(encoded, (m) => {
               m.requiredFeatures = (m.requiredFeatures as string[]).filter(
                 (f) => f !== 'dxf-boundary-selection-v1',
+              );
+            }),
+          ),
+        ).rejects.toThrow('capability');
+      if (format === 'dxf-header')
+        await expect(
+          decodeProject(
+            await modifyManifest(encoded, (m) => {
+              m.requiredFeatures = (m.requiredFeatures as string[]).filter(
+                (f) => f !== 'dxf-header-units-v1',
               );
             }),
           ),

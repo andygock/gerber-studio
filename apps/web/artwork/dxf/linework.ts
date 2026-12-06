@@ -2,45 +2,50 @@ import { type DxfPrimitive, exportDxfLinework } from '@gerber-studio/exporter-dx
 import {
   boundaryEdges,
   contourBounds,
+  type GeometryDocument,
   scaledCoordinate,
   unionBounds,
 } from '@gerber-studio/geometry';
-import { type DxfEntity, type DxfPattern, resolveDxf } from '../dxf';
+import { assertDxfEntity, type DxfEntity, type DxfPattern, resolveDxf } from '../dxf';
+import { ellipseBounds, readEllipse } from './ellipse';
 import { dxfNumber } from './expand';
+import { readPlacedPolyline } from './polyline';
+import { approximateSpline, readSpline } from './spline';
+import { type DxfInputUnits, dxfUnitFactor } from './units';
 
 export interface DxfLinework {
   readonly entities: readonly {
     readonly id: string;
     readonly layer: string;
     readonly primitive: DxfPrimitive;
+    readonly material?: GeometryDocument;
+    readonly output?: readonly DxfPrimitive[];
   }[];
   readonly bounds: ReturnType<typeof unionBounds>;
 }
 // Conversion happens once after unit confirmation, always into world millimetres with Y up.
 export function dxfLinework(
   pattern: DxfPattern,
-  units: 'mm' | 'in',
+  units: DxfInputUnits,
   layers: readonly string[],
   types: readonly string[],
 ): DxfLinework {
-  if (
-    !['mm', 'in'].includes(units) ||
-    !layers.length ||
-    layers.some((l) => !pattern.layers.includes(l))
-  )
+  if (!layers.length || layers.some((l) => !pattern.layers.includes(l)))
     throw new Error('Choose available DXF units and layers.');
-  const factor = units === 'in' ? 25.4 : 1;
+  const factor = dxfUnitFactor(pattern, units);
   let vertices = 0;
   const entities = pattern.entities
     .filter((e) => layers.includes(e.layer) && types.includes(e.type))
     .map((e) => {
+      assertDxfEntity(e);
       const { tags, type } = e;
-      if (!['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE'].includes(type))
+      if (!['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'ELLIPSE', 'SPLINE'].includes(type))
         throw new Error(`Unsupported DXF entity ${type}.`);
       for (const code of [30, 31, 38, 39, 60, 210, 220, 230])
         for (const [key, value] of tags)
           if (
             key === code &&
+            !(type === 'SPLINE' && [210, 220, 230].includes(code)) &&
             (!Number.isFinite(Number(value)) || Number(value) !== (code === 230 ? 1 : 0))
           )
             throw new Error('DXF linework requires visible planar entities with zero thickness.');
@@ -50,6 +55,8 @@ export function dxfLinework(
         return p;
       };
       let primitive: DxfPrimitive;
+      let material: GeometryDocument | undefined;
+      let output: readonly DxfPrimitive[] | undefined;
       if (type === 'CIRCLE' || type === 'ARC') {
         const radius = dxfNumber(tags, 40) * factor;
         if (!(radius > 0)) throw new Error('DXF circle/arc radius must be positive.');
@@ -58,57 +65,51 @@ export function dxfLinework(
           type === 'CIRCLE'
             ? { type, centre, radius }
             : { type, centre, radius, start: dxfNumber(tags, 50), end: dxfNumber(tags, 51) };
+      } else if (type === 'ELLIPSE') {
+        primitive = readEllipse(tags, factor);
+      } else if (type === 'SPLINE') {
+        primitive = readSpline(tags, factor);
       } else if (type === 'LINE') {
         const start = point(10, 20),
           end = point(11, 21);
         if (start[0] === end[0] && start[1] === end[1]) throw new Error('DXF zero-length line.');
         primitive = { type, start, end };
       } else {
-        for (const [code, value] of tags)
-          if ([40, 41, 43].includes(code) && Number(value) !== 0)
-            throw new Error('DXF wide polylines are unsupported.');
-        const points: [number, number, number][] = [];
-        let body: (readonly [number, string])[] = [];
-        const flush = () => {
-          if (!body.length) return;
-          const p: [number, number, number] = [
-            dxfNumber(body, 10) * factor,
-            dxfNumber(body, 20) * factor,
-            dxfNumber(body, 42, 0),
-          ];
-          scaledCoordinate(p[0]);
-          scaledCoordinate(p[1]);
-          points.push(p);
-          body = [];
-        };
-        for (const tag of tags) {
-          if (tag[0] === 10) {
-            flush();
-            body = [tag];
-          } else if ([20, 42].includes(tag[0]) && body.length) body.push(tag);
-        }
-        flush();
-        vertices += points.length;
-        const flags = dxfNumber(tags, 70, 0);
-        if (
-          ![0, 1, 128, 129].includes(flags) ||
-          points.length < 2 ||
-          points.length !== dxfNumber(tags, 90) ||
-          vertices > 50000
-        )
-          throw new Error('Invalid DXF polyline flags or vertex count.');
-        primitive = { type: 'LWPOLYLINE', vertices: points, closed: !!(flags & 1) };
+        ({ primitive, material, output } = readPlacedPolyline(e, factor));
+        vertices += primitive.vertices.length;
+        if (vertices > 50000) throw new Error('DXF preview exceeds 50000 vertices.');
       }
       return {
         id: e.sourceId ?? `entity:${pattern.entities.indexOf(e)}`,
         layer: e.layer,
         primitive,
+        ...(material ? { material } : {}),
+        ...(output ? { output } : {}),
       };
     });
   if (!entities.length || entities.length > 10000)
     throw new Error('Choose supported DXF entities (maximum 10000).');
   const bounds = unionBounds(
-    entities.map(({ primitive: p }) => {
+    entities.map(({ primitive: p, material, output }) => {
+      if (material) return material.boundsMm;
+      if (output)
+        return unionBounds(
+          output.map((edge) => {
+            if (edge.type === 'ELLIPSE') return ellipseBounds(edge);
+            if (edge.type !== 'LINE') throw new Error('Unexpected affine DXF edge.');
+            return {
+              min: {
+                x: Math.min(edge.start[0], edge.end[0]),
+                y: Math.min(edge.start[1], edge.end[1]),
+              },
+              max: {
+                x: Math.max(edge.start[0], edge.end[0]),
+                y: Math.max(edge.start[1], edge.end[1]),
+              },
+            };
+          }),
+        );
+      if (p.type === 'ELLIPSE') return ellipseBounds(p);
       if (p.type === 'ARC') {
         const start = ((p.start % 360) + 360) % 360,
           end = ((p.end % 360) + 360) % 360,
@@ -140,7 +141,16 @@ export function dxfLinework(
           min: { x: p.centre[0] - p.radius, y: p.centre[1] - p.radius },
           max: { x: p.centre[0] + p.radius, y: p.centre[1] + p.radius },
         };
-      const points = p.type === 'LINE' ? [p.start, p.end] : p.vertices;
+      const points =
+        p.type === 'LINE'
+          ? [p.start, p.end]
+          : p.type === 'SPLINE'
+            ? approximateSpline(p)
+            : p.vertices;
+      if (p.type === 'SPLINE') {
+        vertices += points.length;
+        if (vertices > 50000) throw new Error('DXF preview exceeds 50000 vertices.');
+      }
       // Open polyline bounds use each actual edge, without an invented closing segment.
       if (p.type === 'LWPOLYLINE')
         return (
@@ -181,8 +191,14 @@ export function outsideDxfPolylines(drawing: DxfLinework): DxfLinework {
   for (const layer of [...new Set(polylines.map((e) => e.layer))]) {
     const source: DxfEntity[] = polylines
       .filter((e) => e.layer === layer)
-      .map(({ primitive: p }) => {
-        if (p.type !== 'LWPOLYLINE' || !p.closed || p.vertices.some((v) => v[2] !== 0))
+      .map(({ primitive: p, output }) => {
+        if (
+          p.type !== 'LWPOLYLINE' ||
+          !p.closed ||
+          p.widths ||
+          output ||
+          p.vertices.some((v) => v[2] !== 0)
+        )
           throw new Error('Outside perimeter requires closed straight polylines.');
         return {
           layer,
@@ -221,7 +237,9 @@ export function writeDxfLinework(drawing: DxfLinework, units: 'mm' | 'in'): stri
   return exportDxfLinework(
     names.map((name) => ({
       name,
-      entities: drawing.entities.filter((e) => e.layer === name).map((e) => e.primitive),
+      entities: drawing.entities
+        .filter((e) => e.layer === name)
+        .flatMap((e) => e.output ?? [e.primitive]),
     })),
     units,
   );
@@ -244,7 +262,7 @@ export function uniqueDxfEdges(drawing: DxfLinework): { drawing: DxfLinework; re
     removed = 0;
   for (const e of drawing.entities) {
     const primitives: DxfPrimitive[] =
-      e.primitive.type === 'LWPOLYLINE'
+      e.primitive.type === 'LWPOLYLINE' && !e.primitive.widths && !e.output
         ? polylineEdges(e.primitive).map(({ vertices }) => {
             const a = vertices[0],
               b = vertices[1];
@@ -288,7 +306,7 @@ export function uniqueDxfEdges(drawing: DxfLinework): { drawing: DxfLinework; re
       if (seen.has(key)) removed++;
       else {
         seen.add(key);
-        entities.push({ id: `${e.id}:edge:${work}`, layer: e.layer, primitive });
+        entities.push({ ...e, id: `${e.id}:edge:${work}`, primitive });
       }
     }
   }

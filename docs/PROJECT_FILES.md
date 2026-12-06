@@ -2,6 +2,8 @@
 
 DXF replacement recipes may include `dxfSettings` (nested/openings interpretation, entity types and optional expanded-source indices). These require `dxf-boundary-selection-v1`; absent settings retain historical strict nesting. Canonical material remains self-contained and authoritative.
 
+DXF replacements that use a recognised drawing unit other than millimetres or inches record `units: "header"` and require `dxf-header-units-v1`. Adjustment reuses the stored DXF header and source coordinates.
+
 Gerber Studio saves a self-contained `.gerberstudio` file: a ZIP32 archive with DEFLATE compression, a versioned JSON manifest and SHA-256-addressed assets. Processing is local in a terminable Worker; projects are never uploaded. Save downloads a file using the project name; Save As chooses another name. Browser download preferences control the destination and whether an existing file is overwritten.
 
 ## Commands

@@ -52,6 +52,9 @@ export function boundaryEdges(contour: Contour): BoundaryEdge[] {
 // Evaluate an edge at its normalised parameter t, where 0 and 1 are the endpoints and arcs follow their
 // signed sweep.
 export function edgePoint(edge: BoundaryEdge, t: number): PointMm {
+  // Exact shared vertices keep half-open arc ray crossings consistent at either winding.
+  if (t === 0) return edge.start;
+  if (t === 1) return edge.end;
   if (!edge.arc)
     return {
       x: edge.start.x + (edge.end.x - edge.start.x) * t,

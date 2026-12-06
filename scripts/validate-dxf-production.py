@@ -5,6 +5,7 @@ import json, math, sys
 from pathlib import Path
 import ezdxf
 from ezdxf import bbox
+from ezdxf.render import TraceBuilder
 
 directory = Path(sys.argv[1])
 
@@ -197,3 +198,86 @@ for units, sha256 in fixture_hashes.items():
         abs(a * scale - b) < 1e-9 for a, b in zip(points, [22, -2, 2, 20, -2, 23, -2])
     )
     print("PASS linework", units, "offset coordinates, signed sweep and layers")
+
+supplier_file = Path("tests/fixtures/dxf-supplier/annotated-mm.dxf")
+assert hashlib.sha256(supplier_file.read_bytes()).hexdigest() == (
+    "391a446409b449cdc105a234101d7909d614d3866ecfc8ef1fa30774b443036c"
+)
+supplier = read(supplier_file, "mm").modelspace()
+polyline = supplier.query("POLYLINE").first
+assert polyline.dxf.handle == "35" and polyline.vertices[0].dxf.bulge == 1
+assert bbox.extents([polyline]).extmin.isclose((10, -8, 0))
+source_arcs = [
+    list(instance.virtual_entities())[1]
+    for instance in supplier.query("INSERT").first.multi_insert()
+]
+curves = read(directory / "supplier-curves-mm.dxf", "mm").modelspace()
+exported = list(curves.query("ELLIPSE"))
+assert len(exported) == 3
+for actual, expected in zip(exported, [*source_arcs, supplier.query("ELLIPSE").first]):
+    assert actual.dxftype() == "ELLIPSE" and actual.dxf.layer == "Cut"
+    assert actual.dxf.center.isclose(expected.dxf.center, abs_tol=1e-9)
+    start, end = expected.start_point, expected.end_point
+    # Gerber Studio writes the equivalent counterclockwise sweep about world +Z.
+    if expected.dxf.extrusion.z < 0:
+        start, end = end, start
+    assert actual.start_point.isclose(start, abs_tol=1e-9)
+    assert actual.end_point.isclose(end, abs_tol=1e-9)
+    assert math.isclose(
+        actual.dxf.major_axis.magnitude, expected.dxf.major_axis.magnitude, abs_tol=1e-9
+    )
+    assert math.isclose(actual.dxf.ratio, expected.dxf.ratio, abs_tol=1e-12)
+exported_spline = curves.query("SPLINE").first
+assert exported_spline.dxf.layer == "Cut"
+sp = exported_spline.construction_tool()
+assert sp.point(0).isclose((62, 0, 0), abs_tol=1e-9)
+assert sp.point(1).isclose((60, 2, 0), abs_tol=1e-9)
+assert sp.point(0.5).isclose((60 + math.sqrt(2), math.sqrt(2), 0), abs_tol=1e-9)
+print("PASS supplier DXF fixture and native ellipse and spline exports")
+
+width_doc = read(directory / "supplier-width-mm.dxf", "mm")
+width = width_doc.modelspace().query("LWPOLYLINE").first
+assert width.dxf.layer == "Stencil"
+corners = {(20, -7), (20, -5), (24, -8), (24, -4)}
+(face,) = TraceBuilder.from_polyline(width).faces()
+assert {tuple(point) for point in face} == corners
+width_material = read(directory / "supplier-width-filled-mm.dxf", "mm")
+(hatch,) = width_material.modelspace()
+(boundary,) = hatch.paths
+assert {(x, y) for x, y, _ in boundary.vertices} == corners
+assert abs(area(boundary.vertices) - 12) < 1e-9
+print("PASS supplier polyline widths in native linework and filled material")
+
+centimetres_path = Path("tests/fixtures/dxf-supplier/units-cm.dxf")
+assert hashlib.sha256(centimetres_path.read_bytes()).hexdigest() == (
+    "2c00e32a8338196e58802e46a5af60fd730f36011bfc767a501609bd59619b8b"
+)
+centimetres = ezdxf.readfile(centimetres_path)
+audit = centimetres.audit()
+assert centimetres.units == 5 and not audit.errors and not audit.fixes
+(source_circle,) = centimetres.modelspace()
+(converted_circle,) = read(directory / "supplier-converted-mm.dxf", "mm").modelspace()
+assert converted_circle.dxf.center.isclose(source_circle.dxf.center * 10, abs_tol=1e-9)
+assert math.isclose(
+    converted_circle.dxf.radius, source_circle.dxf.radius * 10, abs_tol=1e-9
+)
+print("PASS centimetre conversion at the source origin")
+
+affine_path = Path("tests/fixtures/dxf-supplier/affine-polyline-mm.dxf")
+assert hashlib.sha256(affine_path.read_bytes()).hexdigest() == (
+    "346cd9e4f7e6dc87ec8bc4c524833c607401b5ed683daebc95497912bcc57212"
+)
+read(affine_path, "mm")
+affine = read(directory / "supplier-affine-polylines-mm.dxf", "mm").modelspace()
+ellipse, chord, strip = list(affine)
+assert [e.dxftype() for e in affine] == ["ELLIPSE", "LINE", "LWPOLYLINE"]
+assert [e.dxf.layer for e in affine] == ["Bounds", "Bounds", "Trace"]
+assert ellipse.start_point.isclose((100, 20, 0), abs_tol=1e-9)
+assert ellipse.end_point.isclose((108, 20, 0), abs_tol=1e-9)
+assert chord.dxf.start.isclose((108, 20, 0), abs_tol=1e-9)
+assert chord.dxf.end.isclose((100, 20, 0), abs_tol=1e-9)
+assert bbox.extents([ellipse]).extmin.isclose((100, 14, 0), abs_tol=1e-9)
+assert strip.closed and {(x, y) for x, y in strip.get_points("xy")} == (
+    {(10, -8), (10, -2), (18, -11), (18, 1)}
+)
+print("PASS non-uniform bulge and physical polyline width read-back")
