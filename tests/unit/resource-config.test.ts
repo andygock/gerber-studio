@@ -28,6 +28,10 @@ describe('resource configuration', () => {
       validateGerberConfiguration({ stencilChecksUseGeometryTolerance: 'true' }),
     ).toThrow('stencilChecksUseGeometryTolerance must be a boolean');
     expect(Object.isFrozen(policy.importLimits)).toBe(true);
+    expect(validateGerberConfiguration({ imports: { workers: 4 } }).importLimits.workers).toBe(4);
+    expect(() => validateGerberConfiguration({ imports: { workers: 5 } })).toThrow(
+      'imports.workers',
+    );
     for (const group of ['imports', 'zip', 'project']) {
       expect(() => validateGerberConfiguration({ [group]: { typo: 1 } })).toThrow('Unknown');
       expect(() => validateGerberConfiguration({ [group]: null })).toThrow('object');

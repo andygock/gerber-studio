@@ -35,6 +35,7 @@ export function validateGerberConfiguration(input: unknown) {
     return Object.freeze(resolved);
   };
   const importLimits = group('imports', imports, configuration.imports);
+  if (importLimits.workers > 4) throw new Error('imports.workers must be between 1 and 4.');
   const zipLimits = group('zip', zip, configuration.zip);
   const projectLimits = group('project', project, configuration.project);
   if (typeof hideDeprecationWarnings !== 'boolean')

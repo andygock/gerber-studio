@@ -27,10 +27,14 @@ export const emptyBoard: BoardDocument<GeometryDocument> = {
 export { importLimits } from './config';
 
 // Leave a logical processor for the UI and cap simultaneous geometry jobs to bound memory use.
-export function importConcurrency(logicalProcessors: number): number {
-  return Number.isFinite(logicalProcessors)
+export function importConcurrency(
+  logicalProcessors: number,
+  workers: number = importLimits.workers,
+): number {
+  const available = Number.isFinite(logicalProcessors)
     ? Math.max(1, Math.min(4, Math.floor(logicalProcessors) - 1))
     : 2;
+  return Math.min(workers, available);
 }
 
 // Each file gets independent source state and retains its physical coordinates. SVG uses its viewport datum.

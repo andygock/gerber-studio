@@ -138,7 +138,9 @@ describe('bounded parallel imports', () => {
   });
 
   it('selects bounded CPU concurrency and rejects invalid requested parallelism', async () => {
-    expect([1, 2, 4, 32, NaN].map(importConcurrency)).toEqual([1, 1, 3, 4, 2]);
+    expect(importConcurrency(32)).toBe(1);
+    expect(importConcurrency(32, 2)).toBe(2);
+    expect([1, 2, 4, 32, NaN].map((cores) => importConcurrency(cores, 4))).toEqual([1, 1, 3, 4, 2]);
     await expect(importFiles([], () => 'id', 0, { concurrency: 5 })).rejects.toThrow('1 to 4');
   });
 });
