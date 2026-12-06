@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MAX_EXPANDED_EXPOSURES,
   type Exposure,
   freezeGeometry,
   type GeometryDocument,
@@ -96,7 +95,9 @@ export function interpretGerber(
       message: cause instanceof Error ? cause.message : 'Invalid configuration.',
     };
   }
-  const limits = { ...defaultInterpretationLimits, ...options };
+  const maxExpandedExposures =
+    options.maxExpandedExposures ?? defaultInterpretationLimits.maxExpandedExposures;
+  const limits = { ...defaultInterpretationLimits, ...options, maxExpandedExposures };
   const geometryLimits = { maxVertices: limits.maxGeometryVertices };
   const sourceLength = source.length;
   onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
@@ -112,7 +113,6 @@ export function interpretGerber(
   if (configurationDiagnostic) diagnostics.push(configurationDiagnostic);
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
-  const maxExpandedExposures = options.maxExpandedExposures ?? DEFAULT_MAX_EXPANDED_EXPOSURES;
   let units: 'mm' | 'in' | null = options.standardGerber?.units ?? null;
   let formatDeclared = false,
     unitsDeclared = false;

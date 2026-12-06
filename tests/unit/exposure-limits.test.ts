@@ -13,8 +13,9 @@ const flashes = (count: number) =>
 
 // Analytical grid: disjoint 1 mm squares spaced 2 mm apart have area=count and no holes.
 describe('configurable expanded exposure limits', () => {
-  it('accepts exactly 10000 flashes by default and rejects the next flash', () => {
-    const result = interpretGerber(flashes(10000));
+  it('accepts exactly 10000 flashes with an explicit limit and rejects the next flash', () => {
+    const options = { maxExpandedExposures: 10_000 };
+    const result = interpretGerber(flashes(10000), options);
     expect(result.diagnostics).toEqual([]);
     expect(result.geometry?.areaMm2).toBe(10000);
     expect(result.geometry?.components).toBe(10000);
@@ -23,7 +24,7 @@ describe('configurable expanded exposure limits', () => {
       min: { x: -0.5, y: -0.5 },
       max: { x: 198.5, y: 198.5 },
     });
-    const overflow = interpretGerber(flashes(10001));
+    const overflow = interpretGerber(flashes(10001), options);
     expect(overflow.geometry).toBeNull();
     expect(overflow.diagnostics).toEqual(
       expect.arrayContaining([
@@ -70,12 +71,21 @@ describe('configurable expanded exposure limits', () => {
     ).toBe(true);
   });
 
-  it('accepts a repeat grid of 10000 operations at the default boundary', () => {
-    const result = interpretGerber(`${header}%SRX100Y100I2J2*%X0Y0D03*%SR*%M02*`);
+  it('accepts a repeat grid at the 40000-exposure default and rejects one more flash', () => {
+    const grid = `${header}%SRX200Y200I2J2*%X0Y0D03*%SR*%`;
+    const result = interpretGerber(`${grid}M02*`);
     expect(result.diagnostics).toEqual([]);
-    expect(result.geometry?.areaMm2).toBe(10000);
-    expect(result.geometry?.components).toBe(10000);
+    expect(result.geometry?.areaMm2).toBe(40_000);
+    expect(result.geometry?.components).toBe(40_000);
     expect(result.geometry?.holes).toBe(0);
+    const overflow = interpretGerber(`${grid}X0Y0D03*M02*`);
+    expect(overflow.geometry).toBeNull();
+    expect(overflow.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'RESOURCE_LIMIT',
+        message: 'This command would bring the expanded exposure count to 40001 (limit 40000).',
+      }),
+    );
   });
 
   it('counts every aperture-block operand and allows the exact configured boundary', () => {
@@ -87,7 +97,7 @@ describe('configurable expanded exposure limits', () => {
   });
 
   it('imports more than 1000 operations using the bundled TypeScript configuration', async () => {
-    expect(gerberOptions.maxExpandedExposures).toBe(10000);
+    expect(gerberOptions.maxExpandedExposures).toBe(40_000);
     expect(
       validateGerberConfiguration({ maxExpandedExposures: 42 }).gerberOptions.maxExpandedExposures,
     ).toBe(42);
@@ -125,4 +135,19 @@ describe('configurable expanded exposure limits', () => {
     );
     expect(() => resolveExposures(operations, 0)).toThrow('positive safe integer');
   });
+});
+
+it('imports a curved layer with 22000 exposures and over a million tessellated vertices', async () => {
+  const source = '%FSLAX36Y36*%%MOMM*%%ADD10C,0.254*%D10*%SRX200Y110I1J1*%X0Y0D03*%SR*%M02*';
+  const layers = await importFiles(
+    [{ name: 'circles.art', size: source.length, text: async () => source }],
+    () => 'circles',
+  );
+  expect(layers[0]?.state).toBe('ready');
+  expect(layers[0]?.geometry).toMatchObject({
+    boundsMm: { min: { x: -0.127, y: -0.127 }, max: { x: 199.127, y: 109.127 } },
+    components: 22_000,
+    holes: 0,
+  });
+  expect(layers[0]?.geometry?.areaMm2).toBeCloseTo(22_000 * Math.PI * 0.127 ** 2, 8);
 });

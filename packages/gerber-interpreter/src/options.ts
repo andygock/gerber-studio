@@ -13,8 +13,9 @@ export const defaultInterpretationLimits = {
   maxSourceLength: 1_000_000,
   maxCommands: 40_000,
   maxDiagnostics: 1_000,
+  maxExpandedExposures: 40_000,
   maxRegionVertices: 20_000,
-  maxGeometryVertices: 200_000,
+  maxGeometryVertices: 4_000_000,
   maxMacroPrimitives: 1_000,
   maxMoireOperations: 998,
   maxCoordinateMm: 100_000,
@@ -25,13 +26,13 @@ export interface InterpretationOptions {
   readonly maxSourceLength?: number;
   readonly maxCommands?: number;
   readonly maxDiagnostics?: number;
+  readonly maxExpandedExposures?: number;
   readonly maxRegionVertices?: number;
   readonly maxGeometryVertices?: number;
   readonly maxMacroPrimitives?: number;
   readonly maxMoireOperations?: number;
   readonly maxCoordinateMm?: number;
 
-  readonly maxExpandedExposures?: number;
   /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
   readonly maxArcDeviationMm?: number;
   readonly allowLegacySyntax?: boolean;
@@ -61,7 +62,6 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
     if (
       ![
         ...Object.keys(defaultInterpretationLimits),
-        'maxExpandedExposures',
         'maxArcDeviationMm',
         'allowLegacySyntax',
         'allowMacroVariableReassignment',
@@ -83,11 +83,6 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
     MAX_SCALED_COORDINATE / INTEGER_SCALE
   )
     throw new Error('maxCoordinateMm exceeds the safe integer clipping range.');
-  if (
-    options.maxExpandedExposures !== undefined &&
-    (!Number.isSafeInteger(options.maxExpandedExposures) || options.maxExpandedExposures < 1)
-  )
-    throw new Error('maxExpandedExposures must be a positive safe integer.');
   if (
     options.maxArcDeviationMm !== undefined &&
     (!Number.isFinite(options.maxArcDeviationMm) ||

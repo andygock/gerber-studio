@@ -1,5 +1,7 @@
 # Independently verified reference fixtures
 
+Codex, 2026-12-06. The synthetic curved import regression repeats a 0.254 mm circular flash on a 200 × 110 grid at 1 mm pitch. Independent circle arithmetic gives 22,000 separate components, no holes, exact bounds (−0.127, −0.127)–(199.127, 109.127) mm and area 22,000π × 0.127² mm² (absolute tolerance 5 × 10⁻⁹ mm²). The 0.00025 mm chord tolerance requires 52 vertices per circle with a multiple of four for cardinal points, or 1,144,000 in total. UTF-8 source SHA-256 `abeb722be52d87f0c3ba8f3a24cc5e0f64402c82ac38d1b2ef4ac3acb5450b4c`. The separate exposure boundary case repeats 1 mm squares on a 200 × 200 grid at 2 mm pitch. The squares are disjoint, giving exactly 40,000 components, no holes and 40,000 mm² of material. UTF-8 source SHA-256 `44478788b20782290f534b9c1fdcb6f093d067df917ad7d3d5969109ee59aede`.
+
 Codex, 2026-12-06. Doubled fixed rectangle on a unit quarter circle reaches (2 + 0.2, 2 + 0.4) mm in X/Y respectively, within 1 nm. SHA-256 999cedbf2cd95d93aeb7d194f99a1c7628e9468319b9264bcb43e18d8403ace8.
 
 Codex, 2026-12-06. Two facing unit semicircles 1 mm apart cross at the same points (SHA-256 87979daeaab5cb1a77d68f0509515aee673c4a1080c50c209987537e1805485f). Synthetic upper unit semicircle crosses y = 0.5 mm at x = ±sqrt(0.75) mm. Reject before filling. UTF-8 SHA-256 35b5c5df7cb44f751c0ce3001a41b98bc2b7a35b1a31d08dfe797dd6ea63b9a6.

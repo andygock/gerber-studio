@@ -20,7 +20,7 @@ Reference: [Ucamco Gerber Layer Format 2026.05](https://www.ucamco.com/files/dow
 - [x] Default chord tolerance 0.25 µm, legacy centreline and beam sampling 0.1 µm each. Source arc admission is independent.
 - [x] Reject proper interior line/arc and arc/arc region crossings with bounded spatial queries. Tangencies and coincident arcs need further validation.
 - [ ] Verify coincident points, curved self-intersections, touching contours and cumulative image error within +/-0.5 micrometres.
-- [x] Bounded import defaults to 40,000 commands, 10,000 expanded exposures and 200,000 geometry vertices. Regenerated Ucamco sample_macro requires 31,804 terminated words.
+- [x] Bounded import defaults to 40,000 commands, 40,000 expanded exposures and 4,000,000 geometry vertices. Regenerated Ucamco sample_macro requires 31,804 terminated words.
 - [ ] Verify all legal state transitions and numerical output against independent references. Enforce resource limits before expansion.
 
 ### Attribute inventory (sections 3.5 and 5)
@@ -88,7 +88,7 @@ Legacy G74 boundary recovery is explicitly non-standard: eligible ≤90° centre
 
 Arc-deviation follow-up: source start/end radii may differ within the configurable physical `maxArcDeviationMm` admission budget (default 0.005 mm). Exact endpoint-preserving circular pieces are checked against the complete source radial band; major rounded arcs are split into quadrant-sized pieces. Strokes and regions share that reconstruction, so preview/SVG/DXF retain consistent endpoints. Independently approved F047–F050 cover quarter/major/region/inch sources, with unrelated ezdxf construction/audit and gerbv visual checks. This project budget is not a normative Gerber validity limit. The existing 0.005 mm downstream Boolean approximation scope remains unchanged; full ±0.5 µm image-processing conformance is not claimed. Unstable/nonsensical centres, budget overflow and unsupported strokes remain fatal, with measured deviation and sweep diagnostics.
 
-Expanded exposure limits default to 10,000 and can be adjusted through `maxExpandedExposures` in `gerber.config.ts` or standalone interpreter options. Layer totals, aperture frames, repeat expansion and final geometry resolution enforce this setting. Other source/command, macro and vertex budgets remain separate; this change does not expand syntax or geometry-family support.
+Expanded exposure limits default to 40,000 and can be adjusted through `maxExpandedExposures` in `gerber.config.ts` or standalone interpreter options. Layer totals, aperture frames, repeat expansion and final geometry resolution enforce this setting. Other source/command, macro and vertex budgets remain separate; this change does not expand syntax or geometry-family support.
 
 ## Geometry selection and matching
 

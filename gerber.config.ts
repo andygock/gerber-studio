@@ -45,11 +45,11 @@ export default {
   // Parser diagnostic cap; exhaustion fails as incomplete input.
   maxDiagnostics: 1000,
   // Operations after macro/block/repeat expansion, per layer/frame.
-  maxExpandedExposures: 10_000,
+  maxExpandedExposures: 40_000,
   // Vertices in a region under construction, including transformed regions.
   maxRegionVertices: 20_000,
   // Tessellation input and Boolean output vertex budgets per resolution.
-  maxGeometryVertices: 200_000,
+  maxGeometryVertices: 4_000_000,
   // Non-comment primitive groups per instantiated aperture macro.
   maxMacroPrimitives: 1000,
   // Expanded ring/crosshair operations in one moire primitive.

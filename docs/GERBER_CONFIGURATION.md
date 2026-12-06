@@ -28,9 +28,9 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 | `maxSourceLength` | 1,000,000 | Parser characters for strings / bytes for Uint8Array; interpretation and project syntax reconstruction. |
 | `maxCommands` | 20,000 | Parser command/extended-block statement budget per source. |
 | `maxDiagnostics` | 1000 | Parser diagnostic budget; exhaustion fails as incomplete input. Interpreter diagnostics remain separately reported. |
-| `maxExpandedExposures` | 10,000 | Expanded operations per layer/aperture/repeat frame, including aperture-local and final Boolean resolution. |
+| `maxExpandedExposures` | 40,000 | Expanded operations per layer/aperture/repeat frame, including aperture-local and final Boolean resolution. |
 | `maxRegionVertices` | 20,000 | Vertices across a region under construction; transformed regions share the budget. |
-| `maxGeometryVertices` | 200,000 | Aggregate tessellated input, intermediate Boolean output and aggregate resolved output per resolution. Also contour counts/project geometry arrays. |
+| `maxGeometryVertices` | 4,000,000 | Aggregate tessellated input, intermediate Boolean output and aggregate resolved output per resolution. Also contour counts/project geometry arrays. |
 | `maxMacroPrimitives` | 1000 | Primitive groups in an instantiated aperture macro; assignments/comments do not count. |
 | `maxMoireOperations` | 998 | Ring dark/clear operations plus crosshairs in one moire primitive. The final clear/crosshairs now also count. |
 | `maxCoordinateMm` | 100,000 | Absolute decoded X/Y/I/J and aperture/macro coordinate/dimension magnitude in mm; also negative-image frame validation. |
