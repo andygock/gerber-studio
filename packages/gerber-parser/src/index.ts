@@ -63,6 +63,8 @@ export type GerberParameter =
     }
   | {
       readonly code: 'SR';
+      /** Historical zero-step identity marker without a matching explicit close. */
+      readonly legacyIdentity?: true;
       readonly body: string;
       readonly repeat: {
         readonly xCount: number;

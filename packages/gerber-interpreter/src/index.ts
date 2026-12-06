@@ -107,6 +107,7 @@ export function interpretGerber(
   onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
   // gerber.config.ts reaches both direct import and Worker through InterpretationOptions.
   const parseResult = parseGerber(source, {
+    strict: !options.skipUnknownCommands,
     maxSourceLength: limits.maxSourceLength,
     maxCommands: limits.maxCommands,
     maxDiagnostics: limits.maxDiagnostics,
@@ -472,7 +473,15 @@ export function interpretGerber(
     }
     commandsProcessed = index + 1;
     if (command.kind === 'unknown') {
-      error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
+      if (options.skipUnknownCommands) {
+        if (diagnostics.length < limits.maxDiagnostics)
+          diagnostics.push({
+            severity: 'warning',
+            code: 'UNSUPPORTED_GEOMETRY',
+            message: 'Skipped unknown command. The recovered image may be incomplete.',
+            span: command.span,
+          });
+      } else error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
       continue;
     }
     const metadata = (aperture: number | null): ObjectMetadata => {
@@ -644,14 +653,7 @@ export function interpretGerber(
         } else if (p.code === 'SR') {
           if (frames.at(-1)?.kind === 'SR') closeRepeat();
           const repeat = p.repeat;
-          if (
-            repeat &&
-            (options.allowLegacySyntax === false ||
-              Number(repeat.xStep) !== 0 ||
-              Number(repeat.yStep) !== 0 ||
-              repeat.xCount !== 1 ||
-              repeat.yCount !== 1)
-          ) {
+          if (repeat && !p.legacyIdentity) {
             if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
             const scale = units === 'in' ? 25.4 : 1;
@@ -1492,6 +1494,48 @@ export function interpretGerber(
         code: 'GEOMETRY_FAILURE',
         message: error instanceof Error ? error.message : 'Geometry resolution failed.',
       });
+    }
+  }
+  if (fileAttributes.get('.FileFunction')?.[0] === 'Copper') {
+    // Repeated overlapping parallel strokes can paint a pour. This is only
+    // an advisory because a hatch or a serpentine may be intentional.
+    let previous:
+      | { axis: string; offset: number; low: number; high: number; radius: number }
+      | undefined;
+    let run = 0;
+    for (const { shape, polarity, metadata } of geometry?.sourceOperations ?? []) {
+      if (shape.kind !== 'capsule' || polarity !== 'dark' || metadata.flash) {
+        previous = undefined;
+        continue;
+      }
+      const { start, end, radius } = shape;
+      const axis = start.x === end.x ? 'y' : start.y === end.y ? 'x' : undefined;
+      if (!axis) {
+        previous = undefined;
+        continue;
+      }
+      const offset = axis === 'x' ? start.y : start.x;
+      const low = Math.min(start[axis], end[axis]),
+        high = Math.max(start[axis], end[axis]);
+      run =
+        previous?.axis === axis &&
+        previous.radius === radius &&
+        previous.offset !== offset &&
+        Math.abs(previous.offset - offset) <= 2 * radius &&
+        Math.max(low, previous.low) < Math.min(high, previous.high)
+          ? run + 1
+          : 1;
+      previous = { axis, offset, low, high, radius };
+      if (run === 8 && diagnostics.length < limits.maxDiagnostics) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'POSSIBLE_PAINTED_POUR',
+          message:
+            'Overlapping parallel copper strokes may form a painted pour. Prefer regions with explicit clearances.',
+          span: metadata.span,
+        });
+        break;
+      }
     }
   }
   for (const issue of objectIssues(fileAttributes.get('.FileFunction') ?? [], objects)) {

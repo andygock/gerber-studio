@@ -16,14 +16,14 @@ const aperturePattern = new RegExp(
 const knownG = new Set([1, 2, 3, 36, 37, 54, 55, 70, 71, 74, 75, 90, 91]);
 
 /** Bounded syntax validation; expression evaluation remains in the interpreter. */
-function expressionValid(expression: string): boolean {
+function expressionValid(expression: string, legacy: boolean): boolean {
   const tokens = expression.match(/\$0*[1-9]\d*|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
   if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || !tokens.length) return false;
   let operand = true;
   let depth = 0;
   for (const token of tokens) {
     if (/^[\d.]/.test(token) && !Number.isFinite(Number(token))) return false;
-    if (token.startsWith('$') && Number(token.slice(1)) > 2147483647) return false;
+    if (!legacy && token.startsWith('$') && Number(token.slice(1)) > 2147483647) return false;
     if (operand) {
       if (token === '+' || token === '-') continue;
       if (token === '(') {
@@ -258,6 +258,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   ) => {
     value = value.replace(/,[\r\n]+/g, ',');
     let parameter: GerberParameter | undefined;
+    let historicalIdentity = false;
     const fs = value.match(/^FS([LTD])([AI])(?:N\d+)?X([1-6])([0-6])Y([1-6])([0-6])$/);
     const ad = value.match(aperturePattern);
     const advanced = value.match(/^(AB|SR|LM|LR|LS|TF|TA|TO|TD)(.*)$/);
@@ -379,9 +380,16 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           Number(sr[4]) === 0 &&
           Number(sr[1]) === 1 &&
           Number(sr[2]) === 1;
-        if ((repeat && body !== '') || identityRepeat || (!repeat && body === ''))
+        if (identityRepeat) {
+          // A following explicit close disambiguates a legal single-copy block.
+          // Otherwise the old zero-step spelling closes or resets repetition.
+          const next = /%[\r\n]*SR(\*[\r\n]*%)?/g;
+          next.lastIndex = location.endOffset;
+          historicalIdentity = repeat || !next.exec(text)?.[1];
+        }
+        if ((repeat && body !== '') || historicalIdentity || (!repeat && body === ''))
           compatibility('Historical SR close/restart or identity header.', location);
-        repeat = body !== '' && !identityRepeat;
+        repeat = body !== '' && !historicalIdentity;
       } else {
         const comma = body.indexOf(',');
         const name = comma === -1 ? body : body.slice(0, comma);
@@ -405,6 +413,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         parameter = {
           code,
           body,
+          ...(historicalIdentity ? { legacyIdentity: true as const } : {}),
           repeat: match
             ? {
                 xCount: Number(match[1]),
@@ -486,7 +495,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           report('INVALID_MACRO', 'Repeated or oversized macro variable.', statementSpan);
         assigned.add(variable);
         const expression = assignment[2] ?? '';
-        if (!expressionValid(expression))
+        if (!expressionValid(expression, legacy))
           report('INVALID_EXPRESSION', 'Malformed macro expression.', statementSpan);
         statements.push({
           kind: 'assignment',
@@ -499,7 +508,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         const expressions = (primitive[2] ?? '').split(',');
         if (!legacy && !validPrimitive(Number(primitive[1]), expressions))
           report('INVALID_MACRO', 'Invalid primitive code or modifier count.', statementSpan);
-        if (expressions.some((expression) => !expressionValid(expression)))
+        if (expressions.some((expression) => !expressionValid(expression, legacy)))
           report('INVALID_EXPRESSION', 'Malformed macro primitive expression.', statementSpan);
         if ([2, 6, 22].includes(Number(primitive[1])))
           compatibility(`Deprecated macro primitive ${primitive[1]}.`, statementSpan);
@@ -541,6 +550,15 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     offset = end + 1;
     const raw = text.slice(start, offset);
     const location = span(start, offset);
+    if (
+      !legacy &&
+      (/[^\r\n*%,][\r\n]/.test(raw) || /[\t]/.test(raw) || (extended && /[%*][\r\n]* /.test(raw)))
+    )
+      report(
+        'INVALID_WHITESPACE',
+        'Line breaks follow *, % or comma. Spaces belong inside strings and fields.',
+        location,
+      );
     if (ended) report('AFTER_EOF', 'Command after M02.', location);
     if (raw === '*' && commands.length === 0) {
       compatibility('Ignored standalone leading *; empty command has no image effect.', location);
@@ -554,8 +572,9 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         unknown(raw, location);
         continue;
       }
-      if (body.startsWith('AM')) {
-        parseMacro(body, start, raw, location);
+      const leading = body.match(/^[\r\n]*/)?.[0].length ?? 0;
+      if (body.startsWith('AM', leading)) {
+        parseMacro(body.slice(leading), start + leading, raw, location);
         continue;
       }
       let cursor = 0;
@@ -612,7 +631,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         else
           commands.push({
             kind: 'comment',
-            text: decodeString(comment, location),
+            text: decodeString(comment.replace(/,[\r\n]+/g, ','), location),
             raw,
             span: location,
           });

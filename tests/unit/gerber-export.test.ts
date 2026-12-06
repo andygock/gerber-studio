@@ -5,6 +5,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import gerberToSvg from 'gerber-to-svg';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { artworkSubset, replaceArtworkSubset } from '../../apps/web/artwork/geometry';
 import { setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
 import { newArtworkLayer } from '../../apps/web/artwork/layers';
 import { mirrorArtwork } from '../../apps/web/artwork/mirror';
@@ -328,4 +329,30 @@ it('retains zero-material profiles and converts inch metadata when regenerating'
   expect(output).toContain('TA.DrillTolerance,0.0254,0.0508');
   expect(output).toContain('TO.CHgt,2.54');
   expect(output).toContain('TO.CRot,120');
+});
+
+it('moves a component pin while retaining its invisible fiducial and unchanged tool stream', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Component,L1,Top*%%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%%TA.AperFunction,ComponentPin*%%ADD11P,0.36X4*%%TA.AperFunction,FiducialPad,Local*%%ADD12C,0*%%TD*%%TO.C,J1*%D10*X0Y0D03*D11*%TO.P,J1,1*%X1000000Y0D03*%TD.P*%D12*Y2000000D03*M02*';
+  const original = interpretGerber(source);
+  const base = original.geometry;
+  if (!base) throw new Error('Missing component');
+  const item = selectionItems(base).find((p) => p.bounds.min.x > 0);
+  if (!item) throw new Error('Missing key pin');
+  const ids = [item.id];
+  const moved = transformGeometry(artworkSubset(base, ids), {
+    angle: 0,
+    translation: { x: 1, y: 0 },
+  });
+  const geometry = replaceArtworkSubset(base, ids, moved);
+  const output = exportGerberLayers([
+    { visible: true, artworkEdited: true, geometry, attributes: original.fileAttributes, source },
+  ]);
+  const result = interpretGerber(output, { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.objects.map((o) => o.flash?.origin)).toEqual([
+    { x: 0, y: 0 },
+    { x: 2, y: 0 },
+    { x: 1, y: 2 },
+  ]);
 });

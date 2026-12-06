@@ -183,3 +183,23 @@ it('retains folded comment attributes and raw source spans', () => {
     parameter: { code: 'TA', fields: ['SMDPad', 'CuDef'] },
   });
 });
+
+it('offers explicitly provisional recovery for unsupported commands', () => {
+  const source = header + '%ZZfuture*%X0Y0D03*M02*';
+  expect(interpretGerber(source).geometry).toBeNull();
+  const provisional = interpretGerber(source, { skipUnknownCommands: true });
+  expect(provisional.geometry?.components).toBe(1);
+  expect(provisional.diagnostics).toContainEqual(
+    expect.objectContaining({
+      severity: 'warning',
+      code: 'UNSUPPORTED_GEOMETRY',
+      span: expect.any(Object),
+    }),
+  );
+});
+
+it('distinguishes an explicitly closed identity repeat from a historical marker', () => {
+  const body = header + '%SRX1Y1I0J0*%X0Y0D03*%SR*%';
+  expect(interpretGerber(body + 'M02*').diagnostics).toEqual([]);
+  expect(interpretGerber(body + 'X1000000D03*M02*').geometry).toBeNull();
+});

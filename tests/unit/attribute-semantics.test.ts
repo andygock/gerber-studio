@@ -85,6 +85,7 @@ const functions = {
     'Plated,1,2,PTH,Drill',
     'NonPlated,1,2,NPTH,Rout',
     'Profile,NP',
+    'Profile,P',
     ...'Soldermask Legend Carbonmask Goldmask Heatsinkmask Peelablemask Silvermask Tinmask'
       .split(' ')
       .map((v) => v + ',Top,1'),
@@ -120,3 +121,21 @@ for (const [name, values] of Object.entries(functions)) {
     ).toBe(true);
   });
 }
+
+it('advises on a repeated overlapping copper fill without rejecting the image', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.2*%D10*G01*' +
+    Array.from({ length: 8 }, (_, i) => 'X0Y' + i * 100000 + 'D02*X2000000D01*').join('') +
+    'M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.components).toBe(1);
+  expect(result.diagnostics.some((d) => d.code === 'POSSIBLE_PAINTED_POUR')).toBe(true);
+});
+
+it.each(['Soldermask,Top', 'Paste,Bot', 'Copper,L2,Inr'])('checks pad use on %s', (file) => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,' +
+    file +
+    '*%%TA.AperFunction,SMDPad,CuDef*%%ADD10C,1*%D10*X0Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics.some((d) => d.code === 'OBJECT_SEMANTICS')).toBe(true);
+});

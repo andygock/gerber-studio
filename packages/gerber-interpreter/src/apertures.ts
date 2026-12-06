@@ -6,6 +6,7 @@ import {
   type Shape,
   shapeContours,
   type Vertex,
+  validateRegionCurves,
 } from '@gerber-studio/geometry';
 import type { MacroStatement, SourceSpan } from '@gerber-studio/gerber-parser';
 import type { ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
@@ -584,6 +585,7 @@ export function macroAperture(
           points,
           Array.from({ length: vertices.length - 1 }, () => true),
         );
+        if (contourCompatibility.allowLegacySyntax === false) validateRegionCurves(vertices, true);
         vertices.pop();
         shape = { kind: 'region', contours: [vertices] };
         rotation = get(p.length - 1);

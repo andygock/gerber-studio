@@ -59,7 +59,7 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 
 | Implemented | Partial | Open | Reference |
 | ---: | ---: | ---: | ---: |
-| 403 | 71 | 9 | 26 |
+| 428 | 55 | 0 | 26 |
 
 - A tick means the stated behaviour is implemented. For attribute tables it covers recognition, storage and value validation. For historical syntax it covers reading.
 - **Partial** means only some cases or workflows are supported.
@@ -135,7 +135,7 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 
 Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
 
-- [ ] **Partial** · Undefined initial coordinate format, unit, point, aperture and plot mode. Initial transformations are dark polarity, no mirroring, no rotation and unit scale.
+- [x] Undefined initial coordinate format, unit, point, aperture and plot mode. Initial transformations are dark polarity, no mirroring, no rotation and unit scale.
 - [x] Current point
 - [x] Current aperture
 - [x] Interpolation
@@ -144,7 +144,7 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 - [x] Rotation
 - [x] Scale
 - [x] Attribute dictionary
-- [ ] **Partial** · Required state per operation, including omitted axes taking their current value, D02 and D03 independent of plot mode, and D01 in a region independent of aperture selection
+- [x] Required state per operation, including omitted axes taking their current value, D02 and D03 independent of plot mode, and D01 in a region independent of aperture selection
 
 ### 2.8 Commands Overview (p. 19)
 
@@ -179,7 +179,7 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 
 - [ ] **Partial** · Writer emits only modern constructs and uses numerically robust geometry
 - [ ] **Partial** · Reader renders valid files and may support deprecated reader constructs
-- [ ] **Open** · Reader warns on unimplemented commands, skips them and continues. Recovery from other invalid inputs is optional.
+- [x] With `skipUnknownCommands`, the reader warns on unimplemented commands, skips them and continues. Recovery from other invalid inputs is optional.
 
 ### 3.1 Character Set (p. 32)
 
@@ -187,7 +187,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 
 - [x] Printable ASCII outside the permitted text fields
 - [x] UTF-8 comments and fields
-- [ ] **Partial** · CR and LF after `*`, `%` or `,`. See [line endings and span tests](../tests/unit/parser-contract.test.ts).
+- [x] CR and LF after `*`, `%` or `,`. See [line endings and span tests](../tests/unit/parser-contract.test.ts).
 - [x] Invalid encoding
 
 ### 3.2 Formal Grammar (p. 32)
@@ -207,7 +207,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Extended delimiters
 - [x] Macro delimiters
 - [x] Case sensitivity
-- [ ] **Partial** · Spaces in strings and fields, and permitted line breaks between words or fields
+- [x] Spaces in strings and fields, and permitted line breaks between words or fields
 
 ### 3.4 Data Types (p. 36)
 
@@ -263,7 +263,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Absolute coordinates
 - [x] MO millimetres
 - [x] MO inches
-- [ ] **Partial** · One FS and one MO in the header, both before coordinate use. See [parser contract tests](../tests/unit/parser-contract.test.ts) for invalid transitions and exact signed coordinates in both units.
+- [x] One FS and one MO in the header, both before coordinate use. See [parser contract tests](../tests/unit/parser-contract.test.ts) for invalid transitions and exact signed coordinates in both units.
 - [x] Unit (MO) (p. 48)
 - [x] Format Specification (FS) (p. 49)
 
@@ -277,7 +277,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Modifier count
 - [x] Definition before use
 - [x] AD Command (p. 50)
-- [ ] **Open** · Examples (p. 51)
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Examples (p. 51)
 - [x] Zero-size Apertures (p. 51)
 
 ### 4.4 Standard Aperture Templates (p. 52)
@@ -322,12 +322,12 @@ Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.tes
 - [x] Lower-case `x` multiplication and decimal division without integer rounding
 - [x] Parentheses and precedence
 - [x] Division by zero
-- [ ] **Partial** · Outline vertex count, exact closure and the applicable linear contour validity rules
+- [x] Outline vertex count, exact closure and the applicable linear contour validity rules
 - **Reference** · Primitives (p. 60)
 - **Reference** · Exposure Parameter (p. 70)
 - **Reference** · Rotation Parameter (p. 71)
 - **Reference** · Macro Variables and Expressions (p. 72)
-- [ ] **Open** · Worked macro examples for fixed parameters, variable parameters, new variables and the composite macro (pp. 76–78)
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Worked macro examples for fixed parameters, variable parameters, new variables and the composite macro (pp. 76–78)
 
 ### 4.6 Set Current Aperture (Dnn) (p. 79)
 
@@ -348,7 +348,7 @@ Evidence for this section includes [arc-compatibility.test.ts](../tests/unit/arc
 - [x] Circular plots have signed I and J from the start point. Both offsets are explicit, including zero. The formal grammar takes precedence over the inconsistent example on p. 87.
 - [x] Equal start and end points describe a full-circle plot. Verify rounded start/centre offsets against the [independent full-circle reference](REFERENCE_FIXTURES.md#full-circle-offset-radius--2026-10-13). Region exceptions are listed in §4.10.
 - [x] Rounded endpoint deviation
-- [ ] **Partial** · Near-coincident endpoints, including unstable short and near-full arcs and the use of lines or split arcs by writers
+- [x] Near-coincident endpoints, including unstable short and near-full arcs and the use of lines or split arcs by writers
 - [x] Linear Plotting (G01) (p. 80)
 - [x] Circular Plotting (G02, G03, G75) (p. 81)
 
@@ -372,7 +372,7 @@ Evidence for this section includes [arc-compatibility.test.ts](../tests/unit/arc
 - [x] Plot (D01) (p. 88)
 - [x] Move (D02) (p. 88)
 - [x] Flash (D03) (p. 89)
-- [ ] **Open** · Example (p. 89)
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Example (p. 89)
 
 ### 4.9 Aperture Transformations (LP, LM, LR, LS) (p. 90)
 
@@ -394,7 +394,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Load Mirroring (LM) (p. 92)
 - [x] Load Rotation (LR) (p. 92)
 - [x] Load Scaling (LS) (p. 93)
-- [ ] **Open** · Example (p. 93)
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Example (p. 93)
 
 ### 4.10 Region Statement (G36/G37) (p. 96)
 
@@ -418,7 +418,7 @@ Evidence for this section includes [region-integrity.test.ts](../tests/unit/regi
 - [x] Region Overview (p. 96)
 - [x] Region Statement Syntax (p. 96)
 - [ ] **Partial** · Valid Contours (p. 98)
-- [ ] **Open** · Worked contour examples (pp. 100–116), including a simple contour, D02 starting another contour, overlapping contours, touching contours with and without overlap, polarity holes, a simple cut-in, fully coincident segments and valid and invalid cut-ins
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Worked contour examples (pp. 100–116), including a simple contour, D02 starting another contour, overlapping contours, touching contours with and without overlap, polarity holes, a simple cut-in, fully coincident segments and valid and invalid cut-ins
 - **Reference** · Copper Pours, Power and Ground Planes (p. 117)
 
 ### 4.11 Block Aperture (AB) (p. 120)
@@ -448,8 +448,8 @@ Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.tes
 - [x] Overlapping repeats
 - [x] Clear objects
 - [x] AB definitions within a repeat are allowed. Nested SR statements are forbidden in modern syntax.
-- [ ] **Partial** · SR close
-- [ ] **Partial** · Copies contain resolved objects, independent of later state changes. Closing the repeat resets the current point.
+- [x] SR close
+- [x] Copies contain resolved objects, independent of later state changes. Closing the repeat resets the current point.
 - [x] Expansion budgets
 
 ### 4.13 End-of-file (M02) (p. 130)
@@ -561,7 +561,7 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] MD5 placement
 - [x] MD5 mismatch
 - [x] Stale checksum removal
-- [ ] **Partial** · One semantic function per aperture even when dimensions match. Copper pad functions, non-copper Material, and AntiPad with explicit clear polarity need distinct contextual checks.
+- [x] One semantic function per aperture even when dimensions match. Copper pad functions, non-copper Material, and AntiPad with explicit clear polarity need distinct contextual checks.
 - [x] .FileFunction Copper and permitted qualifiers
 - [x] .FileFunction Plated and permitted qualifiers
 - [x] .FileFunction NonPlated and permitted qualifiers
@@ -633,7 +633,7 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] .DrillTolerance (p. 160)
 - [x] .FlashText (p. 160)
 - [ ] **Partial** · .N (Net) (p. 162)
-- [ ] **Partial** · Etched components can connect conductor artwork while having distinct CAD nets on each side and no `.P` (§5.6.13.1)
+- [x] [Ordered copper replay](../tests/unit/netlist.test.ts) · Etched components can connect conductor artwork while having distinct CAD nets on each side and no `.P` (§5.6.13.1)
 - [ ] **Partial** · .P (Pin) (p. 164)
 - [x] .C (Component Refdes) (p. 165)
 - [ ] **Partial** · . Cxxx (Component Characteristics) (p. 166)
@@ -686,8 +686,8 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
 
 - [ ] **Partial** · Flash all pads as D03 and reserve pad flashes for pads in copper data
-- [ ] **Partial** · Embedded pads
-- [ ] **Partial** · Pad function
+- [x] Embedded pads
+- [x] Pad function
 - [x] Reference points
 
 ### 6.5 The Profile (p. 171)
@@ -697,7 +697,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [ ] **Partial** · Machine-readable profile in a separate file. Copies on other layers require `.AperFunction,Profile`.
 - [x] Profile as a closed region or cleanly connected closed D01 path following the contour rules
 - [ ] **Partial** · Cutouts
-- [ ] **Open** · Plated edges
+- [x] Profile P and NP distinguish edge plating (§5.6.3).
 - [x] Profile centreline
 
 ### 6.6 Drill/rout files (p. 172)
@@ -711,10 +711,10 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [x] Buried holes
 - [x] Circular apertures only. Holes are flashes and slots are a single draw or arc or an open chain of them.
 - [ ] **Partial** · Routed widths follow the aperture diameter. General milled openings and cutouts belong to the profile.
-- [ ] **Partial** · Back drilling uses a separate non-plated sub-span file referring to the via diameter, with fabrication determining the back-drill tool diameter
+- [x] [Circular bore checks](../tests/unit/registration.test.ts) · Back drilling uses a separate non-plated sub-span file referring to the via diameter, with fabrication determining the back-drill tool diameter
 - [x] Tool tolerances
 - [x] Via protection
-- [ ] **Partial** · Backdrilling (p. 172)
+- [x] [Circular bore checks](../tests/unit/registration.test.ts) · Backdrilling (p. 172)
 - [ ] **Partial** · Example Drill File (p. 173)
 
 ### 6.7 Drawings and Data (p. 176)
@@ -745,7 +745,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [x] ComponentMain uses a circular centroid flash, 0.300 mm or 0.012 in, with `.C`
 - [ ] **Partial** · ComponentOutline uses consecutive closed, non-self-intersecting draws and arcs, 0.100 mm or 0.004 in, with `.C`. Types are Body, Lead2Lead, Footprint and Courtyard.
 - [ ] **Partial** · ComponentPin uses a four-vertex diamond of 0.360 mm or 0.014 in for the key pin, and a circle of 0.100 mm or 0.004 in for other pins
-- [ ] **Partial** · Mandatory pin identifiers
+- [x] Mandatory pin identifiers
 - [ ] **Partial** · Component characteristics
 - [ ] **Partial** · Rotation convention
 - [x] Mount type
@@ -754,7 +754,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [ ] **Partial** · Component layers link to the correct copper layer and side, including embedded placement. Outer copper, solder mask, legend and drill layers provide registration evidence.
 - **Reference** · Overview (p. 179)
 - **Reference** · Assembly Data Set (p. 179)
-- [ ] **Open** · Annotated Example Component Layer (p. 180)
+- [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Annotated Example Component Layer (p. 180)
 
 ### 7.1 Errors (p. 182)
 
@@ -773,7 +773,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
 
 - [ ] **Partial** · Painted pads and pads drawn as contours or zero-length strokes instead of flashes
-- [ ] **Open** · Painted copper pours and pours sliced through clearances instead of using contours and holes
+- [ ] **Partial** · [Parallel-stroke advisory](../tests/unit/attribute-semantics.test.ts) · Painted copper pours and pours sliced through clearances instead of using contours and holes
 - [ ] **Partial** · Redundant objects
 - [ ] **Partial** · Poor precision
 - [ ] **Partial** · Mixed drawing and manufacturing data
@@ -856,7 +856,7 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 - [x] CutOut
 - [x] Slot
 - [x] Cavity
-- [ ] **Partial** · Historical mount type Fiducial
+- [x] Historical mount type Fiducial
 
 ### 8.5 Standard Gerber (RS-274-D) (p. 208)
 
@@ -889,3 +889,17 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 - [x] Attribute function table regression covers valid names and wrong domains. Convert inch tolerances and component heights for regenerated metric output, update component rotation during rigid edits and admit zero-material profile replay. 96 focused tests, typecheck and lint passed.
 
 - [x] Registered Gerber media type and direct zero-material export. Direct export status and ZIP report warn on X1 attribute removal, combined metadata and manufacturing fallback. Local official archive regression passed for 11 files, three paired X1 images and two independently checked examples. The optional archive test skips when the unredistributed archive is absent.
+
+- [x] Full run exposed two historical macro variable identity failures and a DXF modal flash count regression. Preserve arbitrary legacy variable identities and track selected tools in the DXF summary. Opt-in provisional unknown-command recovery retains the default error policy. Strict outline clearance now shares the region check. Four targeted regressions, typecheck and parser package passed.
+
+- [x] Eighteen worked equivalents caught local depth-zero islands erased by later clear holes. Paint enclosing boundaries first and preserve the standard component key-pin polygon. 38 focused tests passed. Edited component material is verified separately from preservation of invisible fiducials and outline tool paths.
+
+- [x] Full suite passed 1311 tests before registration integration. Complete fabrication diagnostics now compare component pin positions with copper pads and backdrills with plated bore diameters and spans. Five registration/netlist tests passed. Missing provenance and ambiguous matches remain inconclusive.
+
+- [x] Disambiguated explicitly closed single-copy SR from historical reset markers. Modern whitespace validation accepts wrapped macros after the opening delimiter. A possible painted-pour advisory identifies runs of overlapping parallel copper strokes without rejecting valid artwork. Sliced-pour detection remains heuristic. Packed parser and 215 focused tests passed.
+
+- [x] Selective, source-identified D03 moves can preserve other operands and invisible markers. Restore the original modal point after each move, then verify every regenerated boundary, reference and attribute. Ambiguous edits and nested/repeated selective moves fall back. Major output arcs split and sub-grid sagittas use chords. 74 targeted tests followed by 41 export/registration tests, lint and typecheck passed.
+
+- [x] Electrical replay excludes etched devices while preserving shared regular copper. Straight slots use conservative enclosing disks and arbitrary pad shapes require an unambiguous material reference. Five netlist tests passed. Partial annular contacts, curved slots and board repeats can still be inconclusive.
+
+- [x] Added contextual mask, paste and inner-copper pad checks, connected pin naming and duplicate key-pin identification. Historical mount type retained with a semantic warning. 103 semantic, worked example, electrical and registration tests passed.

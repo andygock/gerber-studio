@@ -6,6 +6,7 @@ import { diagnosticDisplaySeverity, isDiagnosticVisible } from '../import/config
 import styles from './DiagnosticsDialog.module.css';
 import { validateGerberNetlist } from './netlist';
 import type { Layer } from './order';
+import { validateGerberRegistration } from './registration';
 
 const severityLabels = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
 
@@ -26,6 +27,10 @@ export function DiagnosticsDialog({
   const setIssues = validateFabricationSet(
     files.map((item) => item.attributes),
     complete,
+  );
+  const registration = useMemo(
+    () => (complete ? validateGerberRegistration(files) : []),
+    [complete, files],
   );
   const netIssues = useMemo(
     () => (complete ? validateGerberNetlist(files) : []),
@@ -105,7 +110,8 @@ export function DiagnosticsDialog({
         {files.length > 0 && (
           <details>
             <summary>
-              Fabrication metadata · {files.length} files · {setIssues.length} findings
+              Fabrication metadata · {files.length} files ·{' '}
+              {setIssues.length + registration.length + netIssues.length} findings
             </summary>
             <label>
               <input
@@ -129,6 +135,10 @@ export function DiagnosticsDialog({
               ))}
             </ol>
             <ul>
+              {[...new Set(registration.slice(0, 50))].map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+              {registration.length > 50 && <li>Additional registration findings omitted.</li>}
               {setIssues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}

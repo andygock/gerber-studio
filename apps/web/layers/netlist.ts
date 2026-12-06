@@ -3,6 +3,7 @@ import {
   contourContains,
   distanceToEdge,
   itemContains,
+  resolveExposures,
   type SelectionItem,
   selectionItems,
   shapeBounds,
@@ -123,20 +124,28 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       charge(geometry.sourceOperations.length + geometry.contours.length);
       for (const contour of geometry.contours)
         if (contour.kind === 'path') charge(contour.vertices.length);
-      const islands = selectionItems(geometry).map((item) => {
+      // Remove etched devices before deriving connectivity (§6.8). Replay
+      // the remaining ordered operands so shared conductor material survives.
+      const electrical = geometry.sourceOperations.filter(
+        (op) => op.metadata.apertureAttributes['.AperFunction']?.[0] !== 'EtchedComponent',
+      );
+      const copper =
+        electrical.length === geometry.sourceOperations.length
+          ? geometry
+          : resolveExposures(electrical, workLimit, undefined, { maxVertices: workLimit - work });
+      if (copper !== geometry)
+        for (const contour of copper.contours)
+          charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
+      const islands = selectionItems(copper).map((item) => {
         const node = parents.length;
         parents.push(node);
         return { node, item, edges: item.geometry.contours.flatMap(boundaryEdges) };
       });
       islandsByLayer.set(Number(layerNumber?.slice(1)), islands);
-      for (const operation of geometry.sourceOperations) {
+      for (const operation of electrical) {
         const { metadata } = operation;
         const apertureRole = metadata.apertureAttributes['.AperFunction']?.[0];
-        if (
-          apertureRole === 'EtchedComponent' ||
-          apertureRole === 'NonMaterial' ||
-          apertureRole === 'Profile'
-        )
+        if (apertureRole === 'NonMaterial' || apertureRole === 'Profile')
           return inconclusive(
             `${layer.displayName} contains copper artwork requiring separate interpretation.`,
           );
@@ -147,13 +156,7 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         const [ref, pin] = metadata.objectAttributes['.P'] ?? [];
         const net = metadata.objectAttributes['.N'];
         if (!ref || !pin || !net?.some(Boolean)) continue;
-        if (
-          operation.polarity !== 'dark' ||
-          net.length !== 1 ||
-          !net[0] ||
-          !metadata.flash ||
-          !['circle', 'rectangle', 'capsule'].includes(operation.shape.kind)
-        )
+        if (operation.polarity !== 'dark' || net.length !== 1 || !net[0] || !metadata.flash)
           return inconclusive(
             `${layer.displayName} contains a pin without an unambiguous dark pad flash and net.`,
           );
@@ -173,11 +176,14 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         const nodes = contacts(islands, origin, 0);
         const [node] = nodes;
         const padBounds = shapeBounds(operation.shape);
+        const padContours = shapeContours(operation.shape);
+        for (const contour of padContours)
+          charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
         charge(islands.length);
         if (
           node === undefined ||
           nodes.length !== 1 ||
-          !shapeContours(operation.shape).some((contour) => contourContains(contour, origin)) ||
+          padContours.filter((contour) => contourContains(contour, origin)).length % 2 !== 1 ||
           islands.some(
             ({ node: candidate, item: { bounds } }) =>
               candidate !== node &&
@@ -210,14 +216,14 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       charge(layer.geometry.sourceOperations.length);
       for (const { shape, polarity, metadata } of layer.geometry.sourceOperations) {
         if (
-          shape.kind !== 'circle' ||
+          (shape.kind !== 'circle' && shape.kind !== 'capsule') ||
           polarity !== 'dark' ||
-          !metadata.flash ||
+          (shape.kind === 'circle' ? !metadata.flash : !!metadata.flash) ||
           metadata.definition?.template !== 'C' ||
           metadata.definition.modifiers.length !== 1
         )
           return inconclusive(
-            `${layer.displayName} contains drill artwork other than solid circular flashes.`,
+            `${layer.displayName} contains drill artwork other than solid circular flashes or straight slots.`,
           );
         if (
           ['BackDrill', 'CastellatedDrill'].includes(
@@ -225,22 +231,36 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           )
         )
           return inconclusive(`${layer.displayName} contains backdrilled or castellated holes.`);
+        // A disk enclosing a straight slot is conservative. Accept only
+        // lands containing the entire envelope or wholly outside it.
+        const envelope =
+          shape.kind === 'circle'
+            ? shape
+            : {
+                centre: {
+                  x: (shape.start.x + shape.end.x) / 2,
+                  y: (shape.start.y + shape.end.y) / 2,
+                },
+                radius:
+                  shape.radius +
+                  Math.hypot(shape.end.x - shape.start.x, shape.end.y - shape.start.y) / 2,
+              };
         charge(bores.length + last - first + 1);
         if (
           bores.some(
             (bore) =>
               bore.first <= last &&
               bore.last >= first &&
-              Math.hypot(bore.centre.x - shape.centre.x, bore.centre.y - shape.centre.y) <=
-                bore.radius + shape.radius + separationMm,
+              Math.hypot(bore.centre.x - envelope.centre.x, bore.centre.y - envelope.centre.y) <=
+                bore.radius + envelope.radius + separationMm,
           )
         )
           return inconclusive('drill bores overlap within the same span.');
-        bores.push({ centre: shape.centre, radius: shape.radius, first, last });
+        bores.push({ centre: envelope.centre, radius: envelope.radius, first, last });
         const nodes: number[] = [];
         for (let layerNumber = first; layerNumber <= last; layerNumber++) {
           nodes.push(
-            ...contacts(islandsByLayer.get(layerNumber) ?? [], shape.centre, shape.radius),
+            ...contacts(islandsByLayer.get(layerNumber) ?? [], envelope.centre, envelope.radius),
           );
         }
         const [firstNode, ...remainingNodes] = nodes;

@@ -39,6 +39,8 @@ function boundaryKey(contour: Contour): string | null {
   return forward === null || reverse === null ? null : forward < reverse ? forward : reverse;
 }
 
+export { boundaryKey as gerberBoundaryKey };
+
 function padKey(outer: Contour, holes: readonly Contour[]): string | null {
   const boundary = boundaryKey(outer);
   const cutouts = holes.map(boundaryKey);

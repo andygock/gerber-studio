@@ -76,3 +76,23 @@ it('keeps N/C pins distinct and joins separately flashed copies of the same pin'
   );
   expect(validateGerberNetlist(layers(profile, repeatedPin))).toEqual([]);
 });
+
+it('removes etched devices without removing overlapping ordinary copper', () => {
+  // Two 1 mm lands 2 mm apart are isolated after excluding a 0.2 mm etched bridge.
+  // A coincident ordinary conductor must still short the two different nets.
+  const body =
+    '%ADD10C,1*%%ADD11C,0.2*%%TA.AperFunction,EtchedComponent*%%ADD12C,0.2*%%TD*%D10*%TO.P,U1,1*%%TO.N,A*%X2000000Y2000000D03*%TO.P,U2,1*%%TO.N,B*%X4000000Y2000000D03*%TD*%G01*D12*X2000000Y2000000D02*X4000000D01*';
+  const check = (extra: string) =>
+    validateGerberNetlist(layers(profile, source('Copper,L1,Top', body + extra)));
+  expect(check('')).toEqual([]);
+  expect(check('D11*X2000000D01*')[0]).toContain('Netlist short');
+});
+
+it('connects a plated straight slot strictly enclosed by both lands', () => {
+  // Radius 0.1 plus half-length 0.1 gives a 0.2 mm envelope inside the 0.5 mm lands.
+  const slot = source(
+    'Plated,1,2,PTH,Rout',
+    '%ADD10C,0.2*%D10*G01*X1900000Y2000000D02*X2100000D01*',
+  );
+  expect(validateGerberNetlist(layers(profile, top, bottom('N1'), slot))).toEqual([]);
+});

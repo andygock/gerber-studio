@@ -35,6 +35,8 @@ export interface InterpretationOptions {
 
   /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
   readonly maxArcDeviationMm?: number;
+  /** Recover a provisional image after warning about unknown commands. */
+  readonly skipUnknownCommands?: boolean;
   readonly allowLegacySyntax?: boolean;
   readonly allowMacroVariableReassignment?: boolean;
   readonly negativeImageBoundsMm?: BoundsMm | null;
@@ -63,6 +65,7 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
       ![
         ...Object.keys(defaultInterpretationLimits),
         'maxArcDeviationMm',
+        'skipUnknownCommands',
         'allowLegacySyntax',
         'allowMacroVariableReassignment',
         'negativeImageBoundsMm',
@@ -90,7 +93,11 @@ export function validateInterpretationOptions(input: unknown): InterpretationOpt
       options.maxArcDeviationMm > 1)
   )
     throw new Error('maxArcDeviationMm must be a finite number between 0 and 1 mm.');
-  for (const value of [options.allowLegacySyntax, options.allowMacroVariableReassignment])
+  for (const value of [
+    options.skipUnknownCommands,
+    options.allowLegacySyntax,
+    options.allowMacroVariableReassignment,
+  ])
     if (value !== undefined && typeof value !== 'boolean')
       throw new Error('Compatibility flags must be booleans.');
   const bounds = options.negativeImageBoundsMm;

@@ -212,6 +212,7 @@ export function* objectIssues(
   objects: readonly import('./apertures.js').ObjectMetadata[],
 ) {
   const mains = new Set<string>();
+  const keyPins = new Map<string, string>();
   const pins = new Map<string, string>();
   const refs = new Map<string, (typeof objects)[number]>();
   const seen = new Set<number>();
@@ -227,6 +228,8 @@ export function* objectIssues(
     if (role === 'AntiPad' && polarity !== 'clear') yield issue('AntiPad requires clear polarity.');
     if (pin && oneOf(role, 'ViaPad WasherPad EtchedComponent ViaDrill'))
       yield issue('Non-terminal object carries a pin.');
+    if (pin && !pin[1] && net?.some((n) => n && n !== 'N/C'))
+      yield issue('An electrically connected pin requires a number or name.');
     if (pin?.[1] && net?.length === 1 && net[0]) {
       const id = JSON.stringify(pin.slice(0, 2)),
         old = pins.get(id);
@@ -253,6 +256,19 @@ export function* objectIssues(
       yield issue('PressFit requires a plated through hole.');
     if (pin && (!oneOf(file[0], 'Copper Component') || !flash))
       yield issue('Pin attributes require terminal flashes.');
+    if (
+      role?.endsWith('Pad') &&
+      file[0] !== 'Copper' &&
+      !(file[0] === 'Component' && role === 'FiducialPad') &&
+      file[0] !== 'Pads'
+    )
+      yield issue('Pad functions belong on copper. Use Material for mask and paste openings.');
+    if (
+      file[0] === 'Copper' &&
+      file[2] === 'Inr' &&
+      oneOf(role, 'SMDPad BGAPad ConnectorPad TestPad')
+    )
+      yield issue('This pad function requires an outer copper layer.');
     if (file[0] === 'Copper' && role?.endsWith('Pad') && role !== 'AntiPad' && !flash)
       yield issue('Copper pads require flashes.');
     if (file[0] === 'Profile' && flash) yield issue('Profile requires a closed path or region.');
@@ -288,6 +304,12 @@ export function* objectIssues(
         definition.modifiers.length <= 3;
       if (!flash || !pin?.[0] || !(key || circle(0.1, 0.004)))
         yield issue('ComponentPin requires a pin marker flash and .P.');
+      if (pin?.[0] && key) {
+        const previous = keyPins.get(pin[0]);
+        if (previous !== undefined && previous !== pin[1])
+          yield issue('Multiple key pins for one component.');
+        keyPins.set(pin[0], pin[1] ?? '');
+      }
       if (pin?.[0]) refs.set(pin[0], object);
     } else if (role === 'FiducialPad' && qualifier === 'Local') {
       if (!flash || !ref || !circle(0, 0))

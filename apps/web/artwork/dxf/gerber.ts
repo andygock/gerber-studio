@@ -171,11 +171,20 @@ export function dxfToGerber(
     files.push({ suffix: 'outline', text });
   }
   if (!files.length) throw new Error('No selected DXF artwork.');
-  const flashes = [
-    ...(files.find((f) => f.suffix === 'openings')?.text ?? '').matchAll(/D(\d+)\*\nX[^\n]*D03\*/g),
-  ];
+  const openings = files.find((f) => f.suffix === 'openings')?.text ?? '';
+  let flashes = 0,
+    tool = '';
+  const tools = new Set<string>();
+  // Aperture selection is modal across consecutive D03 operations.
+  for (const match of openings.matchAll(/^D(\d+)\*$|^X[^\n]*D03\*$/gm)) {
+    if (match[1]) tool = match[1];
+    else {
+      flashes++;
+      tools.add(tool);
+    }
+  }
   return {
     files,
-    summary: `Flashes: ${flashes.length} · Aperture types: ${new Set(flashes.map((m) => m[1])).size} · Enclosing frames: ${frames.size} · Outline entities: ${linework.length}`,
+    summary: `Flashes: ${flashes} · Aperture types: ${tools.size} · Enclosing frames: ${frames.size} · Outline entities: ${linework.length}`,
   };
 }
