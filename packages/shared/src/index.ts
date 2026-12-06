@@ -91,6 +91,8 @@ export interface ObjectAttributeSnapshot {
     readonly offset: PointMm;
     readonly clockwise: boolean;
   };
+  /** One continuous routed slot. Expanded source operations give each SR copy its own identifier. */
+  readonly routPath?: number;
   readonly span: SourceSpan;
   readonly polarity: 'dark' | 'clear';
   readonly aperture: number | null;

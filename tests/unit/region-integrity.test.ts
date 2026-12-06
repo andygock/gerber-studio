@@ -87,6 +87,31 @@ it.each([-999990, 999990])(
 );
 
 const header = '%FSLAX36Y36*%%MOMM*%G01*';
+it.each([
+  [1001003, true],
+  [1001008, false],
+] as const)(
+  'checks source arc fuzziness against a straight boundary at %s nm',
+  (height, uncertain) => {
+    // The nominal semicircle rises to about 1.000002 mm. Its source radial
+    // band extends to 1.000004 mm, which leaves 999 nm or 1,004 nm above it.
+    const source =
+      '%FSLAX36Y36*%%MOMM*%G75*G36*X1000000Y0D02*G03*X-1000004I-1000000J0D01*G01*X-2000000D01*' +
+      `Y${height}D01*X2000000D01*Y0D01*X1000000D01*G37*M02*`;
+    const result = interpretGerber(source, { allowLegacySyntax: false });
+    expect(result.geometry).not.toBeNull();
+    expect(result.diagnostics.map(({ code }) => code)).toEqual(
+      uncertain ? ['ARC_ROUNDING', 'ARC_CLEARANCE_UNCERTAIN'] : ['ARC_ROUNDING'],
+    );
+    const warning = result.diagnostics.find(({ code }) => code === 'ARC_CLEARANCE_UNCERTAIN');
+    if (uncertain) expect(warning?.span?.startOffset).toBe(source.indexOf('G37'));
+    const compatible = interpretGerber(source);
+    expect(compatible.diagnostics.map(({ code }) => code)).toEqual(
+      result.diagnostics.map(({ code }) => code),
+    );
+  },
+);
+
 const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
 const rectangle = (x: number, y: number, width: number, height: number, reverse = false) => {
   const vertices = [
@@ -468,6 +493,26 @@ it.each([-1, 1])('distinguishes near-full and short arcs with a %s nm endpoint o
       Math.abs((g?.boundsMm?.min.x ?? Infinity) - (dy < 0 ? -1.005 : 0.995)),
     ).toBeLessThanOrEqual(0.0005);
   }
+});
+
+it('preserves the open ends of a near-full stroke on a large track', () => {
+  const source =
+    '%FSLAX66Y66*%%MOMM*%%ADD10C,0.00002*%D10*G75*G03*X950000000000Y40D02*Y-40I-950000000000J-40D01*M02*';
+  const result = interpretGerber(source, { allowLegacySyntax: false, maxCoordinateMm: 1_000_000 });
+  expect(result.diagnostics).toEqual([]);
+  const geometry = result.geometry;
+  if (!geometry) throw new Error('Missing near-full arc');
+  // The endpoint separation is 80 nm. The two 10 nm end caps leave 60 nm open.
+  expect(geometry.components).toBe(1);
+  expect(geometry.holes).toBe(0);
+  expect(geometry.boundsMm?.min.x).toBeCloseTo(-950000.00001, 6);
+  expect(geometry.boundsMm?.max.x).toBeCloseTo(950000.00001, 6);
+  const regenerated = interpretGerber(exportGerber(geometry), {
+    allowLegacySyntax: false,
+    maxCoordinateMm: 1_000_000,
+  });
+  expect(regenerated.diagnostics).toEqual([]);
+  expect(regenerated.geometry?.contours).toEqual(geometry.contours);
 });
 
 it.each([-1000, 0, 1000])('preserves conductor contact across a %s nm gap', (gap) => {

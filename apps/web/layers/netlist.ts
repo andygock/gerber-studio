@@ -4,6 +4,7 @@ import {
   contourBounds,
   contourContains,
   distanceToEdge,
+  type Exposure,
   itemContains,
   resolveExposures,
   type SelectionItem,
@@ -11,7 +12,10 @@ import {
   shapeBounds,
   shapeContours,
 } from '@gerber-studio/geometry';
-import { validateFabricationSet } from '@gerber-studio/gerber-interpreter';
+import {
+  isMixedDrawingDiagnostic,
+  validateFabricationSet,
+} from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
 import type { Layer } from './order';
@@ -47,19 +51,28 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
     return inconclusive('the fabrication stack or shared coordinates could not be verified.');
   if (!gerber.some(({ attributes }) => attributes['.FileFunction']?.[0] === 'Copper'))
     return inconclusive('the fabrication set contains no copper layers.');
+  const manufacturing = gerber.filter((layer) =>
+    ['Copper', 'Plated', 'NonPlated', 'Profile'].includes(
+      layer.attributes['.FileFunction']?.[0] ?? '',
+    ),
+  );
+  const mixed = manufacturing.find((layer) => layer.diagnostics.some(isMixedDrawingDiagnostic));
+  if (mixed) return inconclusive(`${mixed.displayName} contains declared drawing elements.`);
   if (
-    gerber.some(
+    manufacturing.some(
       (layer) =>
-        ['Copper', 'Plated', 'NonPlated', 'Profile'].includes(
-          layer.attributes['.FileFunction']?.[0] ?? '',
-        ) &&
-        (layer.state !== 'ready' ||
-          layer.artworkEdited ||
-          layer.diagnostics.some((diagnostic) => diagnostic.code === 'MANUFACTURING_PATH')),
+        layer.state !== 'ready' ||
+        layer.artworkEdited ||
+        layer.diagnostics.some(
+          ({ code }) =>
+            code === 'MANUFACTURING_PATH' ||
+            code === 'ARC_CLEARANCE_UNCERTAIN' ||
+            code === 'UNSUPPORTED_GEOMETRY',
+        ),
     )
   )
     return inconclusive(
-      'the fabrication set needs original, ready copper, drill and profile layers.',
+      'the fabrication set needs original, fully interpreted copper, drill and profile layers.',
     );
 
   const incomplete = new Set<string>();
@@ -73,6 +86,7 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
     bounds: ReturnType<typeof contourBounds>;
     first: number;
     last: number;
+    uncertaintyMm: number;
   }[] = [];
   let work = 0;
   function charge(units: number) {
@@ -309,16 +323,31 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       const first = Math.min(Number(a), Number(b));
       const last = Math.max(Number(a), Number(b));
       charge(layer.geometry.sourceOperations.length);
+      const slots = new Map<number, Exposure[]>();
+      const tools: Exposure[][] = [];
       for (const { shape, polarity, metadata } of layer.geometry.sourceOperations) {
+        // SR placement may wrap analytic tool boundaries in a compound shape.
+        const contour =
+          shape.kind === 'compound' && shape.contours.length === 1 ? shape.contours[0] : undefined;
+        const analyticCopy =
+          shape.kind === 'compound' &&
+          !shape.approximated &&
+          contour &&
+          !contour.approximated &&
+          (metadata.flash ? contour.kind === 'circle' : metadata.routPath !== undefined);
+        const circularFlash = shape.kind === 'circle' || contour?.kind === 'circle';
         if (
-          (shape.kind !== 'circle' && shape.kind !== 'capsule' && shape.kind !== 'arcStroke') ||
+          (shape.kind !== 'circle' &&
+            shape.kind !== 'capsule' &&
+            shape.kind !== 'arcStroke' &&
+            !analyticCopy) ||
           polarity !== 'dark' ||
-          (shape.kind === 'circle' ? !metadata.flash : !!metadata.flash) ||
+          (circularFlash ? !metadata.flash : !!metadata.flash) ||
           metadata.definition?.template !== 'C' ||
           metadata.definition.modifiers.length !== 1
         )
           return inconclusive(
-            `${layer.displayName} contains drill artwork other than solid circular flashes or single strokes.`,
+            `${layer.displayName} contains drill artwork other than solid circular flashes or circular-tool strokes.`,
           );
         if (
           ['BackDrill', 'CastellatedDrill'].includes(
@@ -326,12 +355,33 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           )
         )
           return inconclusive(`${layer.displayName} contains backdrilled or castellated holes.`);
-        const outlines = shapeContours(shape);
+        const piece = { shape, polarity };
+        const id = metadata.routPath;
+        const chain = id === undefined ? undefined : slots.get(id);
+        if (chain) chain.push(piece);
+        else {
+          const tool = [piece];
+          if (id !== undefined) slots.set(id, tool);
+          tools.push(tool);
+        }
+      }
+      for (const pieces of tools) {
+        const firstPiece = pieces[0];
+        if (!firstPiece) throw new Error('Missing drill tool geometry.');
+        const union =
+          pieces.length > 1
+            ? resolveExposures(pieces, workLimit, undefined, { maxVertices: workLimit - work })
+            : undefined;
+        const outlines = union?.contours ?? shapeContours(firstPiece.shape);
         const [contour] = outlines;
-        if (!contour || outlines.length !== 1 || contour.approximated)
+        if (!contour || outlines.length !== 1 || (!union && contour.approximated))
           return inconclusive(
             `${layer.displayName} contains a slot with uncertain tool boundaries.`,
           );
+        // The union of contiguous analytic sweeps can have sampled edges.
+        // Carry its tolerance into both the bore and copper comparisons.
+        const uncertaintyMm = union?.approximated ? union.toleranceMm : 0;
+        charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
         const rim = boundaryEdges(contour);
         const witness = rim[0]?.start;
         if (!witness) return inconclusive(`${layer.displayName} contains an empty drill boundary.`);
@@ -339,29 +389,26 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         charge(bores.length + last - first + 1);
         if (
           bores.some((bore) => {
-            if (
-              bore.first > last ||
-              bore.last < first ||
-              !nearby(bounds, bore.bounds, separationMm)
-            )
+            const margin = separationMm + uncertaintyMm + bore.uncertaintyMm;
+            if (bore.first > last || bore.last < first || !nearby(bounds, bore.bounds, margin))
               return false;
             const other = bore.edges[0]?.start;
             charge(bore.edges.length + rim.length);
             return (
-              boundariesMeet(rim, bore.edges, separationMm) ||
+              boundariesMeet(rim, bore.edges, margin) ||
               contourContains(bore.contour, witness) ||
               !!(other && contourContains(contour, other))
             );
           })
         )
           return inconclusive('drill bores overlap within the same span.');
-        bores.push({ contour, edges: rim, bounds, first, last });
+        bores.push({ contour, edges: rim, bounds, first, last, uncertaintyMm });
         const nodes: number[] = [];
         for (let layerNumber = first; layerNumber <= last; layerNumber++) {
           const islands = islandsByLayer.get(layerNumber) ?? [];
           charge(islands.length);
           for (const { item, node, edges } of islands) {
-            const margin = separationMm + item.uncertaintyMm;
+            const margin = separationMm + uncertaintyMm + item.uncertaintyMm;
             if (!nearby(bounds, item.bounds, margin)) continue;
             if (boundariesMeet(rim, edges, margin))
               return inconclusive('a drill rim has uncertain contact with a copper boundary.');

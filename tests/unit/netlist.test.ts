@@ -62,6 +62,33 @@ it('reports unresolved drill contact, edited artwork or an incomplete stack as i
   ]);
 });
 
+it('reports netlist verification as inconclusive when a drill command was skipped', () => {
+  const provisional = drill().replace('M02*', '%ZZfuture*%M02*');
+  expect(validateGerberNetlist(layers(profile, top, bottom('N1'), provisional))).toEqual([
+    expect.stringContaining('inconclusive'),
+  ]);
+});
+
+it('keeps drawings on a fabrication layer out of netlist verification, including stored diagnostics', () => {
+  const mixed = top.replace(
+    'M02*',
+    '%TD*%%TA.AperFunction,NonMaterial*%%ADD11C,0.2*%D11*X4500000Y3500000D03*M02*',
+  );
+  const board = layers(profile, mixed, bottom('N1'), drill());
+  const expected = ['Netlist inconclusive: layer 2 contains declared drawing elements.'];
+  expect(validateGerberNetlist(board)).toEqual(expected);
+  expect(
+    validateGerberNetlist(
+      board.map((layer) => ({
+        ...layer,
+        diagnostics: layer.diagnostics.map((item) =>
+          item.code === 'MIXED_DRAWING_DATA' ? { ...item, code: 'OBJECT_SEMANTICS' } : item,
+        ),
+      })),
+    ),
+  ).toEqual(expected);
+});
+
 it('keeps N/C pins distinct and joins separately flashed copies of the same pin', () => {
   const adjacent = source(
     'Copper,L1,Top',
@@ -112,6 +139,33 @@ it('connects a plated straight slot strictly enclosed by both lands', () => {
     '%ADD10C,0.2*%D10*G01*X1900000Y2000000D02*X2100000D01*',
   );
   expect(validateGerberNetlist(layers(profile, top, bottom('N1'), slot))).toEqual([]);
+});
+
+it('joins a routed chain while keeping coincident independent cuts and SR copies distinct', () => {
+  const land = (number: number, side: string, net: string) =>
+    source(
+      `Copper,L${number},${side}`,
+      `%ADD10R,3X3*%D10*%TO.P,U${number},1*%%TO.N,${net}*%X2000000Y2000000D03*`,
+    );
+  const route = (commands: string) =>
+    source('Plated,1,2,PTH,Rout', '%ADD10C,0.2*%D10*G01*' + commands);
+  const chain = 'X1000000Y1000000D02*X3000000D01*Y3000000D01*';
+  const board = profile.replaceAll('6000000', '7000000');
+  const check = (tool: string, net = 'N1') =>
+    validateGerberNetlist(layers(board, land(1, 'Top', 'N1'), land(2, 'Bot', net), tool));
+  expect(check(route(chain))).toEqual([]);
+  expect(check(route(chain), 'N2')).toEqual([expect.stringContaining('Netlist short')]);
+  expect(check(route(chain.replace('Y3000000', 'D02*Y3000000')))).toEqual([
+    expect.stringContaining('bores overlap'),
+  ]);
+  const repeated = route('%SRX2Y1I3J0*%' + chain + '%SR*%');
+  const records = interpretGerber(repeated).geometry?.sourceOperations;
+  expect(records).toHaveLength(4);
+  const ids = records?.map(({ metadata }) => metadata.routPath);
+  expect(ids?.[0]).toEqual(ids?.[1]);
+  expect(ids?.[2]).toEqual(ids?.[3]);
+  expect(ids?.[0]).not.toEqual(ids?.[2]);
+  expect(check(repeated)).toEqual([]);
 });
 
 it('checks a slot by its rim when its enclosing circle would leave the land', () => {

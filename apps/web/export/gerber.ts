@@ -8,7 +8,12 @@ import {
   shapeContours,
   type Vertex,
 } from '@gerber-studio/geometry';
-import { attributeIssue, interpretGerber } from '@gerber-studio/gerber-interpreter';
+import {
+  attributeIssue,
+  interpretGerber,
+  isMixedDrawingDiagnostic,
+} from '@gerber-studio/gerber-interpreter';
+import type { GerberDiagnostic } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
 import {
   gerberAnchors,
@@ -62,6 +67,9 @@ function attributeCommands(
   });
 }
 
+const isRedundancyWarning = ({ severity, code }: GerberDiagnostic): boolean =>
+  severity === 'warning' && (code === 'REDUNDANT_FLASH' || code === 'REDUNDANT_DRAW');
+
 // Manufacturing layers encode tool paths, pin markers and invisible fiducials.
 // A flattened perimeter is not an equivalent drill slot or component outline.
 // Rebase verified translations and individual flash moves on the source grid.
@@ -71,11 +79,14 @@ function translatedGerberSource(
   attributes: Readonly<Record<string, readonly string[]>>,
   profile: GerberProfile,
 ): string | undefined {
-  const original = interpretGerber(source, { allowLegacySyntax: false });
+  const original = interpretGerber(source, {
+    allowLegacySyntax: false,
+    skipUnknownCommands: false,
+  });
   const base = original.geometry;
   if (
     !base ||
-    original.diagnostics.length ||
+    !original.diagnostics.every(isRedundancyWarning) ||
     JSON.stringify(original.fileAttributes) !== JSON.stringify(attributes)
   )
     return;
@@ -204,8 +215,11 @@ function translatedGerberSource(
     cursor = command.span.endOffset;
   }
   const output = parts.join('') + source.slice(cursor);
-  const verified = interpretGerber(output, { allowLegacySyntax: false });
-  if (verified.diagnostics.length || !verified.geometry) return;
+  const verified = interpretGerber(output, {
+    allowLegacySyntax: false,
+    skipUnknownCommands: false,
+  });
+  if (!verified.geometry || !verified.diagnostics.every(isRedundancyWarning)) return;
   const exported =
     profile === 'x2' ? output : stripAttributes(output, verified.parseResult.commands);
   if (whole)
@@ -261,6 +275,7 @@ export function exportGerberLayers(
     readonly source?: string | Uint8Array;
     readonly sourceFormat?: 'gerber' | 'svg';
     readonly artworkEdited?: boolean | undefined;
+    readonly diagnostics?: readonly GerberDiagnostic[];
   }[],
   profile: GerberProfile = 'x2',
   report?: (message: string) => void,
@@ -269,6 +284,21 @@ export function exportGerberLayers(
     layer.visible && layer.geometry && hasGerberArtwork(layer) ? [layer.geometry] : [],
   );
   if (!selected.length) throw new Error('No visible resolved layers to export.');
+  const hasDiagnostic = (matches: (diagnostic: GerberDiagnostic) => boolean) =>
+    layers.some(
+      (layer) => layer.visible && hasGerberArtwork(layer) && layer.diagnostics?.some(matches),
+    );
+  const warnings: string[] = [];
+  if (hasDiagnostic(({ code }) => code === 'UNSUPPORTED_GEOMETRY'))
+    warnings.push(
+      'Gerber output contains provisional artwork. Unsupported source commands were skipped.',
+    );
+  if (hasDiagnostic(isMixedDrawingDiagnostic))
+    warnings.push('Gerber output includes declared drawing elements from manufacturing layers.');
+  const publish = (output: string) => {
+    if (warnings.length) report?.(warnings.join(' '));
+    return output;
+  };
   const geometry =
     selected.length === 1
       ? selected[0]
@@ -298,17 +328,17 @@ export function exportGerberLayers(
       typeof source === 'string' &&
       (!geometry.boundsMm || /(?:%|#@! +)T[FAO]/.test(source))
     ) {
-      const original = interpretGerber(source, { allowLegacySyntax: false });
+      const original = interpretGerber(source, {
+        allowLegacySyntax: false,
+        skipUnknownCommands: false,
+      });
       if (
         original.diagnostics.every(
           (d) =>
-            d.severity === 'warning' &&
-            [
-              'POSSIBLE_PAINTED_PAD',
-              'POSSIBLE_PAINTED_POUR',
-              'REDUNDANT_FLASH',
-              'REDUNDANT_DRAW',
-            ].includes(d.code),
+            isRedundancyWarning(d) ||
+            isMixedDrawingDiagnostic(d) ||
+            (d.severity === 'warning' &&
+              (d.code === 'POSSIBLE_PAINTED_PAD' || d.code === 'POSSIBLE_PAINTED_POUR')),
         ) &&
         original.geometry &&
         JSON.stringify(geometry.previewHairlines) ===
@@ -320,19 +350,27 @@ export function exportGerberLayers(
         (!layer?.attributes ||
           JSON.stringify(layer.attributes) === JSON.stringify(original.fileAttributes)) &&
         geometry.sourceOperations?.length === original.geometry.sourceOperations?.length &&
-        original.geometry.sourceOperations?.every(
-          (op, i) => JSON.stringify(op) === JSON.stringify(geometry.sourceOperations?.[i]),
-        ) &&
+        original.geometry.sourceOperations?.every((operand, i) => {
+          const saved = geometry.sourceOperations?.[i];
+          if (!saved) return false;
+          // Older projects have equivalent operand snapshots without slot grouping.
+          const { routPath: _routPath, ...historicalMetadata } = operand.metadata;
+          const expected =
+            saved.metadata.routPath === undefined
+              ? { ...operand, metadata: historicalMetadata }
+              : operand;
+          return JSON.stringify(expected) === JSON.stringify(saved);
+        }) &&
         original.geometry.contours.length === geometry.contours.length &&
         original.geometry.contours.every(
           (contour, i) => JSON.stringify(contour) === JSON.stringify(geometry.contours[i]),
         )
       ) {
-        if (profile === 'x2') return source;
+        if (profile === 'x2') return publish(source);
         // Remove whole attribute commands by original spans, including structured
         // comments. Reuse the exact drawing stream, preserving hidden operands.
         const x1 = stripAttributes(source, original.parseResult.commands);
-        if (x1 !== undefined) return x1;
+        if (x1 !== undefined) return publish(x1);
       }
     }
     const manufacturing = layer?.attributes?.['.FileFunction']?.[0];
@@ -343,7 +381,7 @@ export function exportGerberLayers(
       (manufacturing || /(?:%|#@! +)T[AO]/.test(source))
     ) {
       const translated = translatedGerberSource(source, geometry, layer.attributes, profile);
-      if (translated) return translated;
+      if (translated) return publish(translated);
     }
     if (manufacturing && ['Component', 'Profile', 'Plated', 'NonPlated'].includes(manufacturing))
       report?.(
@@ -369,13 +407,13 @@ export function exportGerberLayers(
   }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
-  return (
+  return publish(
     fileAttributes.join('') +
-    exportGerber(
-      geometry,
-      !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
-      profile,
-    )
+      exportGerber(
+        geometry,
+        !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+        profile,
+      ),
   );
 }
 
@@ -422,6 +460,7 @@ export function exportGerber(
     operands.some(
       ({ metadata: m }) =>
         m.arcDraw ||
+        m.routPath !== undefined ||
         (!m.flash &&
           (Object.keys(m.apertureAttributes).length || Object.keys(m.objectAttributes).length)),
     ) &&
@@ -467,6 +506,9 @@ export function exportGerber(
       append(`D${selections[index]}*`);
       const attrs = profile === 'x2' ? attributeCommands('TO', m.objectAttributes) : [];
       for (const cmd of attrs) append(cmd);
+      // A move at the same coordinate can still separate two routed slots.
+      if (m.routPath !== undefined && m.routPath !== operands[index - 1]?.metadata.routPath)
+        current = undefined;
       if (m.arcDraw) {
         const { start, end, offset, clockwise } = m.arcDraw;
         move(start.x, start.y);
@@ -507,6 +549,7 @@ export function exportGerber(
     const candidate = nativeLines.join('\n') + '\n';
     const verified = interpretGerber(candidate, {
       allowLegacySyntax: false,
+      skipUnknownCommands: false,
       maxCoordinateMm: 1_000_000,
     });
     if (

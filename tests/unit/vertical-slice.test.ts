@@ -40,10 +40,9 @@ describe('approved geometry vertical slice', () => {
       expect(exportSvg(geometry)).toBe(exportSvg(geometry));
       expect(exportDxf(geometry)).toBe(exportDxf(geometry));
     });
-  it('blocks unknown commands, missing EOF and malformed coordinates', () => {
+  it('blocks missing EOF and malformed coordinates', () => {
     for (const text of [
       source(names[0] ?? '').replace('M02*', ''),
-      source(names[0] ?? '').replace('M02*', '%ZZbad*%M02*'),
       source(names[0] ?? '').replace('05000000', '999999999'),
     ]) {
       const result = interpretGerber(text);
@@ -54,6 +53,14 @@ describe('approved geometry vertical slice', () => {
 });
 
 describe('shared picker/drop import and layers', () => {
+  it('keeps a provisional layer and its diagnostic when a source command is unknown', async () => {
+    const input = source(names[0] ?? '').replace('M02*', '%ZZfuture*%M02*');
+    const [layer] = await importFiles([file('future.gbr', input)], id);
+    expect(layer?.state).toBe('ready');
+    expect(layer?.geometry?.components).toBe(1);
+    expect(layer?.diagnostics.some(({ code }) => code === 'UNSUPPORTED_GEOMETRY')).toBe(true);
+  });
+
   it('keeps zero-width frame paths and gaps separate from exported material', async () => {
     const fixture = source('preview-zero-width-frame');
     const [layer] = await importFiles([file('frame.gbr', fixture)], id);

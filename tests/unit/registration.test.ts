@@ -8,8 +8,15 @@ import { validateGerberRegistration } from '../../apps/web/layers/registration';
 // The 0.499999 mm radius copper land centred at (2.54, 2.54) mm misses (2, 2) mm by
 // sqrt(2) × 0.54 − 0.499999 mm. The bore at (2, 2) mm spans L1–L4, so L4–L3 is a
 // proper sub-span, and nominal backdrill diameters of 0.4 mm and 0.5 mm differ by 0.1 mm.
-function layer(name: string, role: string, body: string, units = 'MM', frame = 'frame'): Layer {
-  const source = `%FSLAX36Y36*%%MO${units}*%%TF.FileFunction,${role}*%%TF.FilePolarity,Positive*%%TF.SameCoordinates,${frame}*%${body}M02*`;
+function layer(
+  name: string,
+  role: string,
+  body: string,
+  units = 'MM',
+  frame = 'frame',
+  polarity = 'Positive',
+): Layer {
+  const source = `%FSLAX36Y36*%%MO${units}*%%TF.FileFunction,${role}*%%TF.FilePolarity,${polarity}*%%TF.SameCoordinates,${frame}*%${body}M02*`;
   const result = interpretGerber(source);
   expect(result.geometry).not.toBeNull();
   return {
@@ -30,6 +37,87 @@ function layer(name: string, role: string, body: string, units = 'MM', frame = '
     opacity: 1,
   };
 }
+
+it('checks same-side mask coverage and legend clearance for declared circular SMD pads', () => {
+  const pad = (mode: 'CuDef' | 'SMDef') =>
+    layer(
+      'Copper',
+      'Copper,L1,Top',
+      `%TA.AperFunction,SMDPad,${mode}*%%ADD10C,1*%D10*X2000000Y2000000D03*`,
+    );
+  const mask = (x: number, diameter = 1.2) =>
+    layer(
+      'Mask',
+      'Soldermask,Top',
+      `%ADD10C,${diameter}*%D10*X${x}Y2000000D03*`,
+      'MM',
+      'frame',
+      'Negative',
+    );
+  const legend = (x: number, side = 'Top') =>
+    layer('Legend', `Legend,${side}`, `%ADD10C,0.2*%D10*X${x}Y2000000D03*`);
+  expect(validateGerberRegistration([pad('CuDef'), mask(2050000), legend(2800000)])).toEqual([]);
+  expect(validateGerberRegistration([pad('CuDef'), mask(2300000), legend(2550000)])).toEqual([
+    expect.stringContaining('does not expose the declared CuDef footprint'),
+    expect.stringContaining('Legend overlaps'),
+  ]);
+  expect(validateGerberRegistration([pad('SMDef'), mask(2000000, 0.8)])).toEqual([]);
+  expect(validateGerberRegistration([pad('SMDef'), mask(2000000, 1.2)])).toEqual([
+    expect.stringContaining('does not expose the declared SMDef footprint'),
+  ]);
+  expect(
+    validateGerberRegistration([pad('CuDef'), mask(2000000, 1), legend(2550000, 'Bot')]),
+  ).toEqual([expect.stringContaining('within the registration tolerance')]);
+});
+
+it('checks a mask edge that crosses a rectangular pad with both endpoints outside', () => {
+  const pad = layer(
+    'Copper',
+    'Copper,L1,Top',
+    '%TA.AperFunction,SMDPad,CuDef*%%ADD10R,1X0.6*%D10*X2000000Y2000000D03*',
+  );
+  const mask = (y: number) =>
+    layer(
+      'Mask',
+      'Soldermask,Top',
+      `%ADD10R,1.2X0.8*%D10*X2000000Y${y}D03*`,
+      'MM',
+      'frame',
+      'Negative',
+    );
+  expect(validateGerberRegistration([pad, mask(2000000)])).toEqual([]);
+  expect(validateGerberRegistration([pad, mask(2300000)])).toEqual([
+    expect.stringContaining('does not expose the declared CuDef footprint'),
+  ]);
+});
+
+it('reports registration as inconclusive for a mask with a skipped command', () => {
+  const mask = layer(
+    'Mask',
+    'Soldermask,Top',
+    '%ADD10C,1.2*%D10*%ZZfuture*%X2000000Y2000000D03*',
+    'MM',
+    'frame',
+    'Negative',
+  );
+  expect(validateGerberRegistration([mask])).toEqual([
+    'Registration inconclusive: Mask contains skipped Gerber commands.',
+  ]);
+});
+
+it('reports registration as inconclusive for a mask with declared drawing elements', () => {
+  const mask = layer(
+    'Mask',
+    'Soldermask,Top',
+    '%TA.AperFunction,NonMaterial*%%ADD10C,1.2*%D10*X2000000Y2000000D03*',
+    'MM',
+    'frame',
+    'Negative',
+  );
+  expect(validateGerberRegistration([mask])).toEqual([
+    'Registration inconclusive: Mask contains declared drawing elements.',
+  ]);
+});
 
 const component = (xy: number) =>
   layer(
@@ -150,6 +238,134 @@ it('uses dark and clear region polarity to establish board material', () => {
   expect(validateGerberRegistration([outline('%LPD*%'), tool])).toEqual([]);
   expect(validateGerberRegistration([outline('%LPC*%'), tool])).toEqual([
     expect.stringContaining('lies outside board material'),
+  ]);
+});
+
+const boardRectangle = 'G01*X0Y0D02*X6000000D01*Y4000000D01*X0D01*Y0D01*';
+const roundCutout = 'G75*G03*X3500000Y2000000D02*I-500000J0D01*';
+
+it('compares labelled profile copies by their centrelines, including split lines and arcs', () => {
+  const profile = layer(
+    'Board outline',
+    'Profile,NP',
+    '%ADD10C,0*%D10*' + boardRectangle + roundCutout,
+  );
+  const outline = 'G01*X6000000Y4000000D02*X3000000D01*X0D01*Y0D01*X6000000D01*Y4000000D01*';
+  const cutout = (x: number) =>
+    `G75*G02*X${x - 500000}Y2000000D02*X${x + 500000}I500000J0D01*X${x - 500000}I-500000J0D01*`;
+  const copy = (body: string, frame = 'frame') =>
+    layer(
+      'Mask replica',
+      'Soldermask,Top',
+      '%TA.AperFunction,Profile*%%ADD10C,0.1*%D10*' +
+        outline +
+        body +
+        '%TD.AperFunction*%%ADD11C,0.2*%D11*X1000000Y1000000D03*',
+      'MM',
+      frame,
+      'Negative',
+    );
+  expect(validateGerberRegistration([profile, copy(cutout(3000000))])).toEqual([]);
+  expect(validateGerberRegistration([profile, copy(cutout(3000400))])).toEqual([]);
+  expect(validateGerberRegistration([profile, copy(cutout(3002000))])).toEqual([
+    expect.stringContaining('profile replica differs'),
+  ]);
+  expect(validateGerberRegistration([profile, copy(cutout(3001000))])).toEqual([
+    expect.stringContaining('Registration inconclusive'),
+  ]);
+  expect(validateGerberRegistration([profile, copy('')])).toEqual([
+    expect.stringContaining('profile replica differs'),
+  ]);
+  expect(validateGerberRegistration([profile, copy(cutout(3000000), 'other')])).toEqual([
+    expect.stringContaining('no matching coordinate declaration'),
+  ]);
+  expect(validateGerberRegistration([copy(cutout(3000000))])).toEqual([
+    expect.stringContaining('separate machine-readable profile'),
+  ]);
+});
+
+it('compares the effective region boundary of a labelled replica independently of other artwork', () => {
+  const outline = 'G01*G36*X0Y0D02*X6000000D01*Y4000000D01*X0D01*Y0D01*G37*';
+  const hole = 'G36*X2000000Y1000000D02*X4000000D01*Y2000000D01*X2000000D01*Y1000000D01*G37*';
+  const profile = layer('Profile', 'Profile,NP', outline + '%LPC*%' + hole);
+  const copper = (polarity: string) =>
+    layer(
+      'Copper replica',
+      'Copper,L1,Top',
+      '%TA.AperFunction,Profile*%' +
+        outline +
+        polarity +
+        hole +
+        '%TD.AperFunction*%%LPD*%%ADD10C,0.4*%D10*X3000000Y1500000D03*',
+    );
+  expect(validateGerberRegistration([profile, copper('%LPC*%')])).toEqual([]);
+  expect(validateGerberRegistration([profile, copper('%LPD*%')])).toEqual([
+    expect.stringContaining('profile replica differs'),
+  ]);
+});
+
+it('reports incomplete labelled replicas and leaves unlabelled outlines unclassified', () => {
+  const profile = layer('Profile', 'Profile,NP', '%ADD10C,0*%D10*' + boardRectangle);
+  const open = layer(
+    'Incomplete replica',
+    'Copper,L1,Top',
+    '%TA.AperFunction,Profile*%%ADD10C,0*%D10*G01*X0Y0D02*X6000000D01*Y4000000D01*',
+  );
+  const unlabelled = layer(
+    'Artwork',
+    'Copper,L1,Top',
+    '%ADD10C,0.1*%D10*' + boardRectangle + roundCutout,
+  );
+  expect(validateGerberRegistration([profile, open])).toEqual([
+    expect.stringContaining('Registration inconclusive'),
+  ]);
+  expect(validateGerberRegistration([profile, unlabelled])).toEqual([]);
+});
+
+it('uses the full profile boundary when outer bounds and contour counts agree', () => {
+  const profile = layer('Profile', 'Profile,NP', '%ADD10C,0*%D10*' + boardRectangle);
+  const notch = layer(
+    'Notched replica',
+    'Legend,Top',
+    '%TA.AperFunction,Profile*%%ADD10C,0.1*%D10*' +
+      'G01*X0Y0D02*X6000000D01*Y4000000D01*X4000000D01*Y3000000D01*X2000000D01*Y4000000D01*X0D01*Y0D01*',
+  );
+  expect(validateGerberRegistration([profile, notch])).toEqual([
+    expect.stringContaining('profile replica differs'),
+  ]);
+});
+
+it('matches expanded labelled repeat copies to a directly plotted machining profile', () => {
+  const panel = layer(
+    'Panel outline',
+    'Profile,NP',
+    '%ADD10C,0*%D10*' +
+      boardRectangle +
+      'X8000000Y0D02*X14000000D01*Y4000000D01*X8000000D01*Y0D01*',
+  );
+  const copy = layer(
+    'Panel replica',
+    'Copper,L1,Top',
+    '%TA.AperFunction,Profile*%%ADD10C,0*%D10*%SRX2Y1I8J0*%' + boardRectangle + '%SR*%',
+  );
+  expect(validateGerberRegistration([panel, copy])).toEqual([]);
+});
+
+it('reports mixed drawn and region boundaries when profile polarity cannot be verified', () => {
+  const reference = layer(
+    'Profile',
+    'Profile,NP',
+    '%ADD10C,0*%D10*' + boardRectangle + roundCutout,
+  );
+  const replica = layer(
+    'Mixed replica',
+    'Copper,L1,Top',
+    '%TA.AperFunction,Profile*%%ADD10C,0*%D10*' +
+      boardRectangle +
+      'G75*G03*G36*X3500000Y2000000D02*I-500000J0D01*G37*',
+  );
+  expect(validateGerberRegistration([reference, replica])).toEqual([
+    expect.stringContaining('needs separate region polarity and tool centrelines'),
   ]);
 });
 

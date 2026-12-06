@@ -10,7 +10,8 @@ export interface ResolvedArc extends ArcMove {
 }
 
 export function directedSweep(start: number, end: number, direction: 1 | -1): number {
-  return (((direction * (end - start)) % TAU) + TAU) % TAU;
+  const sweep = (direction * (end - start)) % TAU;
+  return sweep < 0 ? sweep + TAU : sweep;
 }
 
 /** Ucamco's fuzzy arc band permits different radii, but still requires exact

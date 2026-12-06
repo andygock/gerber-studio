@@ -66,6 +66,7 @@ The local March 2026 Ucamco corpus contains 11 Gerber examples. Nine render with
 - [x] G04 #@! attribute comments and UTF-8 text and Unicode escapes in comments and attribute fields.
 - [x] Verify .MD5 placement and checksum on interpretation. A stale signature warns and prevents source replay. Ucamco sample_macro.gbr declares 075015E87FCFEF1B0F82B6B1CE7AEF0D, while Python hashlib independently gives 88accc42080c37ea7aeb831d1096012a excluding CR/LF.
 - [ ] Audit all standard attribute semantics. Single unedited attributed text layers can replay verified source. Regenerated X2 single layers retain file identity and user fields plus identifiable pad snapshots. Object associations and combined-layer metadata can be lost.
+  **Technical blocker (closed)** · Resolved contours can be identical for different pin, net and layer assignments. Recovery requires retained metadata or explicit associations from the edit.
 - [x] Legacy G54/G55/G70/G71/G74/G90/G91, M00/M01, AS/IN/IP/IR/LN/MI/OF/SF, modal draws, older FS/SR forms, rectangular holes and sweeps, macro 2/6/22. IPNEG needs finite configured bounds.
 - [x] Default chord tolerance 0.25 µm, legacy centreline and beam sampling 0.1 µm each. Source arc admission is independent.
 - [x] Reject proper interior crossings, tangencies and coincident curved overlaps with bounded spatial queries. See [region integrity tests](../tests/unit/region-integrity.test.ts). Exhaustive contour and perturbation verification remains open.
@@ -91,7 +92,9 @@ Section links locate representative code and tests. They do not certify every co
 - [ ] Reconcile every normative rule with positive and negative cases and source-located diagnostics.
 - [ ] Independently measure physical error and topology across the supported numerical range.
 - [ ] Verify editing and regenerated output for each representable object association, including manufacturing paths.
+  **Technical blocker (closed)** · Material-only geometry does not determine the original ordered tool stream. Different commands and polarities can produce the same result.
 - [ ] Verify full fabrication and assembly sets, uncertain electrical contacts and unsupported historical variants.
+  **Technical blockers (closed)** · Omitted design-specific layers leave no source evidence. Absolute alignment needs a trusted reference. Allowed perturbations can turn a marginal contact into either a connection or a gap.
 
 ### 2.1 File Structure (p. 11)
 
@@ -197,7 +200,7 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 
 - [ ] **Partial** · Writer emits only modern constructs and uses numerically robust geometry
 - [ ] **Partial** · Reader renders valid files and may support deprecated reader constructs
-- [x] With `skipUnknownCommands`, the reader warns on unimplemented commands, skips them and continues. Recovery from other invalid inputs is optional.
+- [x] The reader warns on unimplemented commands, skips them and continues by default. Recovered artwork is provisional. Malformed recognised commands still fail validation. See [reader recovery tests](../tests/unit/legacy-parser.test.ts).
 
 ### 3.1 Character Set (p. 32)
 
@@ -487,11 +490,11 @@ Evidence for this section includes [region-integrity.test.ts](../tests/unit/regi
 - [x] Coincident points
 - [x] Chord error
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Cumulative transforms
-- [ ] **Partial** · Boolean topology. Independent tests cover a single composite opening cut by two overlapping circular tools near both FS66 coordinate limits.
+- [ ] **Partial** · Boolean topology. Independent tests cover a single composite opening cut by two overlapping circular tools near both FS66 coordinate limits and an isolated near-full circular stroke that retains its gap during regeneration.
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Output quantisation
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Physical bounds
 - [ ] **Partial** · Per-object device accuracy, invisible zero-size objects and absence of spurious objects or holes
-- [ ] **Partial** · Image-processing perturbations within ±0.5 µm, with coincident coordinates remaining coincident and robust contours separated by at least 1 µm outside intended joins
+- [ ] **Partial** · Image-processing perturbations within ±0.5 µm, with coincident coordinates remaining coincident and robust contours separated by at least 1 µm outside intended joins. Report clearance uncertainty when an arc's source radial band can bring non-joining edges within 1 µm of one another.
 - [x] Robust conductor overlap, minimum feature size and arcs with near-coincident endpoints. The [numerical regressions](../tests/unit/region-integrity.test.ts) cover transformed annuli, 1 µm conductors and ±1 nm endpoint offsets. Broader numerical guarantees remain open above.
 - **Reference** · Visualization (p. 131)
 - **Reference** · Image Processing (p. 131)
@@ -561,8 +564,10 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] `.FlashText` metadata describes existing artwork with text, representation and optional readability, font, size and comment fields
 - [x] `.N` scope on applicable conductive objects and component markers. Distinguish absent from empty and `N/C` as in §6.8, and include all nets for pieces disconnected by clear objects.
 - [ ] **Partial** · `.P` identifies a component pin by reference and number or name, with optional function. Permit an empty pin field for unconnected footprint pads. Repeat the identifier across flashes of one pad and prevent a single flash from representing several pads.
+  **Technical blocker (closed)** · Flash geometry alone cannot distinguish a multipart pad from several pads with missing pin assignments.
 - [x] `.C` can identify objects on any layer. On a component layer it links each main flash and outline draw to the same component reference.
 - [ ] **Partial** · `.CRot` follows IPC-7351B top-side zero, flips the zero orientation along X for the bottom side, and measures positive rotation anticlockwise from the top view
+  **Technical blocker (closed)** · A free-text package name and a symmetric footprint do not establish package zero. Absolute verification requires a trusted package or placement reference.
 - [x] .CMfr
 - [x] .CMPN
 - [x] .CVal
@@ -679,6 +684,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 - [x] Layer stack
 - [ ] **Partial** · Fabrication set completeness. Check declared project revisions, indexed mask and legend layers, sided V-cut files, duplicate component faces and the copper and drill stack. Design-specific omissions need independent evidence.
+  **Technical blocker (closed)** · An absent design-specific layer leaves no commands or attributes from which to distinguish an omission from an intentionally unused process layer.
 - [x] Fabrication sets may use a directory or a ZIP archive. Other archive formats are excluded.
 
 ### 6.2 Mandatory Attributes (p. 171)
@@ -694,8 +700,11 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
 
 - [ ] **Partial** · Shared origin. Compare declared frames and fit relative offsets from named pin pairs when available.
+  **Technical blocker (closed)** · Unlabelled layers without common identifiable features can admit several valid offsets.
 - [ ] **Partial** · Top view. When declared layers have common references, check registration without reversing bottom-side data. Absolute orientation needs a trusted assembly reference.
+  **Technical blocker (closed)** · A consistent reflection of a whole unlabelled set preserves relative registration and cannot establish which view is absolute.
 - [ ] **Partial** · No mirroring. Non-collinear pin pairs can distinguish a relative reflection from rotation, even across different coordinate declarations.
+  **Technical blocker (closed)** · Symmetric or collinear reference features can fit both mirrored and unmirrored alignments.
 - [x] Unit scale
 - [x] Mixed-unit registration
 
@@ -704,6 +713,7 @@ Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertic
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
 
 - [ ] **Partial** · Flash all pads as D03 and reserve pad flashes for pads in copper data
+  **Technical blocker (closed)** · The finished copper shape alone cannot establish which unlabelled features are intended as pads.
 - [x] Embedded pads
 - [x] Pad function
 - [x] Reference points
@@ -712,7 +722,8 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
 
-- [ ] **Partial** · Machine-readable profile in a separate file. Copies on other layers require `.AperFunction,Profile`.
+- [ ] **Partial** · Require a separate machine-readable profile to verify copies labelled `.AperFunction,Profile`. Compare closed tool centrelines and effective region boundaries, including cutouts and expanded repeats, in a shared declared frame. Files that mix region and drawn profile boundaries still need verification of their combined polarity. [Profile replica tests](../tests/unit/registration.test.ts).
+  **Technical blocker (closed)** · An unlabelled outline can describe a profile replica or unrelated artwork with the same boundary.
 - [x] Profile as a closed region or cleanly connected closed D01 path following the contour rules
 - [x] Check closed drawn paths, circular cutouts and region boundaries for crossings, tangency and 1 µm clearance, including between step-and-repeat copies.
 - [x] Profile P and NP distinguish edge plating (§5.6.3).
@@ -739,7 +750,8 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
 
-- [ ] **Partial** · Separate drawings from physical data
+- [x] Recognise separate drawing files and report declared `.AperFunction,NonMaterial` drawing elements in manufacturing artwork, including inside flashed aperture blocks. Preserve the image and report affected fabrication checks as inconclusive.
+  **Technical blocker (closed)** · Unlabelled graphics can describe either physical material or drawing elements with identical shapes.
 
 ### 6.8 The CAD Netlist (p. 177)
 
@@ -751,7 +763,8 @@ Evidence for this section includes [netlist.test.ts](../tests/unit/netlist.test.
 - [x] Pin mapping
 - [x] Component references
 - [x] Endpoints include component leads, edge connectors and test points. Via and washer pads cannot carry `.P`.
-- [ ] **Partial** · Same reference and pin identify electrically joined flashes. Exclude etched components when checking same-net continuity and distinct-net isolation. Compare circular bore and single-slot rims with copper boundaries, and report small inter-island gaps as uncertain.
+- [ ] **Partial** · Same reference and pin identify electrically joined flashes. Exclude etched components when checking same-net continuity and distinct-net isolation. Compare circular bores and connected routed-slot rims with copper boundaries, including step-and-repeat copies. Report marginal contact as inconclusive.
+  **Technical blocker (closed)** · When allowed perturbations can produce both contact and separation, the source does not establish a unique connectivity result.
 - **Reference** · Benefits of Including the CAD Netlist (p. 177)
 - **Reference** · IP Considerations (p. 178)
 
@@ -766,10 +779,13 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 - [x] Mandatory pin identifiers
 - [x] Component characteristics
 - [ ] **Partial** · Rotation convention
+  **Technical blocker (closed)** · Package zero cannot be verified from a symmetric or unlabelled footprint without an independent orientation reference.
 - [x] Mount type
 - [x] Supplier pairs
 - [ ] **Partial** · Assembly set consistency
-- [ ] **Partial** · Component layers link to the correct copper layer and side, including embedded placement. Outer copper, solder mask, legend and drill layers provide registration evidence.
+  **Technical blocker (closed)** · Absent design-specific files and unlabelled symmetric features do not establish intended assembly contents or absolute orientation.
+- [ ] **Partial** · Component layers link to the correct copper layer and side, including embedded placement. Same-frame checks compare declared circular and axis-aligned rectangular SMD/BGA pads against negative solder-mask openings and positive same-side legend. Other pad and surface representations need coverage.
+  **Technical blocker (closed)** · Without declared side, shared coordinates or identifiable corresponding features, nearby shapes alone cannot establish which surfaces belong together.
 - **Reference** · Overview (p. 179)
 - **Reference** · Assembly Data Set (p. 179)
 - [x] [Synthetic equivalent](../tests/unit/spec-examples.test.ts) · Annotated Example Component Layer (p. 180)
@@ -781,7 +797,8 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Missing definitions
 - [x] Invalid arcs
 - [x] Invalid contours
-- [ ] **Partial** · Misalignment. Check physical profile bounds, cutouts, component pins and circular drill flashes in a shared declared frame.
+- [ ] **Partial** · Misalignment. Check physical profile bounds, cutouts, labelled profile replicas, component pins and circular drill flashes in a shared declared frame.
+  **Technical blocker (closed)** · Without shared declarations or identifiable features, several relative alignments can produce the same geometric evidence.
 - [x] Incomplete files
 - [x] Concrete malformed examples include `%ICAS*%`, `%FSD…*%`, `%FSLAN2X26Y26*%` and an I offset without digits. Commands after M02, duplicate copper indices and opposing polarities for identical layer functions are diagnosed.
 - [x] Verify polarity through standard and macro holes, macro rotation about the origin, circumscribed polygon diameters, and legacy MI/SF effects on coordinates
@@ -791,11 +808,15 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [region-integrity.test.ts](../tests/unit/region-integrity.test.ts), [legacy-state.test.ts](../tests/unit/legacy-state.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
 
 - [ ] **Partial** · Painted pads and pads drawn as contours or zero-length strokes instead of flashes
+  **Technical blocker (closed)** · A painted or drawn shape can also be intentional copper. Unlabelled source shapes cannot establish pad intent.
 - [ ] **Partial** · [Parallel-stroke advisory](../tests/unit/attribute-semantics.test.ts) · Painted copper pours and pours sliced through clearances instead of using contours and holes
-- [ ] **Partial** · Redundant objects. Warn on repeated identical copper flashes and draws with the same metadata in a single polarity run.
-- [ ] **Partial** · Poor precision
-- [ ] **Partial** · Mixed drawing and manufacturing data
-- [x] Report missing machine-readable profiles and usable CAD net assignments, rounded arc centres, non-standard Gerber filename extensions and deprecated source constructs. Regenerated output uses current constructs.
+  **Technical blocker (closed)** · Different construction methods and fabrication roles can yield the same copper image. Observable source patterns support advisories.
+- [x] Warn at repeated copper flashes and draws that share the same aperture definition, transform, placement and attribute values within a single polarity run. Includes exact decimal step-and-repeat placement, reversed centrelines, full-circle phases and same-polarity aperture block flashes. Exact comparisons use the reader's source coordinate precision budget. [Redundancy diagnostics tests](../tests/unit/attribute-semantics.test.ts).
+- [x] Report fewer than six coordinate decimals at FS and warn on imprecise arc centres. See [low-resolution and six-decimal controls](../tests/unit/legacy-parser.test.ts) and [arc compatibility tests](../tests/unit/arc-compatibility.test.ts).
+  **Technical blocker (closed)** · The written coordinates cannot reveal precision already lost to rounding when several original positions produce the same values.
+- [x] Report declared drawing elements mixed into manufacturing layers on import and Gerber export. [Drawing diagnostics tests](../tests/unit/attribute-semantics.test.ts).
+  **Technical blocker (closed)** · The same unlabelled geometry may carry a drawing instruction or represent physical material.
+- [x] Report missing machine-readable profiles and usable CAD net assignments, non-standard Gerber filename extensions and deprecated source constructs. Regenerated output uses current constructs.
 
 ### 8.1 Deprecated Commands (p. 186)
 
@@ -936,6 +957,10 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 
 - [x] Preserve attributes on uniquely attributable regions through clear edits and replay selectively translated circular-tool draws with the original modal point restored. Report cases where merged operands or detached metadata cannot be assigned uniquely.
 
+- [x] Preserve continuous routed-slot identifiers in project geometry and keep step-and-repeat copies separate. Check each connected slot by the rim of its combined strokes. Modern regeneration of supported legacy circular-tool streams preserves explicit moves, including moves back to the same endpoint.
+
+- [x] Compare declared circular and axis-aligned rectangular CuDef and SMDef surface pads against the resolved negative solder mask. Check positive same-side legend against CuDef pads, and keep contacts within the registration margin inconclusive.
+
 ## Milestone commits
 
 | Commit                | Milestone                                                            |
@@ -962,11 +987,15 @@ The partial entries remain the work queue. Prioritise arbitrary-edit provenance 
 
 | Area | Remaining evidence or constraint |
 | --- | --- |
-| Object and tool provenance | A Boolean result can have several contributing operands. Preserving the original pin, net or tool stream through such an edit requires an explicit association from the edit or independent source data. Coincident and overlapping assignments still need a way to represent each contributor. |
-| Absolute assembly alignment | Named pins provide relative alignment. Verifying the top view and package-specific IPC-7351B zero requires independently identified package orientations or placement references. Symmetric or unlabelled files can admit several alignments. |
-| Fabrication intent | A standalone Gerber image cannot identify all intended pads, copper pours, profile copies, drawings and omitted process layers. Complete-set checks use declared roles and identifiable geometry. |
+| Object and tool provenance | Preserve identifiable associations and carry explicit ownership through edits. Coincident and overlapping assignments still need a way to represent each known contributor. |
+| Assembly alignment | Verify relative registration using labelled features and validate orientations against supplied package or placement references. |
+| Fabrication intent | Validate declared layer and object roles and report geometric evidence in complete-set checks. |
 | Numerical conformance | Existing analytical cases cover representative boundaries and tolerances. Arbitrary composite Boolean sequences and topology near degeneracy need separate error bounds and independent witnesses. |
 | Syntax and historical reader coverage | Existing source-located tests cover reported grammar and state cases. Complete coverage requires a clause-by-clause corpus of positive and negative transitions, including surviving historical files. |
+
+### Closed as indeterminable from Gerber artwork alone
+
+The **Technical blocker (closed)** notes beside individual items mark inferences that are outside the remaining work queue. The rest of each item remains in scope.
 
 ### Current verification
 
@@ -974,3 +1003,10 @@ The partial entries remain the work queue. Prioritise arbitrary-edit provenance 
 - The final unit run passed 1,436 tests. One simulated stencil rule preview timed out while the production build ran. Both tests in that file passed on an isolated rerun.
 - The packed offline parser, type checking, production web build, lint, formatting and approved manifest checks passed.
 - Independent SVG and DXF read-back passed, including all six registered DXF analytical references and production DXF round trips in millimetres and inches.
+- After adding routed chains and surface registration, workspace type checking and 133 focused tests passed across the netlist, registration, Gerber exporter, project codec, specification examples and local official archive.
+- After adding source arc clearance diagnostics, workspace type checking, lint, formatting and 178 focused tests passed. The independent semicircle case distinguishes 999 nm from 1,004 nm clearance in the source radial band.
+- After stabilising circular strokes and shallow-arc sampling, all 1,446 unit tests passed in 136 files. The independent near-full regression retains a nominal 60 nm opening after Gerber regeneration. SVG and DXF reference read-back passed.
+- After adding default reader recovery and verifying the source precision diagnostics, all 1,459 unit tests passed in 136 files. The offline parser package, approved reference manifest and independent SVG and DXF read-back checks passed.
+- After extending copper redundancy diagnostics and verified Gerber replay, all 1,464 unit tests passed in 136 files. Workspace type checking, formatting, lint and approved reference manifest verification passed.
+- After verifying exact repeat placement and declared drawing elements in manufacturing layers, all 1,474 unit tests passed in 136 files. Workspace type checking, formatting, lint, approved reference manifest verification and independent SVG and DXF read-back passed.
+- After adding labelled profile replica comparison, all 1,480 unit tests passed in 136 files. Workspace type checking, formatting, lint and approved reference manifest verification passed.

@@ -13,6 +13,42 @@ import { combineArtwork, transformGeometry } from '../../apps/web/artwork/replac
 import { exportBatch } from '../../apps/web/export/batch';
 import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
 
+it('reports provisional artwork when exporting an imported Gerber with an unknown command', () => {
+  const source =
+    '%TF.FilePolarity,Positive*%%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*%ZZnew*%M02*';
+  const { geometry, diagnostics } = interpretGerber(source);
+  const reports: string[] = [];
+  const output = exportGerberLayers(
+    [{ source, geometry, diagnostics, visible: true }],
+    'x2',
+    (message) => reports.push(message),
+  );
+  expect(output).not.toContain('ZZnew');
+  expect(reports).toContain(
+    'Gerber output contains provisional artwork. Unsupported source commands were skipped.',
+  );
+  expect(interpretGerber(output, { skipUnknownCommands: false }).geometry?.contours).toEqual(
+    geometry?.contours,
+  );
+});
+
+it('reports mixed drawing data on export and retains declarations on verified X2 replay', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%' +
+    '%TA.AperFunction,NonMaterial*%%ADD10C,1*%D10*X0Y0D03*M02*';
+  const { geometry, diagnostics, fileAttributes } = interpretGerber(source);
+  const reports: string[] = [];
+  const output = exportGerberLayers(
+    [{ source, geometry, diagnostics, attributes: fileAttributes, visible: true }],
+    'x2',
+    (message) => reports.push(message),
+  );
+  expect(output).toBe(source);
+  expect(reports).toEqual([
+    'Gerber output includes declared drawing elements from manufacturing layers.',
+  ]);
+});
+
 it('replays attributed source only for matching unedited material', () => {
   const source = '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*%TO.N,GND*%X0Y0D03*M02*';
   const layer = { source, visible: true, geometry: interpretGerber(source).geometry };
@@ -331,6 +367,24 @@ it('rebases a translated plated slot as a round tool path', () => {
   expect(interpretGerber(output).diagnostics).toEqual([]);
 });
 
+it('regenerates legacy routed strokes with their explicit same-point moves', () => {
+  const source =
+    '%FSLAX24Y24*%%MOMM*%%TF.FileFunction,Plated,1,2,PTH,Rout*%%ADD10C,0.2*%D10*G01*' +
+    'X10000Y10000D02*X30000D01*Y20000D01*D02*Y30000D01*M02*';
+  const original = interpretGerber(source);
+  const output = exportGerberLayers([
+    { source, geometry: original.geometry, attributes: original.fileAttributes, visible: true },
+  ]);
+  const result = interpretGerber(output, { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.contours).toEqual(original.geometry?.contours);
+  const ids = result.geometry?.sourceOperations?.map(({ metadata }) => metadata.routPath);
+  expect(ids).toHaveLength(3);
+  expect(ids?.[0]).toEqual(ids?.[1]);
+  expect(ids?.[1]).not.toEqual(ids?.[2]);
+  expect(output).toContain('X3000000Y2000000D02*');
+});
+
 it.each(['x1', 'x2'] as const)(
   'translates nested block flashes without moving their local operands in %s',
   (profile) => {
@@ -470,6 +524,31 @@ it('keeps identical aperture shapes distinct when their functions differ', () =>
     'ComponentPad',
     'ViaPad',
   ]);
+});
+
+it('retains verified source tools and attributes when a translated draw has a redundancy advisory', () => {
+  const draw = 'X0Y0D02*X2000000D01*';
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.2*%D10*G01*' +
+    '%TONet,A*%%TOGroup,1*%' +
+    draw +
+    '%TD*%%TOGroup,1*%%TONet,A*%' +
+    draw +
+    'M02*';
+  const original = interpretGerber(source);
+  if (!original.geometry) throw new Error('Missing draw');
+  const geometry = transformGeometry(original.geometry, {
+    angle: 0,
+    translation: { x: 1, y: 3 },
+  });
+  const output = exportGerberLayers([
+    { source, geometry, attributes: original.fileAttributes, artworkEdited: true, visible: true },
+  ]);
+  expect(output).toBe(
+    source
+      .replace('%FSLAX36Y36*%', '%FSLAX66Y66*%')
+      .replaceAll(draw, 'X1000000Y3000000D02*X3000000D01*'),
+  );
 });
 
 it.each([false, true])('retains text on disjoint strokes after translation (block %s)', (block) => {

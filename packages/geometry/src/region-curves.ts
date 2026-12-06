@@ -114,8 +114,12 @@ function crosses(a: Arc, edge: Edge, source: Edge) {
 }
 
 /** Requires the repeated closing vertex. Exact line/line checks are separate. */
-export function validateRegionCurves(vertices: readonly Vertex[], robust = false) {
-  if (!robust && !vertices.some((v) => v[2])) return;
+export function validateRegionCurves(
+  vertices: readonly Vertex[],
+  robust = false,
+  edgeDeviations: readonly number[] = [],
+): boolean {
+  if (!robust && !vertices.some((v) => v[2])) return false;
   const edges: Edge[] = [];
   for (const [i, start] of vertices.entries()) {
     const end = vertices[i + 1];
@@ -142,18 +146,29 @@ export function validateRegionCurves(vertices: readonly Vertex[], robust = false
         Math.max(m, Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.y), Math.abs(b.max.y)),
       magnitude,
     );
-  const query = boundsQuery(bounds, roundoff + (robust ? 0.001 : 0));
+  const maxDeviation = edgeDeviations.reduce((max, deviation) => Math.max(max, deviation), 0);
+  const checkClearance = robust || maxDeviation > 0;
+  const query = boundsQuery(bounds, roundoff + (checkClearance ? 0.001 + 2 * maxDeviation : 0));
+  let uncertainClearance = false;
   let pairs = 0;
   for (const [i, edge] of edges.entries()) {
     const arc = edge.arc,
       box = bounds[i];
-    if ((!arc && !robust) || !box) continue;
+    if ((!arc && !checkClearance) || !box) continue;
     if (
       query(box, edges.length, (j) => {
         if (++pairs > 2_000_000) throw new Error('Region exceeds curved intersection work limit.');
         const other = edges[j];
-        if (robust && other && j < i && tooClose(edge, other, 0.001 - roundoff))
-          throw new Error('Non-coincident contour edges require 1 µm clearance.');
+        if (checkClearance && other && j < i) {
+          const clearance = 0.001 - roundoff;
+          if (robust && tooClose(edge, other, clearance))
+            throw new Error('Non-coincident contour edges require 1 µm clearance.');
+          // An endpoint-preserving fit stays inside the source radial band.
+          // A different valid fit can move by up to the band's thickness.
+          const allowance = (edgeDeviations[i] ?? 0) + (edgeDeviations[j] ?? 0);
+          if (allowance && !uncertainClearance)
+            uncertainClearance = tooClose(edge, other, clearance + allowance);
+        }
         if (!arc) return false;
         return (
           !!other &&
@@ -164,6 +179,7 @@ export function validateRegionCurves(vertices: readonly Vertex[], robust = false
     )
       throw new Error('Region contour crosses a curved edge.');
   }
+  return uncertainClearance;
 }
 
 // Distinct profile loops cannot share even an endpoint. Work on centrelines

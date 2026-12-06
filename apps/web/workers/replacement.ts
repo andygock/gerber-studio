@@ -525,7 +525,10 @@ export function executeReplacementJob(
   if (job.kind === 'read') {
     if (job.format === 'gbr') {
       // Use the normal Gerber interpreter, not a second geometry implementation or DXF conversion.
-      const result = interpretGerber(job.text, job.options ?? gerberOptions);
+      const result = interpretGerber(job.text, {
+        ...(job.options ?? gerberOptions),
+        skipUnknownCommands: false,
+      });
       if (
         !result.geometry?.boundsMm ||
         result.diagnostics.some((item) => item.severity === 'error')

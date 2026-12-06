@@ -35,7 +35,7 @@ export interface InterpretationOptions {
 
   /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
   readonly maxArcDeviationMm?: number;
-  /** Recover a provisional image after warning about unknown commands. */
+  /** Set false to reject unknown commands instead of recovering a provisional image. */
   readonly skipUnknownCommands?: boolean;
   readonly allowLegacySyntax?: boolean;
   readonly allowMacroVariableReassignment?: boolean;

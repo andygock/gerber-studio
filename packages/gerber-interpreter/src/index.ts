@@ -41,7 +41,7 @@ import {
 } from './arcs.js';
 import { attributeIssue, objectIssues } from './attributes.js';
 
-export { attributeIssue, validateFabricationSet } from './attributes.js';
+export { attributeIssue, isMixedDrawingDiagnostic, validateFabricationSet } from './attributes.js';
 
 import {
   addExact,
@@ -49,8 +49,11 @@ import {
   type ExactPoint,
   equalArcRadii,
   exactCoordinate,
+  exactDecimal,
+  exactFromNumber,
   exactNumber,
   exactZero,
+  multiplyExact,
   sameExactPoint,
   subtractExact,
 } from './coordinates.js';
@@ -60,6 +63,7 @@ import {
   type InterpretationOptions,
   validateInterpretationOptions,
 } from './options.js';
+import { type CopperPlacement, redundantCopperObjects } from './redundant-objects.js';
 import { validateRegionLines } from './regions.js';
 
 export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
@@ -105,18 +109,32 @@ export function interpretGerber(
     options.maxExpandedExposures ?? defaultInterpretationLimits.maxExpandedExposures;
   const limits = { ...defaultInterpretationLimits, ...options, maxExpandedExposures };
   const geometryLimits = { maxVertices: limits.maxGeometryVertices };
+  const skipUnknownCommands = options.skipUnknownCommands !== false;
   const sourceLength = source.length;
   onProgress?.({ stage: 'Parsing source', completed: 0, total: sourceLength });
   // gerber.config.ts reaches both direct import and Worker through InterpretationOptions.
   const parseResult = parseGerber(source, {
-    strict: !options.skipUnknownCommands,
+    strict: !skipUnknownCommands,
     maxSourceLength: limits.maxSourceLength,
     maxCommands: limits.maxCommands,
     maxDiagnostics: limits.maxDiagnostics,
     allowLegacySyntax: options.allowLegacySyntax !== false,
   });
   onProgress?.({ stage: 'Parsing source', completed: sourceLength, total: sourceLength });
-  const diagnostics = [...parseResult.diagnostics];
+  const hasParseErrors = parseResult.diagnostics.some(({ severity }) => severity === 'error');
+  const recoveryMessage = 'Skipped command. The recovered image may be incomplete.';
+  const diagnostics = parseResult.diagnostics.map(
+    (diagnostic): GerberDiagnostic =>
+      !hasParseErrors &&
+      diagnostic.severity === 'warning' &&
+      (diagnostic.code === 'UNKNOWN_COMMAND' || diagnostic.code === 'UNSUPPORTED_G_CODE')
+        ? {
+            ...diagnostic,
+            code: 'UNSUPPORTED_GEOMETRY',
+            message: `${diagnostic.message}. ${recoveryMessage}`,
+          }
+        : diagnostic,
+  );
   if (configurationDiagnostic) diagnostics.push(configurationDiagnostic);
   const fail = (code: string, message: string, span: SourceSpan) =>
     diagnostics.push({ severity: 'error', code, message, span });
@@ -165,7 +183,13 @@ export function interpretGerber(
     sources: ObjectMetadata[];
     profiles?: ProfilePath[];
     aperture?: number;
-    repeat?: { xCount: number; yCount: number; xStep: number; yStep: number };
+    repeat?: {
+      xCount: number;
+      yCount: number;
+      xStep: number;
+      yStep: number;
+      exactPitch?: ExactPoint;
+    };
   }[] = [];
   let transform: Transform = identity;
   let mirrorX = false,
@@ -181,6 +205,10 @@ export function interpretGerber(
     frames.some((f) => f.kind === 'AB')
       ? { x: 1, y: 1 }
       : { x: (mirrorX ? -1 : 1) * factorX, y: (mirrorY ? -1 : 1) * factorY };
+  const exactPlotPoint = (point: ExactPoint, scale: PointMm): ExactPoint => ({
+    x: scale.x === 1 ? point.x : multiplyExact(point.x, exactFromNumber(scale.x)),
+    y: scale.y === 1 ? point.y : multiplyExact(point.y, exactFromNumber(scale.y)),
+  });
   if (options.standardGerber && !diagnostics.some((d) => d.severity === 'error')) {
     try {
       const standard = options.standardGerber;
@@ -252,6 +280,14 @@ export function interpretGerber(
   let point: PointMm | null = null;
   let exactPoint: ExactPoint | null = null;
   const exposures: Exposure[] = [];
+  const hasCopperDeclaration = parseResult.commands.some(
+    (command) =>
+      command.kind === 'parameter' &&
+      command.parameter.code === 'TF' &&
+      command.parameter.name === '.FileFunction' &&
+      command.parameter.fields[0] === 'Copper',
+  );
+  const copperPlacements = new WeakMap<Shape, CopperPlacement>();
   let polarity: 'dark' | 'clear' = 'dark';
   let interpolation = options.allowLegacySyntax === false ? 0 : 1;
   let quadrant: 74 | 75 | null = null;
@@ -265,6 +301,7 @@ export function interpretGerber(
     readonly before: Vertex;
     readonly circle: ExactPoint | null;
     readonly interpolation: number;
+    readonly deviationMm: number;
   };
   let contourSegments: ContourSegment[] = [];
   const reverseSegments = (a: ContourSegment, b: ContourSegment) =>
@@ -277,6 +314,16 @@ export function interpretGerber(
   let regionNoOpSpan: SourceSpan | null = null;
   let regionRetraces = 0;
   let regionRetraceSpan: SourceSpan | null = null;
+  const diagnoseArcClearance = (uncertain: boolean, span: SourceSpan) => {
+    if (uncertain && diagnostics.length < limits.maxDiagnostics)
+      diagnostics.push({
+        severity: 'warning',
+        code: 'ARC_CLEARANCE_UNCERTAIN',
+        message:
+          'The source arc radial band may reduce clearance between non-joining edges below 1 µm.',
+        span,
+      });
+  };
   const finishContour = (span: SourceSpan) => {
     if (!region || !contour.length) return;
     // D02 starts a pending contour; without any D01 segments it contributes no boundary.
@@ -347,7 +394,17 @@ export function interpretGerber(
     }
     try {
       validateRegionLines(contourPoints, contourLinear);
-      validateRegionCurves(contour, options.allowLegacySyntax === false);
+      const deviations = contourSegments.some(({ deviationMm }) => deviationMm)
+        ? contourSegments.flatMap(({ vertexIndex, deviationMm }, i) =>
+            Array((contourSegments[i + 1]?.vertexIndex ?? contour.length - 1) - vertexIndex).fill(
+              deviationMm,
+            ),
+          )
+        : undefined;
+      diagnoseArcClearance(
+        validateRegionCurves(contour, options.allowLegacySyntax === false, deviations),
+        span,
+      );
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Invalid region contour.';
       fail(message.includes('exceeds') ? 'RESOURCE_LIMIT' : 'INVALID_REGION', message, span);
@@ -368,8 +425,11 @@ export function interpretGerber(
         points: ExactPoint[];
         linear: boolean[];
         vertices: Vertex[];
+        deviations: number[];
+        routPath?: number;
       }
     | undefined;
+  let nextRoutPath = 1;
   const recordProfile = (vertices: readonly Vertex[], span: SourceSpan) => {
     const frame = frames.at(-1);
     if (frame?.kind === 'AB') return;
@@ -382,7 +442,7 @@ export function interpretGerber(
   };
   const finishChain = () => {
     if (!chain) return;
-    const { role, span, points, linear, vertices } = chain;
+    const { role, span, points, linear, vertices, deviations } = chain;
     chain = undefined;
     const first = points[0],
       last = points.at(-1);
@@ -395,7 +455,10 @@ export function interpretGerber(
     else if (closed) {
       try {
         validateRegionLines(points, linear);
-        validateRegionCurves(vertices, options.allowLegacySyntax === false);
+        diagnoseArcClearance(
+          validateRegionCurves(vertices, options.allowLegacySyntax === false, deviations),
+          span,
+        );
         if (role === 'Profile') {
           const loop = vertices.slice(0, -1);
           if (loop.length < 2 || contourArea({ kind: 'path', vertices: loop, depth: 0 }) === 0)
@@ -437,15 +500,35 @@ export function interpretGerber(
     for (let x = 0; x < repeat.xCount; x++)
       for (let y = 0; y < repeat.yCount; y++) {
         const offset = { x: x * repeat.xStep, y: y * repeat.yStep };
+        const pitch = repeat.exactPitch;
+        const exactOffset = pitch && {
+          x: { ...pitch.x, numerator: pitch.x.numerator * BigInt(x) },
+          y: { ...pitch.y, numerator: pitch.y.numerator * BigInt(y) },
+        };
+        const routeCopies = new Map<number, number>();
         for (const path of profileCopies) profiles.push({ ...path, offset });
         append(
-          frame.operations.map((e) => ({
-            ...e,
-            shape: transformShape(e.shape, identity, offset, limits.maxGeometryVertices),
-          })),
+          frame.operations.map((e) => {
+            const shape = transformShape(e.shape, identity, offset, limits.maxGeometryVertices);
+            const placement = copperPlacements.get(e.shape);
+            // Keep over-budget pitches on the existing geometry path. Their shifted
+            // copies lack an exact position for redundancy comparisons.
+            if (placement && exactOffset)
+              copperPlacements.set(shape, { ...placement, offset: exactOffset });
+            else if (placement && x === 0 && y === 0) copperPlacements.set(shape, placement);
+            return { ...e, shape };
+          }),
           frame.objects,
-          frame.sources.map((record) =>
-            record.flash
+          frame.sources.map((record) => {
+            if (record.routPath !== undefined) {
+              let copy = routeCopies.get(record.routPath);
+              if (copy === undefined) {
+                copy = nextRoutPath++;
+                routeCopies.set(record.routPath, copy);
+              }
+              return Object.freeze({ ...record, routPath: copy });
+            }
+            return record.flash
               ? Object.freeze({
                   ...record,
                   flash: Object.freeze({
@@ -464,8 +547,8 @@ export function interpretGerber(
                       y: record.blockFlashOrigin.y + y * repeat.yStep,
                     }),
                   })
-                : record,
-          ),
+                : record;
+          }),
         );
       }
     point = null;
@@ -497,18 +580,7 @@ export function interpretGerber(
       break;
     }
     commandsProcessed = index + 1;
-    if (command.kind === 'unknown') {
-      if (options.skipUnknownCommands) {
-        if (diagnostics.length < limits.maxDiagnostics)
-          diagnostics.push({
-            severity: 'warning',
-            code: 'UNSUPPORTED_GEOMETRY',
-            message: 'Skipped unknown command. The recovered image may be incomplete.',
-            span: command.span,
-          });
-      } else error('UNSUPPORTED_GEOMETRY', 'Unknown command prevents conversion.');
-      continue;
-    }
+    if (command.kind === 'unknown') continue;
     const metadata = (aperture: number | null): ObjectMetadata => {
       const definition = aperture === null ? undefined : apertures.get(aperture);
       const apertureDefinition = aperture === null ? undefined : definitions.get(aperture);
@@ -682,6 +754,14 @@ export function interpretGerber(
             if (!units || frames.length || repeat.xCount * repeat.yCount > maxExpandedExposures)
               throw new Error('Invalid or excessive repeat block.');
             const scale = units === 'in' ? 25.4 : 1;
+            const pitch = (count: number, step: string) =>
+              count === 1 ? exactZero : exactDecimal(step, units === 'in');
+            const exactXStep = hasCopperDeclaration
+              ? pitch(repeat.xCount, repeat.xStep)
+              : undefined;
+            const exactYStep = hasCopperDeclaration
+              ? pitch(repeat.yCount, repeat.yStep)
+              : undefined;
             frames.push({
               kind: 'SR',
               operations: [],
@@ -693,6 +773,9 @@ export function interpretGerber(
                 yCount: repeat.yCount,
                 xStep: Number(repeat.xStep) * scale,
                 yStep: Number(repeat.yStep) * scale,
+                ...(exactXStep && exactYStep
+                  ? { exactPitch: { x: exactXStep, y: exactYStep } }
+                  : {}),
               },
             });
           } else if (frames.length) throw new Error('SR is forbidden within aperture blocks.');
@@ -973,6 +1056,8 @@ export function interpretGerber(
     const next = { x, y };
     let arcs: readonly ResolvedArc[] | null = null;
     let arcCircle: ExactPoint | null = null;
+    let sourceArcCentre: ExactPoint | undefined;
+    let arcDeviationMm = 0;
     if (d === 1 && !interpolation) {
       error('UNDEFINED_PLOT_STATE', 'Set G01, G02 or G03 before D01.');
       continue;
@@ -1051,11 +1136,13 @@ export function interpretGerber(
             };
             const exactRadii = equalArcRadii(displacement, sourceOffset);
             const residual = exactRadii ? 0 : Math.abs(Math.hypot(dx - ox, dy - oy) - radius);
-            const startAngle = Math.atan2(-oy, -ox),
-              endAngle = Math.atan2(dy - oy, dx - ox);
+            const startAngle = Math.atan2(-oy, -ox);
             const direction = interpolation === 3 ? 1 : -1;
-            let sweep = directedSweep(startAngle, endAngle, direction);
-            if (sweep < 1e-12) sweep = quadrant === 75 && coincident ? 2 * Math.PI : 0;
+            // Use displacement in the cross product so a small angular change
+            // survives even when two absolute polar angles round to the same value.
+            const heading = Math.atan2(oy * dx - ox * dy, ox * (ox - dx) + oy * (oy - dy));
+            const sweep =
+              quadrant === 75 && coincident ? 2 * Math.PI : directedSweep(0, heading, direction);
             if (residual < nearestResidual) {
               nearestResidual = residual;
               nearestSweep = sweep;
@@ -1110,14 +1197,16 @@ export function interpretGerber(
                             : { x: start.x + arc.end.x, y: start.y + arc.end.y },
                         centre: { x: start.x + arc.centre.x, y: start.y + arc.centre.y },
                       }));
-              arcCircle =
-                exactRadii && sweep !== 0
-                  ? {
+              sourceArcCentre =
+                sweep === 0
+                  ? undefined
+                  : {
                       x: addExact(exactStart.x, sourceOffset.x),
                       y: addExact(exactStart.y, sourceOffset.y),
-                    }
-                  : null;
+                    };
+              arcCircle = exactRadii ? (sourceArcCentre ?? null) : null;
               bestResidual = residual;
+              arcDeviationMm = residual;
               recoveredSweep = recoverQuarter ? sweep : 0;
             } catch (cause) {
               reconstructionFailure =
@@ -1152,6 +1241,7 @@ export function interpretGerber(
     )
       error('INVALID_ARC', 'G01 cannot contain centre offsets.');
     const aperture = apertures.get(selected);
+    let routPath: number | undefined;
     if (!region && !frames.some((f) => f.kind === 'AB')) {
       const file = fileAttributes.get('.FileFunction')?.[0];
       const fn = aperture?.attributes['.AperFunction'];
@@ -1167,7 +1257,17 @@ export function interpretGerber(
       else {
         const key = JSON.stringify([role, fn, objectAttributes.get('.C'), polarity]);
         if (chain?.key !== key) finishChain();
-        chain ??= { key, role, span: command.span, points: [exactPoint], linear: [], vertices: [] };
+        chain ??= {
+          key,
+          role,
+          span: command.span,
+          points: [exactPoint],
+          linear: [],
+          vertices: [],
+          deviations: [],
+          ...(role === 'Rout' ? { routPath: nextRoutPath++ } : {}),
+        };
+        routPath = chain.routPath;
         chain.points.push(exactNext);
         chain.linear.push(!arcs);
         let start = point;
@@ -1175,11 +1275,17 @@ export function interpretGerber(
           const full = Math.abs(arc.sweep) > Math.PI * 1.999999;
           const bulge = Math.tan(arc.sweep / (full ? 8 : 4));
           chain.vertices.push([start.x, start.y, bulge]);
-          if (full)
+          chain.deviations.push(arcDeviationMm);
+          if (full) {
             chain.vertices.push([2 * arc.centre.x - start.x, 2 * arc.centre.y - start.y, bulge]);
+            chain.deviations.push(arcDeviationMm);
+          }
           start = arc.end;
         }
-        if (!arcs) chain.vertices.push([point.x, point.y, 0]);
+        if (!arcs) {
+          chain.vertices.push([point.x, point.y, 0]);
+          chain.deviations.push(0);
+        }
         if (chain.points[0] && sameExactPoint(chain.points[0], exactNext)) {
           chain.vertices.push([x, y, 0]);
           finishChain();
@@ -1220,7 +1326,13 @@ export function interpretGerber(
           error('INVALID_REGION', 'Missing region contour vertex.');
           continue;
         }
-        const segment: ContourSegment = { vertexIndex, before, circle: arcCircle, interpolation };
+        const segment: ContourSegment = {
+          vertexIndex,
+          before,
+          circle: arcCircle,
+          interpolation,
+          deviationMm: arcDeviationMm,
+        };
         const previous = contourPoints.at(-2),
           previousSegment = contourSegments.at(-1);
         if (
@@ -1267,28 +1379,29 @@ export function interpretGerber(
         let shape: Shape | undefined;
         if (d === 3) {
           try {
-            append(
-              flashAperture(
-                aperture,
-                transform,
-                mapCoordinate(next, coordinateScale()),
-                polarity,
-                limits,
-              ),
-              [
-                Object.freeze({
-                  ...metadata(selected),
-                  ...(!aperture.block
-                    ? {
-                        flash: Object.freeze({
-                          origin: Object.freeze(mapCoordinate(next, coordinateScale())),
-                          ...transform,
-                        }),
-                      }
-                    : { blockFlashOrigin: Object.freeze(mapCoordinate(next, coordinateScale())) }),
-                }),
-              ],
-            );
+            const scale = coordinateScale();
+            const origin = mapCoordinate(next, scale);
+            const operations = flashAperture(aperture, transform, origin, polarity, limits);
+            append(operations, [
+              Object.freeze({
+                ...metadata(selected),
+                ...(!aperture.block
+                  ? {
+                      flash: Object.freeze({
+                        origin: Object.freeze(origin),
+                        ...transform,
+                      }),
+                    }
+                  : { blockFlashOrigin: Object.freeze(origin) }),
+              }),
+            ]);
+            if (hasCopperDeclaration && frames.at(-1)?.kind !== 'AB') {
+              const placement: CopperPlacement = {
+                kind: 'flash',
+                origin: exactPlotPoint(exactNext, scale),
+              };
+              for (const { shape } of operations) copperPlacements.set(shape, placement);
+            }
           } catch (cause) {
             error(
               cause instanceof Error && /limit|exceed/i.test(cause.message)
@@ -1412,10 +1525,44 @@ export function interpretGerber(
         }
         if (shape) {
           try {
+            const record = metadata(selected);
             append(
               [{ shape, polarity }],
-              [arcDraw ? Object.freeze({ ...metadata(selected), arcDraw }) : metadata(selected)],
+              [
+                arcDraw || routPath !== undefined
+                  ? Object.freeze({
+                      ...record,
+                      ...(arcDraw ? { arcDraw } : {}),
+                      ...(routPath !== undefined ? { routPath } : {}),
+                    })
+                  : record,
+              ],
             );
+            if (exactPoint && hasCopperDeclaration && frames.at(-1)?.kind !== 'AB') {
+              // Compare centreline placement before outlining the cutter or applying whole-image transforms.
+              const scale = coordinateScale();
+              let fullRadiusSquared: ExactCoordinate | undefined;
+              if (arcCircle && sameExactPoint(exactPoint, exactNext)) {
+                const dx = subtractExact(exactPoint.x, arcCircle.x);
+                const dy = subtractExact(exactPoint.y, arcCircle.y);
+                fullRadiusSquared = addExact(multiplyExact(dx, dx), multiplyExact(dy, dy));
+              }
+              copperPlacements.set(shape, {
+                kind: 'draw',
+                start: exactPlotPoint(exactPoint, scale),
+                end: exactPlotPoint(exactNext, scale),
+                ...(sourceArcCentre
+                  ? {
+                      arc: {
+                        centre: exactPlotPoint(sourceArcCentre, scale),
+                        clockwise: interpolation === 2,
+                        exact: arcCircle !== null,
+                        ...(fullRadiusSquared ? { fullRadiusSquared } : {}),
+                      },
+                    }
+                  : {}),
+              });
+            }
           } catch (cause) {
             error(
               'RESOURCE_LIMIT',
@@ -1570,42 +1717,14 @@ export function interpretGerber(
     }
   }
   if (fileAttributes.get('.FileFunction')?.[0] === 'Copper') {
-    let polarity: Exposure['polarity'] | undefined;
-    const seen = new Map<Attributes, Map<string, number>>();
-    for (const operation of geometry?.sourceOperations ?? []) {
-      if (diagnostics.length >= limits.maxDiagnostics) break;
-      const { metadata, shape } = operation;
-      // A change of polarity may remove or restore material. Only compare
-      // repeated exposures within a run whose operations commute.
-      if (polarity !== operation.polarity) {
-        seen.clear();
-        polarity = operation.polarity;
-      }
-      const reference = metadata.flash ?? metadata.blockFlashOrigin;
-      const primitive =
-        shape.kind === 'capsule' || shape.kind === 'circle' || shape.kind === 'arcStroke';
-      const operand = reference ?? metadata.arcDraw ?? (primitive ? shape : undefined);
-      if (!operand) continue;
-      const positions = seen.get(metadata.objectAttributes) ?? new Map<string, number>();
-      const key = JSON.stringify([
-        metadata.aperture,
-        metadata.transform,
-        reference !== undefined,
-        operand,
-      ]);
-      const previous = positions.get(key);
-      if (previous !== undefined && previous !== metadata.span.startOffset)
-        diagnostics.push({
-          severity: 'warning',
-          code: reference ? 'REDUNDANT_FLASH' : 'REDUNDANT_DRAW',
-          message: reference
-            ? 'Repeated identical copper flash.'
-            : 'Repeated identical copper draw.',
-          span: metadata.span,
-        });
-      positions.set(key, metadata.span.startOffset);
-      seen.set(metadata.objectAttributes, positions);
-    }
+    if (geometry)
+      for (const diagnostic of redundantCopperObjects(
+        exposures,
+        sourceRecords,
+        copperPlacements,
+        limits.maxDiagnostics - diagnostics.length,
+      ))
+        diagnostics.push(diagnostic);
     for (const { shape, metadata, polarity } of geometry?.sourceOperations ?? []) {
       if (diagnostics.length >= limits.maxDiagnostics) break;
       if (

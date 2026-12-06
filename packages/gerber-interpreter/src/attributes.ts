@@ -1,4 +1,5 @@
-import { standardAttributeScope } from '@gerber-studio/gerber-parser';
+import { type GerberDiagnostic, standardAttributeScope } from '@gerber-studio/gerber-parser';
+import type { ObjectMetadata } from './apertures.js';
 
 type Fields = readonly string[];
 type Attributes = Readonly<Record<string, Fields>>;
@@ -252,17 +253,48 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
   return issues;
 }
 
+const drawingSeparationMessage =
+  'Drawing elements should be supplied separately from manufacturing data.';
+export function isMixedDrawingDiagnostic({ code, message }: GerberDiagnostic): boolean {
+  // Projects created before the dedicated code store this diagnostic under object semantics.
+  return (
+    code === 'MIXED_DRAWING_DATA' ||
+    (code === 'OBJECT_SEMANTICS' && message === drawingSeparationMessage)
+  );
+}
+
 // Contextual checks use original objects, including invisible component markers.
-export function* objectIssues(
-  file: Fields,
-  objects: readonly import('./apertures.js').ObjectMetadata[],
-) {
+export function* objectIssues(file: Fields, objects: readonly ObjectMetadata[]) {
   const mains = new Set<string>();
   const keyPins = new Map<string, string>();
   const pins = new Map<string, string>();
   const pinFunctions = new Map<string, string>();
   const refs = new Map<string, (typeof objects)[number]>();
   const seen = new Set<number>();
+  const physicalLayer =
+    file[0] && !file[0].endsWith('Drawing') && !oneOf(file[0], 'Drillmap Vcutmap Other');
+  const visitedBlocks = new WeakSet<readonly ObjectMetadata[]>();
+  const mixedDrawing = ({ span }: ObjectMetadata) => ({
+    code: 'MIXED_DRAWING_DATA',
+    message: drawingSeparationMessage,
+    span,
+  });
+  function* drawingsInBlock(
+    contents: readonly ObjectMetadata[],
+  ): Generator<ReturnType<typeof mixedDrawing>> {
+    // A definition can be flashed many times or reused by other blocks. Inspect its
+    // stored commands once, and only when the block is actually plotted.
+    const pending = [contents];
+    for (let block = pending.pop(); block; block = pending.pop()) {
+      if (visitedBlocks.has(block)) continue;
+      visitedBlocks.add(block);
+      for (const member of block) {
+        if (member.apertureAttributes['.AperFunction']?.[0] === 'NonMaterial')
+          yield mixedDrawing(member);
+        if (member.contained) pending.push(member.contained);
+      }
+    }
+  }
   for (const object of objects) {
     if (seen.has(object.span.startOffset)) continue;
     seen.add(object.span.startOffset);
@@ -307,12 +339,10 @@ export function* objectIssues(
     if (!file.length) continue;
     if (oneOf(role, 'ComponentMain ComponentOutline ComponentPin') && file[0] !== 'Component')
       yield issue('Component markers belong on a Component layer.');
-    if (
-      role === 'NonMaterial' &&
-      !file[0]?.endsWith('Drawing') &&
-      !oneOf(file[0], 'Drillmap Vcutmap Other')
-    )
-      yield issue('Drawing elements should be supplied separately from manufacturing data.');
+    if (physicalLayer) {
+      if (role === 'NonMaterial') yield mixedDrawing(object);
+      if (object.contained) yield* drawingsInBlock(object.contained);
+    }
     if (
       oneOf(file[0], 'Plated NonPlated') &&
       ((file[4] === 'Drill' && !isFlash) || (file[4] === 'Rout' && isFlash))

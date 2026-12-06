@@ -8,7 +8,7 @@ Publishable TypeScript package: `@gerber-studio/gerber-parser`. Located at `pack
 
 `packages/gerber-interpreter` depends on the public `@gerber-studio/gerber-parser` API and converts parsed commands into semantic state/geometry requests. `apps/web` uses the import adapter and interpreter, not internal parser files. Keep parser output independent of renderer implementation.
 
-The parser preserves numeric lexemes and source formatting. The interpreter owns format-dependent coordinate interpretation and modal state. The parser consumes the complete input or reports an error, and provides stable diagnostic codes. Strict parsing reports unknown commands as errors. Permissive parsing preserves them with warnings, and interpretation still rejects unknown commands that could change geometry.
+The parser preserves numeric lexemes and source formatting. The interpreter owns format-dependent coordinate interpretation and modal state. The parser consumes the complete input or reports an error, and provides stable diagnostic codes. Strict parsing reports unknown commands as errors. Permissive parsing preserves them with warnings. By default the interpreter skips these commands and marks the recovered image as provisional with source-located warnings. Set the interpreter option `skipUnknownCommands: false` to require complete interpretation. Malformed recognised commands remain errors.
 
 ## Runtime and dependency rules
 

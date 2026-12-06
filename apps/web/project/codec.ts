@@ -616,6 +616,9 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     const parseResult =
       stored.state === 'ready' && sourceBytes.length && stored.sourceFormat !== 'svg'
         ? parseGerber(source, {
+            strict:
+              (stored.interpretationOptions ?? manifest.interpretationOptions)
+                .skipUnknownCommands === false,
             maxSourceLength: gerberOptions.maxSourceLength,
             maxCommands: gerberOptions.maxCommands,
             maxDiagnostics: gerberOptions.maxDiagnostics,

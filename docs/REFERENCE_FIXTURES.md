@@ -1,5 +1,53 @@
 # Independently verified reference fixtures
 
+## Labelled profile replicas — 2026-12-06
+
+Codex used exact fractions and analytic rectangle and circle boundaries for the [registration fixtures](../tests/unit/registration.test.ts). The board measures 6 × 4 mm and its 0.5 mm radius cutout is centred at (3, 2) mm. Splitting the top edge and the full circle into separate tool moves preserves both boundaries. For circles of equal radius, the maximum boundary displacement equals the centre offset. The 0.4 µm offset is within the 1 µm comparison tolerance, the 2 µm offset exceeds it, and the exact 1 µm case is inconclusive within the numerical margin. The notched outline has identical outer bounds but a point at (4, 3) mm lies 1 mm from the nearest board edge. The labelled region replica has a 2 × 1 mm clear cutout, leaving 22 mm² after composing its labelled regions. An unrelated 0.4 mm diameter flash in the cutout has its nearest edge 0.3 mm from the cutout wall. The repeated rectangular replica has X bounds [0, 6] and [8, 14] mm, with a 2 mm gap.
+
+| Synthetic source | UTF-8 SHA-256 |
+| --- | --- |
+| Reference tool profile | `cd9510b43ba4b005cb562db38cd0ca1ca0e2bbb43be09fd6b391f605451fadb6` |
+| Coincident split-edge mask replica | `046359f60599bfe341793cf7cc492e42cf427b1fd16d14217b46362ff7a958f2` |
+| Mask replica with 2 µm cutout offset | `8f5b96d8b8ba23d5a408ed74a8c5689974cd2547812ad1654a46652faf62d896` |
+| Notched outline with equal outer bounds | `736da1f4b85d0e3b905181cea96069fb73cb9dc4eddf844ec810c576961268b6` |
+| Labelled region replica | `c71e9f3f0c44e3192a5d6184ec48107233fc9ce6aafda72636814761c2f4162e` |
+| Repeated rectangular replica | `c9d047c426d58287f7cf5e294254946a12d5a74b09e350947ee36031f95c866f` |
+
+## Copper object redundancy — 2026-12-06
+
+Codex used exact fractions and circle/rectangle area formulae to check the nominal material in the [redundancy fixtures](../tests/unit/attribute-semantics.test.ts). Coincident flashes at the origin give a 1 mm disc of area π/4 mm² even after a 0.5 mm tool is enlarged. The reversed straight sweep extends the 2 mm path by the 0.5 mm tool width and produces 5/8 mm². Two disjoint 1 mm radius quarter arcs with a 0.2 mm tool each give a total area of 11π/50 mm². Repeating a solid two-disc block gives π/2 mm². When a fill intervenes between two mixed-polarity blocks, the final block clears the 0.5 mm bore again and leaves 3π/16 mm². The tests check rectangular area exactly and circular areas within 10⁻¹² mm². Expected diagnostic spans identify the subsequent equivalent operations, with distinct attribute values and tool definitions providing controls.
+
+| Synthetic source | UTF-8 SHA-256 |
+| --- | --- |
+| Re-entered flash attributes | `9242a2d27b83d418e948acad0f6244516f4266e4b8c9292ea6c322ac225c52ef` |
+| Reassigned flash aperture | `0b7cc59713fe9664dbe659de265b5f8aa1f3585a8ee245086664917a0b50adce` |
+| Repeated and reversed quarter arcs | `0f155eb87217a18baca6c108508f1fb142e6380995416b5eb25eae967d66eea4` |
+| Reversed rectangular sweep | `ee3083e50499464c8ef85340210bc1c6ce69df51b6dfe4ba316eff89c7e5e3b1` |
+| Repeated solid block | `d04048c172e5a2b21c0031b78eb8ef5e294c3e9154b26514922d3bf4b4213bfb` |
+| Mixed block with intervening fill | `0cbb9bc95905a81465bde2d75400085584e25a54effd60934390418bb38fe69c` |
+
+The fractional-repeat fixture uses a 0.1 mm diameter tool at X = 0.1 mm with a 0.2 mm pitch, followed by a direct flash at X = 0.3 mm. Exact fractions give two disjoint discs with X bounds 0.05 to 0.35 mm and area π/200 mm². The repeated copy and direct flash are coincident, so the direct command receives the advisory. A control at X = 0.30000000000000000001 mm is a different exact location even when both positions round to the same floating-point value. The UTF-8 source SHA-256 is `0f036cabab364fe097305fd51b506255e63963152bffba63337f44c6a48ad9d2`.
+
+The fractional arc fixture repeats a 1 mm radius quarter arc by 4.2 mm, placing the second centre at X = 4.3 mm. Its reversed direct draw coincides with that copy. With a 0.2 mm tool the two components have area 11π/50 mm². The full-circle fixture uses phases at (1, 0) and (0, 1) mm and gives one annulus of area 2π/5 mm². The zero-pitch repeat plots an identical two-disc block three times at the same position and receives one warning. SHA-256 values are `62e2e599c22ac9930ba1075aa18e8083bdd940c896501599e572d1d3a9edd698`, `e528e0a7f1f4ce3d1e14c70dc7b64256ef1aba6fd27e4d5bab0743504859cb40` and `6f10ee560ff5d1a6da94f31eb26dc783175e23eba3431e5872f79dad54e2df90` respectively. Areas are checked within 10⁻¹² mm².
+
+## Drawing elements in nested blocks — 2026-12-06
+
+Codex verified that the original artwork contains three 1 mm discs centred at X = 0, 2 and 5 mm. The first two derive from the same declared drawing flash inside a nested block and the third is ordinary material. The image area is 3π/4 mm² within 10⁻¹² mm². One advisory identifies the original inner flash. When the block is unused or the file declares a drawing role, the mixing advisory is absent. The synthetic source SHA-256 is `3f0d54bc4536f3e217e22a2277ca6d24cd5115d2372940906f845245488b373b`.
+
+## Unimplemented command recovery — 2026-12-06
+
+Codex used exact fractions to verify two 1 mm circular flashes centred at (0, 0) and (2, 0) mm on either side of the unknown commands `%ZZfuture*%` and `G99*`. The nominal image contains two disjoint discs with a 1 mm gap. Its bounds are (−0.5, −0.5) to (2.5, 0.5) mm and its area is π/2 mm². Tests require exact bounds, area within 10⁻¹² mm² and one warning at each skipped command. The synthetic UTF-8 source SHA-256 is `e05b8c2c04150dff0da2f9f8e7f5b8eec97850a50b81a968c44c53170213816f`.
+
+## Near-full and shallow arcs — 2026-12-06
+
+Codex used independent decimal arithmetic for the near-full stroke with centre (0, 0) and endpoints (950000, ±0.00004) mm. The endpoints are 80 nm apart and the 10 nm tool radius leaves a 60 nm gap between caps. The sweep deficit is approximately 8.4211 × 10⁻¹¹ radians. Its nominal geometry is one open-ended stroke with no hole, and the expected X bounds are ±950000.00001 mm within 1 nm. Source SHA-256 `554ad4f498879a3755b9319398b65138d79a438a7cf3a91da9d58500227d41df`. This tests the nominal image. The 60 nm gap is below the robustness margin for fabrication.
+
+In the synthetic shallow-path tessellation case a 10 mm chord and bulge 2.5 × 10⁻¹⁴ give a sagitta of 1.25 × 10⁻¹³ mm by the half-chord relation. At a chord tolerance of 5 × 10⁻¹⁴ mm the curve needs two chords. The exact two vertices remain in the sampled path and the midpoint agrees within 10⁻¹⁴ mm.
+
+## Intrinsic arc clearance — 2026-12-06
+
+Codex used exact fractions to check an upper semicircle with source radii 1 and 1.000004 mm. At the upper extreme, a horizontal edge at 1.001003 mm leaves 999 nm of clearance, although the nominal fitted arc clears the edge by approximately 1,001 nm. Raising the edge to 1.001008 mm leaves 1,004 nm even at the outer radius. The corresponding UTF-8 source SHA-256 values are `66f0a7cdcbc6698b87c00548fa333b0443b69b70c5070a5327fea2b9bbb80231` and `32994f5308494abe39748b01e1e267ef8820bdcc0d419e493cf0f6f4d3b1cd4a`. These cases test the 1 µm clearance threshold in compatibility and strict modes.
+
 ## Profile centrelines and translated aperture blocks — 2026-12-06
 
 Codex used exact Python fractions for the synthetic 4 mm square profile with a 1 mm radius circular cutout. The circle's leftmost point falls 1,000 nm or 999 nm inside the boundary, or the circle crosses it by 0.1 mm. The first case meets the 1 µm clearance and the others fail. Source SHA-256 values in that order are `6d50bf322e2da7a68a7b1bb0224b4dd6ff91e3c8e5973bf1c198efa7e08a64c2`, `ad90fae6e09b87167674d7dbafab6bdabfbb2301099a0d28cbf8dd7f41039ccc` and `4ce39ed1a50447c356c402f5b9e8c1dbc75cc72c4c1d6fea5fbb83115be673fb`.
@@ -15,6 +63,12 @@ Codex checked the analytical reference independently with Python. Two unit disks
 ## Plated slot rim — 2026-12-06
 
 Codex checked a 0.2 mm wide quarter-circle slot at radius 1 mm from (3, 2) to (2, 3) mm. The end caps and outer radius give bounds (1.9, 1.9)–(3.1, 3.1) mm. Both 3 × 3 mm copper lands centred at (2, 2) mm enclose the slot, with at least 0.4 mm to the edge of either land. A standalone interpretation and connectivity check confirmed the bounds, the same-net connection and the distinct-net short. Drill source SHA-256 `fd2c80b491471e86646e50551554e1b3c1f5e728937e47081117c48497e1025e`.
+
+Codex used exact fractions to check the 0.2 mm wide L-shaped route from (1, 1) through (3, 1) to (3, 3) mm. Its material removal stays at least 0.4 mm inside the two 3 × 3 mm lands centred at (2, 2) mm. A 3 mm X repeat leaves a 0.8 mm gap between the two tool footprints and at least 0.4 mm between the second slot and either land. A D02 at the corner divides the same removed area between two independent cuts. The plain chain, separate cuts and repeated chain have SHA-256 `ddd74bb00ef6b7ee19f06c19331885f73069e5bbbd373619420da7a178c6efe9`, `ea87fbaae917f6e0815fb49cec97cad67efabbf617834bd2362876e7744c759b` and `855a9b6e9ba25c90bcbbdf44f75d2eb4efe85f9397e6e1a81b84a8b0aecef311`.
+
+## Solder mask and legend registration — 2026-12-06
+
+Codex checked circular pad, opening and legend distances with exact fractions. A 0.6 mm radius mask opening offset 0.05 mm from a 0.5 mm radius pad fully exposes it with 0.05 mm clearance. With a 0.3 mm offset, 0.2 mm of the pad is covered at the far edge. An equal-size coincident opening lies within the 1 µm comparison margin. A 0.1 mm radius legend mark offset 0.55 mm enters the pad by 0.05 mm, while one offset 0.8 mm leaves 0.2 mm clearance. UTF-8 SHA-256 for the pad, shifted opening and overlapping mark are `31c33afb1fcdfd58e8f8ed349a9542fe563b01b03ba22b49529e3e4158453361`, `44ed2ee0dcf0b3581498c2deea444fcefb8a2da6b2a84666f376ef5beaafa303` and `c58315640c8f9303819557944116bed01b35877896404ef311fbb7b0eea40a7a`.
 
 Codex, 2026-12-06. The synthetic curved import regression repeats a 0.254 mm circular flash on a 200 × 110 grid at 1 mm pitch. Independent circle arithmetic gives 22,000 separate components, no holes, exact bounds (−0.127, −0.127)–(199.127, 109.127) mm and area 22,000π × 0.127² mm² (absolute tolerance 5 × 10⁻⁹ mm²). The 0.00025 mm chord tolerance requires 52 vertices per circle with a multiple of four for cardinal points, or 1,144,000 in total. UTF-8 source SHA-256 `abeb722be52d87f0c3ba8f3a24cc5e0f64402c82ac38d1b2ef4ac3acb5450b4c`. The separate exposure boundary case repeats 1 mm squares on a 200 × 200 grid at 2 mm pitch. The squares are disjoint, giving exactly 40,000 components, no holes and 40,000 mm² of material. UTF-8 source SHA-256 `44478788b20782290f534b9c1fdcb6f093d067df917ad7d3d5969109ee59aede`.
 

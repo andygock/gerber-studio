@@ -89,6 +89,7 @@ describe('explicit historical syntax', () => {
       `*\nG04 missing\n${header}X0Y0D03*M02*`,
       '*\nG04 missing',
       `${header}*X0Y0D03*M02*`,
+      `${header}%*%X0Y0D03*M02*`,
       `${header}X0Y0D03*M02**`,
       '*',
     ]) {
@@ -158,7 +159,9 @@ describe('explicit historical syntax', () => {
       expect(result.geometry).not.toBeNull();
     }
     for (const control of ['G40*', 'G41*', 'G42*', 'G0040*']) {
-      const result = interpretGerber(`${header}${control}X0Y0D03*M02*`);
+      const result = interpretGerber(`${header}${control}X0Y0D03*M02*`, {
+        skipUnknownCommands: false,
+      });
       expect(result.geometry).toBeNull();
       expect(result.diagnostics.some((d) => d.code === 'UNSUPPORTED_G_CODE')).toBe(true);
     }
@@ -218,19 +221,93 @@ it('retains folded comment attributes and raw source spans', () => {
   });
 });
 
-it('offers explicitly provisional recovery for unsupported commands', () => {
-  const source = header + '%ZZfuture*%X0Y0D03*M02*';
-  expect(interpretGerber(source).geometry).toBeNull();
-  const provisional = interpretGerber(source, { skipUnknownCommands: true });
-  expect(provisional.geometry?.components).toBe(1);
-  expect(provisional.diagnostics).toContainEqual(
-    expect.objectContaining({
-      severity: 'warning',
-      code: 'UNSUPPORTED_GEOMETRY',
-      span: expect.any(Object),
-    }),
+it('skips unsupported commands by default with source-located warnings', () => {
+  const source = '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*%ZZfuture*%G99*X2000000D03*M02*';
+  const provisional = interpretGerber(source, { allowLegacySyntax: false });
+  expect(provisional.geometry?.components).toBe(2);
+  expect(provisional.geometry?.areaMm2).toBeCloseTo(Math.PI / 2, 12);
+  expect(provisional.geometry?.boundsMm).toEqual({
+    min: { x: -0.5, y: -0.5 },
+    max: { x: 2.5, y: 0.5 },
+  });
+  expect(provisional.diagnostics).toEqual(
+    ['%ZZfuture*%', 'G99*'].map((raw) =>
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'UNSUPPORTED_GEOMETRY',
+        span: expect.objectContaining({
+          startOffset: source.indexOf(raw),
+          endOffset: source.indexOf(raw) + raw.length,
+        }),
+      }),
+    ),
   );
+  expect(interpretGerber(source, { skipUnknownCommands: false }).geometry).toBeNull();
 });
+
+it('stops interpretation when diagnostics exhaust the parser budget during recovery', () => {
+  const source = `${header}G54D10*G99*X0Y0D03*M02*`;
+  const result = interpretGerber(source, { maxDiagnostics: 2 });
+  expect(result.geometry).toBeNull();
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ code: 'LEGACY_SYNTAX', severity: 'warning' }),
+    expect.objectContaining({
+      code: 'RESOURCE_LIMIT',
+      severity: 'error',
+      message: expect.stringContaining('remaining input was not parsed'),
+    }),
+  ]);
+});
+
+it('skips an extension without changing a known region state', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%G01*G36*G99*X0Y0D02*' +
+    '%ZZfuture*%X1000000D01*Y1000000D01*X0D01*Y0D01*G37*M02*';
+  const result = interpretGerber(source, { allowLegacySyntax: false });
+  expect(result.diagnostics.map(({ code }) => code)).toEqual([
+    'UNSUPPORTED_GEOMETRY',
+    'UNSUPPORTED_GEOMETRY',
+  ]);
+  expect(result.geometry?.areaMm2).toBe(1);
+  expect(
+    interpretGerber(source.replace('G99*', 'D10*'), { allowLegacySyntax: false }).geometry,
+  ).toBeNull();
+});
+
+it('locates low source resolution at FS and accepts the six-decimal control', () => {
+  const lowResolution = '%FSLAX32Y32*%';
+  const suffix = '%MOMM*%%ADD10C,1*%D10*';
+  const low = interpretGerber(`${lowResolution}${suffix}X125Y0D03*M02*`);
+  const modern = interpretGerber(`%FSLAX36Y36*%${suffix}X1250000Y0D03*M02*`);
+  expect(low.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'LEGACY_FORMAT',
+      severity: 'warning',
+      span: expect.objectContaining({ startOffset: 0, endOffset: lowResolution.length }),
+    }),
+  ]);
+  expect(modern.diagnostics).toEqual([]);
+  expect(modern.geometry?.boundsMm).toEqual({
+    min: { x: 0.75, y: -0.5 },
+    max: { x: 1.75, y: 0.5 },
+  });
+  expect(low.geometry?.boundsMm).toEqual(modern.geometry?.boundsMm);
+});
+
+it.each(['%FSLAXfoo*%', '%MOna*%', '%LPbad*%', 'X1Y.D03*', 'G01X*', 'M02X0*'])(
+  'rejects the malformed known command %s during extension recovery',
+  (word) => {
+    const source = '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*' + word + 'M02*';
+    const result = interpretGerber(source);
+    expect(result.geometry).toBeNull();
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        span: expect.objectContaining({ startOffset: source.indexOf(word) }),
+      }),
+    );
+  },
+);
 
 it('distinguishes an explicitly closed identity repeat from a historical marker', () => {
   const body = header + '%SRX1Y1I0J0*%X0Y0D03*%SR*%';

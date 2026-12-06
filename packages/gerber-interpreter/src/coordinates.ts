@@ -26,6 +26,15 @@ export function exactFromNumber(value: number): ExactCoordinate {
     false,
   );
 }
+/** Normalise insignificant zeroes before applying the coordinate precision budget. */
+export function exactDecimal(raw: string, inch: boolean): ExactCoordinate | undefined {
+  const [whole = '', fraction = ''] = raw.replace(/^[+-]/, '').split('.');
+  const fractionalDigits = fraction.replace(/0+$/, '');
+  const digits = (whole + fractionalDigits).replace(/^0+/, '') || '0';
+  const signedDigits = raw.startsWith('-') ? `-${digits}` : digits;
+  if (signedDigits.length > 1024 || fractionalDigits.length > 1024) return;
+  return exactCoordinate(signedDigits, fractionalDigits.length, inch);
+}
 const aligned = (value: ExactCoordinate, places: number) =>
   value.numerator * 10n ** BigInt(places - value.places);
 export function addExact(a: ExactCoordinate, b: ExactCoordinate): ExactCoordinate {
@@ -34,6 +43,10 @@ export function addExact(a: ExactCoordinate, b: ExactCoordinate): ExactCoordinat
 }
 export const subtractExact = (a: ExactCoordinate, b: ExactCoordinate) =>
   addExact(a, { ...b, numerator: -b.numerator });
+export const multiplyExact = (a: ExactCoordinate, b: ExactCoordinate): ExactCoordinate => ({
+  numerator: a.numerator * b.numerator,
+  places: a.places + b.places,
+});
 export const exactNumber = (value: ExactCoordinate) =>
   Number(`${value.numerator}e-${value.places}`);
 export function sameExact(a: ExactCoordinate, b: ExactCoordinate): boolean {
@@ -43,16 +56,18 @@ export function sameExact(a: ExactCoordinate, b: ExactCoordinate): boolean {
 export const sameExactPoint = (a: ExactPoint, b: ExactPoint) =>
   sameExact(a.x, b.x) && sameExact(a.y, b.y);
 
+export function exactCoordinateKey(coordinate: ExactCoordinate): string {
+  let { numerator, places } = coordinate;
+  if (numerator === 0n) return '0/0';
+  while (places > 0 && numerator % 10n === 0n) {
+    numerator /= 10n;
+    places--;
+  }
+  return `${numerator}/${places}`;
+}
+
 export function exactPointKey(point: ExactPoint): string {
-  const key = (coordinate: ExactCoordinate) => {
-    let { numerator, places } = coordinate;
-    while (places > 0 && numerator % 10n === 0n) {
-      numerator /= 10n;
-      places--;
-    }
-    return `${numerator}/${places}`;
-  };
-  return `${key(point.x)}|${key(point.y)}`;
+  return `${exactCoordinateKey(point.x)}|${exactCoordinateKey(point.y)}`;
 }
 
 // Use a fast floating determinant when decisive, then exact decimal arithmetic near collinearity.

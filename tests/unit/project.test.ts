@@ -163,6 +163,26 @@ describe('versioned compressed project persistence', () => {
     expect(restored?.gerberProfilePaths).toEqual(layer.geometry.gerberProfilePaths);
   });
 
+  it('retains distinct slot chains across project reopening', async () => {
+    const original = await snapshot();
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Plated,1,2,PTH,Rout*%%ADD10C,0.2*%D10*G01*' +
+      '%SRX2Y1I3J0*%X1000000Y1000000D02*X3000000D01*Y3000000D01*%SR*%M02*';
+    const [layer] = await importFiles(
+      [{ name: 'routes.gbr', size: source.length, text: async () => source }],
+      () => 'routes',
+    );
+    if (!layer?.geometry) throw new Error('Missing routed slots');
+    original.board = withLayers([layer]);
+    original.selected = layer.id;
+    const resumed = (await decodeProject(await encodeProject(original))).board.layers[0];
+    const paths = resumed?.geometry?.sourceOperations?.map(({ metadata }) => metadata.routPath);
+    expect(paths).toHaveLength(4);
+    expect(paths?.[0]).toBe(paths?.[1]);
+    expect(paths?.[2]).toBe(paths?.[3]);
+    expect(paths?.[0]).not.toBe(paths?.[2]);
+  });
+
   it('keeps distinct pin and net snapshots when moving one pad and reopening', async () => {
     const original = await snapshot();
     const layer = original.board.layers[0];

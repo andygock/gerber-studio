@@ -283,9 +283,15 @@ export function tessellate(
       `Input contour has ${contour.vertices.length} vertices and exceeds the available budget of ${maxVertices}.`,
     );
   const points: PointMm[] = [];
-  const arcPoints = (centre: PointMm, radius: number, start: number, sweep: number) => {
+  const arcPoints = (
+    centre: PointMm,
+    radius: number,
+    start: number,
+    sweep: number,
+    exactStart?: Vertex,
+  ) => {
     if (!(radius > 0) || !Number.isFinite(radius)) throw new Error('Invalid curve radius.');
-    const step = 2 * Math.acos(Math.max(-1, 1 - Math.min(tolerance / radius, 1)));
+    const step = 4 * Math.asin(Math.sqrt(Math.min(tolerance / radius, 1) / 2));
     const required = Math.max(1, Math.ceil(Math.abs(sweep) / step));
     const n = Math.abs(sweep) >= TAU - 1e-12 ? Math.max(4, Math.ceil(required / 4) * 4) : required;
     if (!Number.isFinite(n) || n > maxVertices || points.length + n > maxVertices)
@@ -293,11 +299,23 @@ export function tessellate(
         `Curve tessellation requires ${points.length + n} vertices and exceeds the available budget of ${maxVertices}.`,
       );
     for (let i = 0; i < n; i++) {
-      const angle = start + (sweep * i) / n;
-      points.push({
-        x: centre.x + radius * Math.cos(angle),
-        y: centre.y + radius * Math.sin(angle),
-      });
+      const turn = (sweep * i) / n;
+      if (exactStart) {
+        // Evaluate the chord from the exact endpoint. Adding the radius to a
+        // distant centre can move that endpoint or erase a shallow curve.
+        const chord = radius * (2 * Math.sin(turn / 2));
+        const midAngle = start + turn / 2;
+        points.push({
+          x: exactStart[0] - chord * Math.sin(midAngle),
+          y: exactStart[1] + chord * Math.cos(midAngle),
+        });
+      } else {
+        const angle = start + turn;
+        points.push({
+          x: centre.x + radius * Math.cos(angle),
+          y: centre.y + radius * Math.sin(angle),
+        });
+      }
     }
   };
   if (contour.kind === 'circle') arcPoints(contour.centre, contour.radius, 0, TAU);
@@ -306,7 +324,7 @@ export function tessellate(
       const b = contour.vertices[(i + 1) % contour.vertices.length];
       if (a[2] && b) {
         const arc = bulgeArc(a, b);
-        arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep);
+        arcPoints(arc.centre, arc.radius, arc.startAngle, arc.sweep, a);
       } else {
         if (points.length >= maxVertices)
           throw new Error(
@@ -347,6 +365,22 @@ export function contourBounds(contour: Contour): BoundsMm {
     { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } },
   );
 }
+function arcVertices(centre: PointMm, radius: number, start: number, sweep: number): Vertex[] {
+  // A near-full bulge would recover a large radius from a tiny endpoint gap.
+  // Semicircle-sized chords keep that reconstruction well conditioned.
+  if (!(Math.abs(sweep) <= TAU)) throw new Error('Invalid circular stroke sweep.');
+  const count = Math.abs(sweep) > Math.PI ? 2 : 1;
+  const step = sweep / count;
+  return Array.from({ length: count }, (_, index) => {
+    const angle = start + index * step;
+    return [
+      centre.x + radius * Math.cos(angle),
+      centre.y + radius * Math.sin(angle),
+      Math.tan(step / 4),
+    ];
+  });
+}
+
 /** CCW boundary; bulge 1 preserves exact semicircular ends in DXF. */
 export function boundary(
   shape: Exclude<Shape, { kind: 'circle' } | { kind: 'region' } | { kind: 'compound' }>,
@@ -378,9 +412,9 @@ export function boundary(
       b,
     ];
     return [
-      v(outer, start, Math.tan(Math.abs(shape.sweep) / 4)),
+      ...arcVertices(shape.centre, outer, start, Math.abs(shape.sweep)),
       v(outer, end, 1),
-      v(inner, end, -Math.tan(Math.abs(shape.sweep) / 4)),
+      ...arcVertices(shape.centre, inner, end, -Math.abs(shape.sweep)),
       v(inner, start, 1),
     ];
   }
@@ -414,7 +448,7 @@ export function shapeContours(
       throw new Error(`Input artwork exceeds ${maxContours} contours.`);
     return shape.contours.map((vertices) => ({ kind: 'path', vertices, depth: 0 }));
   }
-  if (shape.kind === 'arcStroke' && Math.abs(Math.abs(shape.sweep) - TAU) < 1e-10) {
+  if (shape.kind === 'arcStroke' && Math.abs(shape.sweep) === TAU) {
     const outer: Contour = {
       kind: 'circle',
       centre: shape.centre,
@@ -456,7 +490,7 @@ export function shapeContours(
         kind: 'path',
         depth,
         vertices: [
-          vertex(radius, depth ? end : start, depth ? -sweep : sweep),
+          ...arcVertices(shape.centre, radius, depth ? end : start, depth ? -sweep : sweep),
           vertex(radius, depth ? start : end, cap),
           vertex(crossing, end + gap, cap),
         ],
@@ -664,30 +698,37 @@ function resolveInteraction(
   const only = exposures[0],
     single = only ? prepared.get(only.shape) : undefined;
   const polygon = single?.paths[0];
-  if (
+  const convex =
     exposures.length === 1 &&
     only?.polarity === 'dark' &&
-    single &&
+    (only?.shape.kind === 'circle' || only?.shape.kind === 'rectangle') &&
     polygon &&
-    (only.shape.kind === 'circle' || only.shape.kind === 'rectangle') &&
     new Set(polygon.map(({ X, Y }) => `${X},${Y}`)).size === polygon.length &&
     polygon.every((a, index) => {
       const b = polygon[(index + 1) % polygon.length],
         c = polygon[(index + 2) % polygon.length];
       return b && c && (b.X - a.X) * (c.Y - b.Y) !== (b.Y - a.Y) * (c.X - b.X);
-    })
+    });
+  if (
+    exposures.length === 1 &&
+    only?.polarity === 'dark' &&
+    single &&
+    (convex || only.shape.kind === 'arcStroke')
   ) {
-    // An isolated validated convex primitive has no Boolean interaction. Keeping its
-    // exact contour avoids invoking the clipper thousands of times for sparse pads.
+    // An isolated analytic primitive has no Boolean interaction. Circular
+    // strokes already define their outer boundary and any single owned hole.
     onProgress?.({ stage: 'Combining geometry operations', completed: 1, total: 1 });
     onProgress?.({ stage: 'Reconstructing contours', completed: 1, total: 1 });
     return immutable({
       shapes: includeShapes ? (JSON.parse(JSON.stringify([only.shape])) as Shape[]) : [],
       contours: [...single.contours],
-      contourParents: [null],
+      contourParents: single.contours.map(({ depth }) => (depth === 0 ? null : 0)),
       boundsMm: single.bounds,
-      areaMm2: single.contours.reduce((sum, contour) => sum + contourArea(contour), 0),
-      holes: 0,
+      areaMm2: single.contours.reduce(
+        (sum, contour) => sum + (contour.depth ? -1 : 1) * contourArea(contour),
+        0,
+      ),
+      holes: single.contours.length - 1,
       components: 1,
       toleranceMm: DEFAULT_TOLERANCE_MM,
       approximated: false,

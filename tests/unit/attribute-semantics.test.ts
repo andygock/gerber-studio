@@ -292,6 +292,170 @@ it('diagnoses repeated copper draws within one polarity run', () => {
   );
 });
 
+const copperHeader = '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%';
+const originFlash = 'X0Y0D03*';
+
+it('compares flash attributes by value and distinguishes aperture reassignments', () => {
+  const attributes =
+    copperHeader +
+    '%ADD10C,1*%D10*%TONet,A*%%TOGroup,1*%' +
+    originFlash +
+    '%TD*%%TOGroup,1*%%TONet,A*%' +
+    originFlash +
+    '%TONet,B*%' +
+    originFlash +
+    'M02*';
+  const reassigned =
+    copperHeader +
+    '%ADD10C,0.5*%D10*' +
+    originFlash +
+    '%ADD10C,1*%D10*' +
+    originFlash.repeat(2) +
+    'M02*';
+  for (const [source, duplicate] of [
+    [attributes, attributes.indexOf(originFlash, attributes.indexOf(originFlash) + 1)],
+    [reassigned, reassigned.lastIndexOf(originFlash)],
+  ] as const) {
+    const result = interpretGerber(source);
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI / 4, 12);
+    expect(result.diagnostics.filter(({ code }) => code === 'REDUNDANT_FLASH')).toEqual([
+      expect.objectContaining({ span: expect.objectContaining({ startOffset: duplicate }) }),
+    ]);
+  }
+});
+
+it('compares fractional repeat positions with source decimals instead of rounded positions', () => {
+  const source =
+    copperHeader + '%ADD10C,0.1*%D10*%SRX2Y1I0.2J0*%X100000Y0D03*%SR*%X300000Y0D03*M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.boundsMm?.min.x).toBeCloseTo(0.05, 12);
+  expect(result.geometry?.boundsMm?.max.x).toBeCloseTo(0.35, 12);
+  expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI / 200, 12);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'REDUNDANT_FLASH',
+      span: expect.objectContaining({ startOffset: source.indexOf('X300000') }),
+    }),
+  ]);
+  const distinct = source.replace('X300000', 'X0.30000000000000000001');
+  expect(interpretGerber(distinct).diagnostics.map(({ code }) => code)).not.toContain(
+    'REDUNDANT_FLASH',
+  );
+});
+
+it.each([
+  ['MM', '%MIA1B0*%%SFA2B1*%', '0.4', '100000', '-100000'],
+  ['IN', '', '0.2', '100000', '300000'],
+])(
+  'checks repeat positions in physical coordinates with units %s',
+  (units, legacy, pitch, x, copy) => {
+    const source =
+      copperHeader.replace('%MOMM*%', `%MO${units}*%`) +
+      `${legacy}%ADD10C,0.1*%D10*%SRX2Y1I${pitch}J0*%X${x}Y0D03*%SR*%X${copy}Y0D03*M02*`;
+    const result = interpretGerber(source);
+    expect(result.geometry?.components).toBe(2);
+    expect(result.diagnostics.filter(({ code }) => code === 'REDUNDANT_FLASH')).toEqual([
+      expect.objectContaining({
+        span: expect.objectContaining({ startOffset: source.lastIndexOf(`X${copy}`) }),
+      }),
+    ]);
+  },
+);
+
+it('recognises a fractional arc repeat at a direct and reversed centreline', () => {
+  const source =
+    copperHeader +
+    '%ADD10C,0.2*%D10*G75*%SRX2Y1I4.2J0*%X100000Y1000000D02*G02*X1100000Y0I0J-1000000D01*' +
+    '%SR*%X5300000Y0D02*G03*X4300000Y1000000I-1000000J0D01*M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.areaMm2).toBeCloseTo(0.22 * Math.PI, 12);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'REDUNDANT_DRAW',
+      span: expect.objectContaining({ startOffset: source.indexOf('X4300000') }),
+    }),
+  ]);
+});
+
+it('recognises a complete circular draw from another starting phase', () => {
+  const source =
+    copperHeader +
+    '%ADD10C,0.2*%D10*G75*X1000000Y0D02*G03*X1000000Y0I-1000000J0D01*' +
+    'X0Y1000000D02*G02*X0Y1000000I0J-1000000D01*M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.areaMm2).toBeCloseTo(0.4 * Math.PI, 12);
+  expect(result.diagnostics.map(({ code, span }) => [code, span?.startOffset])).toEqual([
+    ['REDUNDANT_DRAW', source.indexOf('X0Y1000000I0J')],
+  ]);
+});
+
+it('reports coincident zero-pitch copies once for a repeated block flash', () => {
+  const source =
+    copperHeader +
+    '%ADD10C,1*%%ABD11*%D10*X0Y0D03*X1000000D03*%AB*%D11*%SRX3Y1I0J0*%X0Y0D03*%SR*%M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI / 2, 12);
+  expect(result.diagnostics.map(({ code, span }) => [code, span?.startOffset])).toEqual([
+    ['REDUNDANT_FLASH', source.lastIndexOf('X0Y0D03')],
+  ]);
+});
+
+it('compares arc repeats at their plotted positions', () => {
+  const source =
+    copperHeader +
+    '%ADD10C,0.2*%D10*G75*%SRX2Y1I4J0*%X0Y1000000D02*G02*X1000000Y0I0J-1000000D01*' +
+    '%SR*%X4000000Y1000000D02*X5000000Y0I0J-1000000D01*' +
+    'X1000000Y0D02*G03*X0Y1000000I-1000000J0D01*M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.areaMm2).toBeCloseTo(0.22 * Math.PI, 12);
+  expect(result.diagnostics.map(({ code, span }) => [code, span?.startOffset])).toEqual([
+    ['REDUNDANT_DRAW', source.indexOf('X5000000')],
+    ['REDUNDANT_DRAW', source.indexOf('X0Y1000000I-1000000')],
+  ]);
+});
+
+it('detects repeated legacy rectangular sweeps with reversed endpoints', () => {
+  const source = copperHeader + '%ADD10R,0.5X0.25*%D10*G01*X0Y0D02*X2000000D01*X0D01*M02*';
+  const result = interpretGerber(source);
+  expect(result.geometry?.areaMm2).toBe(0.625);
+  expect(result.diagnostics.filter(({ code }) => code === 'REDUNDANT_DRAW')).toEqual([
+    expect.objectContaining({
+      span: expect.objectContaining({ startOffset: source.indexOf('X0D01') }),
+    }),
+  ]);
+});
+
+it('warns once for a repeated complete block flash and accounts for clear exposures in mixed blocks', () => {
+  const solid =
+    copperHeader +
+    '%ADD10C,1*%%ABD11*%D10*X0Y0D03*X1000000D03*%AB*%D11*' +
+    originFlash.repeat(2) +
+    'M02*';
+  const mixed =
+    copperHeader +
+    '%ADD10C,1*%%ADD12C,0.5*%%ABD11*%D10*X0Y0D03*%LPC*%D12*X0Y0D03*%AB*%%LPD*%D11*' +
+    originFlash +
+    'D12*' +
+    originFlash +
+    'D11*' +
+    originFlash +
+    'M02*';
+  const solidImage = interpretGerber(solid);
+  const mixedImage = interpretGerber(mixed);
+  expect(solidImage.geometry?.areaMm2).toBeCloseTo(Math.PI / 2, 12);
+  expect(mixedImage.geometry?.areaMm2).toBeCloseTo((3 * Math.PI) / 16, 12);
+  expect(solidImage.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'REDUNDANT_FLASH',
+      span: expect.objectContaining({ startOffset: solid.lastIndexOf(originFlash) }),
+    }),
+  ]);
+  expect(mixedImage.diagnostics).toEqual([]);
+});
+
 it.each([
   ['Drill', 1],
   ['Rout', 1],
@@ -315,6 +479,28 @@ it('flags drawing and assembly markers on physical copper', () => {
     'Drawing elements should be supplied separately from manufacturing data.',
     'Component markers belong on a Component layer.',
   ]);
+});
+
+it('finds declared drawing objects in a flashed nested block and locates the inner object once', () => {
+  const artwork =
+    copperHeader +
+    '%TA.AperFunction,NonMaterial*%%ADD10C,1*%%TD.AperFunction*%' +
+    '%ABD11*%D10*X0Y0D03*%AB*%%ABD12*%D11*X0Y0D03*%AB*%D12*';
+  const repeats = '%SRX2Y1I2J0*%X0Y0D03*%SR*%';
+  const material = '%ADD13C,1*%D13*X5000000Y0D03*M02*';
+  const source = artwork + repeats + material;
+  const result = interpretGerber(source);
+  expect(result.geometry?.components).toBe(3);
+  expect(result.geometry?.areaMm2).toBeCloseTo((3 * Math.PI) / 4, 12);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'MIXED_DRAWING_DATA',
+      span: expect.objectContaining({ startOffset: source.indexOf('X0Y0D03') }),
+    }),
+  ]);
+  expect(interpretGerber(artwork + material).diagnostics).toEqual([]);
+  const drawing = source.replace('Copper,L1,Top', 'FabricationDrawing');
+  expect(interpretGerber(drawing).diagnostics).toEqual([]);
 });
 
 it('reserves copper flashes for pads and requires profile replicas to be paths or regions', () => {

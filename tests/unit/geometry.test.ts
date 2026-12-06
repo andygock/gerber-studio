@@ -12,6 +12,28 @@ import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+it('samples a very shallow circular boundary from the exact vertices', () => {
+  const points = tessellate(
+    {
+      kind: 'path',
+      depth: 0,
+      vertices: [
+        [0, 0, 2.5e-14],
+        [10, 0, 0],
+        [10, 1, 0],
+        [0, 1, 0],
+      ],
+    },
+    5e-14,
+  );
+  expect(points).toHaveLength(5);
+  expect(points[0]).toEqual({ x: 0, y: 0 });
+  expect(points[1]?.x).toBeCloseTo(5, 12);
+  // Sagitta = half the chord times the bulge, even when the centre is distant.
+  expect(Math.abs((points[1]?.y ?? Infinity) + 1.25e-13)).toBeLessThan(1e-14);
+  expect(points[2]).toEqual({ x: 10, y: 0 });
+});
+
 it('unions large bounds collections and skips absent boxes', () => {
   const box = { min: { x: -2, y: -1 }, max: { x: 1, y: 3 } };
   expect(unionBounds([null])).toBeNull();

@@ -2,6 +2,12 @@
 
 Import Gerber, SVG and supported ZIP archives through the file picker or by dropping files into the workspace. Each accepted artwork source becomes a separate, editable layer in shared board coordinates.
 
+When Gerber interpretation skips an unimplemented command, the layer retains a source-located warning and the preview is provisional. Gerber export reports the provisional artwork, and registration or netlist checks report affected results as inconclusive. Replacement sources require complete interpretation.
+
+Separate drawings carry their declared layer functions. When a manufacturing layer contains objects declared `.AperFunction,NonMaterial`, including inside flashed aperture blocks, Gerber Studio reports the source location and preserves the image. Exports flag the mixed artwork, and affected registration and netlist results are inconclusive.
+
+Complete-set registration compares `.AperFunction,Profile` replicas with the separate profile in their shared declared coordinate frame. Drawn profiles use the tool centreline and region-only copies use the boundary of the labelled dark and clear regions. The comparison includes cutouts and ignores segmentation and traversal direction. Missing or invalid reference paths and ambiguous tolerance cases produce inconclusive findings.
+
 A single `.dxf` selected or dropped into the workspace opens the cancellable simplification review. The review leaves existing artwork intact until import is confirmed. Mixed DXF and other-file batches fail before any layers are added. The review dialog also accepts one dropped DXF. See [Import and simplify DXF](DXF_SIMPLIFICATION.md).
 
 ## Pick and place centroids

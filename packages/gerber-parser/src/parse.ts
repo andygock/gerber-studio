@@ -15,6 +15,9 @@ const aperturePattern = new RegExp(
   `^ADD(\\d+)([A-Za-z_.$][A-Za-z0-9_.$]*)(?:,(${decimal}(?:X${decimal})*))?$`,
 );
 const knownG = new Set([1, 2, 3, 36, 37, 54, 55, 70, 71, 74, 75, 90, 91]);
+const knownParameters = new Set(
+  'AB AD AM AS FS IC IN IP IR LM LN LP LR LS MI MO OF SF SR TA TD TF TO'.split(' '),
+);
 
 /** Bounded syntax validation; expression evaluation remains in the interpreter. */
 function expressionValid(expression: string, legacy: boolean): boolean {
@@ -174,10 +177,10 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   };
   // Preserve unrecognised text as an AST node; strict:false changes only its diagnostic severity, never its
   // geometry-impact classification.
-  const unknown = (raw: string, location: SourceSpan) => {
+  const unknown = (raw: string, location: SourceSpan, code = 'UNKNOWN_COMMAND') => {
     commands.push({ kind: 'unknown', geometryImpact: 'unknown', raw, span: location });
     report(
-      'UNKNOWN_COMMAND',
+      code,
       `Unrecognised command: ${raw}`,
       location,
       options.strict === false ? 'warning' : 'error',
@@ -259,6 +262,10 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     blockSpan: SourceSpan,
   ) => {
     value = value.replace(/,[\r\n]+/g, ',');
+    if (!value) {
+      report('INVALID_PARAMETER', 'Empty extended Gerber command.', location);
+      return;
+    }
     let parameter: GerberParameter | undefined;
     let historicalIdentity = false;
     const fs = value.match(/^FS([LTD])([AI])(?:N\d+)?X([1-6])([0-6])Y([1-6])([0-6])$/);
@@ -332,9 +339,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       const modernCount = template === 'C' ? 2 : template === 'P' ? 4 : 3;
       if (['C', 'R', 'O', 'P'].includes(template) && modifiers.length > modernCount)
         compatibility('Deprecated rectangular hole.', location);
-    } else if (value.startsWith('AD'))
-      report('INVALID_APERTURE', 'Malformed AD decimal syntax.', location);
-    else if (value === 'LPD' || value === 'LPC')
+    } else if (value === 'LPD' || value === 'LPC')
       parameter = { code: 'LP', polarity: value === 'LPD' ? 'dark' : 'clear' };
     else if (advanced) {
       const code = advanced[1] as 'AB' | 'SR' | 'LM' | 'LR' | 'LS' | 'TF' | 'TA' | 'TO' | 'TD';
@@ -441,14 +446,23 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           fields: fields.slice(1).map((field) => decodeString(field, location)),
         };
     }
-    if (region)
+    if (region && parameter)
       report('INVALID_REGION', 'Parameter commands are forbidden inside a region.', location);
     if ((block || repeat) && (parameter?.code === 'FS' || parameter?.code === 'MO'))
       report('INVALID_PARAMETER', 'FS/MO cannot change within blocks.', location);
     if (parameter && ['AS', 'IN', 'LN', 'IP', 'IR', 'MI', 'SF', 'OF'].includes(parameter.code))
       compatibility(`Deprecated ${parameter.code} parameter.`, location);
     if (parameter) commands.push({ kind: 'parameter', raw, span: location, blockSpan, parameter });
-    else unknown(raw, location);
+    else {
+      const code = value.slice(0, 2).toUpperCase();
+      if (knownParameters.has(code))
+        report(
+          code === 'AD' ? 'INVALID_APERTURE' : 'INVALID_PARAMETER',
+          `Malformed ${code} parameter.`,
+          location,
+        );
+      else unknown(raw, location);
+    }
   };
   const macroNames = new Set<string>();
   const parseMacro = (body: string, start: number, raw: string, location: SourceSpan) => {
@@ -539,6 +553,19 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       parameter: { code: 'AM', name, statements },
     });
   };
+  const checkRegionWord = (value: string, location: SourceSpan) => {
+    if (legacy || !region) return;
+    if (!/^(?:G0[123]|G37|[XYIJ+\-0-9]*D0[12])$/.test(value))
+      report(
+        'INVALID_REGION',
+        'Only plot commands, moves and draws are allowed before G37.',
+        location,
+      );
+    if (!regionHasMove) {
+      if (value.endsWith('D02')) regionHasMove = true;
+      else report('INVALID_REGION', 'A region must start with D02.', location);
+    }
+  };
   while (!stoppedAtLimit && offset < text.length) {
     if (/[\r\n\t ]/.test(text[offset] ?? '')) {
       if (!legacy && (text[offset] === ' ' || text[offset] === '\t'))
@@ -571,6 +598,10 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     if (raw === '*' && commands.length === 0) {
       compatibility('Ignored standalone leading *; empty command has no image effect.', location);
       commands.push({ kind: 'comment', text: '', raw, span: location });
+      continue;
+    }
+    if (raw === '*') {
+      report('INVALID_OPERATION', 'Empty Gerber command.', location);
       continue;
     }
     if (extended) {
@@ -615,24 +646,15 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       }
     } else {
       const originalValue = raw.slice(0, -1);
-      if (!legacy && region && !/^(?:G0[123]|G37|[XYIJ+\-0-9]*D0[12])$/.test(originalValue))
-        report(
-          'INVALID_REGION',
-          'Only plot commands, moves and draws are allowed before G37.',
-          location,
-        );
-      if (!legacy && region && !regionHasMove) {
-        if (originalValue.endsWith('D02')) regionHasMove = true;
-        else report('INVALID_REGION', 'A region must start with D02.', location);
-      }
       const sequence = originalValue.match(/^N\d+/i);
       const value = originalValue.replace(/^N\d+/i, '').toUpperCase();
       if (sequence) compatibility('Historical sequence number metadata.', location);
       if (!/^G0*4/i.test(originalValue) && originalValue !== originalValue.toUpperCase())
         compatibility('Historical lowercase command spelling.', location);
-      // Canonical G04 permits adjacent comment text. A shortened G4 followed by
-      // another digit is ambiguous with an unknown control such as G40: fail closed.
+      // Canonical G04 permits adjacent comment text. A digit after a shortened G4
+      // belongs to the control number, for example G40.
       if (/^(?:G04|G0*4(?=\D|$))/.test(value)) {
+        checkRegionWord(originalValue, location);
         if (!/^G04/.test(originalValue.replace(/^N\d+/i, '')))
           compatibility('Historical comment-code spelling.', location);
         const comment = originalValue.replace(/^N\d+/i, '').replace(/^G0*4\s?/i, '');
@@ -650,11 +672,13 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       } else if (sequence && value === '')
         commands.push({ kind: 'comment', text: sequence[0], raw, span: location });
       else if (/^M0*(?:0|2)$/.test(value)) {
+        checkRegionWord(originalValue, location);
         const code = Number(value.slice(1)) === 0 ? 'M00' : 'M02';
         if (value !== 'M02') compatibility('Historical end-of-file spelling/control.', location);
         commands.push({ kind: 'end', code, raw, span: location });
         ended = true;
       } else if (/^M0*1$/.test(value)) {
+        checkRegionWord(originalValue, location);
         compatibility('Deprecated optional stop, no image effect.', location);
         commands.push({ kind: 'control', code: 'M01', raw, span: location });
       } else {
@@ -662,9 +686,17 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         // malformed suffixes are not silently skipped.
         const fields = Array.from(value.matchAll(/([XYIJDG])([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g));
         if (!fields.length || fields.map((field) => field[0]).join('') !== value) {
+          const g = /^G(\d+)/.exec(value);
+          if (/^[XYIJD]|^M0*[012]/.test(value) || (g && knownG.has(Number(g[1]))))
+            report('INVALID_OPERATION', 'Malformed Gerber word.', location);
           unknown(raw, location);
           continue;
         }
+        if (/^G\d+$/.test(value) && !knownG.has(Number(value.slice(1)))) {
+          unknown(raw, location, 'UNSUPPORTED_G_CODE');
+          continue;
+        }
+        checkRegionWord(originalValue, location);
         const coordinates: { x?: string; y?: string; i?: string; j?: string } = {};
         const gCodes: string[] = [];
         let dCode: string | undefined;
