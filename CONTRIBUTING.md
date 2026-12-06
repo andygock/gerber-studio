@@ -16,6 +16,18 @@ pnpm build
 
 The product tests exercise the parser, geometry, exporters, workers and simulated UI. The parser package check packs it and installs it into an isolated offline consumer. The reference checks verify registered hashes and approval records. SVG and DXF checks compare production output with independent geometry and DXF read-back. These commands run without browser automation.
 
+## Import load benchmark
+
+Run `pnpm bench:load` for a quick comparison using four BeagleBone Black layers covering copper, solder mask, paste and silkscreen. By default, each case runs once. Add `--full` to use all 13 [sample files](samples/README.md) and allow several minutes. For a before-and-after comparison, use `--runs 5 --warmups 1` with the same profile on both revisions.
+
+- `single` loads `lyr3.art` into an empty board, or `lyr1.art` with `--full`.
+- `sequential` adds each file in the selected profile as a separate import, in filename order, keeping previously imported layers in the board.
+- `batch-1`, `batch-2` and `batch-4` import the same files as one batch at the specified worker concurrency. The suite also includes the app's configured default if it differs from those values.
+
+Use `--case NAME` to select individual cases. Repeat the flag to compare several. Use `--report PATH` to save a JSON report with per-file preparation, startup, processing and delivery timings alongside board timings, input hashes, load results and environment details. Compare the median and range on the same machine and Node.js version, with the same cases, sample hashes and run counts. The benchmark checks the layer order, successful loads and consistent per-layer results across cases.
+
+The benchmark starts with in-memory `File` objects and runs the app's import adapter and Gerber worker code in Node.js. It includes worker messages, geometry processing and construction of the updated board. First publication means the first updated board is ready. Each measurement ends at board construction, before React updates and canvas drawing.
+
 ## Structure
 
 - `apps/web` contains the Next.js workspace and Workers. Follow the [CSS Modules and desktop workspace guidance](docs/STYLING.md).

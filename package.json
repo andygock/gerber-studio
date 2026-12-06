@@ -19,6 +19,7 @@
     "check:styles": "tsx scripts/check-styles.ts",
     "check:browser-apis": "tsx scripts/check-browser-apis.ts",
     "test:unit": "pnpm build:packages && vitest run",
+    "bench:load": "pnpm -r --filter \"./packages/**\" build && tsx scripts/benchmark-load.ts",
     "test:parser-package": "tsx scripts/check-parser-package.ts",
     "start": "pnpm --filter @gerber-studio/web start",
     "test": "pnpm test:unit",
