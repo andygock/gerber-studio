@@ -39,6 +39,41 @@ describe('independently approved legacy aperture geometry', () => {
       `${header}%AMZero*6,0,0,0,0,0,0,0,0,0*22,1,0,1,0,0,0*%%ADD10Zero*%D10*X0Y0D03*M02*`,
     );
     expect(zero.geometry?.areaMm2).toBe(0);
+    // Section 8.2 defines primitive 2 as an alias of primitive 20.
+    const zeroLines =
+      `${header}%AMZeroLines*21,1,4,2,0,0,0*2,1,0,-2,0,2,0,30*2,0,0,-2,0,2,0,30*%` +
+      '%ADD10ZeroLines*%D10*X0Y0D03*M02*';
+    const legacy = interpretGerber(zeroLines);
+    expect(legacy.geometry?.areaMm2).toBe(8);
+    expect(legacy.geometry?.components).toBe(1);
+    expect(legacy.geometry?.holes).toBe(0);
+    expect(interpretGerber(zeroLines, { allowLegacySyntax: false }).geometry).toBeNull();
+  });
+  it('samples a large rectangular semicircular sweep within its work budget', () => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%ADD10R,2X1*%D10*G75*G03*X100000000Y0D02*X-100000000Y0I-100000000J0D01*M02*';
+    const result = interpretGerber(source);
+    expect(result.diagnostics.map(({ code }) => code)).toEqual(['LEGACY_RECTANGULAR_STROKE']);
+    expect(result.geometry?.components).toBe(1);
+    expect(result.geometry?.holes).toBe(0);
+    const bounds = result.geometry?.boundsMm;
+    if (!bounds) throw new Error('Missing sweep bounds');
+    // The fixed-orientation rectangular tool adds 1 mm to each X extreme
+    // and 0.5 mm to each Y extreme of the analytic upper semicircle.
+    expect(Math.abs(bounds.min.x + 101)).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.max.x - 101)).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.min.y + 0.5)).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.max.y - 100.5)).toBeLessThan(0.0005);
+    const bounded = interpretGerber(source, { maxExpandedExposures: 998 });
+    expect(bounded.geometry).toBeNull();
+    expect(bounded.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'RESOURCE_LIMIT',
+        message: expect.stringContaining('1111 segments (limit 998)'),
+        span: expect.any(Object),
+      }),
+    );
+    expect(interpretGerber(source, { allowLegacySyntax: false }).geometry).toBeNull();
   });
   it.each(['C,2X2X1', 'R,2X1X1X1', 'O,4X2X4X1', 'P,4X4X0X3X3'])(
     'rejects uncontained %s rectangular holes',

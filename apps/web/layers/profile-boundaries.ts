@@ -8,6 +8,7 @@ import {
   edgeLength,
   edgePoint,
   GEOMETRY_GRID_MM,
+  scaledCoordinate,
 } from '@gerber-studio/geometry';
 import type { BoundsMm } from '@gerber-studio/shared';
 
@@ -17,6 +18,59 @@ const turn = 2 * Math.PI;
 const positiveAngle = (angle: number) => ((angle % turn) + turn) % turn;
 const ccwStart = ({ startAngle, sweep }: NonNullable<BoundaryEdge['arc']>) =>
   sweep < 0 ? startAngle + sweep : startAngle;
+
+function samePoint(a: BoundaryEdge['start'], b: BoundaryEdge['start']): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+function joinProfileEdges(a: BoundaryEdge, b: BoundaryEdge): BoundaryEdge | undefined {
+  if (!samePoint(a.end, b.start)) return;
+  if (!a.arc && !b.arc) {
+    const dx = BigInt(scaledCoordinate(a.end.x)) - BigInt(scaledCoordinate(a.start.x));
+    const dy = BigInt(scaledCoordinate(a.end.y)) - BigInt(scaledCoordinate(a.start.y));
+    const ex = BigInt(scaledCoordinate(b.end.x)) - BigInt(scaledCoordinate(a.end.x));
+    const ey = BigInt(scaledCoordinate(b.end.y)) - BigInt(scaledCoordinate(a.end.y));
+    if (dx * ey === dy * ex && dx * ex + dy * ey > 0n)
+      return { start: a.start, end: b.end, arc: null };
+  }
+  if (!a.arc || !b.arc) return;
+  const anchor = a.arc;
+  const sign = Math.sign(anchor.sweep);
+  const deviation =
+    Math.hypot(anchor.centre.x - b.arc.centre.x, anchor.centre.y - b.arc.centre.y) +
+    Math.abs(anchor.radius - b.arc.radius);
+  if (Math.sign(b.arc.sweep) !== sign || deviation > GEOMETRY_GRID_MM) return;
+  const expected = Math.abs(anchor.sweep) + Math.abs(b.arc.sweep);
+  const endAngle = Math.atan2(b.end.y - anchor.centre.y, b.end.x - anchor.centre.x);
+  const sweep = samePoint(a.start, b.end)
+    ? turn
+    : positiveAngle(sign * (endAngle - anchor.startAngle));
+  // Keep the original support circle as the anchor for the whole run.
+  // Recomputing the angle from the final endpoint avoids accumulated sweep error.
+  if (sweep === 0 || Math.abs(sweep - expected) * anchor.radius > 2 * GEOMETRY_GRID_MM) return;
+  return { start: a.start, end: b.end, arc: { ...anchor, sweep: sign * sweep } };
+}
+
+/** Remove segmentation seams while preserving corners and reversals at the geometry grid. */
+export function continuousProfileEdges(edges: readonly BoundaryEdge[]): BoundaryEdge[] {
+  const joined: BoundaryEdge[] = [];
+  for (const edge of edges) {
+    const last = joined.at(-1);
+    const combined = last && joinProfileEdges(last, edge);
+    if (combined) joined[joined.length - 1] = combined;
+    else joined.push(edge);
+  }
+  const first = joined[0];
+  const last = joined.at(-1);
+  if (first && last && first !== last) {
+    const closure = joinProfileEdges(last, first);
+    if (closure) {
+      joined[0] = closure;
+      joined.pop();
+    }
+  }
+  return joined;
+}
 
 function edgeBounds({ start, end, arc }: BoundaryEdge): BoundsMm {
   const min = { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) };

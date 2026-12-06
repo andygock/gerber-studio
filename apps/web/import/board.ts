@@ -124,7 +124,24 @@ export async function importFiles(
       );
     else {
       try {
-        const source = await file.text();
+        let source: string;
+        if (file.arrayBuffer && base.sourceFormat !== 'svg') {
+          const bytes = await file.arrayBuffer();
+          if (options.signal?.aborted) throw abortError();
+          if (bytes.byteLength > importLimits.bytes)
+            return reject(
+              'RESOURCE_LIMIT',
+              `Source length is ${bytes.byteLength} bytes (per-file limit ${importLimits.bytes} bytes).`,
+            );
+          if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304)
+            return reject('UNSUPPORTED_FILE', 'Expand ZIP archives before Gerber interpretation.');
+          // File.text() substitutes invalid UTF-8 before the parser can report it.
+          try {
+            source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          } catch {
+            return reject('INVALID_ENCODING', 'Invalid UTF-8 source.');
+          }
+        } else source = await file.text();
         if (options.signal?.aborted) throw abortError();
         // Recheck actual content after reading: declared file size and extension are insufficient validation.
         if (source.length > importLimits.bytes)

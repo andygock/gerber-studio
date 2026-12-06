@@ -57,9 +57,7 @@ export default {
   // Expanded ring/crosshair operations in one moire primitive.
   maxMoireOperations: 998,
   // Absolute source X/Y/I/J and macro dimension/coordinate magnitude, in mm.
-  maxCoordinateMm: 100_000,
-  // Source arc-radius mismatch budget, in mm; zero requires exact radii.
-  maxArcDeviationMm: 0.005,
+  maxCoordinateMm: 25_400_000,
   // Hide known compatibility warnings in the panel; retain reports/errors.
   hideDeprecationWarnings: true,
   // Include recorded geometry uncertainty when comparing stencil measurements with limits.

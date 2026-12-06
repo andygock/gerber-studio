@@ -227,6 +227,23 @@ const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circ
 const picker = (files: readonly ImportFile[]) =>
   fireEvent.change(screen.getByLabelText('Choose Gerber, SVG or DXF files'), { target: { files } });
 
+function downloadedGerber() {
+  const downloads = vi.mocked(URL.createObjectURL);
+  const before = downloads.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible Gerber' }));
+  expect(downloads).toHaveBeenCalledTimes(before + 1);
+  const blob = downloads.mock.lastCall?.[0];
+  if (!(blob instanceof Blob)) throw new Error('Expected a Gerber download.');
+  expect(blob.type).toBe('application/vnd.gerber');
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
+
 function openLayerMenu(index: number) {
   fireEvent.contextMenu(screen.getByRole('region', { name: `Layer ${index}` }), {
     clientX: 100,
@@ -630,7 +647,7 @@ describe('project menus, drops and atomic session replacement', () => {
     fireEvent.click(within(nextDialog).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('heading', { name: 'Layers (1)' })).toBeTruthy();
   });
-  it('fits and paints zero-width frame guides before and after a project round-trip', async () => {
+  it('paints zero-width frame guides only when explicitly enabled', async () => {
     const getContext = vi.mocked(HTMLCanvasElement.prototype.getContext);
     const original = getContext.getMockImplementation();
     const lineTo = vi.fn();
@@ -641,24 +658,35 @@ describe('project menus, drops and atomic session replacement', () => {
     try {
       render(createElement(Home));
       picker([file('frame.gbr', 'tests/fixtures/gerber/preview-zero-width-frame.gbr')]);
-      const expectFrame = async () => {
-        await waitFor(() =>
-          expect(Number(screen.getByLabelText(/^Gerber canvas:/).getAttribute('data-scale'))).toBe(
-            25.1,
-          ),
-        );
+      const canvas = screen.getByLabelText(/^Gerber canvas:/);
+      const toggleGuides = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'View menu' }));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Stencil guides' }));
+      };
+      const expectFit = () =>
+        waitFor(() => expect(Number(canvas.getAttribute('data-scale'))).toBe(25.1));
+      await expectFit();
+      expect(lineTo).not.toHaveBeenCalledWith(20, 20);
+      const artwork = await downloadedGerber();
+      toggleGuides();
+      await waitFor(() => {
         expect(lineTo).toHaveBeenCalledWith(20, 20);
         expect(lineTo).toHaveBeenCalledWith(8, 10);
         expect(lineTo).toHaveBeenCalledWith(15, 10);
-      };
-      await expectFrame();
+      });
+      await expectFit();
+      expect(await downloadedGerber()).toBe(artwork);
+      lineTo.mockClear();
+      toggleGuides();
+      expect(lineTo).not.toHaveBeenCalledWith(20, 20);
       const bytes = await savedBytes();
       menu('New project');
       lineTo.mockClear();
       fireEvent.drop(screen.getByLabelText('Aligned Gerber preview'), {
         dataTransfer: { files: [projectFile(bytes)] },
       });
-      await expectFrame();
+      await expectFit();
+      expect(lineTo).not.toHaveBeenCalledWith(20, 20);
     } finally {
       if (original) getContext.mockImplementation(original);
     }
@@ -1174,16 +1202,7 @@ describe('DOM picker/drop and desktop controls', () => {
       'Gerber reference point saved.',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Export visible Gerber' }));
-    const blob = vi.mocked(URL.createObjectURL).mock.lastCall?.[0];
-    if (!(blob instanceof Blob)) throw new Error('Expected a Gerber download.');
-    const content = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsText(blob);
-    });
+    const content = await downloadedGerber();
     expect(content).toMatch(/X13250000Y[-\d]+D03\*/);
 
     fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
@@ -1689,6 +1708,36 @@ describe('DOM picker/drop and desktop controls', () => {
       if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');
     }
+  });
+  it('switches imported assembly files between assembly and full fabrication checks', async () => {
+    const files = [
+      ['Copper,L1,Top', '%ADD10C,1*%D10*X1000000Y1000000D03*'],
+      ['Copper,L4,Bot', '%ADD10C,1*%D10*X1000000Y1000000D03*'],
+      [
+        'Component,L1,Top',
+        '%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%D10*%TO.C,U1*%X1000000Y1000000D03*',
+      ],
+      [
+        'Component,L4,Bot',
+        '%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%D10*%TO.C,U2*%X1000000Y1000000D03*',
+      ],
+      ['Plated,1,4,PTH', '%ADD10C,0.4*%D10*X1000000Y1000000D03*'],
+      ['Profile,NP', '%ADD10C,0*%D10*G01*X0Y0D02*X2000000D01*Y2000000D01*X0D01*Y0D01*'],
+    ].map(([role, body], index) => {
+      const text = `%FSLAX66Y66*%%MOMM*%%TF.FileFunction,${role}*%%TF.FilePolarity,Positive*%%TF.SameCoordinates*%${body}M02*`;
+      return { name: `assembly-${index}.gbr`, size: text.length, text: async () => text };
+    });
+    render(createElement(Home));
+    picker(files);
+    await screen.findByRole('heading', { name: 'Layers (6)' });
+    layerAction(1, 'Layer diagnostics…');
+    const dialog = within(screen.getByRole('dialog', { name: 'Layer diagnostics' }));
+    fireEvent.click(dialog.getByText(/Gerber set checks/));
+    const mode = dialog.getByRole('combobox', { name: 'Check supplied files as' });
+    fireEvent.change(mode, { target: { value: 'assembly' } });
+    expect(dialog.getByText(/6 files · 0 findings/)).toBeTruthy();
+    fireEvent.change(mode, { target: { value: 'fabrication' } });
+    expect(dialog.getByText('Duplicate or missing copper layer numbers.')).toBeTruthy();
   });
   it('filters diagnostics by severity and copies only matching messages', async () => {
     const [base] = await importFiles([mm()], () => 'diagnostic-test');

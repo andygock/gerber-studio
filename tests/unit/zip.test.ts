@@ -74,6 +74,37 @@ describe('bounded ZIP inspection and inflation', () => {
 });
 
 describe('archive import through the shared aligned queue', () => {
+  it('rejects malformed UTF-8 before text decoding can hide it in a comment', async () => {
+    const { expandArchives } = await import('../../apps/web/import/archive');
+    const { importFiles } = await import('../../apps/web/import/board');
+    const encoder = new TextEncoder();
+    const valid = encoder.encode('G04µ*%FSLAX66Y66*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*M02*');
+    const malformed = valid.slice();
+    // C2 B5 encodes µ. C2 followed by ASCII starts an incomplete sequence.
+    malformed[4] = 0x41;
+    const file = (name: string, bytes: Uint8Array) => ({
+      name,
+      size: bytes.length,
+      arrayBuffer: async () => Uint8Array.from(bytes).buffer,
+      text: async () => new TextDecoder().decode(bytes),
+    });
+    const expanded = await expandArchives([
+      file('outside.gbr', malformed),
+      file('batch.zip', zipSync({ 'inside.gbr': malformed, 'valid.gbr': valid })),
+    ]);
+    let index = 0;
+    const [outside, inside, accepted] = await importFiles(expanded, () => String(index++));
+    for (const rejected of [outside, inside])
+      expect(rejected).toMatchObject({
+        state: 'error',
+        geometry: null,
+        diagnostics: [{ severity: 'error', code: 'INVALID_ENCODING' }],
+      });
+    expect(inside?.archivePath).toBe('batch.zip / inside.gbr');
+    expect(accepted?.state).toBe('ready');
+    expect(accepted?.geometry?.areaMm2).toBeCloseTo(Math.PI / 4, 12);
+  });
+
   it('retains six entries, four aligned layers, two diagnostics and duplicate paths', async () => {
     const { expandArchives } = await import('../../apps/web/import/archive');
     const { importFiles, withLayers } = await import('../../apps/web/import/board');

@@ -34,7 +34,7 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 | `maxGeometryVertices` | 4,000,000 | Aggregate tessellated input, intermediate Boolean output and aggregate resolved output per resolution. Also contour counts/project geometry arrays. |
 | `maxMacroPrimitives` | 1000 | Primitive groups in an instantiated aperture macro; assignments/comments do not count. |
 | `maxMoireOperations` | 998 | Ring dark/clear operations plus crosshairs in one moire primitive. The final clear/crosshairs now also count. |
-| `maxCoordinateMm` | 100,000 | Absolute decoded X/Y/I/J and aperture/macro coordinate/dimension magnitude in mm; also negative-image frame validation. |
+| `maxCoordinateMm` | 25,400,000 | Absolute decoded X/Y/I/J and aperture or macro coordinate and dimension magnitude in mm. Also applies to configured negative-image frames. Covers every FS66 input word, including ±999,999.999999 in. |
 
 `import/zip.ts` receives Gerber/project archive budgets; structural ZIP/CRC/path validation stays unchanged. `gerber-interpreter/src/options.ts` validates interpretation policy and defines portable defaults. `index.ts` passes parsing budgets to the standalone parser and geometry budgets to `geometry/src/core.ts`; `apertures.ts` and `legacy.ts` propagate them into local resolution. Original enforcement points document their configuration source.
 
@@ -42,11 +42,13 @@ The coordinate maximum must stay within the fixed safe integer clipping envelope
 
 Project save/open applies both `imports.bytes` (encoded bytes) and `maxSourceLength` (parser characters/bytes) to original sources. Open reconstructs syntax using current command/diagnostic budgets, and rejects resource-limited parsing before publishing the project; it never silently presents truncated provenance alongside ready artwork. Historical interpretation settings remain available for provenance, and canonical artwork is not reinterpreted. Projects saved under higher budgets may fail on an installation with lower budgets.
 
-These settings cover the reported Gerber admission limits and their project counterparts. Export serialisation, matching/inspection searches, legacy curve sampling, macro expression complexity and region-validation work retain separate budgets. Increasing workspace layers does not raise exporters' separate layer budgets. Gerber syntax constraints and physical approximation tolerances remain unchanged.
+These settings cover Gerber admission and their project counterparts. Legacy anisotropic regions use the remaining region vertex budget for curve samples. Legacy swept arcs use the exposure limit and remaining geometry vertex budget. Export serialisation, matching and inspection, macro expression complexity and region-validation work retain separate budgets. Increasing workspace layers does not raise exporters' separate layer budgets.
+
+Finite positive LS factors are admitted independently of their magnitude. The resulting material still has to fit the safe clipping grid and geometry budgets. The clipping integer envelope is ±(2⁵¹ − 1) at 1 nm per grid unit. The writer applies the separate FS66 word limit described in [vector interchange](VECTOR_INTERCHANGE.md).
 
 ## Compatibility and physical context
 
-`maxArcDeviationMm` is the source arc-radius mismatch admission budget in physical mm (default 0.005, valid range 0–1). Zero requires exact radii. This is independent of Boolean approximation tolerance.
+`maxArcDeviationMm` optionally caps source radius mismatch in physical millimetres. Accepted custom values are 0–1 mm. Zero requires exactly equal radii. The default G75 policy admits endpoint-preserving circular segments that stay within the source radial band and traverse it monotonically. A fitted segment must enclose the nominal source centre. An exterior nominal centre within one source radial deviation of the chord line is rejected as unstable. G74 retains a default 0.005 mm recovery budget and a maximum 1° quadrant overshoot. These checks govern source reconstruction separately from Boolean tolerance and resource limits.
 
 `maxExpandedExposures` counts flashes/strokes after macro/block/repeat expansion. Raising it does not bypass geometry/source/command limits.
 

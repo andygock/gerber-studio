@@ -53,6 +53,7 @@ const metadata = object(
       scale: positive,
     }),
     blockFlashOrigin: point,
+    blockPath: array(object({ index: integer, origin: point }, ['index']), 16, 1),
     arcDraw: object({ start: point, end: point, offset: point, clockwise: { type: 'boolean' } }),
     routPath: integer,
     span,

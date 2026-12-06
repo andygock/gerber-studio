@@ -2,6 +2,10 @@
 
 ## RS-274X maintenance checklist
 
+See the [2026.05 acceptance matrix](GERBER_2026_05_ACCEPTANCE.md) for clause-level implementation and tests. The [2026.05 checklist](GERBER_2026_05_CHECKLIST.md) tracks remaining work and technical blockers.
+
+December 2026 verification extends normal import and regeneration to all FS66 word positions in either unit, admits zero-area macro primitives and enables separate assembly set checks. Stencil hairlines are opt-in. Named pins support relative offset, rotation, reflection and scale evidence. Labelled mixed profiles use tool centrelines and effective region polarity. Surface checks include rotated and obround pads and both mask and legend polarities. Electrical checks use placed pin and net attributes inside nested aperture blocks. The matrix records the conditions for each check and cases that remain inconclusive.
+
 Checked items indicate implemented command families within the limits below. The fixture table gives independent evidence. Historical milestone notes describe earlier releases. [Ucamco Gerber Layer Format 2026.05, sections 2–8](https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf).
 
 - [x] G04 comments, FS coordinate precision, MO units, M02 termination, omitted axes and modal graphics state.
@@ -14,7 +18,7 @@ Checked items indicate implemented command families within the limits below. The
 - [x] LP ordered dark/clear operations, LM/LR/LS aperture transforms, nested AB blocks, SR ordered repeats.
 - [x] Enlarging approximated macro artwork inside blocks.
 - [x] TF/TA/TO/TD file, aperture and object attributes, deletion and inspection.
-- [x] G04 #@! attribute comments and UTF-8 text and Unicode escapes in comments and attribute fields.
+- [x] G04 #@! attribute comments and UTF-8 text and Unicode escapes in comments and attribute fields. Loose files and ZIP members reject invalid UTF-8 before parsing.
 - [x] Verify .MD5 placement and checksum on interpretation. A stale signature warns and prevents source replay. Ucamco sample_macro.gbr declares 075015E87FCFEF1B0F82B6B1CE7AEF0D, while Python hashlib independently gives 88accc42080c37ea7aeb831d1096012a excluding CR/LF.
 - [ ] Audit all standard attribute semantics. Unedited attributed text or byte layers can replay verified modern source. Regenerated X2 single layers retain file identity, user fields and identifiable contour snapshots. Verified translations and selective flash moves can retain source tool paths. Object associations and combined-layer metadata can be lost.
 - [x] Legacy G54/G55/G70/G71/G74/G90/G91, M00/M01, AS/IN/IP/IR/LN/MI/OF/SF, modal draws, older FS/SR forms, rectangular holes and sweeps, macro 2/6/22. IPNEG needs finite configured bounds.
@@ -36,6 +40,18 @@ Checked items indicate implemented command families within the limits below. The
 Strict syntax checks the reserved attribute scopes. Compatibility mode keeps malformed metadata for inspection and regenerated X2 omits invalid or deprecated values. Original G75 offsets and analytic profile centrelines survive project storage. Native regeneration of metric and inch circular-tool draws requires exact agreement of each resolved operand and the final contours. Profile regions and drawn centrelines, including step-and-repeat copies, have bounded intersection and clearance checks. Complete-set diagnostics use original profile centrelines for containment and compare explicit component references and backdrill bores across layers. Non-collinear named pins can supply evidence of a relative reflection, rotation or offset. Electrical checks use the actual rim of supported plated bores and single slots and report uncertain boundary contacts. See the [dedicated checklist](GERBER_2026_05_CHECKLIST.md) for limits. The combined snapshot budget is 200,000 entries. AB nesting is limited to 16 levels. Sampled legacy sweeps, anisotropic regions and multi-piece arc draws rebuild at enlarged block scale within the original work limits. Tighter tessellation can exhaust vertex limits sooner. A finite IPNEG frame and source arc deviation are configured independently in gerber.config.ts.
 
 Routed-slot checks group consecutive circular-tool strokes from the source and use each placed chain's combined rim. A same-point D02 separates independent paths. X2 registration compares qualified circular and axis-aligned rectangular surface pads with declared same-side solder mask and legend data.
+
+Declared castellated drills are checked against the outer board edge and cutouts in the shared coordinate frame. Electrical verification uses copper that survives the original profile and declared bore. It checks disjoint retained plated arcs separately, including across equivalent subdivisions in the profile and at exact transverse corners. Near tangency, rounded or unavailable profiles and marginal contacts can leave results inconclusive.
+
+Paste registration checks resolved stencil components that meet a unique declared SMD or BGA footprint in the shared frame. It uses the copper footprint for CuDef and the copper covered by a mask opening for SMDef. It advises on overhangs, including those from finite material in negative paste images, and reports shared or marginal contacts as inconclusive.
+
+When a later clear can reach a declared pad, surface registration uses the final copper clipped to that pad's original flash boundary. The comparison preserves holes and restored islands and reports wholly removed pads as inconclusive.
+
+The §7.2 copper diagnostics advise on overlapping parallel strokes at any angle and on straight clearance perimeters formed by separate simple dark regions. A clear exposure or an explicit cut-in can encode the same hole without a sliced-pour advisory. The advisory leaves the rendered material intact.
+
+X1 and X2 regeneration can encode a rectangular outline with isolated narrow rectangular notches as one aperture macro. The clear primitives are local to the macro and extend beyond the edge being cut. The verified fallback requires a positive width throughout the ±0.5 µm perturbation and at least 2 µm from unrelated edges.
+
+Strict macro parsing distinguishes unary signs at expression starts from signs after binary operators. Comment primitives stay on one line, while comma-separated primitive fields can fold. Macro calculations accept finite scalars before validating physical dimensions. SR ignores unused pitch on single-copy axes before converting units and expands complete blocks in Y before X.
 
 SR inside AB is outside the grammar. RS-274-D, Excellon/XNC and Gerber Job files are separate formats. For each change record physical expectations and fixture hashes before implementation, test interpretation and shared export geometry, then update this checklist and the evidence table.
 
@@ -89,7 +105,7 @@ Non-canonical coordinate-word ordering: default legacy mode recognises unambiguo
 
 Legacy G74 boundary recovery is explicitly non-standard: eligible ≤90° centres are preferred; only if none exists can default legacy mode admit excess up to atan(maxArcDeviationMm/radius), capped at 1°. Exact endpoints/traversal remain intact and ARC_QUADRANT_ROUNDING is visible. Zero source budget and modern-only mode disable recovery. Independent F051/F052 cover CW/CCW 10 nm tangential perturbations with original/control gerbv evidence; larger quadrant errors remain fatal. These compatibility fixtures do not expand normative G74 conformance.
 
-Arc-deviation follow-up: source start/end radii may differ within the configurable physical `maxArcDeviationMm` admission budget (default 0.005 mm). Exact endpoint-preserving circular pieces are checked against the complete source radial band; major rounded arcs are split into quadrant-sized pieces. Strokes and regions share that reconstruction, so preview/SVG/DXF retain consistent endpoints. Independently approved F047–F050 cover quarter/major/region/inch sources, with unrelated ezdxf construction/audit and gerbv visual checks. This project budget is not a normative Gerber validity limit. The existing 0.005 mm downstream Boolean approximation scope remains unchanged; full ±0.5 µm image-processing conformance is not claimed. Unstable/nonsensical centres, budget overflow and unsupported strokes remain fatal, with measured deviation and sweep diagnostics.
+G75 source-arc admission uses the full source radial band by default. A configurable `maxArcDeviationMm` can cap the mismatch for a project. Major rounded arcs split into quadrant-sized pieces. Strokes and regions share the exact-endpoint reconstruction. Independently approved F047–F050 cover quarter, major, region and inch sources. The additional analytical test covers a 6 µm quarter-turn and a near-collinear exterior centre. G74 keeps its separate historical recovery limit. Bounded circular reconstruction, contour clearance and downstream Boolean accuracy remain distinct checks.
 
 Expanded exposure limits default to 40,000 and can be adjusted through `maxExpandedExposures` in `gerber.config.ts` or standalone interpreter options. Layer totals, aperture frames, repeat expansion and final geometry resolution enforce this setting. Other source/command, macro and vertex budgets remain separate; this change does not expand syntax or geometry-family support.
 
@@ -176,7 +192,7 @@ D-code definitions/source-operation highlights are provenance queries, not claim
 
 ## Resolved Gerber output — 2026-10-14
 
-Current edited canonical contours export as FS66 mm G75 regions with explicit dark/clear topology. Combined visible layers become one unioned image; individual ZIP files retain layer separation. This is artwork equivalence, not source apertures/commands/X2 metadata preservation. Unrelated reader/raster checks cover approved circle, square hole and inch circle; no broad output conformance claim. Limits: docs/VECTOR_INTERCHANGE.md.
+Current edited canonical contours export on an FS66 metric or inch grid, with explicit dark and clear topology. Combined output unions visible layers. Individual ZIP files retain their layer separation. Verified native tools and attributed contours survive supported edits. General edits can lose original commands and metadata. Unrelated reader and raster checks cover the approved circle, square hole and inch circle. [Gerber export limits](VECTOR_INTERCHANGE.md).
 
 ## SVG input — 14 October 2026
 

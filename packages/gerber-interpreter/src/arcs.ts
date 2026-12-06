@@ -33,6 +33,20 @@ export function reconstructArc(
   );
   if (Math.abs(endRadius - radius) <= Number.EPSILON * radius * 8)
     return [{ start, end, centre, radius, startAngle, sweep }];
+  const chordX = end.x - start.x;
+  const chordY = end.y - start.y;
+  const chord = Math.hypot(chordX, chordY);
+  const centreX = centre.x - start.x;
+  const centreY = centre.y - start.y;
+  const alongChord = (centreX * chordX + centreY * chordY) / chord;
+  const fromLine = Math.abs(centreX * chordY - centreY * chordX) / chord;
+  // An exterior centre within the source deviation of the chord line has
+  // no stable choice between a near-zero and a near-full sweep.
+  if (
+    chord === 0 ||
+    ((alongChord <= 0 || alongChord >= chord) && fromLine <= Math.abs(endRadius - radius) + epsilon)
+  )
+    throw new Error('Rounded arc centre is too close to the chord line outside its endpoints.');
   const count = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
   const result: ResolvedArc[] = [];
   let a = start;

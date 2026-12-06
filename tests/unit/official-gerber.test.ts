@@ -4,13 +4,15 @@ import { containsPoint } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
-import { exportGerber } from '../../apps/web/export/gerber';
+import { transformGeometry } from '../../apps/web/artwork/replacement';
+import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
+import { importFiles } from '../../apps/web/import/board';
 
 const path = 'tests/fixtures/official/downloads/gerber-layer-format-test-files_en.zip';
 // Redistribution is unconfirmed. Exercise the registered archive locally without downloading it.
 it.skipIf(!existsSync(path))(
   'checks official examples, independent landmarks and X1 image pairs',
-  () => {
+  async () => {
     const bytes = readFileSync(path);
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
       '7e1e6bacdc24deb92fbf08940d37ccd26cff25fc9e5ca608b919d4d542d2698f',
@@ -27,6 +29,33 @@ it.skipIf(!existsSync(path))(
       const digest = createHash('sha256').update(JSON.stringify(g.contours)).digest('hex');
       if (images.has(id)) expect(digest, name).toBe(images.get(id));
       images.set(id, digest);
+      const [layer] = await importFiles(
+        [{ name, size: source.length, text: async () => new TextDecoder().decode(source) }],
+        () => name,
+      );
+      if (!layer?.geometry) throw new Error(`Normal import failed for ${name}`);
+      for (const profile of ['x1', 'x2'] as const) {
+        const output = exportGerberLayers([layer], profile);
+        const verified = interpretGerber(output, { allowLegacySyntax: false });
+        expect(
+          verified.diagnostics.filter(({ severity }) => severity === 'error'),
+          name,
+        ).toEqual([]);
+        expect(verified.geometry?.contours, name).toEqual(g.contours);
+      }
+      if (name === 'sample_macro.gbr') {
+        const moved = transformGeometry(layer.geometry, { angle: 0, translation: { x: 2, y: 3 } });
+        const output = exportGerberLayers([{ ...layer, geometry: moved, artworkEdited: true }]);
+        expect(output).toContain('%AMBOXR*');
+        expect(output).not.toContain('%TF.MD5');
+        const verified = interpretGerber(output, { allowLegacySyntax: false });
+        expect(verified.diagnostics).toEqual([]);
+        expect(verified.geometry?.components).toBe(g.components);
+        expect(verified.geometry?.holes).toBe(g.holes);
+        expect(verified.geometry?.areaMm2).toBeCloseTo(g.areaMm2, 7);
+        expect(verified.geometry?.boundsMm?.min.x).toBeCloseTo((g.boundsMm?.min.x ?? 0) + 2, 8);
+        expect(verified.geometry?.boundsMm?.min.y).toBeCloseTo((g.boundsMm?.min.y ?? 0) + 3, 8);
+      }
       if (name === 'A_drill_file.gbr' || name === 'Block_with_different_orientations.gbr') {
         const regenerated = interpretGerber(exportGerber(g)).geometry;
         for (const image of [g, regenerated]) {

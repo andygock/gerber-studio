@@ -24,6 +24,7 @@ import { bytesToHex, bytesToUtf8 } from '@noble/hashes/utils';
 import {
   type Aperture,
   type Attributes,
+  aperturePointTransform,
   flashAperture,
   identity,
   macroAperture,
@@ -57,6 +58,7 @@ import {
   sameExactPoint,
   subtractExact,
 } from './coordinates.js';
+import { copperPourDiagnostics } from './copper-pours.js';
 import { apertureSweep, coordinateRegion, mapCoordinate } from './legacy.js';
 import {
   defaultInterpretationLimits,
@@ -69,6 +71,17 @@ import { validateRegionLines } from './regions.js';
 export { DEFAULT_MAX_ARC_DEVIATION_MM } from './arcs.js';
 
 const absBigInt = (value: bigint) => (value < 0n ? -value : value);
+
+function mapBlockPath(
+  path: NonNullable<ObjectMetadata['blockPath']>,
+  map: (point: PointMm) => PointMm,
+): NonNullable<ObjectMetadata['blockPath']> {
+  return Object.freeze(
+    path.map((step) =>
+      step.origin ? Object.freeze({ ...step, origin: Object.freeze(map(step.origin)) }) : step,
+    ),
+  );
+}
 
 export {
   type CoordinateFormat,
@@ -181,6 +194,7 @@ export function interpretGerber(
     operations: Exposure[];
     objects: ObjectMetadata[];
     sources: ObjectMetadata[];
+    blockPaths?: NonNullable<ObjectMetadata['blockPath']>[];
     profiles?: ProfilePath[];
     aperture?: number;
     repeat?: {
@@ -268,11 +282,30 @@ export function interpretGerber(
         throw new Error('IPNEG requires the first graphical object to be dark.');
       graphicStarted = true;
     }
-    target.push(...operations);
-    (frame?.objects ?? objects).push(...records);
     const mapping = sources ?? operations.map(() => records[0]);
     if (mapping.length !== operations.length || mapping.some((record) => !record))
       throw new Error('Missing source operation provenance.');
+    snapshotEntries += mapping.reduce(
+      (count, record) => count + (record?.blockPath?.length ?? 0) + Number(!!frame?.blockPaths),
+      0,
+    );
+    if (snapshotEntries > maxSnapshotEntries) {
+      exceededSnapshotBudget = true;
+      throw new RangeError(
+        `Placed block provenance exceeds the ${maxSnapshotEntries} entry limit.`,
+      );
+    }
+    target.push(...operations);
+    const destination = frame?.objects ?? objects;
+    const recordIndex = destination.length;
+    destination.push(...records);
+    if (frame?.blockPaths && records[0]) {
+      const record = records[0];
+      const origin = record.flash?.origin ?? record.blockFlashOrigin;
+      const step = Object.freeze({ index: recordIndex, ...(origin ? { origin } : {}) });
+      for (const entry of mapping)
+        frame.blockPaths.push(Object.freeze([step, ...(entry?.blockPath ?? [])]));
+    }
     (frame?.sources ?? sourceRecords).push(...(mapping as ObjectMetadata[]));
   };
   let selected = 0;
@@ -477,6 +510,13 @@ export function interpretGerber(
     if (frame?.kind !== 'SR' || !frame.repeat) throw new Error('SR closing without opening.');
     frames.pop();
     const repeat = frame.repeat;
+    const profileCopies = frame.profiles ?? [];
+    if (
+      (frame.operations.length || profileCopies.length) &&
+      (!Number.isFinite((repeat.xCount - 1) * repeat.xStep) ||
+        !Number.isFinite((repeat.yCount - 1) * repeat.yStep))
+    )
+      throw new RangeError('Active step-and-repeat distance overflows millimetres.');
     const repeatExposures = repeat.xCount * repeat.yCount * frame.operations.length;
     if (repeatExposures > maxExpandedExposures)
       throw new RangeError(
@@ -492,7 +532,6 @@ export function interpretGerber(
       maxExpandedExposures
     )
       throw new RangeError('Step-and-repeat object metadata exceeds the expansion limit.');
-    const profileCopies = frame.profiles ?? [];
     const edgesPerCopy = profileCopies.reduce((sum, path) => sum + path.vertices.length - 1, 0);
     profileEdges += (repeat.xCount * repeat.yCount - 1) * edgesPerCopy;
     if (profileEdges > limits.maxGeometryVertices)
@@ -546,6 +585,14 @@ export function interpretGerber(
                       x: record.blockFlashOrigin.x + x * repeat.xStep,
                       y: record.blockFlashOrigin.y + y * repeat.yStep,
                     }),
+                    ...(record.blockPath
+                      ? {
+                          blockPath: mapBlockPath(record.blockPath, (origin) => ({
+                            x: origin.x + offset.x,
+                            y: origin.y + offset.y,
+                          })),
+                        }
+                      : {}),
                   })
                 : record;
           }),
@@ -710,8 +757,8 @@ export function interpretGerber(
         } else if (p.code === 'LM') transform = { ...transform, mirror: p.mirror };
         else if (p.code === 'LR') transform = { ...transform, rotation: p.value % 360 };
         else if (p.code === 'LS') {
-          if (!(p.value > 0) || p.value > 10000)
-            throw new Error('Scale must be positive and at most 10000.');
+          if (!(p.value > 0) || !Number.isFinite(p.value))
+            throw new Error('Scale must be finite and positive.');
           transform = { ...transform, scale: p.value };
         } else if (p.code === 'AB') {
           if (p.action === 'open') {
@@ -722,7 +769,14 @@ export function interpretGerber(
               frames.some((f) => f.kind === 'AB' && f.aperture === number)
             )
               throw new Error('Invalid duplicate or deeply nested aperture block.');
-            frames.push({ kind: 'AB', aperture: number, operations: [], objects: [], sources: [] });
+            frames.push({
+              kind: 'AB',
+              aperture: number,
+              operations: [],
+              objects: [],
+              sources: [],
+              blockPaths: [],
+            });
             definitions.set(
               number,
               Object.freeze({
@@ -741,6 +795,7 @@ export function interpretGerber(
             apertures.set(frame.aperture, {
               block: frame.operations,
               blockMetadata: Object.freeze(frame.objects),
+              blockPaths: Object.freeze(frame.blockPaths ?? []),
               attributes: snapshot(apertureAttributes),
               cache: new Map(),
             });
@@ -771,8 +826,10 @@ export function interpretGerber(
               repeat: {
                 xCount: repeat.xCount,
                 yCount: repeat.yCount,
-                xStep: Number(repeat.xStep) * scale,
-                yStep: Number(repeat.yStep) * scale,
+                // A single-copy axis never uses its step. Convert only active
+                // axes so a finite unused inch value cannot overflow in mm.
+                xStep: repeat.xCount === 1 ? 0 : Number(repeat.xStep) * scale,
+                yStep: repeat.yCount === 1 ? 0 : Number(repeat.yStep) * scale,
                 ...(exactXStep && exactYStep
                   ? { exactPitch: { x: exactXStep, y: exactYStep } }
                   : {}),
@@ -1111,8 +1168,9 @@ export function interpretGerber(
         let nearestSweep = 0;
         let reconstructionFailure = '';
         let recoveredSweep = 0;
-        // Bound source rounding independently of the viewer and clipping tolerances.
-        const maxDeviation = options.maxArcDeviationMm ?? DEFAULT_MAX_ARC_DEVIATION_MM;
+        const maxDeviation =
+          options.maxArcDeviationMm ?? (quadrant === 74 ? DEFAULT_MAX_ARC_DEVIATION_MM : Infinity);
+        const deviationLimit = Number.isFinite(maxDeviation) ? ` (limit ${maxDeviation} mm)` : '';
         // Prefer a specification-eligible centre before considering rounded legacy quarters.
         for (const recoverQuarter of [false, true]) {
           if (
@@ -1225,13 +1283,13 @@ export function interpretGerber(
           diagnostics.push({
             severity: 'warning',
             code: 'ARC_ROUNDING',
-            message: `Arc endpoint radius differs by ${bestResidual} mm (limit ${maxDeviation} mm); reconstructed ${arcs.length} endpoint-preserving arc segment(s) inside the source radial band.`,
+            message: `Arc endpoint radius differs by ${bestResidual} mm${deviationLimit}; reconstructed ${arcs.length} endpoint-preserving arc segment(s) inside the source radial band.`,
             span: command.span,
           });
         if (!arcs)
           error(
             'INVALID_ARC',
-            `Arc rejected: nearest radius deviation ${nearestResidual} mm (limit ${maxDeviation} mm), directed sweep ${(nearestSweep * 180) / Math.PI}° in G${quadrant}. ${reconstructionFailure || (nearestResidual > maxDeviation + 1e-10 ? 'Source deviation exceeds the configured budget.' : 'No centre candidate satisfies the quadrant limit.')}`,
+            `Arc rejected: nearest radius deviation ${nearestResidual} mm${deviationLimit}, directed sweep ${(nearestSweep * 180) / Math.PI}° in G${quadrant}. ${reconstructionFailure || (nearestResidual > maxDeviation + 1e-10 ? 'Source deviation exceeds the configured budget.' : 'No centre candidate satisfies the quadrant limit.')}`,
           );
       }
     } else if (
@@ -1382,19 +1440,28 @@ export function interpretGerber(
             const scale = coordinateScale();
             const origin = mapCoordinate(next, scale);
             const operations = flashAperture(aperture, transform, origin, polarity, limits);
-            append(operations, [
-              Object.freeze({
-                ...metadata(selected),
-                ...(!aperture.block
-                  ? {
-                      flash: Object.freeze({
-                        origin: Object.freeze(origin),
-                        ...transform,
-                      }),
-                    }
-                  : { blockFlashOrigin: Object.freeze(origin) }),
-              }),
-            ]);
+            const record = Object.freeze({
+              ...metadata(selected),
+              ...(!aperture.block
+                ? {
+                    flash: Object.freeze({
+                      origin: Object.freeze(origin),
+                      ...transform,
+                    }),
+                  }
+                : { blockFlashOrigin: Object.freeze(origin) }),
+            });
+            const place = aperturePointTransform(transform, origin);
+            append(
+              operations,
+              [record],
+              aperture.blockPaths?.map((path) =>
+                Object.freeze({
+                  ...record,
+                  blockPath: mapBlockPath(path, ({ x, y }) => place(x, y)),
+                }),
+              ),
+            );
             if (hasCopperDeclaration && frames.at(-1)?.kind !== 'AB') {
               const placement: CopperPlacement = {
                 kind: 'flash',
@@ -1518,7 +1585,7 @@ export function interpretGerber(
                 ) ?? undefined;
           } catch (cause) {
             error(
-              'UNSUPPORTED_STROKE',
+              cause instanceof RangeError ? 'RESOURCE_LIMIT' : 'UNSUPPORTED_STROKE',
               cause instanceof Error ? cause.message : 'Invalid aperture sweep.',
             );
           }
@@ -1699,6 +1766,9 @@ export function interpretGerber(
                     ? Object.freeze({
                         ...metadata,
                         blockFlashOrigin: Object.freeze(imagePoint(metadata.blockFlashOrigin)),
+                        ...(metadata.blockPath
+                          ? { blockPath: mapBlockPath(metadata.blockPath, imagePoint) }
+                          : {}),
                       })
                     : metadata,
                 polarity: exposure.polarity,
@@ -1746,46 +1816,10 @@ export function interpretGerber(
         break;
       }
     }
-    // Repeated overlapping parallel strokes can paint a pour. This is only
-    // an advisory because a hatch or a serpentine may be intentional.
-    let previous:
-      | { axis: string; offset: number; low: number; high: number; radius: number }
-      | undefined;
-    let run = 0;
-    for (const { shape, polarity, metadata } of geometry?.sourceOperations ?? []) {
-      if (shape.kind !== 'capsule' || polarity !== 'dark' || metadata.flash) {
-        previous = undefined;
-        continue;
-      }
-      const { start, end, radius } = shape;
-      const axis = start.x === end.x ? 'y' : start.y === end.y ? 'x' : undefined;
-      if (!axis) {
-        previous = undefined;
-        continue;
-      }
-      const offset = axis === 'x' ? start.y : start.x;
-      const low = Math.min(start[axis], end[axis]),
-        high = Math.max(start[axis], end[axis]);
-      run =
-        previous?.axis === axis &&
-        previous.radius === radius &&
-        previous.offset !== offset &&
-        Math.abs(previous.offset - offset) <= 2 * radius &&
-        Math.max(low, previous.low) < Math.min(high, previous.high)
-          ? run + 1
-          : 1;
-      previous = { axis, offset, low, high, radius };
-      if (run === 8 && diagnostics.length < limits.maxDiagnostics) {
-        diagnostics.push({
-          severity: 'warning',
-          code: 'POSSIBLE_PAINTED_POUR',
-          message:
-            'Overlapping parallel copper strokes may form a painted pour. Prefer regions with explicit clearances.',
-          span: metadata.span,
-        });
-        break;
-      }
-    }
+    if (geometry)
+      diagnostics.push(
+        ...copperPourDiagnostics(geometry, limits.maxDiagnostics - diagnostics.length),
+      );
   }
   const profilePaths = geometry?.gerberProfilePaths;
   if (profilePaths && profilePaths.length > 1 && diagnostics.length < limits.maxDiagnostics) {

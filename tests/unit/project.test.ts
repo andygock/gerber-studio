@@ -228,6 +228,21 @@ describe('versioned compressed project persistence', () => {
     }
   });
 
+  it('round-trips the placed member origins and attributes of aperture blocks', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    const source =
+      '%FSLAX66Y66*%%MOMM*%%ADD10C,0.5*%%ABD11*%D10*%TO.P,J1,1*%%TO.N,A*%' +
+      'X1000000Y0D03*%TD*%%AB*%%LR90*%D11*X2000000Y3000000D03*M02*';
+    const { geometry } = interpretGerber(source, { allowLegacySyntax: false });
+    if (!layer || !geometry) throw new Error('Missing aperture block');
+    original.board = withLayers([{ ...layer, source, geometry }]);
+    const reopened = await decodeProject(await encodeProject(original));
+    const member = reopened.board.layers[0]?.geometry?.sourceOperations?.[0]?.metadata;
+    expect(member?.blockPath).toEqual([{ index: 0, origin: { x: 2, y: 4 } }]);
+    expect(member?.contained?.[0]?.objectAttributes).toEqual({ '.P': ['J1', '1'], '.N': ['A'] });
+  });
+
   it('preserves Boolean references and refuses a missing capability', async () => {
     const original = await snapshot(),
       layer = original.board.layers[0];

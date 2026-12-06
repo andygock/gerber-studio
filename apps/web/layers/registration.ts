@@ -2,17 +2,25 @@ import {
   boundaryEdges,
   boundsQuery,
   type Contour,
+  contourArea,
   contourBounds,
   contourContains,
+  DEFAULT_TOLERANCE_MM,
   distanceToEdge,
+  edgePoint,
+  GEOMETRY_GRID_MM,
   type GeometryDocument,
   resolveExposures,
   type Shape,
+  selectionItems,
+  shapeBounds,
   shapeContours,
+  tessellate,
   unionBounds,
 } from '@gerber-studio/geometry';
 import { isMixedDrawingDiagnostic } from '@gerber-studio/gerber-interpreter';
 import type { BoundsMm, ObjectAttributeSnapshot, PointMm } from '@gerber-studio/shared';
+import { gerberBoundaryKey } from '../artwork/gerber-anchors';
 import { closestEdges } from '../viewer/clearance';
 import type { Layer } from './order';
 import { compareProfileBoundaries } from './profile-boundaries';
@@ -20,7 +28,6 @@ import { compareProfileBoundaries } from './profile-boundaries';
 type Operation = NonNullable<GeometryDocument['sourceOperations']>[number];
 type Span = readonly [number, number];
 type Disk = Extract<Contour, { kind: 'circle' }>;
-type Rectangle = Extract<Shape, { kind: 'rectangle' }>;
 
 interface Bore {
   readonly point: PointMm;
@@ -79,6 +86,106 @@ function sameFrame(a: Layer, b: Layer): boolean {
 const isProfileObject = ({ apertureAttributes }: ObjectAttributeSnapshot): boolean =>
   apertureAttributes['.AperFunction']?.[0] === 'Profile';
 
+function mixedProfileContours(
+  paths: NonNullable<GeometryDocument['gerberProfilePaths']>,
+  operations: readonly Operation[],
+  charge: (work: number) => void,
+): readonly Contour[] | undefined {
+  const regions = new Map<string, { order: number; dark: boolean }>();
+  for (const [order, { metadata, shape, polarity }] of operations.entries()) {
+    if (metadata.aperture !== null) continue;
+    if (shape.kind !== 'region') return;
+    for (const vertices of shape.contours) {
+      charge(vertices.length);
+      const key = gerberBoundaryKey({ kind: 'path', vertices, depth: 0 });
+      if (key === null || regions.has(key)) return;
+      regions.set(key, { order, dark: polarity === 'dark' });
+    }
+  }
+  const entries = paths.map((vertices) => {
+    const contour = { kind: 'path', vertices, depth: 0 } as const;
+    charge(vertices.length);
+    const key = gerberBoundaryKey(contour);
+    const region = key === null ? undefined : regions.get(key);
+    if (key !== null) regions.delete(key);
+    return { contour, region, area: contourArea(contour) };
+  });
+  if (regions.size) return;
+  entries.sort((a, b) => b.area - a.area);
+  const query = boundsQuery(
+    entries.map(({ contour }) => contourBounds(contour)),
+    0,
+  );
+  const state: { material: boolean; depth: number; order: number }[] = [];
+  const contours: Contour[] = [];
+  for (const [index, { contour, region }] of entries.entries()) {
+    const first = contour.vertices[0];
+    if (!first) return;
+    const point = { x: first[0], y: first[1] };
+    let parent = -1;
+    query({ min: point, max: point }, index, (i) => {
+      const loop = entries[i]?.contour;
+      if (loop && i > parent) {
+        charge(loop.vertices.length);
+        if (contourContains(loop, point)) parent = i;
+      }
+      return false;
+    });
+    const enclosing = state[parent] ?? { material: false, depth: 0, order: -1 };
+    // A closed tool path changes the material side at its centreline.
+    // An explicit region sets that side by polarity unless a later region
+    // already covers it, in which case it leaves no effective boundary.
+    const effectiveRegion = region && region.order > enclosing.order ? region : undefined;
+    const material = region ? (effectiveRegion?.dark ?? enclosing.material) : !enclosing.material;
+    const changesMaterial = material !== enclosing.material;
+    if (changesMaterial) contours.push({ ...contour, depth: enclosing.depth });
+    state.push({
+      material,
+      depth: enclosing.depth + Number(changesMaterial),
+      order: effectiveRegion?.order ?? enclosing.order,
+    });
+  }
+  return contours;
+}
+
+export function originalBoardProfile(layer: Layer, charge: (work: number) => void) {
+  const geometry = layer.geometry;
+  const paths = geometry?.gerberProfilePaths;
+  const operations = originalOperations(layer);
+  if (
+    !operations ||
+    !geometry ||
+    !paths?.length ||
+    operations.some(({ metadata }) => metadata.flash || metadata.blockFlashOrigin) ||
+    layer.diagnostics.some(
+      ({ code }) => code === 'MANUFACTURING_PATH' || code === 'ARC_CLEARANCE_UNCERTAIN',
+    )
+  )
+    return;
+  // Filled regions already express material polarity. Closed tool paths
+  // describe the board boundary at the centreline, regardless of tool width.
+  const regionOnly =
+    operations.length === paths.length &&
+    operations.every(({ metadata }) => metadata.aperture === null);
+  const mixed = !regionOnly && operations.some(({ metadata }) => metadata.aperture === null);
+  const contours = regionOnly
+    ? geometry.contours
+    : mixed
+      ? mixedProfileContours(paths, operations, charge)
+      : paths.map((vertices): Contour => ({ kind: 'path', depth: 0, vertices }));
+  const rounded = layer.diagnostics.some(
+    ({ code }) => code === 'ARC_ROUNDING' || code === 'ARC_QUADRANT_ROUNDING',
+  );
+  return {
+    geometry,
+    contours,
+    regionOnly,
+    drawnOnly: !regionOnly && !mixed,
+    rounded,
+    uncertaintyMm: (regionOnly || mixed) && geometry.approximated ? geometry.toleranceMm : 0,
+  };
+}
+
 function identifier(operation: Operation): string | undefined {
   const [ref, pin] = operation.metadata.objectAttributes['.P'] ?? [];
   return ref && pin ? JSON.stringify([ref, pin]) : undefined;
@@ -114,7 +221,7 @@ function fittedOrientation(pairs: readonly PinPair[]): string | undefined {
   const first = pairs[0];
   if (
     !first ||
-    pairs.length < 3 ||
+    pairs.length < 2 ||
     !pairs.some(({ marker, pad }) => Math.hypot(marker.x - pad.x, marker.y - pad.y) > toleranceMm)
   )
     return;
@@ -126,6 +233,15 @@ function fittedOrientation(pairs: readonly PinPair[]): string | undefined {
   const dx = second.marker.x - first.marker.x;
   const dy = second.marker.y - first.marker.y;
   const length = Math.hypot(dx, dy);
+  const offsetX = first.pad.x - first.marker.x;
+  const offsetY = first.pad.y - first.marker.y;
+  if (
+    pairs.every(
+      ({ marker, pad }) =>
+        Math.hypot(marker.x + offsetX - pad.x, marker.y + offsetY - pad.y) <= toleranceMm,
+    )
+  )
+    return 'an origin offset';
   // At least one independent witness is needed to distinguish a reflection
   // from a rotation about a row of collinear pin markers.
   if (
@@ -136,7 +252,12 @@ function fittedOrientation(pairs: readonly PinPair[]): string | undefined {
     )
   )
     return;
-  const padAngle = Math.atan2(second.pad.y - first.pad.y, second.pad.x - first.pad.x);
+  const padDx = second.pad.x - first.pad.x;
+  const padDy = second.pad.y - first.pad.y;
+  const scale = Math.hypot(padDx, padDy) / length;
+  if (scale === 0) return;
+  const padAngle = Math.atan2(padDy, padDx);
+  const scaleDifference = Math.abs(scale - 1) * length;
   for (const sign of [1, -1]) {
     const angle = padAngle - Math.atan2(dy, sign * dx);
     const sin = Math.sin(angle);
@@ -147,16 +268,18 @@ function fittedOrientation(pairs: readonly PinPair[]): string | undefined {
         const y = marker.y - first.marker.y;
         return (
           Math.hypot(
-            x * cos - y * sin + first.pad.x - pad.x,
-            x * sin + y * cos + first.pad.y - pad.y,
+            scale * (x * cos - y * sin) + first.pad.x - pad.x,
+            scale * (x * sin + y * cos) + first.pad.y - pad.y,
           ) <= toleranceMm
         );
       })
     )
-      return sign < 0
-        ? 'a reflection'
-        : Math.hypot(sin, cos - 1) * length <= toleranceMm
-          ? 'an origin offset'
+      return scaleDifference > toleranceMm
+        ? sign < 0
+          ? 'a reflection with a relative scale difference'
+          : 'a relative scale difference'
+        : sign < 0
+          ? 'a reflection'
           : 'a relative rotation';
   }
 }
@@ -253,33 +376,33 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
           layer,
           'needs a single separate machine-readable profile to verify its replica.',
         );
+      for (const layer of gerber) {
+        const operations = layer.geometry?.sourceOperations ?? [];
+        if (fileFunction(layer)[0] !== 'Plated') continue;
+        charge(operations.length);
+        if (
+          operations.some(
+            ({ metadata }) =>
+              metadata.apertureAttributes['.AperFunction']?.[0] === 'CastellatedDrill',
+          )
+        )
+          inconclusive(layer, 'needs a separate board profile to verify castellated holes.');
+      }
       return;
     }
-    const geometry = profile.geometry;
-    const paths = geometry?.gerberProfilePaths;
-    const operations = originalOperations(profile);
-    if (
-      !operations ||
-      !geometry ||
-      !paths?.length ||
-      operations.some(({ metadata }) => metadata.flash || metadata.blockFlashOrigin) ||
-      profile.diagnostics.some(
-        ({ code }) => code === 'MANUFACTURING_PATH' || code === 'ARC_CLEARANCE_UNCERTAIN',
-      )
-    ) {
+    const board = originalBoardProfile(profile, charge);
+    if (!board) {
       inconclusive(profile, 'needs original, valid centrelines to verify board containment.');
       return;
     }
-    // For a pure region profile, LP controls which regions fill or cut material.
-    // Drawn profiles use their closed tool centrelines, including zero-width paths.
-    const regionOnly =
-      operations.length === paths.length &&
-      operations.every(({ metadata }) => metadata.aperture === null);
-    const mixedProfile =
-      !regionOnly && operations.some(({ metadata }) => metadata.aperture === null);
-    const contours = regionOnly
-      ? geometry.contours
-      : paths.map((vertices): Contour => ({ kind: 'path', depth: 0, vertices }));
+    const { geometry, contours, regionOnly } = board;
+    if (!contours) {
+      inconclusive(
+        profile,
+        'has mixed profile boundaries whose region order could not be verified.',
+      );
+      return;
+    }
     charge(
       contours.reduce(
         (sum, contour) => sum + (contour.kind === 'circle' ? 1 : contour.vertices.length),
@@ -287,6 +410,8 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       ),
     );
     const edges = contours.flatMap(boundaryEdges);
+    const roundedProfile = board.rounded;
+    const profileMargin = toleranceMm + board.uncertaintyMm;
     const bounds = unionBounds(contours.map(contourBounds));
     if (!bounds) {
       inconclusive(profile, 'has no board material enclosed by its profile regions.');
@@ -338,25 +463,24 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
         layer.objectMetadata?.some(
           (metadata) => metadata.aperture !== null && isProfileObject(metadata),
         );
-      if (
-        mixedProfile ||
-        (hasDraws && labelled.some(({ metadata }) => metadata.aperture === null))
-      ) {
-        inconclusive(
-          layer,
-          'needs separate region polarity and tool centrelines to verify a mixed profile.',
-        );
-        continue;
-      }
+      const mixedCopy = hasDraws && labelled.some(({ metadata }) => metadata.aperture === null);
       const regions =
         labelled.length && !hasDraws
           ? resolveExposures(labelled, workLimit, undefined, {
               maxVertices: Math.max(1, workLimit - work),
             })
           : undefined;
-      const copyContours =
-        regions?.contours ??
-        copyPaths.map((vertices): Contour => ({ kind: 'path', depth: 0, vertices }));
+      const copyContours = mixedCopy
+        ? mixedProfileContours(copyPaths, labelled, charge)
+        : (regions?.contours ??
+          copyPaths.map((vertices): Contour => ({ kind: 'path', depth: 0, vertices })));
+      if (!copyContours) {
+        inconclusive(
+          layer,
+          'has mixed profile boundaries whose region order could not be verified.',
+        );
+        continue;
+      }
       const uncertainty =
         (regionOnly && geometry.approximated ? geometry.toleranceMm : 0) +
         (regions?.approximated ? regions.toleranceMm : 0);
@@ -406,6 +530,30 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       for (const { metadata, polarity, shape } of operations) {
         const point = metadata.flash?.origin;
         const kind = metadata.apertureAttributes['.AperFunction']?.[0];
+        if (kind === 'CastellatedDrill') {
+          const disk = circularBoundary(shape);
+          const line = `at line ${metadata.span.startLine}`;
+          if (role !== 'Plated' || !point || polarity !== 'dark' || !disk || roundedProfile) {
+            inconclusive(layer, `has no verifiable plated castellation and profile ${line}.`);
+            continue;
+          }
+          charge(edges.length);
+          let distance = Infinity;
+          for (const edge of edges)
+            distance = Math.min(distance, distanceToEdge(disk.centre, edge));
+          // An open disk containing a regular profile edge point straddles
+          // that edge. Tangency can move to either side within the error budget.
+          if (distance > disk.radius + profileMargin)
+            findings.push(
+              `Registration mismatch: ${layer.displayName} castellated drill ${line} does not cross a board edge of ${profile.displayName}.`,
+            );
+          else if (distance >= disk.radius - profileMargin)
+            inconclusive(
+              layer,
+              `has a castellated drill ${line} within tolerance of tangency to ${profile.displayName}.`,
+            );
+          continue;
+        }
         if (!point || polarity !== 'dark' || (role === 'Component' && kind !== 'ComponentPin'))
           continue;
         if (role !== 'Component' && shape.kind !== 'circle') continue;
@@ -425,22 +573,41 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
     }
   }
 
-  function surfaceProbe(layer: Layer | undefined, polarity: 'Positive' | 'Negative') {
-    const image = layer?.geometry;
+  type Coverage = 'inside' | 'outside' | 'partial' | 'uncertain';
+
+  function originalSurface(layer: Layer | undefined) {
     if (
-      !image ||
+      !layer?.geometry ||
       layer.state !== 'ready' ||
       layer.artworkEdited ||
-      image.negativeImage ||
-      layer.attributes['.FilePolarity']?.[0] !== polarity
+      layer.geometry.negativeImage
     )
       return;
-    const margin = toleranceMm + (image.approximated ? image.toleranceMm : 0);
-    const edges = image.contours.map((contour) => {
+    return layer.geometry;
+  }
+
+  function surfaceProbe(layer: Layer | undefined, material: 'present' | 'absent') {
+    const image = originalSurface(layer);
+    const polarity = layer?.attributes['.FilePolarity']?.[0];
+    if (!image || (polarity !== 'Positive' && polarity !== 'Negative')) return;
+    return footprintProbe(
+      image.contours,
+      material === 'present' ? polarity === 'Negative' : polarity === 'Positive',
+      image.approximated ? toleranceMm + image.toleranceMm : toleranceMm,
+    );
+  }
+
+  function footprintProbe(
+    surfaceContours: readonly Contour[],
+    complement: boolean,
+    margin: number,
+  ) {
+    const edges = surfaceContours.map((contour) => {
       charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
       return boundaryEdges(contour);
     });
-    const query = boundsQuery(image.contours.map(contourBounds), margin);
+    const query = boundsQuery(surfaceContours.map(contourBounds), margin);
+    const classify = (inside: boolean): Coverage => (inside !== complement ? 'inside' : 'outside');
     const rectangleEdges = ({ min, max }: BoundsMm) =>
       boundaryEdges({
         kind: 'path',
@@ -452,13 +619,73 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
           [min.x, max.y, 0],
         ],
       });
-    return (pad: Disk | Rectangle) => {
+    function classifyGeneralPad(pad: Shape, sourceUncertainty: number): Coverage {
+      const contours = shapeContours(pad);
+      const bounds = unionBounds(contours.map(contourBounds));
+      if (!bounds) return 'uncertain';
+      const padEdges = contours.flatMap(boundaryEdges);
+      const maskContours: Contour[] = [];
+      const maskEdges: ReturnType<typeof boundaryEdges> = [];
+      const padUncertainty = Math.max(
+        sourceUncertainty,
+        pad.kind === 'compound' && pad.approximated ? toleranceMm : 0,
+      );
+      const uncertainty = margin + padUncertainty;
+      const extent = {
+        min: { x: bounds.min.x - padUncertainty, y: bounds.min.y - padUncertainty },
+        max: { x: bounds.max.x + padUncertainty, y: bounds.max.y + padUncertainty },
+      };
+      query(extent, edges.length, (i) => {
+        const contour = surfaceContours[i];
+        const rim = edges[i];
+        if (contour && rim) {
+          charge(rim.length);
+          maskContours.push(contour);
+          for (const edge of rim) maskEdges.push(edge);
+        }
+        return false;
+      });
+      charge(padEdges.length * maskEdges.length);
+      const parity = (loops: readonly Contour[], point: PointMm) =>
+        loops.reduce((inside, contour) => inside !== contourContains(contour, point), false);
+      let inside = false;
+      let outside = false;
+      let uncertain = false;
+      // A probe on the edge of one image establishes material on both sides of
+      // that edge when the other boundary is farther away than the uncertainty.
+      for (const edge of maskEdges) {
+        for (const t of [0, 0.25, 0.5, 0.75]) {
+          const point = edgePoint(edge, t);
+          charge(padEdges.length + contours.length);
+          if (
+            !padEdges.some((side) => distanceToEdge(point, side) <= uncertainty) &&
+            parity(contours, point)
+          )
+            return 'partial';
+        }
+      }
+      for (const edge of padEdges) {
+        uncertain ||= maskEdges.some((side) => closestEdges(edge, side).distance <= uncertainty);
+        for (const t of [0, 0.25, 0.5, 0.75]) {
+          const point = edgePoint(edge, t);
+          charge(maskEdges.length + maskContours.length);
+          if (maskEdges.some((side) => distanceToEdge(point, side) <= uncertainty)) continue;
+          if (parity(maskContours, point)) inside = true;
+          else outside = true;
+        }
+        if (inside && outside) return 'partial';
+      }
+      return uncertain || (!inside && !outside) ? 'uncertain' : classify(inside);
+    }
+    return (pad: Shape, uncertainty = 0): Coverage => {
+      if ((pad.kind !== 'circle' && pad.kind !== 'rectangle') || uncertainty)
+        return classifyGeneralPad(pad, uncertainty);
       let inside = false;
       let partial = false;
       let uncertain = false;
       const bounds =
         pad.kind === 'circle'
-          ? contourBounds(pad)
+          ? contourBounds({ ...pad, depth: 0 })
           : {
               min: { x: pad.centre.x - pad.width / 2, y: pad.centre.y - pad.height / 2 },
               max: { x: pad.centre.x + pad.width / 2, y: pad.centre.y + pad.height / 2 },
@@ -475,7 +702,7 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       // An image boundary that enters the pad proves partial coverage. When
       // the boundary stays clear of the pad, the centre determines coverage.
       query(bounds, edges.length, (i) => {
-        const contour = image.contours[i];
+        const contour = surfaceContours[i];
         const rim = edges[i];
         if (!contour || !rim) return false;
         charge((2 + innerRim.length + outerRim.length) * rim.length + 1);
@@ -500,8 +727,199 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       });
       if (partial) return 'partial';
       if (uncertain) return 'uncertain';
-      return inside ? 'inside' : 'outside';
+      return classify(inside);
     };
+  }
+
+  interface SurfacePad {
+    readonly shape: Shape;
+    readonly definition: 'CuDef' | 'SMDef';
+    readonly label: string;
+    readonly bounds: BoundsMm;
+    readonly footprint: { readonly shape: Shape; readonly uncertaintyMm: number } | undefined;
+  }
+
+  function effectiveCopper(
+    nominal: Shape,
+    material: readonly Contour[],
+    layerUncertainty: number,
+  ): SurfacePad['footprint'] {
+    if (!material.length) return;
+    const nominalContours = shapeContours(nominal);
+    const nativeUncertainty =
+      nominal.kind === 'compound' && nominal.approximated
+        ? Math.max(layerUncertainty, DEFAULT_TOLERANCE_MM)
+        : 0;
+    const curveAllowance = (contours: readonly Contour[]) =>
+      contours.some((contour) => contour.kind === 'circle' || contour.vertices.some((v) => v[2]))
+        ? DEFAULT_TOLERANCE_MM
+        : 0;
+    function subtract(cuts: readonly Contour[], cutUncertainty: number): GeometryDocument {
+      const vertexBudget = workLimit - work;
+      for (const contour of [...nominalContours, ...cuts])
+        charge(tessellate(contour, DEFAULT_TOLERANCE_MM, workLimit - work).length);
+      return resolveExposures(
+        [
+          { shape: nominal, polarity: 'dark' },
+          {
+            shape: { kind: 'compound', contours: cuts, approximated: cutUncertainty > 0 },
+            polarity: 'clear',
+          },
+        ],
+        2,
+        undefined,
+        { maxVertices: vertexBudget },
+      );
+    }
+    // A ∩ B = A − (A − B). Restrict final copper to the declared pad
+    // envelope without assigning ownership of later dark material to the pad.
+    const missing = subtract(material, layerUncertainty);
+    const rounding = GEOMETRY_GRID_MM * Math.SQRT2;
+    const nominalCurves = curveAllowance(nominalContours);
+    const missingUncertainty =
+      nativeUncertainty +
+      layerUncertainty +
+      Math.max(nominalCurves, curveAllowance(material)) +
+      rounding;
+    if (!missing.contours.length) return { shape: nominal, uncertaintyMm: missingUncertainty };
+    const effective = subtract(missing.contours, missingUncertainty);
+    const uncertaintyMm =
+      missingUncertainty + Math.max(nominalCurves, curveAllowance(missing.contours)) + rounding;
+    return effective.contours.length
+      ? { shape: { kind: 'compound', contours: effective.contours }, uncertaintyMm }
+      : undefined;
+  }
+
+  function finiteComplement(image: GeometryDocument): GeometryDocument {
+    const contours: Contour[] = [];
+    const indexMap = new Map<number, number>();
+    for (const [index, contour] of image.contours.entries()) {
+      if (!contour.depth) continue;
+      indexMap.set(index, contours.length);
+      contours.push({ ...contour, depth: contour.depth - 1 });
+    }
+    const holes = contours.filter(({ depth }) => depth % 2 === 1).length;
+    return {
+      shapes: [],
+      contours,
+      boundsMm: unionBounds(contours.map(contourBounds)),
+      components: contours.length - holes,
+      holes,
+      areaMm2: contours.reduce(
+        (area, contour) => area + (contour.depth % 2 ? -1 : 1) * contourArea(contour),
+        0,
+      ),
+      toleranceMm: image.toleranceMm,
+      approximated: image.approximated,
+      contourParents: [...indexMap.keys()].map((index) => {
+        const parent = image.contourParents?.[index];
+        return parent == null ? null : (indexMap.get(parent) ?? null);
+      }),
+    };
+  }
+
+  function checkPaste(
+    paste: Layer | undefined,
+    face: Layer,
+    pads: readonly SurfacePad[],
+    openings: ReturnType<typeof surfaceProbe>,
+  ) {
+    const image = originalSurface(paste);
+    if (!paste || !image || !pads.length) return;
+    const polarity = paste.attributes['.FilePolarity']?.[0];
+    if (polarity !== 'Positive' && polarity !== 'Negative') return;
+    if (image.holes && !image.contourParents) {
+      inconclusive(paste, 'needs resolved paste component and hole ownership.');
+      return;
+    }
+    charge(
+      image.contours.reduce(
+        (sum, contour) => sum + (contour.kind === 'circle' ? 1 : contour.vertices.length),
+        0,
+      ),
+    );
+    const query = boundsQuery(
+      pads.map(({ bounds }) => bounds),
+      toleranceMm,
+    );
+    // Complement only finite enclosed components. A negative image leaves
+    // its exterior unbounded, so that exterior cannot identify a paste aperture.
+    const finite = polarity === 'Negative' ? finiteComplement(image) : image;
+    const uncertainty = image.approximated ? image.toleranceMm : 0;
+    for (const { bounds, geometry } of selectionItems(finite)) {
+      const material: Shape = {
+        kind: 'compound',
+        contours: geometry.contours,
+        approximated: image.approximated,
+      };
+      const candidates: { pad: SurfacePad; coverage: Coverage }[] = [];
+      query(bounds, pads.length, (index) => {
+        const pad = pads[index];
+        if (!pad) return false;
+        const target = shapeContours(pad.shape);
+        const outer = target[0];
+        const pasteOuter = geometry.contours[0];
+        const approximatePad = pad.shape.kind === 'compound' && pad.shape.approximated;
+        const boundary =
+          !approximatePad &&
+          !image.approximated &&
+          target.length === 1 &&
+          geometry.contours.length === 1 &&
+          outer &&
+          pasteOuter &&
+          gerberBoundaryKey(outer);
+        const coverage =
+          boundary && pasteOuter && boundary === gerberBoundaryKey(pasteOuter)
+            ? 'inside'
+            : footprintProbe(
+                target,
+                false,
+                toleranceMm + (approximatePad ? toleranceMm : 0),
+              )(material, uncertainty);
+        if (coverage !== 'outside') candidates.push({ pad, coverage });
+        return candidates.length > 1;
+      });
+      // Paste carries no pin association. Compare physical coverage only
+      // where one declared footprint meets the paste component.
+      if (candidates.length > 1) {
+        inconclusive(paste, 'has a paste component that may serve more than one declared pad.');
+        continue;
+      }
+      const [candidate] = candidates;
+      if (!candidate) continue;
+      const { pad, coverage: nominalCoverage } = candidate;
+      const description = `${pad.label} on ${face.displayName}`;
+      if (nominalCoverage === 'uncertain') {
+        inconclusive(paste, `has paste within the boundary tolerance for ${description}.`);
+        continue;
+      }
+      const { footprint } = pad;
+      if (!footprint || (pad.definition === 'SMDef' && !openings)) {
+        inconclusive(paste, `needs an effective ${pad.definition} footprint for ${description}.`);
+        continue;
+      }
+      const copperCoverage =
+        footprint.shape === pad.shape && !footprint.uncertaintyMm
+          ? nominalCoverage
+          : footprintProbe(
+              shapeContours(footprint.shape),
+              false,
+              toleranceMm + footprint.uncertaintyMm,
+            )(material, uncertainty);
+      const maskCoverage =
+        pad.definition === 'SMDef' ? openings?.(material, uncertainty) : undefined;
+      if (
+        copperCoverage === 'outside' ||
+        copperCoverage === 'partial' ||
+        maskCoverage === 'outside' ||
+        maskCoverage === 'partial'
+      )
+        findings.push(
+          `Registration advisory: ${paste.displayName} extends beyond the declared ${pad.definition} paste footprint for ${description}.`,
+        );
+      else if (copperCoverage === 'uncertain' || maskCoverage === 'uncertain')
+        inconclusive(paste, `has paste within the boundary tolerance for ${description}.`);
+    }
   }
 
   function checkSurfaceRegistration() {
@@ -512,8 +930,8 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       });
       const face = copper.length === 1 ? copper[0] : undefined;
       const operands = face && originalOperations(face);
-      // Clear copper commands can remove some of the declared pad footprint.
-      if (!face || !operands || operands.some(({ polarity }) => polarity === 'clear')) continue;
+      const image = face?.geometry;
+      if (!face || !operands || !image) continue;
       const surface = (role: string) => {
         const matches = gerber.filter((layer) => {
           const [kind, faceName, index] = fileFunction(layer);
@@ -524,23 +942,64 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       };
       const mask = surface('Soldermask');
       const legend = surface('Legend');
-      const openings = surfaceProbe(mask, 'Negative');
-      const markings = surfaceProbe(legend, 'Positive');
-      if (!openings && !markings) continue;
+      const paste = surface('Paste');
+      const openings = surfaceProbe(mask, 'absent');
+      const markings = surfaceProbe(legend, 'present');
+      if (!openings && !markings && !paste) continue;
       charge(operands.length);
-      for (const { metadata, shape } of operands) {
+      const clears = operands.flatMap(({ polarity, shape }, index) =>
+        polarity === 'clear' ? [{ index, bounds: shapeBounds(shape) }] : [],
+      );
+      const nearClear = boundsQuery(
+        clears.map(({ bounds }) => bounds),
+        toleranceMm,
+      );
+      const layerUncertainty = image.approximated ? image.toleranceMm : 0;
+      const imageBounds = clears.length
+        ? image.contours.map((contour) => {
+            charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
+            return contourBounds(contour);
+          })
+        : [];
+      const nearCopper = boundsQuery(imageBounds, toleranceMm + layerUncertainty);
+      const pads: SurfacePad[] = [];
+      for (const [index, { metadata, shape, polarity }] of operands.entries()) {
         const [functionName, definition] = metadata.apertureAttributes['.AperFunction'] ?? [];
         if (
           (functionName !== 'SMDPad' && functionName !== 'BGAPad') ||
           (definition !== 'CuDef' && definition !== 'SMDef') ||
-          !metadata.flash
+          !metadata.flash ||
+          polarity !== 'dark'
         )
           continue;
-        const pad = shape.kind === 'rectangle' ? shape : circularBoundary(shape);
-        if (!pad || (pad.kind === 'circle' && !pad.radius)) continue;
+        const pad = circularBoundary(shape) ?? shape;
+        if (pad.kind === 'circle' && !pad.radius) continue;
         const [ref, pin] = metadata.objectAttributes['.P'] ?? [];
         const label = ref && pin ? `${ref} pin ${pin}` : `pad at line ${metadata.span.startLine}`;
-        const exposure = openings?.(pad);
+        const bounds = shapeBounds(pad);
+        let footprint: SurfacePad['footprint'] = { shape: pad, uncertaintyMm: 0 };
+        if (
+          nearClear(bounds, clears.length, (candidate) => {
+            charge(1);
+            return (clears[candidate]?.index ?? -1) > index;
+          })
+        ) {
+          const material: Contour[] = [];
+          nearCopper(bounds, imageBounds.length, (candidate) => {
+            charge(1);
+            const contour = image.contours[candidate];
+            if (contour) material.push(contour);
+            return false;
+          });
+          footprint = effectiveCopper(pad, material, layerUncertainty);
+        }
+        if (paste) pads.push({ shape: pad, label, bounds, definition, footprint });
+        if (!openings && !markings) continue;
+        if (!footprint) {
+          inconclusive(face, `has no surviving copper footprint for ${label}.`);
+          continue;
+        }
+        const exposure = openings?.(footprint.shape, footprint.uncertaintyMm);
         if (mask && exposure === 'uncertain')
           inconclusive(
             mask,
@@ -555,7 +1014,7 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
             `Registration mismatch: ${mask.displayName} does not expose the declared ${definition} footprint for ${label} on ${face.displayName}.`,
           );
         if (legend && markings && definition === 'CuDef') {
-          const coverage = markings(pad);
+          const coverage = markings(footprint.shape, footprint.uncertaintyMm);
           if (coverage === 'uncertain')
             inconclusive(
               legend,
@@ -567,6 +1026,7 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
             );
         }
       }
+      checkPaste(paste, face, pads, openings);
     }
   }
 

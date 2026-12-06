@@ -6,12 +6,236 @@ import gerberToSvg from 'gerber-to-svg';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { artworkSubset, replaceArtworkSubset } from '../../apps/web/artwork/geometry';
-import { setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
+import { gerberBoundaryKey, setGerberAnchor } from '../../apps/web/artwork/gerber-anchors';
 import { newArtworkLayer } from '../../apps/web/artwork/layers';
 import { mirrorArtwork } from '../../apps/web/artwork/mirror';
 import { combineArtwork, transformGeometry } from '../../apps/web/artwork/replacement';
 import { exportBatch } from '../../apps/web/export/batch';
 import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
+import { importFiles } from '../../apps/web/import/board';
+
+it.each(
+  ['MM', 'IN'].flatMap((unit) =>
+    [120_000_000_000, 999_999_999_999].flatMap((word) =>
+      [-1, 1].map((sign) => ({ unit, word: sign * word })),
+    ),
+  ),
+)('imports and regenerates FS66 $unit at $word on both axes', async ({ unit, word }) => {
+  const mmPerUnit = unit === 'MM' ? 1 : 25.4;
+  const centre = (word / 1e6) * mmPerUnit;
+  const radius = mmPerUnit / 2;
+  const text = `%FSLAX66Y66*%%MO${unit}*%%ADD10C,1*%D10*X${word}Y${-word}D03*M02*`;
+  const [layer] = await importFiles(
+    [{ name: 'remote-pad.gbr', size: text.length, text: async () => text }],
+    () => 'pad',
+  );
+  expect(layer?.state).toBe('ready');
+  if (!layer?.geometry) throw new Error('Missing imported pad');
+  const output = exportGerberLayers([{ ...layer, artworkEdited: true }]);
+  const regenerated = interpretGerber(output, { allowLegacySyntax: false });
+  expect(regenerated.diagnostics).toEqual([]);
+  for (const geometry of [layer.geometry, regenerated.geometry]) {
+    expect(geometry?.components).toBe(1);
+    expect(geometry?.holes).toBe(0);
+    expect(geometry?.areaMm2).toBeCloseTo(Math.PI * radius ** 2, 4);
+    const bounds = geometry?.boundsMm;
+    if (!bounds) throw new Error('Missing pad bounds');
+    expect(Math.abs(bounds.min.x - (centre - radius))).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.max.x - (centre + radius))).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.min.y - (-centre - radius))).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.max.y - (-centre + radius))).toBeLessThan(0.0005);
+  }
+});
+
+it.each([-999_999_999_999, 999_999_999_999])(
+  'regenerates an inch rectangle flash whose footprint extends beyond FS66 (%s)',
+  (word) => {
+    const input = `%FSLAX66Y66*%%MOIN*%%ADD10R,1X2*%D10*X${word}Y${-word}D03*M02*`;
+    const original = interpretGerber(input, { allowLegacySyntax: false });
+    if (!original.geometry) throw new Error(JSON.stringify(original.diagnostics));
+    const output = exportGerber(original.geometry);
+    expect(output).toContain(`X${word}Y${-word}D03*`);
+    const result = interpretGerber(output, { allowLegacySyntax: false });
+    expect(result.diagnostics).toEqual([]);
+    const centre = (word / 1e6) * 25.4;
+    const bounds = result.geometry?.boundsMm;
+    if (!bounds) throw new Error('Missing rectangle bounds');
+    expect(Math.abs(bounds.min.x - (centre - 12.7))).toBeLessThan(0.0005);
+    expect(Math.abs(bounds.max.y - (-centre + 25.4))).toBeLessThan(0.0005);
+    expect(result.geometry?.areaMm2).toBeCloseTo(2 * 25.4 ** 2, 4);
+  },
+);
+
+it('keeps the specified inch component marker sizes when regenerating an edited layer', async () => {
+  const source =
+    '%FSLAX66Y66*%%MOIN*%%TF.FileFunction,Component,L1,Top*%' +
+    '%TA.AperFunction,ComponentMain*%%ADD10C,0.012*%' +
+    '%TA.AperFunction,ComponentPin*%%ADD11P,0.014X4*%%ADD12C,0.004*%%TD*%' +
+    '%TO.C,U1*%D10*X12000000000Y1000000D03*D11*%TO.P,U1,1*%X12000100000D03*' +
+    'D12*%TO.P,U1,2*%X12000200000D03*M02*';
+  const [layer] = await importFiles(
+    [{ name: 'components.gbr', size: source.length, text: async () => source }],
+    () => 'components',
+  );
+  if (!layer?.geometry) throw new Error('Missing component geometry');
+  const result = interpretGerber(exportGerberLayers([{ ...layer, artworkEdited: true }]), {
+    allowLegacySyntax: false,
+  });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.sourceUnits).toBe('in');
+  expect(
+    result.objects
+      .filter((object) => object.objectAttributes['.P'])
+      .map(({ objectAttributes }) => objectAttributes['.P']),
+  ).toEqual(
+    expect.arrayContaining([
+      ['U1', '1'],
+      ['U1', '2'],
+    ]),
+  );
+  // The diamond area is d²/2 and the other two markers are circles.
+  const area = 25.4 ** 2 * (0.014 ** 2 / 2 + Math.PI * (0.006 ** 2 + 0.002 ** 2));
+  expect(result.geometry?.areaMm2).toBeCloseTo(area, 8);
+});
+
+it('rejects regenerated material whose narrow notch fails the strict contour clearance check', () => {
+  const geometry = resolveShapes([
+    {
+      kind: 'region',
+      contours: [
+        [
+          [0, 0, 0],
+          [4, 0, 0],
+          [4, 4, 0],
+          [2.00025, 4, 0],
+          [2.00025, 1, 0],
+          [1.99975, 1, 0],
+          [1.99975, 4, 0],
+          [0, 4, 0],
+        ],
+      ],
+    },
+  ]);
+  expect(geometry.components).toBe(1);
+  expect(geometry.areaMm2).toBeCloseTo(16 - 3 * 0.0005, 10);
+  expect(() => exportGerberLayers([{ geometry, visible: true }])).toThrow('1 µm clearance');
+});
+
+it.each(
+  (['x1', 'x2'] as const).flatMap((profile) =>
+    ([0, 1, 2, 3] as const).map((turns) => ({ profile, turns })),
+  ),
+)(
+  'regenerates a rectangular contour with narrow cuts in $profile after $turns quarter turns',
+  async ({ profile, turns }) => {
+    const geometry = resolveShapes([
+      {
+        kind: 'region',
+        contours: [
+          (
+            [
+              [0, 0, 0],
+              [4, 0, 0],
+              [4, 0.75, 0],
+              [3.5, 0.75, 0],
+              [3.5, 1.25, 0],
+              [4, 1.25, 0],
+              [4, 4, 0],
+              [2.000376, 4, 0],
+              [2.000376, 1, 0],
+              [1.999625, 1, 0],
+              [1.999625, 4, 0],
+              [0, 4, 0],
+            ] as const
+          ).map(([x, y]) => {
+            const rotations = [
+              [x, y, 0],
+              [-y, x, 0],
+              [-x, -y, 0],
+              [y, -x, 0],
+            ] as const;
+            const [u, v] = rotations[turns];
+            return [u || 0, v || 0, 0];
+          }),
+        ],
+      },
+    ]);
+    const output = exportGerberLayers([{ geometry, visible: true }], profile);
+    const narrowSide = /(^21,0,(?:[\d.]+,)?)0\.0007510,/m;
+    expect(output).toMatch(narrowSide);
+    expect(output).not.toContain('%LPC*%');
+    const read = (text: string) => interpretGerber(text, { allowLegacySyntax: false });
+    const original = read(output);
+    expect(original.diagnostics).toEqual([]);
+    expect(original.geometry).toMatchObject({
+      components: 1,
+      holes: 0,
+      boundsMm: geometry.boundsMm,
+    });
+    expect(original.geometry?.areaMm2).toBeCloseTo(16 - 0.25 - 3 * 0.000751, 10);
+    expect(original.geometry?.contours.map(gerberBoundaryKey)).toEqual(
+      geometry.contours.map(gerberBoundaryKey),
+    );
+    const [imported] = await importFiles([new File([output], 'notched.gbr')], () => 'notched');
+    expect(imported?.state).toBe('ready');
+    expect(imported?.geometry?.contours.map(gerberBoundaryKey)).toEqual(
+      geometry.contours.map(gerberBoundaryKey),
+    );
+
+    // An independent width perturbation of 0.5 µm still leaves a positive cut.
+    for (const width of [0.000251, 0.001251]) {
+      const altered = read(output.replace(narrowSide, `$1${width.toFixed(7)},`));
+      expect(altered.diagnostics).toEqual([]);
+      expect(altered.geometry).toMatchObject({ components: 1, holes: 0 });
+      expect(altered.geometry?.areaMm2).toBeCloseTo(16 - 0.25 - 3 * width, 10);
+    }
+  },
+);
+
+it('replays verified source with a sliced-pour advisory', () => {
+  const rectangle = (x: number, y: number, r: number, t: number) =>
+    `G36*X${x}000000Y${y}000000D02*X${r}000000D01*Y${t}000000D01*X${x}000000D01*Y${y}000000D01*G37*`;
+  const source =
+    '%FSLAX66Y66*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%G01*' +
+    rectangle(0, 0, 4, 1) +
+    rectangle(0, 3, 4, 4) +
+    rectangle(0, 1, 1, 3) +
+    rectangle(3, 1, 4, 3) +
+    'M02*';
+  const { geometry, diagnostics } = interpretGerber(source, { allowLegacySyntax: false });
+  expect(diagnostics.map(({ code }) => code)).toEqual(['POSSIBLE_SLICED_POUR']);
+  expect(exportGerberLayers([{ source, geometry, visible: true }])).toBe(source);
+});
+
+it('regenerates a sampled square stroke from edited material within half a micrometre', () => {
+  const source =
+    '%FSLAX66Y66*%%MOMM*%%ADD10C,0.010*%D10*G01*X0Y0D02*X5000000D01*Y5000000D01*X0D01*Y0D01*M02*';
+  const baseline = interpretGerber(source).geometry;
+  if (!baseline?.approximated) throw new Error('Missing sampled stroke');
+  const edit = transformGeometry(baseline, { angle: 0, translation: { x: 2, y: 3 } });
+  const output = exportGerberLayers([{ geometry: edit, visible: true }]);
+  const restored = interpretGerber(output, { allowLegacySyntax: false });
+  expect(restored.diagnostics).toEqual([]);
+  expect(restored.geometry?.components).toBe(1);
+  expect(restored.geometry?.holes).toBe(1);
+  const radius = 0.005;
+  const area = 25 + 20 * radius + Math.PI * radius ** 2 - (5 - 2 * radius) ** 2;
+  const perimeter = 20 + 2 * Math.PI * radius + 4 * (5 - 2 * radius);
+  expect(Math.abs((restored.geometry?.areaMm2 ?? 0) - area)).toBeLessThan(perimeter * 0.0005);
+  const outer = restored.geometry?.contours.find(({ depth }) => depth === 0);
+  if (outer?.kind !== 'path') throw new Error('Missing square stroke boundary');
+  for (const [i, [x, y]] of outer.vertices.entries()) {
+    const next = outer.vertices[(i + 1) % outer.vertices.length];
+    if (!next) throw new Error('Missing square stroke edge');
+    for (const t of [0, 0.5, 1]) {
+      const u = x + (next[0] - x) * t;
+      const v = y + (next[1] - y) * t;
+      // The exterior is the locus at distance 5 µm from the 5 × 5 mm track bounds.
+      const distance = Math.hypot(Math.max(0, 2 - u, u - 7), Math.max(0, 3 - v, v - 8));
+      expect(Math.abs(distance - radius)).toBeLessThanOrEqual(0.0005);
+    }
+  }
+});
 
 it('reports provisional artwork when exporting an imported Gerber with an unknown command', () => {
   const source =

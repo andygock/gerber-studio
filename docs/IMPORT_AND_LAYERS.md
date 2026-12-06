@@ -8,6 +8,14 @@ Separate drawings carry their declared layer functions. When a manufacturing lay
 
 Complete-set registration compares `.AperFunction,Profile` replicas with the separate profile in their shared declared coordinate frame. Drawn profiles use the tool centreline and region-only copies use the boundary of the labelled dark and clear regions. The comparison includes cutouts and ignores segmentation and traversal direction. Missing or invalid reference paths and ambiguous tolerance cases produce inconclusive findings.
 
+Registration checks that declared plated castellated bores cross an outer or cutout edge of a separate profile in the same declared frame. Netlist verification clips copper to that profile, subtracts the castellation bores through their declared spans and checks each retained plated arc independently. Splitting a straight edge or circular cutout into equivalent pieces preserves the result. A transverse crossing exactly at a corner can also be checked. Rounded profiles, tangencies and marginal contacts can leave the result inconclusive.
+
+Registration also checks paste components against a single matching declared pad in the shared coordinate frame. Overhangs beyond a CuDef copper footprint or an SMDef mask opening produce advisories. Shared apertures, missing mask evidence and contacts within tolerance produce inconclusive findings. Pads may have no paste component.
+
+If a later clear can reach a declared pad, mask, legend and paste checks use the copper that survives inside its original flash boundary. Copper restored by later dark objects contributes to physical coverage. The check makes no inference about which pin owns that restored material.
+
+Netlist verification uses the pin and net of each placed aperture-block member, including nested transformations and clear siblings. Conflicting labels, named nets without a verifiable pin and repeated placement of the same block terminal remain inconclusive. Older project snapshots with attributed blocks may need the original source reimported to recover the member placements.
+
 A single `.dxf` selected or dropped into the workspace opens the cancellable simplification review. The review leaves existing artwork intact until import is confirmed. Mixed DXF and other-file batches fail before any layers are added. The review dialog also accepts one dropped DXF. See [Import and simplify DXF](DXF_SIMPLIFICATION.md).
 
 ## Pick and place centroids
@@ -68,6 +76,8 @@ Centroid files, headings, visibility and alignment save with the project. Artwor
 
 ## Multi-file document and alignment
 
+The layer diagnostics dialog checks individual files, a complete fabrication set or an assembly set. Assembly mode accepts omitted inner copper while checking the supplied component and drill references against the physical stack. Full electrical verification uses fabrication mode. Zero-width stencil paths stay out of the base artwork and appear on request under **View → Stencil guides**.
+
 - One `BoardDocument` contains an ordered collection of `BoardLayer` records, each with stable unique ID, original name, optional Gerber file attributes, source units, source diagnostics, visible/opacity/colour state and its own canonical geometry.
 - Each Gerber is parsed **independently**, including separate format/units/modal state. No state leaks between files. No interleaving of instructions from different sources.
 - Convert each file's model coordinates into millimetres using its own format and units, then render/export in a **shared absolute board-coordinate frame**. Never automatically translate layers so their individual bounding boxes share a minimum origin, nor resize them to fit each other.
@@ -102,6 +112,8 @@ Avoid parsing on the main thread for large inputs. Set max-file count, max compr
 The [Gerber configuration](GERBER_CONFIGURATION.md) lists the current file, command, exposure, archive and layer limits. Rejected layers count towards the workspace layer limit. Artwork import uses Workers and discards cancelled batches while preserving existing layers.
 
 ZIP import accepts stored and DEFLATE entries in ZIP32 archives with safe UTF-8 or ASCII names. It validates local and central records and CRCs, and rejects ZIP64, encrypted entries, symlinks and nested archives. Paths are retained as provenance. Exact duplicate paths and basenames are retained, and display names can be changed. `.FileFunction` overrides extension heuristics, and manual type changes retain source attributes.
+
+Gerber file contents are validated as UTF-8 when importing loose files and expanded ZIP entries. A malformed byte sequence produces a per-file diagnostic, so valid siblings can still be loaded.
 
 Archive import and export Workers terminate on cancellation. ZIP exports use indexed ASCII filenames and include `report.json` with settings, per-source status and diagnostics. Export ZIPs have separate limits of 8 MB per entry and 32 MB in total. Grouped layers retain separate colours, names and absolute geometry.
 

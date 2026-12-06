@@ -30,11 +30,13 @@ export const mapCoordinate = (point: PointMm, scale: CoordinateScale): PointMm =
 /** A transformed circular centreline has maximum second derivative r*max(|sx|,|sy|).
  * Keep its chord error <=0.1 µm, separate from the aperture-boundary 0.1 µm budget.
  */
-function arcSamples(arc: ArcMove, scale: CoordinateScale): PointMm[] {
+function arcSamples(arc: ArcMove, scale: CoordinateScale, maxSegments: number): PointMm[] {
   const radius = arc.radius * Math.max(Math.abs(scale.x), Math.abs(scale.y));
   const count = Math.max(1, Math.ceil(Math.abs(arc.sweep) / Math.sqrt(0.0008 / radius)));
-  if (!Number.isFinite(count) || count > 998)
-    throw new Error('Legacy curve sampling exceeds 998 segments.');
+  if (!Number.isFinite(count) || count > maxSegments)
+    throw new RangeError(
+      `Legacy curve sampling requires ${count} segments (limit ${maxSegments}).`,
+    );
   return Array.from({ length: count + 1 }, (_, i) =>
     mapCoordinate(
       {
@@ -63,7 +65,9 @@ export function coordinateRegion(
         next = contour[(i + 1) % contour.length];
       if (!similarity && v[2] && next) {
         const arc = bulgeArc(v, next);
-        for (const p of arcSamples(arc, scale).slice(0, -1)) vertices.push([p.x, p.y, 0]);
+        const samples = arcSamples(arc, scale, limits.maxRegionVertices - vertices.length);
+        samples[0] = point;
+        for (const p of samples.slice(0, -1)) vertices.push([p.x, p.y, 0]);
       } else
         vertices.push([point.x, point.y, similarity ? v[2] * Math.sign(scale.x * scale.y) : 0]);
       if (vertices.length > limits.maxRegionVertices)
@@ -184,9 +188,20 @@ export function apertureSweep(
       radius,
     };
   }
-  const samples = arcSamples(arc, scale),
+  const samples = arcSamples(
+      arc,
+      scale,
+      Math.min(limits.maxExpandedExposures, Math.floor(limits.maxGeometryVertices / 4)),
+    ),
     exposures: Exposure[] = [];
+  // Analytic reconstruction may translate an endpoint by a floating-point increment.
+  // Consecutive legacy objects must share the source point exactly.
+  samples[0] = a;
+  samples[samples.length - 1] = b;
+  let remainingVertices = limits.maxGeometryVertices;
   for (let i = 1; i < samples.length; i++) {
+    if (remainingVertices < 4)
+      throw new RangeError(`Legacy sweep exceeds the ${limits.maxGeometryVertices}-vertex limit.`);
     const from = samples[i - 1],
       to = samples[i];
     if (!from || !to) throw new Error('Missing sampled curve endpoint.');
@@ -194,8 +209,14 @@ export function apertureSweep(
       ? rectangularSweep(corners, from, to)
       : fineBoundary(
           { kind: 'capsule', start: from, end: to, radius: radius ?? 0 },
-          limits.maxGeometryVertices,
+          remainingVertices,
         );
+    remainingVertices -= shapeContours(shape).reduce(
+      (sum, contour) => sum + (contour.kind === 'path' ? contour.vertices.length : 1),
+      0,
+    );
+    if (remainingVertices < 0)
+      throw new RangeError(`Legacy sweep exceeds the ${limits.maxGeometryVertices}-vertex limit.`);
     exposures.push({ shape, polarity: 'dark' });
   }
   const resolved = resolveExposures(exposures, options.maxExpandedExposures, undefined, {

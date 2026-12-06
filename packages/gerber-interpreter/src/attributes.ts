@@ -150,7 +150,10 @@ export function attributeIssue(scope: string, name: string, fields: Fields): str
 }
 
 // A standalone layer need not describe a complete fabrication set.
-export function validateFabricationSet(layers: readonly Attributes[], complete = false): string[] {
+export function validateFabricationSet(
+  layers: readonly Attributes[],
+  complete: boolean | 'assembly' = false,
+): string[] {
   const issues: string[] = [];
   const coordinates = new Set<string>();
   const copper: number[] = [];
@@ -217,12 +220,14 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
     if (indices.sort((a, b) => a - b).some((index, i) => index !== i + 1))
       issues.push(`${side} has duplicate or missing layer indices.`);
   copper.sort((a, b) => a - b);
-  if (complete && !layers.some((l) => l['.FileFunction']?.[0] === 'Profile'))
+  if (complete === true && !layers.some((l) => l['.FileFunction']?.[0] === 'Profile'))
     issues.push('Missing separate profile.');
-  if (copper.some((v, i) => (complete ? v !== i + 1 : v === copper[i - 1])))
+  if (copper.some((v, i) => (complete === true ? v !== i + 1 : v === copper[i - 1])))
     issues.push('Duplicate or missing copper layer numbers.');
   const present = new Set(copper);
   const last = copper.at(-1);
+  if (complete === 'assembly' && copper.length && !present.has(1))
+    issues.push('Missing top copper layer.');
   if (complete && !copper.length) issues.push('Missing copper stack.');
   if (complete && layers.filter((l) => l['.FileFunction']?.[0] === 'Profile').length > 1)
     issues.push('Multiple separate profiles.');
@@ -246,7 +251,11 @@ export function validateFabricationSet(layers: readonly Attributes[], complete =
             : low === 1 || high === last
               ? 'Blind'
               : 'Buried';
-        if (!present.has(high) || !present.has(low) || type !== expected)
+        const spanPresent =
+          complete === 'assembly'
+            ? low >= 1 && last !== undefined && high <= last
+            : present.has(high) && present.has(low);
+        if (!spanPresent || type !== expected)
           issues.push(prefix + 'Drill span conflicts with stack.');
       }
     }

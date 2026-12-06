@@ -18,7 +18,7 @@ export const defaultInterpretationLimits = {
   maxGeometryVertices: 4_000_000,
   maxMacroPrimitives: 1_000,
   maxMoireOperations: 998,
-  maxCoordinateMm: 100_000,
+  maxCoordinateMm: 25_400_000,
 } as const;
 
 export interface InterpretationOptions {
@@ -33,7 +33,7 @@ export interface InterpretationOptions {
   readonly maxMoireOperations?: number;
   readonly maxCoordinateMm?: number;
 
-  /** Project admission budget for intrinsic source-arc fuzziness, in physical millimetres. */
+  /** Optional source-arc deviation cap in mm. G74 uses a legacy budget when omitted. */
   readonly maxArcDeviationMm?: number;
   /** Set false to reject unknown commands instead of recovering a provisional image. */
   readonly skipUnknownCommands?: boolean;

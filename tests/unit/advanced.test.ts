@@ -137,7 +137,7 @@ describe('independently approved advanced geometry', () => {
     for (const body of [
       '%TF.User,A*%%TA.User,B*%',
       '%TA.User,A*%%TO.User,B*%',
-      '%AMFar*1,1,2,100001,0*%%ADD10Far*%D10*X0Y0D03*',
+      '%AMFar*1,1,2,25400001,0*%%ADD10Far*%D10*X0Y0D03*',
     ])
       expect(interpretGerber(`${header}${body}M02*`).geometry).toBeNull();
   });

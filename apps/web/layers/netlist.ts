@@ -1,6 +1,7 @@
 import {
   boundaryEdges,
   boundsQuery,
+  containsPoint,
   contourBounds,
   contourContains,
   distanceToEdge,
@@ -18,6 +19,13 @@ import {
 } from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
+import { blockTerminals, type CopperOperand, placedBlockScopes } from './netlist-blocks';
+import {
+  castellatedBoard,
+  castellatedContact,
+  machinedPadWitness,
+  signedBoundaryDistance,
+} from './netlist-castellations';
 import type { Layer } from './order';
 
 const separationMm = 0.001;
@@ -77,6 +85,10 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
 
   const incomplete = new Set<string>();
   const islandsByLayer = new Map<number, Island[]>();
+  const stockByLayer = new Map<
+    number,
+    { geometry: NonNullable<Layer['geometry']>; edges: ReturnType<typeof boundaryEdges> }
+  >();
   const parents: number[] = [];
   const terminals = new Map<string, Terminal>();
   const sourcePositions = new Map<string, PointMm>();
@@ -153,6 +165,7 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
   }
 
   try {
+    const castellation = castellatedBoard(gerber, separationMm, charge);
     for (const [layerIndex, layer] of gerber.entries()) {
       const [role, layerNumber] = layer.attributes['.FileFunction'] ?? [];
       if (role !== 'Copper') continue;
@@ -172,13 +185,90 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         if (contour.kind === 'path') charge(contour.vertices.length);
       // Remove etched devices before deriving connectivity (§6.8). Replay
       // the remaining ordered operands so shared conductor material survives.
-      const electrical = geometry.sourceOperations.filter(
-        (op) => op.metadata.apertureAttributes['.AperFunction']?.[0] !== 'EtchedComponent',
-      );
-      const copper =
+      const blockScopes = new Map<CopperOperand, ReturnType<typeof placedBlockScopes>>();
+      const checkedBlocks = new WeakSet<NonNullable<CopperOperand['metadata']['contained']>>();
+      const electrical = geometry.sourceOperations.filter((op) => {
+        const { metadata } = op;
+        const scopes = placedBlockScopes(op);
+        if (metadata.contained && !metadata.blockPath) {
+          const pending = [metadata.contained];
+          for (let block = pending.pop(); block; block = pending.pop()) {
+            if (checkedBlocks.has(block)) continue;
+            checkedBlocks.add(block);
+            charge(block.length);
+            for (const child of block) {
+              if (
+                Object.keys(child.apertureAttributes).length ||
+                Object.keys(child.objectAttributes).length
+              )
+                throw new Error(
+                  `${layer.displayName} contains aperture blocks with unverified copper attribution.`,
+                );
+              if (child.contained) pending.push(child.contained);
+            }
+          }
+        }
+        charge(scopes.length);
+        const roles = scopes.map(
+          ({ metadata }) => metadata.apertureAttributes['.AperFunction']?.[0],
+        );
+        if (roles.some((role) => role === 'NonMaterial' || role === 'Profile'))
+          throw new Error(
+            `${layer.displayName} contains copper artwork requiring separate interpretation.`,
+          );
+        if (metadata.contained) blockScopes.set(op, scopes);
+        return !roles.includes('EtchedComponent');
+      });
+      let copper =
         electrical.length === geometry.sourceOperations.length
           ? geometry
           : resolveExposures(electrical, workLimit, undefined, { maxVertices: workLimit - work });
+      const layerIndexNumber = Number(layerNumber?.slice(1));
+      if (castellation && copper.contours.length) {
+        const outside = castellation.outside(copper);
+        if (!outside) throw new Error('the profile does not enclose a machinable board.');
+        const stock = resolveExposures(
+          [
+            {
+              shape: {
+                kind: 'compound',
+                contours: copper.contours,
+                approximated: copper.approximated,
+              },
+              polarity: 'dark',
+            },
+            { shape: outside, polarity: 'clear' },
+          ],
+          workLimit,
+          undefined,
+          { maxVertices: workLimit - work },
+        );
+        const edges = stock.contours.flatMap(boundaryEdges);
+        charge(edges.length);
+        stockByLayer.set(layerIndexNumber, { geometry: stock, edges });
+        const drills = [...castellation.bores.values()].filter(
+          ({ first, last }) => layerIndexNumber >= first && layerIndexNumber <= last,
+        );
+        copper =
+          stock.contours.length && drills.length
+            ? resolveExposures(
+                [
+                  {
+                    shape: {
+                      kind: 'compound',
+                      contours: stock.contours,
+                      approximated: stock.approximated,
+                    },
+                    polarity: 'dark',
+                  },
+                  ...drills.map(({ circle }) => ({ shape: circle, polarity: 'clear' as const })),
+                ],
+                workLimit,
+                undefined,
+                { maxVertices: workLimit - work },
+              )
+            : stock;
+      }
       if (copper !== geometry)
         for (const contour of copper.contours)
           charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
@@ -212,99 +302,164 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           return inconclusive(
             `${layer.displayName} has copper islands separated by an uncertain gap.`,
           );
-      islandsByLayer.set(Number(layerNumber?.slice(1)), islands);
-      for (const operation of electrical) {
+      islandsByLayer.set(layerIndexNumber, islands);
+      for (let index = 0; index < electrical.length; ) {
+        const operation = electrical[index++];
+        if (!operation) throw new Error('Missing copper operand.');
         const { metadata } = operation;
-        const apertureRole = metadata.apertureAttributes['.AperFunction']?.[0];
-        if (apertureRole === 'NonMaterial' || apertureRole === 'Profile')
-          return inconclusive(
-            `${layer.displayName} contains copper artwork requiring separate interpretation.`,
-          );
-        const children = metadata.contained;
-        const child = children?.[0];
-        // A single unlabelled dark operand has no competing terminal or
-        // etched-device semantics. Its placed shape still passes all contact checks.
-        if (
-          child &&
-          (children.length !== 1 ||
-            child.polarity !== 'dark' ||
-            child.contained?.length ||
-            Object.keys(child.apertureAttributes).length ||
-            Object.keys(child.objectAttributes).length)
-        )
-          return inconclusive(
-            `${layer.displayName} contains aperture blocks with unverified copper attribution.`,
-          );
-        const [ref, pin] = metadata.objectAttributes['.P'] ?? [];
-        const net = metadata.objectAttributes['.N'];
-        if (ref && pin && !net?.length)
-          incomplete.add(`Netlist inconclusive: ${ref} pin ${pin} has no .N assignment.`);
-        if (ref && !pin && net?.some((name) => name && name !== 'N/C'))
-          incomplete.add(
-            `Netlist inconclusive: ${ref} has a connected pad without a pin identifier.`,
-          );
-        if (!ref || !pin) continue;
-        const origin = metadata.flash?.origin ?? metadata.blockFlashOrigin;
-        if (operation.polarity !== 'dark' || (net?.length ?? 0) > 1 || !origin)
-          return inconclusive(
-            `${layer.displayName} contains a pin without an unambiguous dark pad flash or net assignment.`,
-          );
-
-        const location = `${layerIndex}:${metadata.span.startOffset}`;
-        const previousOrigin = sourcePositions.get(location);
-        if (previousOrigin && (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y))
-          return inconclusive(
-            `${layer.displayName} repeats terminal identifiers at multiple placements.`,
-          );
-        sourcePositions.set(location, origin);
-        const id = JSON.stringify([ref, pin]);
-        const previous = terminals.get(id);
-        const name = net?.[0];
-        if (previous?.net !== undefined && name !== undefined && previous.net !== name)
-          return inconclusive(`${ref} pin ${pin} has conflicting net assignments.`);
-        const padBounds = shapeBounds(operation.shape);
-        const padContours = shapeContours(operation.shape);
-        for (const contour of padContours)
-          charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
-        const inPad = (point: PointMm) =>
-          padContours.filter((contour) => contourContains(contour, point)).length % 2 === 1;
-        const [outer, hole] = padContours;
-        let witness = origin;
-        // A component pad can have a coaxial aperture hole at its flash
-        // origin. In a circular annulus the radial midpoint is material.
-        if (!inPad(witness) && outer?.kind === 'circle' && outer.depth === 0) {
-          if (padContours.length === 1) witness = outer.centre;
-          else if (
-            padContours.length === 2 &&
-            hole?.kind === 'circle' &&
-            hole.depth === 1 &&
-            hole.centre.x === outer.centre.x &&
-            hole.centre.y === outer.centre.y
-          )
-            witness = { x: outer.centre.x + (outer.radius + hole.radius) / 2, y: outer.centre.y };
+        const blockOrigin = metadata.blockFlashOrigin;
+        const group = [operation];
+        if (metadata.contained && blockOrigin) {
+          // AB flashes publish each placed operand at the same call site.
+          // SR copies retain that site but have their own physical origin.
+          for (let next = electrical[index]; next; next = electrical[index]) {
+            const origin = next.metadata.blockFlashOrigin;
+            if (
+              next.metadata.span.startOffset !== metadata.span.startOffset ||
+              origin?.x !== blockOrigin.x ||
+              origin?.y !== blockOrigin.y
+            )
+              break;
+            group.push(next);
+            index++;
+          }
         }
-        const nodes = terminalContacts(islands, witness);
-        const [node] = nodes;
-        charge(islands.length);
-        if (
-          node === undefined ||
-          nodes.length !== 1 ||
-          !inPad(witness) ||
-          islands.some(
-            ({ node: candidate, item: { bounds } }) =>
-              candidate !== node &&
-              padBounds.min.x <= bounds.max.x &&
-              padBounds.max.x >= bounds.min.x &&
-              padBounds.min.y <= bounds.max.y &&
-              padBounds.max.y >= bounds.min.y,
+        const terminalsAtPlacement =
+          metadata.contained && blockOrigin
+            ? blockTerminals(group, (piece) => blockScopes.get(piece) ?? [], charge)
+            : [
+                {
+                  metadata,
+                  origin: metadata.flash?.origin,
+                  polarity: metadata.polarity,
+                  path: '',
+                  net: metadata.objectAttributes['.N'],
+                  pieces: group,
+                },
+              ];
+        for (const {
+          metadata: attribution,
+          origin,
+          polarity,
+          path,
+          net,
+          pieces,
+        } of terminalsAtPlacement) {
+          const [ref, pin] = attribution.objectAttributes['.P'] ?? [];
+          if (ref && pin && !net?.length)
+            incomplete.add(`Netlist inconclusive: ${ref} pin ${pin} has no .N assignment.`);
+          if (ref && !pin && net?.some((name) => name && name !== 'N/C'))
+            incomplete.add(
+              `Netlist inconclusive: ${ref} has a connected pad without a pin identifier.`,
+            );
+          if (!ref || !pin) continue;
+          if (polarity !== 'dark' || (net?.length ?? 0) > 1 || !origin)
+            return inconclusive(
+              `${layer.displayName} contains a pin without an unambiguous dark pad flash or net assignment.`,
+            );
+
+          const location = path
+            ? `${layerIndex}:block:${attribution.span.startOffset}`
+            : `${layerIndex}:${metadata.span.startOffset}`;
+          const previousOrigin = sourcePositions.get(location);
+          if (previousOrigin && (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y))
+            return inconclusive(
+              `${layer.displayName} repeats terminal identifiers at multiple placements.`,
+            );
+          sourcePositions.set(location, origin);
+          const id = JSON.stringify([ref, pin]);
+          const previous = terminals.get(id);
+          const name = net?.[0];
+          if (previous?.net !== undefined && name !== undefined && previous.net !== name)
+            return inconclusive(`${ref} pin ${pin} has conflicting net assignments.`);
+          const first = pieces[0];
+          if (!first) throw new Error('Missing copper terminal operand.');
+          const footprint =
+            pieces.length > 1 || (metadata.contained && first.polarity === 'clear')
+              ? resolveExposures(pieces, workLimit, undefined, { maxVertices: workLimit - work })
+              : undefined;
+          const padBounds = footprint ? footprint.boundsMm : shapeBounds(first.shape);
+          if (!padBounds)
+            return inconclusive(
+              `${ref} pin ${pin} has no block material at its declared placement.`,
+            );
+          const padContours = footprint?.contours ?? shapeContours(first.shape);
+          for (const contour of padContours)
+            charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
+          const inPad = (point: PointMm) =>
+            padContours.filter((contour) => contourContains(contour, point)).length % 2 === 1;
+          const [outer, hole] = padContours;
+          let witness = origin;
+          // A component pad can have a coaxial aperture hole at its flash
+          // origin. In a circular annulus the radial midpoint is material.
+          if (!inPad(witness) && outer?.kind === 'circle' && outer.depth === 0) {
+            if (padContours.length === 1) witness = outer.centre;
+            else if (
+              padContours.length === 2 &&
+              hole?.kind === 'circle' &&
+              hole.depth === 1 &&
+              hole.centre.x === outer.centre.x &&
+              hole.centre.y === outer.centre.y
+            )
+              witness = { x: outer.centre.x + (outer.radius + hole.radius) / 2, y: outer.centre.y };
+          }
+          const candidates = castellation
+            ? islands.filter(({ item }) =>
+                nearby(padBounds, item.bounds, separationMm + item.uncertaintyMm),
+              )
+            : [];
+          const [candidate] = candidates;
+          const machined = castellation && candidate && candidates.length === 1;
+          let nodes: readonly number[];
+          if (machined) {
+            const padEdges = padContours.flatMap(boundaryEdges);
+            const margin =
+              separationMm +
+              candidate.item.uncertaintyMm +
+              castellation.uncertaintyMm +
+              (footprint?.approximated ? footprint.toleranceMm : 0);
+            const point = machinedPadWitness(
+              witness,
+              candidate.item.centre,
+              candidate.edges,
+              margin,
+              (point) =>
+                signedBoundaryDistance(point, padEdges, () => inPad(point), charge) > margin &&
+                signedBoundaryDistance(
+                  point,
+                  candidate.edges,
+                  () => itemContains(candidate.item, point),
+                  charge,
+                ) > margin,
+              charge,
+            );
+            if (point) witness = point;
+            nodes = point ? [candidate.node] : [];
+          } else nodes = castellation ? [] : terminalContacts(islands, witness);
+          const [node] = nodes;
+          charge(islands.length);
+          if (
+            node === undefined ||
+            nodes.length !== 1 ||
+            !inPad(witness) ||
+            islands.some(
+              ({ node: candidate, item: { bounds } }) =>
+                candidate !== node &&
+                padBounds.min.x <= bounds.max.x &&
+                padBounds.max.x >= bounds.min.x &&
+                padBounds.min.y <= bounds.max.y &&
+                padBounds.max.y >= bounds.min.y,
+            )
           )
-        )
-          return inconclusive(`${ref} pin ${pin} could not be associated with one copper island.`);
-        // The pin identifier links all of its flashes, even when one copy
-        // omits .N. Only an explicit net can name the resulting connection.
-        if (previous) join(previous.node, node);
-        if (!previous || (previous.net === undefined && name !== undefined))
-          terminals.set(id, { net: name, description: `${ref} pin ${pin}`, node });
+            return inconclusive(
+              `${ref} pin ${pin} could not be associated with one copper island.`,
+            );
+          // The pin identifier links all of its flashes, even when one copy
+          // omits .N. Only an explicit net can name the resulting connection.
+          if (previous) join(previous.node, node);
+          if (!previous || (previous.net === undefined && name !== undefined))
+            terminals.set(id, { net: name, description: `${ref} pin ${pin}`, node });
+        }
       }
     }
 
@@ -349,12 +504,8 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           return inconclusive(
             `${layer.displayName} contains drill artwork other than solid circular flashes or circular-tool strokes.`,
           );
-        if (
-          ['BackDrill', 'CastellatedDrill'].includes(
-            metadata.apertureAttributes['.AperFunction']?.[0] ?? '',
-          )
-        )
-          return inconclusive(`${layer.displayName} contains backdrilled or castellated holes.`);
+        if (metadata.apertureAttributes['.AperFunction']?.[0] === 'BackDrill')
+          return inconclusive(`${layer.displayName} contains backdrilled holes.`);
         const piece = { shape, polarity };
         const id = metadata.routPath;
         const chain = id === undefined ? undefined : slots.get(id);
@@ -368,6 +519,7 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       for (const pieces of tools) {
         const firstPiece = pieces[0];
         if (!firstPiece) throw new Error('Missing drill tool geometry.');
+        const castellated = castellation?.bores.get(firstPiece.shape);
         const union =
           pieces.length > 1
             ? resolveExposures(pieces, workLimit, undefined, { maxVertices: workLimit - work })
@@ -404,12 +556,42 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           return inconclusive('drill bores overlap within the same span.');
         bores.push({ contour, edges: rim, bounds, first, last, uncertaintyMm });
         const nodes: number[] = [];
+        const rimContacts = castellated?.retained.map((interval) => ({
+          interval,
+          nodes: [] as number[],
+        }));
         for (let layerNumber = first; layerNumber <= last; layerNumber++) {
           const islands = islandsByLayer.get(layerNumber) ?? [];
+          const stock = stockByLayer.get(layerNumber);
           charge(islands.length);
           for (const { item, node, edges } of islands) {
             const margin = separationMm + uncertaintyMm + item.uncertaintyMm;
             if (!nearby(bounds, item.bounds, margin)) continue;
+            if (castellated && castellation && rimContacts) {
+              if (!stock) continue;
+              for (const { interval, nodes: contacts } of rimContacts) {
+                const contact = castellatedContact(
+                  castellated.circle,
+                  interval,
+                  (point) =>
+                    signedBoundaryDistance(
+                      point,
+                      stock.edges,
+                      () => containsPoint(stock.geometry, point),
+                      charge,
+                    ),
+                  (point) =>
+                    signedBoundaryDistance(point, edges, () => itemContains(item, point), charge),
+                  margin +
+                    castellation.uncertaintyMm +
+                    (stock.geometry.approximated ? stock.geometry.toleranceMm : 0),
+                );
+                if (contact === 'uncertain')
+                  return inconclusive('a retained castellated rim has uncertain copper contact.');
+                if (contact === 'yes') contacts.push(node);
+              }
+              continue;
+            }
             if (boundariesMeet(rim, edges, margin))
               return inconclusive('a drill rim has uncertain contact with a copper boundary.');
             charge(edges.length + rim.length);
@@ -420,10 +602,11 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
               return inconclusive('a bore may remove a complete copper island.');
           }
         }
-        const [firstNode, ...remainingNodes] = nodes;
-        if (role === 'Plated' && firstNode !== undefined) {
-          for (const node of remainingNodes) join(firstNode, node);
-        }
+        if (role === 'Plated')
+          for (const [firstNode, ...remainingNodes] of rimContacts?.map((rim) => rim.nodes) ?? [
+            nodes,
+          ])
+            if (firstNode !== undefined) for (const node of remainingNodes) join(firstNode, node);
       }
     }
   } catch (error) {

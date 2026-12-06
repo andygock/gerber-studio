@@ -40,6 +40,7 @@ export interface Aperture {
   }[];
   readonly block?: readonly Exposure[];
   readonly blockMetadata?: readonly ObjectMetadata[];
+  readonly blockPaths?: readonly NonNullable<ObjectMetadata['blockPath']>[];
   readonly strokeRadius?: number;
   readonly empty?: boolean;
   readonly simple?: Shape;
@@ -48,20 +49,25 @@ export interface Aperture {
 }
 // Mirror in aperture-local axes, then rotate counter-clockwise and scale about the origin before adding `at`;
 // all lengths and translations are millimetres.
-export function transformContours(
-  contours: readonly Contour[],
-  transform: Transform,
-  at: PointMm = { x: 0, y: 0 },
-): Contour[] {
+export function aperturePointTransform(transform: Transform, at: PointMm = { x: 0, y: 0 }) {
   const sx = transform.mirror.includes('X') ? -1 : 1,
     sy = transform.mirror.includes('Y') ? -1 : 1;
   const angle = ((transform.rotation % 360) * Math.PI) / 180,
     c = Math.cos(angle),
     s = Math.sin(angle);
-  const point = (x: number, y: number) => ({
+  return (x: number, y: number): PointMm => ({
     x: at.x + transform.scale * (sx * x * c - sy * y * s),
     y: at.y + transform.scale * (sx * x * s + sy * y * c),
   });
+}
+
+export function transformContours(
+  contours: readonly Contour[],
+  transform: Transform,
+  at: PointMm = { x: 0, y: 0 },
+): Contour[] {
+  const point = aperturePointTransform(transform, at);
+  const mirrored = transform.mirror === 'X' || transform.mirror === 'Y';
   return contours.map(
     (contour): Contour =>
       contour.kind === 'circle'
@@ -76,7 +82,7 @@ export function transformContours(
               const p = point(x, y);
               // Bulge sign records traversal direction, so a single-axis mirror reverses each arc and two
               // mirrors preserve it.
-              return [p.x, p.y, b * sx * sy];
+              return [p.x, p.y, mirrored ? -b : b];
             }),
           },
   );
@@ -217,6 +223,10 @@ function positive(maxCoordinateMm: number, ...values: number[]) {
   if (values.some((v) => !(v > 0) || v > maxCoordinateMm || !Number.isFinite(v)))
     throw new Error('Invalid or excessive aperture dimensions.');
 }
+function validatePolygonCount(count: number) {
+  if (!Number.isInteger(count) || count < 3 || count > 12)
+    throw new Error('Polygon requires 3 to 12 vertices.');
+}
 function polygon(
   count: number,
   diameter: number,
@@ -224,8 +234,7 @@ function polygon(
   rotation: number,
   maxCoordinateMm = defaultInterpretationLimits.maxCoordinateMm as number,
 ): Shape {
-  if (!Number.isInteger(count) || count < 3 || count > 12)
-    throw new Error('Polygon requires 3 to 12 vertices.');
+  validatePolygonCount(count);
   positive(maxCoordinateMm, diameter);
   return {
     kind: 'region',
@@ -351,6 +360,10 @@ export function evaluateExpression(
   if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || tokens.length > 10000)
     throw new Error('Invalid macro expression.');
   let index = 0;
+  const finite = (value: number): number => {
+    if (!Number.isFinite(value)) throw new Error('Non-finite macro expression result.');
+    return value;
+  };
   const atom = (depth: number): number => {
     if (depth > 64) throw new Error('Macro expression nesting exceeds 64.');
     const token = tokens[index++];
@@ -373,7 +386,7 @@ export function evaluateExpression(
       const operator = tokens[index++],
         right = atom(depth);
       if (operator === '/' && right === 0) throw new Error('Division by zero in macro.');
-      value = operator === '/' ? value / right : value * right;
+      value = finite(operator === '/' ? value / right : value * right);
     }
     return value;
   };
@@ -382,14 +395,15 @@ export function evaluateExpression(
     while (tokens[index] === '+' || tokens[index] === '-') {
       const operator = tokens[index++],
         right = product(depth);
-      value += operator === '+' ? right : -right;
+      value = finite(value + (operator === '+' ? right : -right));
     }
     return value;
   };
   const result = sum(0);
-  if (index !== tokens.length || !Number.isFinite(result) || Math.abs(result) > 1e12)
-    throw new Error('Invalid or excessive macro result.');
-  return result;
+  if (index !== tokens.length) throw new Error('Invalid macro result.');
+  // Assignments and rotations may exceed the world-coordinate range.
+  // Only values used as physical dimensions are subject to that range.
+  return finite(result);
 }
 // Evaluate macro statements in order with `$1..$n` seeded from modifiers; dimensions use scale-to-mm,
 // rotations remain degrees, and exposure-off primitives become clear object groups.
@@ -410,6 +424,7 @@ export function macroAperture(
   const limits = { ...defaultInterpretationLimits, ...contourCompatibility.limits };
   const variables = new Map(modifiers.map((v, i) => [String(i + 1), v]));
   const objects: { operations: Exposure[]; polarity: 'dark' | 'clear' }[] = [];
+  let primitiveCount = 0;
   for (const statement of statements) {
     if (statement.kind === 'comment') continue;
     if (statement.kind === 'assignment') {
@@ -424,10 +439,11 @@ export function macroAperture(
       variables.set(key, evaluateExpression(statement.expression, variables));
       continue;
     }
-    if (objects.length >= limits.maxMacroPrimitives)
+    if (primitiveCount >= limits.maxMacroPrimitives)
       throw new Error(
-        `Aperture macro has already produced ${objects.length} primitives (limit ${limits.maxMacroPrimitives}). Another primitive was found.`,
+        `Aperture macro has already processed ${primitiveCount} primitives (limit ${limits.maxMacroPrimitives}). Another primitive was found.`,
       );
+    primitiveCount++;
     const p = statement.expressions.map((e) => evaluateExpression(e, variables));
     const get = (i: number) => p[i] ?? 0,
       mm = (i: number) => {
@@ -436,6 +452,11 @@ export function macroAperture(
           throw new Error(
             `Macro physical coordinates and dimensions exceed ${limits.maxCoordinateMm} mm.`,
           );
+        return value;
+      },
+      dimension = (i: number) => {
+        const value = mm(i);
+        if (value < 0) throw new Error('Invalid or excessive aperture dimensions.');
         return value;
       };
     const code = Number(statement.code);
@@ -518,34 +539,40 @@ export function macroAperture(
       if (code === 1) {
         if (p.length !== 4 && p.length !== 5)
           throw new Error('Circle requires four or five parameters.');
-        positive(limits.maxCoordinateMm, mm(1));
-        shape = { kind: 'circle', centre: { x: mm(2), y: mm(3) }, radius: mm(1) / 2 };
+        const radius = dimension(1) / 2;
+        const centre = { x: mm(2), y: mm(3) };
+        if (radius === 0) continue;
+        shape = { kind: 'circle', centre, radius };
         rotation = get(4);
       } else if (code === 21 || code === 22) {
         if (p.length !== 6) throw new Error('Centre line requires six parameters.');
-        if (code === 22 && (mm(1) === 0 || mm(2) === 0) && mm(1) >= 0 && mm(2) >= 0) continue;
-        positive(limits.maxCoordinateMm, mm(1), mm(2));
+        const width = dimension(1),
+          height = dimension(2);
+        const x = mm(3),
+          y = mm(4);
+        if (width === 0 || height === 0) continue;
         shape = {
           kind: 'rectangle',
           centre: {
-            x: mm(3) + (code === 22 ? mm(1) / 2 : 0),
-            y: mm(4) + (code === 22 ? mm(2) / 2 : 0),
+            x: x + (code === 22 ? width / 2 : 0),
+            y: y + (code === 22 ? height / 2 : 0),
           },
-          width: mm(1),
-          height: mm(2),
+          width,
+          height,
         };
         rotation = get(5);
       } else if (code === 20 || code === 2) {
         if (p.length !== 7) throw new Error('Vector line requires seven parameters.');
-        positive(limits.maxCoordinateMm, mm(1));
+        const width = dimension(1);
         const x = mm(2),
           y = mm(3),
           u = mm(4),
-          v = mm(5),
-          length = Math.hypot(u - x, v - y);
+          v = mm(5);
+        if (width === 0) continue;
+        const length = Math.hypot(u - x, v - y);
         positive(limits.maxCoordinateMm, length);
-        const dx = ((v - y) * mm(1)) / (2 * length),
-          dy = ((u - x) * mm(1)) / (2 * length);
+        const dx = ((v - y) * width) / (2 * length),
+          dy = ((u - x) * width) / (2 * length);
         shape = {
           kind: 'region',
           contours: [
@@ -591,7 +618,14 @@ export function macroAperture(
         rotation = get(p.length - 1);
       } else if (code === 5) {
         if (p.length !== 6) throw new Error('Polygon requires six parameters.');
-        shape = polygon(get(1), mm(4), { x: mm(2), y: mm(3) }, 0, limits.maxCoordinateMm);
+        const count = get(1),
+          diameter = dimension(4);
+        const centre = { x: mm(2), y: mm(3) };
+        if (diameter === 0) {
+          validatePolygonCount(count);
+          continue;
+        }
+        shape = polygon(count, diameter, centre, 0, limits.maxCoordinateMm);
         rotation = get(5);
       } else throw new Error(`Unsupported or legacy macro primitive ${code}.`);
       operations = [dark(shape)];

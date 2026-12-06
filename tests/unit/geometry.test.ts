@@ -117,7 +117,7 @@ const rectangle = (x: number, y: number, w: number, h: number): Shape => ({
   height: h,
 });
 describe('bounded clipping and geometric invariants', () => {
-  it('source-radius rounding is reported and coarse-format radius errors fail', () => {
+  it('reports source-radius rounding on both current and coarse coordinate grids', () => {
     const source =
       '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*G75*G03*X4000000Y0D02*X0Y4000001I-4000000J0D01*M02*';
     const result = interpretGerber(source);
@@ -126,8 +126,8 @@ describe('bounded clipping and geometric invariants', () => {
     const coarse = interpretGerber(
       '%FSLAX30Y30*%%MOMM*%%ADD10C,1*%D10*G75*G03*X4Y0D02*X0Y5I-4J0D01*M02*',
     );
-    expect(coarse.geometry).toBeNull();
-    expect(coarse.diagnostics.some((d) => d.code === 'INVALID_ARC')).toBe(true);
+    expect(coarse.geometry?.components).toBe(1);
+    expect(coarse.diagnostics.map(({ code }) => code)).toEqual(['LEGACY_FORMAT', 'ARC_ROUNDING']);
   });
   it('rejects degenerate contours and preserves separate corner-touching material interiors', () => {
     expect(() => resolveShapes([rectangle(0, 0, 0, 1)])).toThrow();
@@ -150,10 +150,10 @@ describe('bounded clipping and geometric invariants', () => {
       ]),
     ).toThrow(/Degenerate/);
   });
-  it('invalid arc radius/quadrant and oversized region data produce errors', () => {
+  it('rejects a zero-radius arc, an invalid quadrant and an arc with missing quadrant state', () => {
     const prefix = '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*X4000000Y0D02*';
     for (const tail of [
-      'G75*G03X0Y5000000I-4000000J0D01*',
+      'G75*G03X0Y5000000I0J0D01*',
       'G74*G02X0Y4000000I4000000J0D01*',
       'G03X0Y4000000I-4000000J0D01*',
     ]) {

@@ -138,8 +138,9 @@ describe('resource configuration', () => {
 
   it('applies physical, region and macro budgets per interpretation without leaking to later calls', () => {
     const far = square.replace('X0Y0D03', 'X100001000000Y0D03');
-    expect(interpretGerber(far).geometry).toBeNull();
+    expect(interpretGerber(far, { maxCoordinateMm: 100_000 }).geometry).toBeNull();
     expect(interpretGerber(far, { maxCoordinateMm: 100_001 }).geometry?.areaMm2).toBe(1);
+    expect(interpretGerber(far).geometry?.areaMm2).toBe(1);
     const region =
       '%FSLAX66Y66*%%MOMM*%G36*X0Y0D02*X1000000Y0D01*X1000000Y1000000D01*X0Y1000000D01*X0Y0D01*G37*M02*';
     expect(interpretGerber(region, { maxRegionVertices: 3 }).geometry).toBeNull();

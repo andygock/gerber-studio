@@ -4,6 +4,7 @@ import { exportSvg } from '@gerber-studio/exporter-svg';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { parseGerber } from '@gerber-studio/gerber-parser';
 import { describe, expect, it } from 'vitest';
+import { exportGerber } from '../../apps/web/export/gerber';
 import { importFiles, selectedFiles, withLayers } from '../../apps/web/import/board.js';
 
 const names = [
@@ -53,6 +54,41 @@ describe('approved geometry vertical slice', () => {
 });
 
 describe('shared picker/drop import and layers', () => {
+  it.each([
+    '1,e,0,0.5,0,45',
+    '5,e,5,0.5,0,0,45',
+    '20,e,0,-2,0,2,0,45',
+    '21,e,0,3,0.5,0,45',
+    '21,e,3,0,0.5,0,45',
+  ])('ignores zero-area macro primitive %s in both exposure modes', async (primitive) => {
+    const text = `%FSLAX66Y66*%%MOMM*%%AMZero*21,1,4,2,0,0,0*${primitive.replace('e', '1')}*${primitive.replace('e', '0')}*%%ADD10Zero*%D10*X10000000Y20000000D03*M02*`;
+    const [layer] = await importFiles([file('zero.gbr', text)], id);
+    expect(layer?.diagnostics).toEqual([]);
+    if (!layer?.geometry) throw new Error('Missing macro rectangle');
+    const reimport = interpretGerber(exportGerber(layer.geometry), { allowLegacySyntax: false });
+    expect(reimport.diagnostics).toEqual([]);
+    for (const geometry of [layer.geometry, reimport.geometry]) {
+      expect(geometry?.boundsMm).toEqual({ min: { x: 8, y: 19 }, max: { x: 12, y: 21 } });
+      expect(geometry?.areaMm2).toBe(8);
+      expect(geometry?.components).toBe(1);
+      expect(geometry?.holes).toBe(0);
+    }
+    expect(interpretGerber(text, { maxMacroPrimitives: 2 }).geometry).toBeNull();
+  });
+
+  it.each([
+    '1,1,-1,0,0',
+    '5,1,3,0,0,-1,0',
+    '5,1,2,0,0,0,0',
+    '20,1,-1,0,0,1,0,0',
+    '21,1,0,-1,0,0,0',
+  ])('rejects invalid macro primitive %s', (primitive) => {
+    const text = `%FSLAX66Y66*%%MOMM*%%AMBad*${primitive}*%%ADD10Bad*%D10*X0Y0D03*M02*`;
+    const result = interpretGerber(text, { allowLegacySyntax: false });
+    expect(result.geometry).toBeNull();
+    expect(result.diagnostics.some((d) => d.severity === 'error' && d.span)).toBe(true);
+  });
+
   it('keeps a provisional layer and its diagnostic when a source command is unknown', async () => {
     const input = source(names[0] ?? '').replace('M02*', '%ZZfuture*%M02*');
     const [layer] = await importFiles([file('future.gbr', input)], id);
@@ -84,6 +120,7 @@ describe('shared picker/drop import and layers', () => {
     if (!material) throw new Error('Missing reference flash');
     expect(exportSvg(geometry)).toBe(exportSvg(material));
     expect(exportDxf(geometry)).toBe(exportDxf(material));
+    expect(exportGerber(geometry)).toBe(exportGerber(material));
   });
 
   it('reports a legacy filename without rejecting its Gerber image', async () => {

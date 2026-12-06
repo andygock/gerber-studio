@@ -443,6 +443,12 @@ export function Viewer({
     },
   ];
   const [localGrid, setLocalGrid] = useState(defaultGrid);
+  const [showStencilGuides, setShowStencilGuides] = useState(false);
+  const stencilGuideAction: MenuAction = {
+    label: 'Stencil guides',
+    checked: showStencilGuides,
+    run: () => setShowStencilGuides((visible) => !visible),
+  };
   const grid = preferences?.grid ?? localGrid;
   const setGrid = (value: typeof defaultGrid) => {
     setLocalGrid(value);
@@ -2391,9 +2397,15 @@ export function Viewer({
           }
         } else {
           paintArtwork(context, layer.geometry, layer.colour);
-          strokePreviewHairlines(context, layer.geometry, layer.colour);
           recordFirstDraw(layer.geometry, layer.sourceName);
         }
+      }
+    if (showStencilGuides && !showCentroidMap)
+      for (const layer of board.layers) {
+        if (!layer.visible || !layer.geometry || layer.opacity <= 0) continue;
+        context.globalAlpha = layer.opacity;
+        context.lineWidth = 1 / camera.pixelsPerMm;
+        strokePreviewHairlines(context, layer.geometry, layer.colour);
       }
     setDrawMs(performance.now() - start);
     const selected = new Set(selection.ids),
@@ -2882,6 +2894,7 @@ export function Viewer({
     ringPreviews,
     mirrorPreview,
     replacementOverlay,
+    showStencilGuides,
     replacementMatchReview,
     drawingInput,
     dynamicLock,
@@ -3410,6 +3423,7 @@ export function Viewer({
                     ]
                   : []),
                 ...gridActions,
+                stencilGuideAction,
                 ...originActions,
                 fitAllAction,
                 { label: 'Pan', run: () => activateTool('pan') },

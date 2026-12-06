@@ -83,6 +83,8 @@ export interface ObjectAttributeSnapshot {
   };
   // Blocks have a D03 placement for export but do not support single-aperture stencil replay.
   readonly blockFlashOrigin?: PointMm;
+  // A placed operand's path through the enclosing block's contained snapshots.
+  readonly blockPath?: readonly { readonly index: number; readonly origin?: PointMm }[];
   // Original G75 draw in source-axis millimetres, before image transforms.
   // Export must verify the resolved image before reusing these coordinates.
   readonly arcDraw?: {

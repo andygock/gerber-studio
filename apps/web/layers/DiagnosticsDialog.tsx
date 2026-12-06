@@ -23,18 +23,20 @@ export function DiagnosticsDialog({
     () => layers.filter((item) => item.sourceFormat !== 'svg' && item.source !== undefined),
     [layers],
   );
-  const [complete, setComplete] = useState(false);
+  const [setType, setSetType] = useState('layers');
+  const complete = setType !== 'layers';
+  const fabrication = setType === 'fabrication';
   const setIssues = validateFabricationSet(
     files.map((item) => item.attributes),
-    complete,
+    complete && (fabrication || 'assembly'),
   );
   const registration = useMemo(
     () => (complete ? validateGerberRegistration(files) : []),
     [complete, files],
   );
   const netIssues = useMemo(
-    () => (complete ? validateGerberNetlist(files) : []),
-    [complete, files],
+    () => (fabrication ? validateGerberNetlist(files) : []),
+    [fabrication, files],
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -110,18 +112,18 @@ export function DiagnosticsDialog({
         {files.length > 0 && (
           <details>
             <summary>
-              Fabrication metadata · {files.length} files ·{' '}
+              Gerber set checks · {files.length} files ·{' '}
               {setIssues.length + registration.length + netIssues.length} findings
             </summary>
             <label>
-              <input
-                type="checkbox"
-                checked={complete}
-                onChange={(e) => setComplete(e.target.checked)}
-              />
-              Check as a complete fabrication set
+              Check supplied files as{' '}
+              <select value={setType} onChange={(e) => setSetType(e.target.value)}>
+                <option value="layers">Individual layers</option>
+                <option value="fabrication">Fabrication set</option>
+                <option value="assembly">Assembly set</option>
+              </select>
             </label>
-            {complete && (
+            {fabrication && (
               <p>
                 {netIssues.length
                   ? netIssues.slice(0, 50).join(' ')

@@ -24,20 +24,28 @@ function expressionValid(expression: string, legacy: boolean): boolean {
   const tokens = expression.match(/\$0*[1-9]\d*|\d+(?:\.\d*)?|\.\d+|[()+\-xX/]/g) ?? [];
   if (tokens.join('') !== expression.replace(/[ \t\r\n]/g, '') || !tokens.length) return false;
   let operand = true;
+  let canSign = true;
   let depth = 0;
   for (const token of tokens) {
     if (/^[\d.]/.test(token) && !Number.isFinite(Number(token))) return false;
     if (!legacy && token.startsWith('$') && Number(token.slice(1)) > 2147483647) return false;
     if (operand) {
-      if (token === '+' || token === '-') continue;
+      if (token === '+' || token === '-') {
+        if (!legacy && !canSign) return false;
+        canSign = false;
+        continue;
+      }
       if (token === '(') {
         if (++depth > 64) return false;
+        canSign = true;
       } else if (/^(?:\$|\d|\.)/.test(token)) operand = false;
       else return false;
     } else if (token === ')') {
       if (--depth < 0) return false;
-    } else if (['+', '-', 'x', 'X', '/'].includes(token)) operand = true;
-    else return false;
+    } else if (['+', '-', 'x', 'X', '/'].includes(token)) {
+      operand = true;
+      canSign = false;
+    } else return false;
   }
   return !operand && depth === 0;
 }
@@ -492,7 +500,9 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         report('INVALID_MACRO', 'Macro statement terminator missing.', location);
         break;
       }
-      const value = body.slice(cursor, end).replace(/,[\r\n]+/g, ',');
+      const word = body.slice(cursor, end);
+      // A primitive-zero comment is single-line even after a comma.
+      const value = !legacy && word.startsWith('0') ? word : word.replace(/,[\r\n]+/g, ',');
       const rawStatement = body.slice(cursor, end + 1);
       // Macro statement spans point into the original source, excluding the enclosing parameter delimiters.
       const statementSpan = span(start + 1 + cursor, start + 1 + end + 1);

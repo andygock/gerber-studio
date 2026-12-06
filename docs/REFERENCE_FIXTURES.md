@@ -1,5 +1,23 @@
 # Independently verified reference fixtures
 
+## Gerber 2026.05 acceptance regressions — 2026-12-06
+
+Codex derived these cases from the local specification and cross-checked the coordinate and arc arithmetic using Python fractions. Test generators hold the source strings and check the results through the normal importer, the interpreter and regenerated output as applicable. Existing approved fixture hashes are intact.
+
+| Clause and case | Independent expected result |
+| --- | --- |
+| §§4.2, 4.14.2 [FS66 words](../tests/unit/gerber-export.test.ts) | The 12-digit maximum is 999,999.999999 in source units, or 25,399,999.9999746 mm when expressed in inches. A one-unit circle or 1 × 2-unit rectangle has area π/4 or 2 source units squared, with bounds at the exact flash centre ± half the aperture dimension. The permitted boundary error in these tests is 0.5 µm. |
+| §4.5 [Zero-area primitives](../tests/unit/vertical-slice.test.ts) | A 4 × 2 mm rectangle at (10, 20) bounds (8, 19)–(12, 21) and has area 8 mm², one component and no holes. A zero-width, zero-height or zero-diameter operand contributes the empty area under either exposure. |
+| §4.7.2.2 [Arc band](../tests/unit/arc-compatibility.test.ts) | The start and end are (4, 0) and (0, 4.006) about nominal centre (0, 0). The projection onto the endpoint bisector is approximately (−0.002997750003, 0.003002246628) mm. Interior radial probes stay between 4 and 4.006 mm. A centre near the extended line outside (4, 0)–(5, 0.000001) is rejected. |
+| §§4.3, 4.14.1 [Zero-size frame](../tests/unit/vertical-slice.test.ts) | The fixture's C,0 flash, open lines and closed frame contribute no material. The only material is a 2 mm circle at (10, 10), area π mm². The fixture [source](../tests/fixtures/gerber/preview-zero-width-frame.gbr) SHA-256 is `0fe422d7ca29e4008de13c7364ba4637c299455fe0cae3c64e1e79853f14fdf6`. |
+| §4.14.2 [Signed perturbations](../tests/unit/gerber-accuracy.test.ts) | Operand dimensions before perturbation give 8 × 6 − 4 × 2 + 2 × 1 = 42 source units squared. Perturbed integer-coordinate extents define the new exact box areas. The displacements are 500 nm on the metric grid and 482.6 nm on the inch grid. Reuse of coordinate words preserves the exact shared union edge. The result has a hole and restored island for every translation and perturbation. Each boundary stays within 0.5 µm of its independently calculated position. |
+| §4.14.2 [Narrow regenerated notch](../tests/unit/gerber-export.test.ts) | A 4 × 4 mm square with a 3 mm long and 0.5 µm-wide notch has area 15.9985 mm² and one connected component. The two non-joining notch boundaries are only 0.5 µm apart. The layer writer rejects that contour during strict read-back. |
+| §4.14.2 [Regenerated sampled stroke](../tests/unit/gerber-export.test.ts) | A 5 × 5 mm square path swept with a 5 µm-radius tool produces one component with one 4.99 × 4.99 mm hole. The external boundary is at distance 5 µm from the square. After editing discards source operands, regenerated edge probes stay within 0.5 µm and the area difference fits the perimeter times the same tolerance. |
+| §§6.3, 6.5, 6.9 [Registration](../tests/unit/registration.test.ts) | The pin triangle distinguishes translation, 90° rotation, reflection and a factor-two relative scale. A 6 × 4 mm outline with a 0.5 mm-radius central cutout has two boundaries, while a later covering dark region removes the earlier clear boundary. Centred 0.4 mm and 1.2 mm radius openings are respectively inside and outside the perimeters of a 2 × 1 mm obround and 45° rotated rectangle. |
+| §6.8 [Block terminal](../tests/unit/netlist.test.ts) | The 0.2 mm bore rim has 0.05 mm clearance from the inner edge and 0.3 mm from the outer edge of the nested block's annulus. It contacts both copper layers. A different assigned net makes the same geometry a short. |
+| §6.9 [Partial copper set](../tests/unit/attribute-semantics.test.ts) | The outer indices 1 and 4 establish the through-span. Missing L2 and L3 are permitted for assembly and diagnosed for fabrication. L5 is outside the stack in both modes. |
+| §8.2 [Rectangular sweep](../tests/unit/legacy-geometry.test.ts) | A fixed 2 × 1 mm rectangle swept around a 100 mm upper semicircle bounds (−101, −0.5)–(101, 100.5) mm and yields a solid connected strip. The second-derivative chord bound requires 1,111 samples at 0.1 µm, so a 998-segment budget must fail. |
+
 ## Labelled profile replicas — 2026-12-06
 
 Codex used exact fractions and analytic rectangle and circle boundaries for the [registration fixtures](../tests/unit/registration.test.ts). The board measures 6 × 4 mm and its 0.5 mm radius cutout is centred at (3, 2) mm. Splitting the top edge and the full circle into separate tool moves preserves both boundaries. For circles of equal radius, the maximum boundary displacement equals the centre offset. The 0.4 µm offset is within the 1 µm comparison tolerance, the 2 µm offset exceeds it, and the exact 1 µm case is inconclusive within the numerical margin. The notched outline has identical outer bounds but a point at (4, 3) mm lies 1 mm from the nearest board edge. The labelled region replica has a 2 × 1 mm clear cutout, leaving 22 mm² after composing its labelled regions. An unrelated 0.4 mm diameter flash in the cutout has its nearest edge 0.3 mm from the cutout wall. The repeated rectangular replica has X bounds [0, 6] and [8, 14] mm, with a 2 mm gap.
@@ -381,3 +399,122 @@ Codex reviewed the analytical expectations. No approved golden changed. A 1 mm r
 - project.test.ts d0866821c6221c763b1253aca2aa1bf80940cf3520737d5d1327fd239926add5
 - registration.test.ts bba714ab27a5bd0d02d62622f83f43eb0a1d263a98198edc67e1533a0e118265
 - netlist.test.ts 9cc357d669507f9c1cf9cd0c9cd5a131d5c6c34d60035ef3b94cd054505c4d6e
+
+### UTF-8 import and castellation registration
+
+Codex, 2026-12-06. The [file and ZIP case](../tests/unit/zip.test.ts) uses a valid multibyte comment followed by a single circular flash of diameter 1 mm. The expected area is π/4 mm², with an absolute tolerance of 5 × 10⁻¹³ mm². Replacing continuation byte B5 with ASCII 41 after C2 makes the comment invalid UTF-8. The same corrupted bytes must fail as a loose file and as an archive member. SHA-256 for the valid and corrupted sources are `390330c7ca1141e0fa0a6d7e415bbf2747bfddffa3544c02744dfadfec59bde5` and `7470eae4b3889d50dbce6e7052c30cf00632e8cdd6ecd9289d00e64038d2afa6`.
+
+Codex, 2026-12-06. The synthetic [castellation case](../tests/unit/registration.test.ts) uses a 6 × 4 mm board with a 0.5 mm radius circular cutout at (3, 2) mm. The centreline of the drawn left edge lies at X = 0 mm. The 0.2 mm radius bores centred at X = ±0.1 mm cross that edge by 0.1 mm. The bore at (3.4, 2) mm also crosses the cutout by 0.1 mm. Bores at X = 0.202 mm and X = 0.200 mm leave 2 µm clearance and exact tangency respectively. With a 1 µm margin these produce a mismatch and an inconclusive finding. The rectangular edge and cutout source SHA-256 is `b179d9306381802406ea2049909ca8515fff152c98220a8becb18eb5384422b3`. The crossing, clearance and tangency drill sources have SHA-256 `6070523e8222d8b50d0a179ea5629fe817ae9e739b3fc53dfd1ac3f6404d6968`, `41a9c60dd4842f49c9a6f764b9e86c6dcff68933e0008e307819c0f89c20eb52` and `d6c2193743a12af501d0c5b1e06829141d623490b5e4360bae009a4c1b7de2b7`.
+
+### Painted and sliced copper pours
+
+Codex, 2026-12-06. The synthetic [copper-pour cases](../tests/unit/attribute-semantics.test.ts) use exact rectangular area and parallel-line distance. A 4 × 4 mm square with a central 2 × 2 mm clearance has exactly 12 mm² of copper, one component and one hole. Four independently filled dark rectangles share sides and form the same clearance as the clear-region and horizontal cut-in controls. A 0.2 mm circular tool yields one component across eight horizontal strokes pitched at 0.1 mm. For the 45° strokes the corresponding perpendicular pitch is 0.1/√2 mm, also less than the tool diameter. Increasing the vertical pitch to 0.4 mm gives 0.4/√2 mm between centrelines, so all eight tracks are separate. The tests use exact counts and area for the integer-millimetre clearance.
+
+| Synthetic Gerber source | UTF-8 SHA-256 |
+| --- | --- |
+| Four filled slices | `55b4f289264a46b6d2c0562bfce7de17e8b4532c9d5ad12b7c96a5806665b113` |
+| Clear-region control | `57156ed0f9e3c4dc05dee5643cf6d3688acf398876c5169178a3f5b4e2c493b6` |
+| Horizontal cut-in control | `bd801730ac975ddb6801613dd55d8dd2ac7863c653a7f1223e298cc71f21c43e` |
+| Overlapping horizontal strokes | `e7ebd4b5e5319cb87805a1e5ca7d48b368d44e5d58172043ad6a7b0eb03d5d5e` |
+| Overlapping diagonal strokes | `a192989a93cd05a07f4ba1e4ec68037c3b0c60004efeb29c903d7d5ce60b42b3` |
+| Separated diagonal strokes | `30084c8fb1a8d1ea161dd2c53606b809618dc394bb54280c29cecd6f68123248` |
+
+A separate strict-reader check generated 48 cases from integer 3-4-5 direction vectors. It used all quadrant and axis permutations at opposing X/Y datums of 0 and ±999,996 mm. Offsets of 0.1 mm and 0.3 mm along the perpendicular give one and eight components respectively for the 0.2 mm tool. All cases retained zero holes and produced an advisory only for the overlapping pitch.
+
+### Narrow rectangular notches in Gerber regeneration
+
+Codex, 2026-12-06. The [writer case](../tests/unit/gerber-export.test.ts) uses a 4 × 4 mm rectangle, a 0.5 × 0.5 mm side cut and a 0.000751 × 3 mm top cut. The independent area is 15.747747 mm², with one component and zero holes. The 1 nm grid retains the odd-width cut by placing its macro centre at a half word. Its independently perturbed width ranges from 0.251 µm to 1.251 µm. The separate 0.5 µm width control can collapse to zero.
+
+Each rectangle edge moves at most 0.75 µm under independent ±0.5 µm changes to its centre ordinate and dimension. Two unrelated edges can therefore approach by at most 1.5 µm. The writer uses at least 2 µm of clearance and extends each cutter past the matched exterior edge by at least 2 µm. An independent rectangular-area oracle checked all 4,096 endpoint combinations for the 12 dimensions and centre ordinates. The strict reader retained one component and zero holes with area error at most 3 × 10⁻⁸ mm². The nominal unrotated Gerber source SHA-256 is `53829025a0025728e07cb7a328e6fca9cc86bb6672b82e24cf80ccba6927bc5e`.
+
+An independent inch case used a 5.08 × 5.08 mm square and a 0.7366 µm wide notch, 29 words on the inch FS66 grid, cut to a depth of 3.81 mm. At X datums of ±1,016,000 mm, both profiles reproduced each boundary vertex within 1 nm and retained one component and zero holes. The independent area is 25.803593554 mm². The comparison allows 3 × 10⁻⁵ mm², which covers a 1 nm boundary displacement along the perimeter.
+
+A separate pair of cuts on one side, 0.8 µm wide by 3 mm deep and 0.9 µm wide by 3.5 mm deep, leaves exactly 15.99445 mm² in a 4 × 4 mm square. Strict read-back agreed within 10⁻¹⁰ mm² when the cuts were isolated. The alternate placement with a 1.2 µm ligament was rejected because independent boundary perturbations can close a gap that small.
+
+### Stencil paste footprint registration
+
+Codex, 2026-12-06. The [stencil cases](../tests/unit/registration.test.ts) use independent circle and rectangle arithmetic. The copper disc has radius 0.5 mm, and the mask opening has radius 0.4 mm in both polarity representations. A 0.4 mm radius paste disc offset by 0.05 mm clears the CuDef edge by 0.05 mm. A 0.45 mm radius concentric paste disc fits the copper and extends 0.05 mm beyond the SMDef opening. A 0.6 mm radius disc or annulus extends 0.1 mm beyond the copper. For a 0.4 mm radius paste disc offset by 0.9 mm and 0.902 mm, the boundary gap is 0 and 2 µm respectively. The registration comparison uses a 1 µm margin. A 1.6 × 0.5 mm aperture centred between two 0.6 mm pads spaced 1 mm apart overlaps both.
+
+| Synthetic Gerber source | UTF-8 SHA-256 |
+| --- | --- |
+| CuDef BGA copper | `590da8e774d9bc2461ec967a0f4618cc91cebe38f13c788fc00ffe204a08bdfa` |
+| SMDef BGA copper | `c26edbe985b0bf35c7ccebc8050fd58171144eaaf8e121ca5428d221f83bdc07` |
+| Negative mask | `f92f2a239a60e25f65d94e567a8ea9ab086b3660ad3aa51e78980f03c1d72272` |
+| Overhanging SMDef paste | `7f72512814d4009fe4bc7b909b98db2e95b7fc4b106f69c89accc6f29713b006` |
+| Negative paste | `1cf951164725ff85b65cecf353de2b56cf704c50c6f05d55f1457c9349598bb5` |
+| Paste annulus | `8d4c5d08432863f0f158fb22fd85c614c89c0622218f2ff5fd2664c29ccfcdcc` |
+
+A separate strict check rotates a 2 × 1 mm pad by 45° about (2, 2) mm. At (2, 2.1) mm a 0.25 mm radius paste disc clears the long edge by 0.25 − 0.1/√2 mm. A concentric 0.6 mm radius disc crosses the long edge by 0.1 mm. At (1.2, 2.8) mm the centre is 1.6/√2 − 0.5 mm from the nearest edge. A 0.7 mm radius disc still overlaps the pad and gets an advisory. A 0.6 mm radius disc is disjoint.
+
+### Effective pad material after copper clears
+
+Codex, 2026-12-06. The [surface registration cases](../tests/unit/registration.test.ts) use a nominal 2 × 1 mm pad centred at (2, 2) mm. A later clear removes the left half and leaves 1 mm². A prior clear leaves the full 2 mm². Restoring a separate 0.4 × 0.6 mm rectangle in the cleared half brings the surviving area to 1.24 mm² with two components. The right-side mask opening exposes the remaining right half and a left-side legend mark can only overlap after the left island is restored. A separate 4 × 4 mm pad with a central 2 × 2 mm clear and a 0.6 × 0.6 mm restored island retains 12.36 mm², two components and one hole. The exact rectangular expectations use an area tolerance of 5 × 10⁻¹³ mm² in the test.
+
+| Synthetic copper source | UTF-8 SHA-256 |
+| --- | --- |
+| Clear after pad | `95b1f51e37082bc7a0383dff480941620a4d0e7112e2274f7dbd6436898ec3f1` |
+| Clear before pad | `06167767c52212258c556813218496044955714b9c5efa5575e74ceb3a03711d` |
+| Restored island | `d06c67af09ca9ee47d5afa8cd4c3360c6386ef9329e90020d6fc0f9c082ac530` |
+| Fully erased pad | `e56f517d11048746c053ceec4b21e74cc71b13a2613ea426fd920fd814fcc417` |
+| Nested restored island | `0375130f293893d863c6b903e195216682a1662f135101e4450652a52c74cc80` |
+
+A separate normal-file import check translated the prior-clear, later-clear and restored cases to opposing X/Y datums of 0 and ±999,996 mm on the FS66 grid. Nine cases matched their expected area within 10⁻⁹ mm² and retained the expected component counts. Paste within the nominal left half produced an overhang advisory only when the later clear left that half empty.
+
+Five strict-reader cases also used an annular footprint with radii 0.2 mm and 0.5 mm, obtained by clearing the centre of a circular pad. Its independent area is 0.21π mm², checked within 10⁻¹² mm². A 0.05 mm radius paste disc centred at X = 0.248, 0.250 or 0.252 mm overlaps the hole by 2 µm, touches it, or clears it by 2 µm respectively. The observed outcomes were an overhang advisory, an inconclusive finding and no finding. The concentric disc and a disc at X = 0.3 mm served as removed-area and contained controls.
+
+### Electrical attribution inside aperture blocks
+
+Codex, 2026-12-06. The [nested block cases](../tests/unit/netlist.test.ts) place two local terminal centres at (1, 0) and (1, −0.75) mm after the inner flash translation. The outer X mirror, 90° anticlockwise rotation, scale of two and translation by (2, 4) mm give (2, 2) and (3.5, 2) mm. Each pad has radius 0.5 mm. The 0.2 mm radius via rim contacts the first pad and the opposite copper. The gap between the two top-pad edges is 0.5 mm. Matching N1 gives continuity, a different assigned net produces a short, and assigning N3 from the isolated terminal also gives an open. The ordinary file import, verified X2 replay and reimport reproduce that result. UTF-8 source SHA-256 `8709a2fa406526dae2e2b3aeaff87fb769c7ac706837f79a2c6de7ff38015c11`.
+
+A later clear sibling of radius 0.15 mm leaves an annular member whose inner edge is 0.05 mm inside the via rim. An independent step-and-repeat case starts with the rotated member at (2, 4) mm, repeats at a 3 mm X pitch, adds the image offset (1, −1) mm and rotates anticlockwise by 90°. Both placed circles and their member origins agree with (−3, 3) and (−3, 6) mm within 10⁻¹² mm. UTF-8 source SHA-256 `616b5b08c55fe393c6186a7713e2cd3080ab21381bd8afedd62e2369ed15f07b`.
+
+A separate strict control places the annular terminal at (2, 2) mm via two 1 mm X translations and assigns the pin to an intermediate block flash. Its ordered dark and clear leaf shapes produce the same through connection and the same short when the opposite net differs.
+
+### Castellated electrical contact after profiling
+
+Codex, 2026-12-06. The [electrical cases](../tests/unit/netlist.test.ts) use independent circle and line intersections. A 0.2 mm radius bore centred on the straight profile X = 0 leaves an inboard semicircle of length 0.2π mm. A 0.5 mm radius land retains a 0.3 mm concentric ring. The same bore at (3.5, 2) mm crosses the 0.5 mm radius cutout centred at (3, 2) mm. Its rim point at angle θ has squared distance 0.29 + 0.2 cos θ mm² from the cutout centre. The board retains the arc where cos θ > −0.2. Both arrangements verify matched and conflicting nets and a displaced individual land. A 0.15 mm radius opposing pad centred 0.35 mm from the bore centre is tangent and gives an inconclusive result. An external copper bridge connects two lands in the source image and leaves separate copper islands after profiling.
+
+The narrow profile X = ±0.125 mm retains two arcs of the 0.2 mm bore. Each arc has length 0.2 × [π − 2 arccos(0.625)] mm, approximately 0.270052613175 mm. Separate copper pads on either side of the bore contact these arcs. Normal file import verifies the two through connections without shorting them together. Changing the net on the positive Y arc yields one short on that arc.
+
+| Synthetic Gerber source | UTF-8 SHA-256 |
+| --- | --- |
+| Narrow drawn board profile | `6ef7af670091371ac82d8c23315ce120d0819865dcdbb15505b065e82dae8fef` |
+| Top paired-pad copper | `b0712be99563a6771056c5f1cc2b8e41b4635ad25785b164c568ab74ca7a3573` |
+| Bottom paired-pad copper | `c691a4305f0abf286575d2abaea8d5b4161d06a923089ccd44b52ede4930c05f` |
+| Castellated drill | `7e5a0598659a7cae0b341c8dd946c445831f41be4a4e64b5af0c6c1e4414b3d6` |
+
+Independent strict read-back also verifies the cutout contact with a filled outer region and with a nonzero-width drawn outer centreline. In both controls a clear region defines the same circular cutout and the through-net remains continuous.
+
+### Castellated contact at profile junctions
+
+Codex, 2026-12-06. The [junction controls](../tests/unit/netlist.test.ts) split a straight X = 0 profile at the two rim points (0, 1.8) and (0, 2.2) mm of a 0.2 mm radius bore centred at (0, 2) mm. The surviving half-circle has length 0.2π mm. A control starts and closes the profile at (0, 2.2) mm. In the transverse corner case, the profile turns at (0, 2.2) mm and continues to (−0.25, 1.7) mm. The incident unit tangents project onto the outward bore normal as −1 and −2/√5. Solving the straight-segment equation gives the other crossing at (−0.16, 1.88) mm and a retained arc of approximately 0.813777574318 mm. A horizontal continuation from the same corner has zero radial slope at the junction and gives an inconclusive result. Nine normal-file import cases verified those outcomes at opposing X/Y datums of 0 and ±999,990 mm.
+
+A 0.5 mm radius circular cutout centred at (3, 2) mm crosses the 0.2 mm radius rim centred at (3.62, 1.84) mm at (3.5, 2) mm, the shared endpoint of two quarter circles. The vector from the bore centre to the shared endpoint is (−0.12, 0.16) mm. The intersection is transverse to the cutout tangent. The full circle and clockwise and anticlockwise quarters give the same result.
+
+Eighteen additional normal-import cases used those three circular constructions at coordinate datums of 0 and ±999,990 in each unit. The inch cases scale all nominal lengths by 25.4 mm per inch, preserving the geometric crossing. Every case retained the matched through-net.
+
+| Synthetic profile source | UTF-8 SHA-256 |
+| --- | --- |
+| Straight split at zero datum | `85bba087484966ae33c6e222ffab7b98d8f9b6216c6efeccabca1e18dc3a9ca6` |
+| Transverse corner at zero datum | `917e4d1e60fbe8dacf6f5da52597228e2a774d43a2b80a2691528a8a9e0150e6` |
+| Tangent corner at zero datum | `a52bedd1dfbe83fb91480eeb772f910aa88b1ed23b95a14ea128253099541414` |
+| Full circular cutout | `7c332c5c5832147d8e11ffbc85ecd16a3d8b28aff8482914da42b856d9ed2ef1` |
+| Anticlockwise quarter-circle cutout | `fdcf4b24a1798eb924c86170bfbd0ab701aec8b37dbe55e04b43c1b0a08d10bb` |
+| Clockwise quarter-circle cutout | `37dcd0a455a7223534be6724189bfcaca37f5481270e59f7dc029fb0d6d3d82f` |
+
+### Macro grammar and repeated-object state
+
+Codex, 2026-12-06. An independent recursive recogniser derived from the §3.5 expression, term and factor grammar agreed with the standalone parser for all 19,607 non-empty strings up to five characters over `1 + - x / ( )`. The [macro cases](../tests/unit/legacy-parser.test.ts) distinguish unary signs at expression starts from signs directly after binary operators, and check a single-line UTF-8 primitive-zero comment against a folded-comment rejection. A 2 × 10¹² assignment divided by 10¹² produces a 2 mm diameter disc, area π mm² and bounds (1, 2)–(3, 4) mm. The same initial scalar used directly as a diameter exceeds the physical limit. Division by an overflowing intermediate is rejected.
+
+In the single-copy-axis SR cases, 10³⁰⁸ inches is an unused finite decimal. The active 0.1 inch pitch gives 2.54 mm of spacing between the two 0.254 mm radius discs, with area 2π × 0.254² mm². The [ordering case](../tests/unit/gerber-accuracy.test.ts) starts with an external square at (2, −3) mm and repeats a block containing a dark square at (0, 0) mm and a clear at (2, −3) mm. The four block copies start at (0, 0), (0, 3), (2, 0) and (2, 3) mm. Y-first order clears the external square and leaves the dark square at (2, 0) mm, giving exactly 4 mm². X-first order would erase the latter square and leave 3 mm². The final clear polarity remains in effect after SR and a fully specified flash can remove another square. The current point is undefined. Normal import and strict X1/X2 read-back passed for all four sources, with area agreement within 10⁻¹¹ mm² and exact topology.
+
+| Synthetic Gerber source | UTF-8 SHA-256 |
+| --- | --- |
+| Large finite macro scalar | `4b6a0d007577e4294f873d480e8d6b363abef05db8318140d02670b339def1cf` |
+| Unused Y pitch in inches | `1ff95cb63849b9e476da8bb9d43f81819a1660a6ce7907eb10224c8fa66e7078` |
+| Unused X pitch in inches | `c791329d3b88b040a03d0175c33a649055b6926020a6487584d81a55484c82fb` |
+| Ordered SR clear | `600955d33e2938c228a26f43b08e9d19aaeab8a3915371d16206da93a0cfffcb` |
+
+Using the same 10³⁰⁸ inch pitch on either active axis would need an offset of 2.54 × 10³⁰⁹ mm. Both variants fail at the closing SR with a source-located resource diagnostic before any copies are allocated.
+
+Twelve further strict macro cases divided 2 × 10ⁿ by 10ⁿ for n = 12, 18, 50, 150, 300 and 307 in both units. The result is a disc of radius 1 mm or 25.4 mm, with exact topology, radius agreement within 10⁻¹² mm and area agreement within 10⁻¹⁰ mm².

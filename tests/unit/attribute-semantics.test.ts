@@ -44,6 +44,47 @@ it('checks component placement and drill spans against the copper stack', () => 
   ]);
 });
 
+it('accepts omitted inner copper only for an assembly set', () => {
+  const layer = (...fn: string[]) => ({
+    '.FileFunction': fn,
+    '.FilePolarity': [fn[0] === 'Soldermask' ? 'Negative' : 'Positive'],
+    '.SameCoordinates': ['Board'],
+  });
+  const assembly = [
+    layer('Profile', 'NP'),
+    layer('Copper', 'L1', 'Top'),
+    layer('Copper', 'L4', 'Bot'),
+    layer('Component', 'L1', 'Top'),
+    layer('Component', 'L4', 'Bot'),
+    layer('Soldermask', 'Top'),
+    layer('Soldermask', 'Bot'),
+    layer('Legend', 'Top'),
+    layer('Legend', 'Bot'),
+    layer('Plated', '1', '4', 'PTH'),
+    layer('NonPlated', '1', '4', 'NPTH'),
+  ];
+  expect(validateFabricationSet(assembly, 'assembly')).toEqual([]);
+  expect(validateFabricationSet(assembly.slice(1), 'assembly')).toEqual([]);
+  expect(
+    validateFabricationSet([...assembly, layer('Component', 'L4', 'Bot')], 'assembly'),
+  ).toContain('Layer 12: Multiple component files for the same copper face.');
+  expect(validateFabricationSet(assembly, true)).toContain(
+    'Duplicate or missing copper layer numbers.',
+  );
+  expect(
+    validateFabricationSet([...assembly, layer('Plated', '1', '2', 'Blind')], 'assembly'),
+  ).toEqual([]);
+  expect(
+    validateFabricationSet(
+      [...assembly, layer('Component', 'L2', 'Top'), layer('Plated', '1', '5', 'Blind')],
+      'assembly',
+    ),
+  ).toEqual([
+    'Layer 12: Component layer references missing copper.',
+    'Layer 13: Drill span conflicts with stack.',
+  ]);
+});
+
 it('checks declared mask indices, V-cut sides and project revisions without requiring optional files', () => {
   const layer = (fn: string[], revision = 'a') => ({
     '.FileFunction': fn,
@@ -149,14 +190,46 @@ for (const [name, values] of Object.entries(functions)) {
   });
 }
 
-it('advises on a repeated overlapping copper fill without rejecting the image', () => {
-  const source =
-    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.2*%D10*G01*' +
-    Array.from({ length: 8 }, (_, i) => 'X0Y' + i * 100000 + 'D02*X2000000D01*').join('') +
-    'M02*';
-  const result = interpretGerber(source);
-  expect(result.geometry?.components).toBe(1);
-  expect(result.diagnostics.some((d) => d.code === 'POSSIBLE_PAINTED_POUR')).toBe(true);
+it.each([
+  { step: 100_000, dy: 0, painted: true },
+  { step: 100_000, dy: 2_000_000, painted: true },
+  { step: 400_000, dy: 2_000_000, painted: false },
+])(
+  'advises on overlapping copper strokes with pitch $step and rise $dy',
+  ({ step, dy, painted }) => {
+    const source =
+      '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.2*%D10*G01*' +
+      Array.from({ length: 8 }, (_, i) => {
+        const path = [`X0Y${i * step}`, `X2000000Y${i * step + dy}`];
+        if (i % 2) path.reverse();
+        return `${path[0]}D02*${path[1]}D01*`;
+      }).join('') +
+      'M02*';
+    const result = interpretGerber(source);
+    expect(result.geometry?.components).toBe(painted ? 1 : 8);
+    expect(result.diagnostics.some((d) => d.code === 'POSSIBLE_PAINTED_POUR')).toBe(painted);
+  },
+);
+
+it('advises when separate copper regions form a common clearance', () => {
+  const header = '%FSLAX66Y66*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%';
+  const region = (left: number, bottom: number, right: number, top: number) =>
+    `G36*X${left}000000Y${bottom}000000D02*X${right}000000D01*Y${top}000000D01*X${left}000000D01*Y${bottom}000000D01*G37*`;
+  const sliced =
+    header + region(0, 0, 4, 1) + region(0, 3, 4, 4) + region(0, 1, 1, 3) + region(3, 1, 4, 3);
+  const explicit = header + region(0, 0, 4, 4) + '%LPC*%' + region(1, 1, 3, 3);
+  const cutIn =
+    header +
+    'G36*X0Y1000000D02*Y0D01*X4000000D01*Y4000000D01*X0D01*Y1000000D01*' +
+    'X1000000D01*Y3000000D01*X3000000D01*Y1000000D01*X1000000D01*X0D01*G37*';
+  const describe = (source: string) => {
+    const result = interpretGerber(source + 'M02*');
+    expect(result.geometry).toMatchObject({ components: 1, holes: 1, areaMm2: 12 });
+    return result.diagnostics.filter(({ code }) => code === 'POSSIBLE_SLICED_POUR');
+  };
+  expect(describe(sliced)).toMatchObject([{ severity: 'warning', span: { startLine: 1 } }]);
+  expect(describe(explicit)).toEqual([]);
+  expect(describe(cutIn)).toEqual([]);
 });
 
 it.each(['Soldermask,Top', 'Paste,Bot', 'Copper,L2,Inr'])('checks pad use on %s', (file) => {

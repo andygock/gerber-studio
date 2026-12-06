@@ -221,6 +221,102 @@ it('retains folded comment attributes and raw source spans', () => {
   });
 });
 
+it.each([
+  ['--2', '-(-2)'],
+  ['3+-1', '3+(-1)'],
+  ['-1x-2', '(-1)x(-2)'],
+  ['2/--1', '2/(-(-1))'],
+])('requires unary signs to start an expression in strict macros (%s)', (old, modern) => {
+  const macro = (expression: string) =>
+    '%FSLAX66Y66*%%MOMM*%%AMDisk*1,1,' + expression + ',0,0*%%ADD10Disk*%D10*X0Y0D03*M02*';
+  const historical = macro(old);
+  const strict = interpretGerber(historical, { allowLegacySyntax: false });
+  expect(strict.geometry).toBeNull();
+  expect(strict.diagnostics).toContainEqual(
+    expect.objectContaining({
+      code: 'INVALID_EXPRESSION',
+      span: expect.objectContaining({ startOffset: historical.indexOf('1,1,') }),
+    }),
+  );
+  for (const [input, allowLegacySyntax] of [
+    [historical, true],
+    [macro(modern), false],
+  ] as const) {
+    const result = interpretGerber(input, { allowLegacySyntax });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI, 12);
+  }
+});
+
+it('keeps macro comments single-line while allowing folded modifier fields', () => {
+  const comment = '0 diamètre, fractionné*';
+  const source = (text: string) => '%AMDisk*' + text + '1,1,\r\n2,0,0*%M02*';
+  expect(parseGerber(source(comment), { allowLegacySyntax: false }).diagnostics).toEqual([]);
+  const folded = comment.replace(', ', ',\r\n');
+  const result = parseGerber(source(folded), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'INVALID_MACRO',
+      span: expect.objectContaining({
+        startOffset: '%AMDisk*'.length,
+        endOffset: '%AMDisk*'.length + folded.length,
+      }),
+    }),
+  ]);
+  expect(parseGerber(source(folded)).diagnostics).toEqual([]);
+});
+
+it('admits large finite macro assignments while checking derived dimensions and overflow', async () => {
+  const prefix = '%FSLAX66Y66*%%MOMM*%%AMDisk*';
+  const suffix = '*%%ADD10Disk*%D10*X2000000Y3000000D03*M02*';
+  const input = prefix + '$1=2000000000000*$2=$1/1000000000000*1,1,$2,0,0' + suffix;
+  const strict = interpretGerber(input, { allowLegacySyntax: false });
+  expect(strict.diagnostics).toEqual([]);
+  expect(strict.geometry?.areaMm2).toBeCloseTo(Math.PI, 12);
+  const [layer] = await importFiles([new File([input], 'finite.gbr')], () => 'finite');
+  expect(layer?.state).toBe('ready');
+  expect(layer?.geometry?.boundsMm).toEqual({ min: { x: 1, y: 2 }, max: { x: 3, y: 4 } });
+  for (const [statement, message] of [
+    ['1,1,2000000000000,0,0', 'physical coordinates and dimensions exceed'],
+    [`$1=1/(1${'0'.repeat(308)}x10)*1,1,$1,0,0`, 'Non-finite macro expression result'],
+  ] as const) {
+    const result = interpretGerber(prefix + statement + suffix, { allowLegacySyntax: false });
+    expect(result.geometry).toBeNull();
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ severity: 'error', message: expect.stringContaining(message) }),
+    );
+  }
+});
+
+it('ignores the unused step of a single-copy SR axis before converting units', () => {
+  const unused = '1' + '0'.repeat(308);
+  const prefix = '%FSLAX66Y66*%%MOIN*%%ADD10C,0.02*%D10*';
+  const body = 'X0Y0D03*%SR*%M02*';
+  for (const [repeat, max] of [
+    [`X2Y1I0.1J${unused}`, { x: 2.794, y: 0.254 }],
+    [`X1Y2I${unused}J0.1`, { x: 0.254, y: 2.794 }],
+  ] as const) {
+    const result = interpretGerber(`${prefix}%SR${repeat}*%${body}`, { allowLegacySyntax: false });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.geometry).toMatchObject({ components: 2, holes: 0 });
+    expect(result.geometry?.areaMm2).toBeCloseTo(2 * Math.PI * 0.254 ** 2, 12);
+    expect(result.geometry?.boundsMm?.max.x).toBeCloseTo(max.x, 12);
+    expect(result.geometry?.boundsMm?.max.y).toBeCloseTo(max.y, 12);
+  }
+  for (const active of [`X2Y1I${unused}J0`, `X1Y2I0J${unused}`]) {
+    const source = `${prefix}%SR${active}*%${body}`;
+    const result = interpretGerber(source, { allowLegacySyntax: false });
+    expect(result.geometry).toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'RESOURCE_LIMIT',
+        message: 'Active step-and-repeat distance overflows millimetres.',
+        span: expect.objectContaining({ startOffset: source.indexOf('%SR*%') }),
+      }),
+    ]);
+  }
+});
+
 it('skips unsupported commands by default with source-located warnings', () => {
   const source = '%FSLAX36Y36*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*%ZZfuture*%G99*X2000000D03*M02*';
   const provisional = interpretGerber(source, { allowLegacySyntax: false });

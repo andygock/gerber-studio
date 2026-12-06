@@ -23,16 +23,31 @@ import {
 } from '../artwork/gerber-anchors';
 import { combineArtwork, transformGeometry } from '../artwork/replacement';
 import { hasGerberArtwork } from './gerber-eligibility';
+import { gerberNotchedRectangle } from './gerber-notches';
 
 export type GerberProfile = 'x1' | 'x2';
 function stripAttributes(
   source: string,
   commands: ReturnType<typeof interpretGerber>['parseResult']['commands'],
+  keep: (name: string) => boolean = () => false,
+  plotOffset?: number,
 ): string | undefined {
   const parts: string[] = [];
   let cursor = 0;
   for (const command of commands) {
-    if (command.kind !== 'parameter' || !['TF', 'TA', 'TO', 'TD'].includes(command.parameter.code))
+    if (command.span.startOffset === plotOffset) {
+      parts.push(source.slice(cursor, plotOffset), 'G01*');
+      cursor = plotOffset;
+    }
+    if (command.kind !== 'parameter') continue;
+    const parameter = command.parameter;
+    if (
+      (parameter.code !== 'TF' &&
+        parameter.code !== 'TA' &&
+        parameter.code !== 'TO' &&
+        parameter.code !== 'TD') ||
+      keep(parameter.name)
+    )
       continue;
     if (
       command.span.startOffset !== command.blockSpan.startOffset ||
@@ -70,6 +85,85 @@ function attributeCommands(
 const isRedundancyWarning = ({ severity, code }: GerberDiagnostic): boolean =>
   severity === 'warning' && (code === 'REDUNDANT_FLASH' || code === 'REDUNDANT_DRAW');
 
+const canReplayDiagnostic = (d: GerberDiagnostic): boolean =>
+  isRedundancyWarning(d) ||
+  isMixedDrawingDiagnostic(d) ||
+  (d.severity === 'warning' &&
+    (d.code === 'POSSIBLE_PAINTED_PAD' ||
+      d.code === 'POSSIBLE_PAINTED_POUR' ||
+      d.code === 'POSSIBLE_SLICED_POUR'));
+
+function invalidProducer(commands: ReturnType<typeof interpretGerber>['parseResult']['commands']) {
+  return commands.find(
+    (command) =>
+      command.kind === 'parameter' &&
+      command.parameter.code === 'TF' &&
+      command.parameter.name === '.GenerationSoftware' &&
+      attributeIssue('TF', command.parameter.name, command.parameter.fields),
+  );
+}
+
+function isRemovableSourceDiagnostic(
+  d: GerberDiagnostic,
+  producer: ReturnType<typeof invalidProducer>,
+) {
+  return (
+    d.code === 'CHECKSUM_MISMATCH' ||
+    (d.code === 'ATTRIBUTE_SEMANTICS' &&
+      producer !== undefined &&
+      d.span?.startOffset === producer.span.startOffset)
+  );
+}
+
+function undefinedPlotOffset(result: ReturnType<typeof interpretGerber>) {
+  return result.diagnostics.find(({ code }) => code === 'UNDEFINED_PLOT_STATE')?.span?.startOffset;
+}
+
+function correctedReplay(
+  source: string,
+  profile: GerberProfile,
+  strict: ReturnType<typeof interpretGerber>,
+) {
+  const plotOffset = undefinedPlotOffset(strict);
+  const original =
+    plotOffset === undefined ? strict : interpretGerber(source, { skipUnknownCommands: false });
+  const commands = original.parseResult.commands;
+  const producer = invalidProducer(commands);
+  const invalidChecksum = original.diagnostics.some(({ code }) => code === 'CHECKSUM_MISMATCH');
+  if (
+    !original.geometry ||
+    !original.diagnostics.every(
+      (d) => canReplayDiagnostic(d) || isRemovableSourceDiagnostic(d, producer),
+    )
+  )
+    return;
+  const corrected = plotOffset !== undefined || !!producer || invalidChecksum;
+  if (profile === 'x2' && !corrected) return { original, output: source, corrected };
+  const output = stripAttributes(
+    source,
+    commands,
+    (name) => profile === 'x2' && name !== '.MD5' && !(producer && name === '.GenerationSoftware'),
+    plotOffset,
+  );
+  if (output === undefined) return;
+  if (corrected) {
+    const verified = interpretGerber(output, {
+      allowLegacySyntax: false,
+      skipUnknownCommands: false,
+    });
+    const operands = (geometry: GeometryDocument) =>
+      geometry.sourceOperations?.map(({ shape, polarity }) => [shape, polarity]);
+    if (
+      !verified.geometry ||
+      !verified.diagnostics.every(canReplayDiagnostic) ||
+      JSON.stringify(operands(verified.geometry)) !== JSON.stringify(operands(original.geometry)) ||
+      JSON.stringify(verified.geometry.contours) !== JSON.stringify(original.geometry.contours)
+    )
+      return;
+  }
+  return { original, output, corrected };
+}
+
 // Manufacturing layers encode tool paths, pin markers and invisible fiducials.
 // A flattened perimeter is not an equivalent drill slot or component outline.
 // Rebase verified translations and individual flash moves on the source grid.
@@ -79,14 +173,20 @@ function translatedGerberSource(
   attributes: Readonly<Record<string, readonly string[]>>,
   profile: GerberProfile,
 ): string | undefined {
-  const original = interpretGerber(source, {
+  const strict = interpretGerber(source, {
     allowLegacySyntax: false,
     skipUnknownCommands: false,
   });
+  const plotOffset = undefinedPlotOffset(strict);
+  const original =
+    plotOffset === undefined ? strict : interpretGerber(source, { skipUnknownCommands: false });
+  const producer = invalidProducer(original.parseResult.commands);
   const base = original.geometry;
   if (
     !base ||
-    !original.diagnostics.every(isRedundancyWarning) ||
+    !original.diagnostics.every(
+      (d) => isRedundancyWarning(d) || isRemovableSourceDiagnostic(d, producer),
+    ) ||
     JSON.stringify(original.fileAttributes) !== JSON.stringify(attributes)
   )
     return;
@@ -210,6 +310,7 @@ function translatedGerberSource(
           (_token, axis, digits) => axis + String(Number(digits) + (axis === 'X' ? dx : dy)),
         );
     }
+    if (command.span.startOffset === plotOffset) replacement = `G01*${replacement ?? command.raw}`;
     if (replacement === undefined) continue;
     parts.push(source.slice(cursor, command.span.startOffset), replacement);
     cursor = command.span.endOffset;
@@ -274,6 +375,7 @@ export function exportGerberLayers(
     readonly attributes?: Readonly<Record<string, readonly string[]>>;
     readonly source?: string | Uint8Array;
     readonly sourceFormat?: 'gerber' | 'svg';
+    readonly sourceUnits?: 'mm' | 'in' | null;
     readonly artworkEdited?: boolean | undefined;
     readonly diagnostics?: readonly GerberDiagnostic[];
   }[],
@@ -311,6 +413,7 @@ export function exportGerberLayers(
     );
   // Projects retain historical source after edits. Verify material before replay.
   const fileAttributes: string[] = [];
+  let preferInches = false;
   if (selected.length === 1) {
     const layer = layers.find((item) => item.visible && item.geometry === geometry);
     let source = typeof layer?.source === 'string' ? layer.source : undefined;
@@ -325,22 +428,17 @@ export function exportGerberLayers(
       !layer?.artworkEdited &&
       !geometry.gerberAnchors?.length &&
       layer?.sourceFormat !== 'svg' &&
-      typeof source === 'string' &&
-      (!geometry.boundsMm || /(?:%|#@! +)T[FAO]/.test(source))
+      typeof source === 'string'
     ) {
-      const original = interpretGerber(source, {
+      const strict = interpretGerber(source, {
         allowLegacySyntax: false,
         skipUnknownCommands: false,
       });
+      const replay = correctedReplay(source, profile, strict);
+      const original = replay?.original;
       if (
-        original.diagnostics.every(
-          (d) =>
-            isRedundancyWarning(d) ||
-            isMixedDrawingDiagnostic(d) ||
-            (d.severity === 'warning' &&
-              (d.code === 'POSSIBLE_PAINTED_PAD' || d.code === 'POSSIBLE_PAINTED_POUR')),
-        ) &&
-        original.geometry &&
+        replay &&
+        original?.geometry &&
         JSON.stringify(geometry.previewHairlines) ===
           JSON.stringify(original.geometry.previewHairlines) &&
         // Older projects predate stored profile centrelines; original operands still verify replay.
@@ -366,14 +464,15 @@ export function exportGerberLayers(
           (contour, i) => JSON.stringify(contour) === JSON.stringify(geometry.contours[i]),
         )
       ) {
-        if (profile === 'x2') return publish(source);
-        // Remove whole attribute commands by original spans, including structured
-        // comments. Reuse the exact drawing stream, preserving hidden operands.
-        const x1 = stripAttributes(source, original.parseResult.commands);
-        if (x1 !== undefined) return publish(x1);
+        if (replay.corrected)
+          report?.(
+            'Gerber export repaired source plot state or removed invalid generation or checksum metadata.',
+          );
+        return publish(replay.output);
       }
     }
     const manufacturing = layer?.attributes?.['.FileFunction']?.[0];
+    preferInches = manufacturing === 'Component' && layer?.sourceUnits === 'in';
     if (
       source &&
       layer?.attributes &&
@@ -407,34 +506,148 @@ export function exportGerberLayers(
   }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
-  return publish(
+  const output =
     fileAttributes.join('') +
-      exportGerber(
-        geometry,
-        !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
-        profile,
-      ),
-  );
+    exportGerber(
+      geometry,
+      !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+      profile,
+      preferInches,
+    );
+  // Regenerated polygons can acquire sub-micrometre non-joining edges
+  // even when the original tools were valid. Read the written words before publishing.
+  const verified = interpretGerber(output, {
+    allowLegacySyntax: false,
+    skipUnknownCommands: false,
+    maxSourceLength: 8_000_000,
+    maxCommands: 1_000_000,
+    maxExpandedExposures: 200_000,
+    maxRegionVertices: 200_001,
+    maxMacroPrimitives: 40_000,
+  });
+  if (!verified.geometry) {
+    const failure = verified.diagnostics.find(({ severity }) => severity === 'error');
+    throw new Error(
+      `Regenerated Gerber could not be verified. ${failure?.message ?? 'Invalid image.'}`,
+    );
+  }
+  if (
+    verified.geometry.components !== geometry.components ||
+    verified.geometry.holes !== geometry.holes
+  )
+    throw new Error('Regenerated Gerber changes the number of material components or holes.');
+  return publish(output);
 }
 
-// FS66 uses millimetres and 1 nm integer words. Do not silently wrap, clamp or collapse tiny edges.
+function simplifySampledBoundary(
+  vertices: readonly Vertex[],
+  gridMm: number,
+  toleranceMm: number,
+): readonly Vertex[] {
+  if (vertices.length <= 3 || toleranceMm <= 0 || vertices.some((vertex) => vertex[2]))
+    return vertices;
+  const count = vertices.length;
+  const previous = vertices.map((_, i) => (i + count - 1) % count);
+  const next = vertices.map((_, i) => (i + 1) % count);
+  const removed = new Set<number>();
+  let remainingWork = 4 * count;
+  for (const [i, at] of vertices.entries()) {
+    if (count - removed.size <= 3 || remainingWork <= 0) break;
+    const before = previous[i] ?? i;
+    const after = next[i] ?? i;
+    const a = vertices[before];
+    const b = vertices[after];
+    if (
+      !a ||
+      !b ||
+      Math.min(Math.hypot(a[0] - at[0], a[1] - at[1]), Math.hypot(b[0] - at[0], b[1] - at[1])) >=
+        0.001 + 2 * gridMm
+    )
+      continue;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = Math.hypot(dx, dy);
+    if (length === 0) continue;
+    let last = 0;
+    let removable = true;
+    // Check all original vertices in the replaced run. Ordered projections
+    // onto the new chord bound error in both directions, including earlier removals.
+    for (let j = (before + 1) % count; j !== after; j = (j + 1) % count) {
+      const point = vertices[j];
+      if (!point || --remainingWork < 0) {
+        removable = false;
+        break;
+      }
+      const x = point[0] - a[0];
+      const y = point[1] - a[1];
+      const projection = (x * dx + y * dy) / length;
+      if (
+        projection < last ||
+        projection > length ||
+        Math.abs(x * dy - y * dx) > toleranceMm * length
+      ) {
+        removable = false;
+        break;
+      }
+      last = projection;
+    }
+    if (removable) {
+      removed.add(i);
+      next[before] = after;
+      previous[after] = before;
+    }
+  }
+  return removed.size ? vertices.filter((_, index) => !removed.has(index)) : vertices;
+}
+
+// Use the metric FS66 grid where it fits, and the wider physical inch grid for distant artwork.
 export function exportGerber(
   geometry: GeometryDocument,
   flashSingletons = false,
   profile: GerberProfile = 'x2',
+  preferInches = false,
 ): string {
-  const coordinateWord = (integer: number) => {
+  const profilePaths = geometry.gerberProfilePaths ?? [];
+  const metricLimitMm = 999_999.999999;
+  const outsideMetricGrid = (x: number, y: number) =>
+    Math.abs(x) > metricLimitMm || Math.abs(y) > metricLimitMm;
+  const inch =
+    preferInches ||
+    (geometry.boundsMm &&
+      [geometry.boundsMm.min, geometry.boundsMm.max].some(({ x, y }) => outsideMetricGrid(x, y))) ||
+    profilePaths.some((path) => path.some(([x, y]) => outsideMetricGrid(x, y)));
+  const unitMm = inch ? 25.4 : 1;
+  const gridMm = unitMm / 1e6;
+  const unit = inch ? 'in' : 'mm';
+  const gridName = inch ? '25.4 nm' : '1 nm';
+  const keyPinDiameter = inch ? '0.014' : '0.36';
+  const keyPinRadiusWord = Math.round(Number(keyPinDiameter) * 500_000);
+  const coordinateWord = (integer: number, units = unit) => {
     if (!Number.isSafeInteger(integer) || Math.abs(integer) >= 1_000_000_000_000)
-      throw new Error('Gerber FS66 coordinate or offset exceeds ±999999.999999 mm.');
+      throw new Error(`Gerber FS66 coordinate or offset exceeds ±999999.999999 ${units}.`);
     return String(integer === 0 ? 0 : integer);
   };
-  const grid = (value: number) => Math.round(value * 1_000_000);
+  const grid = (value: number) => Math.round((value / unitMm) * 1_000_000);
   const coordinate = (value: number) => coordinateWord(grid(value));
   const position = (x: number, y: number) => `X${coordinate(x)}Y${coordinate(y)}`;
+  const dimension = (value: number) => (value / unitMm).toFixed(inch ? 10 : 6);
+  const resolvedAttributes = (
+    scope: 'TA' | 'TO',
+    attributes: Readonly<Record<string, readonly string[]>> = {},
+  ) => {
+    const name = scope === 'TA' ? '.DrillTolerance' : '.CHgt';
+    const fields = attributes[name];
+    return attributeCommands(
+      scope,
+      inch && fields && !attributeIssue(scope, name, fields)
+        ? { ...attributes, [name]: fields.map((field) => (Number(field) / unitMm).toFixed(12)) }
+        : attributes,
+    );
+  };
   const lines = [
-    'G04 Gerber Studio resolved artwork; millimetres; 1 nm grid*',
+    `G04 Gerber Studio resolved artwork; ${inch ? 'inches' : 'millimetres'}; ${gridName} grid*`,
     '%FSLAX66Y66*%',
-    '%MOMM*%',
+    inch ? '%MOIN*%' : '%MOMM*%',
     'G75*',
   ];
   let edges = 0,
@@ -457,13 +670,7 @@ export function exportGerber(
   if (
     operands &&
     operands.length <= 200_000 &&
-    operands.some(
-      ({ metadata: m }) =>
-        m.arcDraw ||
-        m.routPath !== undefined ||
-        (!m.flash &&
-          (Object.keys(m.apertureAttributes).length || Object.keys(m.objectAttributes).length)),
-    ) &&
+    operands.some(({ metadata: m }) => !m.flash) &&
     !geometry.negativeImage &&
     !geometry.gerberAnchors?.length &&
     operands.every(
@@ -493,7 +700,8 @@ export function exportGerber(
     });
     // Keep inch draws on their original grid. Rounding a centre offset
     // independently to nanometres can change the reconstructed sweep.
-    const drawCoordinate = (v: number) => coordinate(drawUnits === 'in' ? v / 25.4 : v);
+    const drawCoordinate = (v: number) =>
+      coordinateWord(Math.round((drawUnits === 'in' ? v / 25.4 : v) * 1e6), drawUnits);
     const drawPosition = (x: number, y: number) =>
       'X' + drawCoordinate(x) + 'Y' + drawCoordinate(y);
     let current: string | undefined;
@@ -536,21 +744,17 @@ export function exportGerber(
       if (attrs.length) append('%TD*%');
     }
     append('M02*');
-    const nativeLines =
-      drawUnits === 'in'
-        ? [
-            'G04 Gerber Studio native draws in inches*',
-            '%FSLAX66Y66*%',
-            '%MOIN*%',
-            'G75*',
-            ...lines.slice(checkpoint),
-          ]
-        : lines;
+    const nativeLines = [
+      `G04 Gerber Studio native draws in ${drawUnits === 'in' ? 'inches' : 'millimetres'}*`,
+      '%FSLAX66Y66*%',
+      drawUnits === 'in' ? '%MOIN*%' : '%MOMM*%',
+      'G75*',
+      ...lines.slice(checkpoint),
+    ];
     const candidate = nativeLines.join('\n') + '\n';
     const verified = interpretGerber(candidate, {
       allowLegacySyntax: false,
       skipUnknownCommands: false,
-      maxCoordinateMm: 1_000_000,
     });
     if (
       !verified.diagnostics.length &&
@@ -560,21 +764,16 @@ export function exportGerber(
         (op, i) => JSON.stringify(op.shape) === JSON.stringify(operands[i]?.shape),
       ) &&
       JSON.stringify(verified.geometry.contours) === JSON.stringify(geometry.contours)
-    ) {
-      if (geometry.boundsMm)
-        for (const edge of [geometry.boundsMm.min, geometry.boundsMm.max]) position(edge.x, edge.y);
+    )
       return candidate;
-    }
     lines.length = checkpoint;
     bytes = initialBytes;
   }
-  // Translation keys are evaluated on the same 1 nm grid as output, never on the viewer's
+  // Translation keys are evaluated on the output grid, independently of the viewer's
   // matching tolerance. Reversed traversal and cyclic start vertices describe the same boundary;
   // reflection, rotation, scale and different bulges deliberately remain different apertures.
   const normalise = (contour: Extract<Contour, { kind: 'path' }>, point: PointMm) => {
-    const world = contour.vertices.map(
-      ([x, y, bulge]) => [Number(coordinate(x)), Number(coordinate(y)), bulge] as const,
-    );
+    const world = contour.vertices.map(([x, y, bulge]) => [grid(x), grid(y), bulge] as const);
     if (
       world.length < 2 ||
       world.some((a, i) => {
@@ -582,13 +781,13 @@ export function exportGerber(
         return !b || (a[0] === b[0] && a[1] === b[1]);
       })
     )
-      throw new Error('Gerber boundary collapses on the 1 nm output grid.');
-    const x = Number(coordinate(point.x));
-    const y = Number(coordinate(point.y));
+      throw new Error(`Gerber boundary collapses on the ${gridName} output grid.`);
+    const x = grid(point.x);
+    const y = grid(point.y);
     // Subtract rounded world coordinates from the rounded flash point. This reconstructs
     // the very same grid vertices when the local outline is translated back at D03.
     const relative = world.map(
-      ([vx, vy, bulge]) => [(vx - x) / 1e6, (vy - y) / 1e6, bulge] as const,
+      ([vx, vy, bulge]) => [((vx - x) / 1e6) * unitMm, ((vy - y) / 1e6) * unitMm, bulge] as const,
     );
     const rotate = (vertices: readonly Vertex[]) => {
       let index = 0;
@@ -610,16 +809,27 @@ export function exportGerber(
   const anchors = new Map(gerberAnchors(geometry).map((anchor) => [anchor.contour, anchor]));
   const holes = geometry.contours.some((c) => c.depth % 2) ? gerberPadHoles(geometry) : undefined;
   const entries = geometry.contours
-    .map((contour, index) => {
+    .map((original, index) => {
       const anchor = anchors.get(index);
+      const contour =
+        original.kind === 'path' && (original.approximated || geometry.approximated)
+          ? {
+              ...original,
+              vertices: simplifySampledBoundary(
+                original.vertices,
+                gridMm,
+                0.0005 - geometry.toleranceMm - gridMm / Math.sqrt(2),
+              ),
+            }
+          : original;
       const point = anchor?.point ?? gerberPadCentre(contour, holes?.get(index) ?? []);
       const path = contour.kind === 'path' ? normalise(contour, point) : null;
       if (contour.kind === 'circle') {
         const diameter = Math.round(contour.radius * 2e6) / 1e6;
         if (!(diameter > 0) || !Number.isFinite(diameter))
           throw new Error('Gerber circle collapses on the 1 nm output grid.');
-        const dx = (Number(coordinate(contour.centre.x)) - Number(coordinate(point.x))) / 1e6;
-        const dy = (Number(coordinate(contour.centre.y)) - Number(coordinate(point.y))) / 1e6;
+        const dx = ((grid(contour.centre.x) - Number(coordinate(point.x))) / 1e6) * unitMm;
+        const dy = ((grid(contour.centre.y) - Number(coordinate(point.y))) / 1e6) * unitMm;
         return {
           contour,
           point,
@@ -633,8 +843,8 @@ export function exportGerber(
       // Centred horizontal/vertical capsules can use the standard obround aperture. This
       // keeps the common stencil-pad case readable by software without aperture-block support.
       const { min, max } = contourBounds(contour);
-      const width = (Number(coordinate(max.x)) - Number(coordinate(min.x))) / 1e6;
-      const height = (Number(coordinate(max.y)) - Number(coordinate(min.y))) / 1e6;
+      const width = ((grid(max.x) - grid(min.x)) / 1e6) * unitMm;
+      const height = ((grid(max.y) - grid(min.y)) / 1e6) * unitMm;
       let obround: { width: number; height: number } | null = null;
       if (
         contour.vertices.length === 4 &&
@@ -657,8 +867,8 @@ export function exportGerber(
         // the rounded reference point, including the effect of half-grid dimensions.
         if (
           capsule?.kind === 'path' &&
-          Math.abs(centre.x * 1e6 - Number(coordinate(point.x))) < 1e-6 &&
-          Math.abs(centre.y * 1e6 - Number(coordinate(point.y))) < 1e-6 &&
+          Math.abs((centre.x / unitMm) * 1e6 - grid(point.x)) < 1e-6 &&
+          Math.abs((centre.y / unitMm) * 1e6 - grid(point.y)) < 1e-6 &&
           normalise(capsule, point).key === path?.key
         )
           obround = { width, height };
@@ -668,6 +878,13 @@ export function exportGerber(
     .map((entry) => ({
       ...entry,
       enclosed: holes ? Math.abs(contourArea(entry.contour)) : 0,
+      notches:
+        entry.path &&
+        !entry.anchor?.provenance?.nonFlash &&
+        !geometry.approximated &&
+        !entry.contour.approximated
+          ? gerberNotchedRectangle(entry.path.vertices, grid, gridMm)
+          : undefined,
       key:
         profile === 'x2' && entry.anchor?.apertureAttributes
           ? JSON.stringify([entry.key, entry.anchor.apertureAttributes])
@@ -676,11 +893,12 @@ export function exportGerber(
     .sort((a, b) => b.enclosed - a.enclosed || a.contour.depth - b.contour.depth);
   const counts = new Map<string, number>();
   for (const { path } of entries) if (path) counts.set(path.key, (counts.get(path.key) ?? 0) + 1);
-  const writesFlash = ({ path, contour, anchor }: (typeof entries)[number]) =>
+  const writesFlash = ({ path, contour, anchor, notches }: (typeof entries)[number]) =>
     anchor?.provenance?.nonFlash && !anchor.custom
       ? false
       : !path ||
         !!anchor ||
+        !!notches ||
         (flashSingletons && contour.depth % 2 === 0) ||
         (counts.get(path.key) ?? 0) > 1;
   const fitsOutlineMacro = ({ path, obround }: (typeof entries)[number]) =>
@@ -690,7 +908,9 @@ export function exportGerber(
     path.vertices.length <= 5000 &&
     path.vertices.every((v) => v[2] === 0);
   const usesRegions = entries.some(
-    (entry) => !writesFlash(entry) || (entry.path && !entry.obround && !fitsOutlineMacro(entry)),
+    (entry) =>
+      !writesFlash(entry) ||
+      (entry.path && !entry.obround && !entry.notches && !fitsOutlineMacro(entry)),
   );
   // Pure flash images need no spare drawing aperture. Region/block output selects a small
   // circular tool only to satisfy readers that require a selected aperture inside regions.
@@ -710,13 +930,13 @@ export function exportGerber(
       const end = vertices[(index + 1) % vertices.length];
       if (!end) throw new Error('Missing Gerber boundary endpoint.');
       if (position(start[0], start[1]) === position(end[0], end[1]))
-        throw new Error('Gerber boundary collapses on the 1 nm output grid.');
+        throw new Error(`Gerber boundary collapses on the ${gridName} output grid.`);
       if (start[2]) {
         const arc = bulgeArc(start, end);
         // Short arcs below half a grid step of sagitta are more stable
         // as chords. Split major arcs to avoid near-full endpoint ambiguity.
         const sagitta = 2 * arc.radius * Math.sin(arc.sweep / 4) ** 2;
-        if (Math.abs(arc.sweep) < Math.PI && sagitta <= 0.0000005) {
+        if (Math.abs(arc.sweep) < Math.PI && sagitta <= 0.0000005 * unitMm) {
           append(`G01*${position(end[0], end[1])}D01*`);
           continue;
         }
@@ -756,45 +976,50 @@ export function exportGerber(
   // Definitions precede image objects. A block contains one dark boundary; the image polarity
   // at each flash supplies its material/hole role, preserving depth-ordered island restoration.
   for (const entry of entries) {
-    const { contour, path, key, circle, obround } = entry;
-    if (contour.kind === 'circle') {
-      // A flash validates its full footprint, not only its placement centre.
-      for (const value of [
-        contour.centre.x - contour.radius,
-        contour.centre.x + contour.radius,
-        contour.centre.y - contour.radius,
-        contour.centre.y + contour.radius,
-      ])
-        coordinate(value);
-    }
+    const { path, key, circle, obround, notches } = entry;
     if (!writesFlash(entry) || key === undefined || apertures.has(key)) continue;
     const dcode = nextDcode++;
     apertures.set(key, dcode);
-    const ta = profile === 'x2' ? attributeCommands('TA', entry.anchor?.apertureAttributes) : [];
+    const ta = profile === 'x2' ? resolvedAttributes('TA', entry.anchor?.apertureAttributes) : [];
     for (const command of ta) append(command);
     if (circle) {
       const { diameter, dx, dy } = circle;
       if (dx || dy) {
-        append(`%AMSHAPE${dcode}*1,1,${diameter.toFixed(6)},${dx.toFixed(6)},${dy.toFixed(6)},0*%`);
+        append(`%AMSHAPE${dcode}*1,1,${dimension(diameter)},${dimension(dx)},${dimension(dy)},0*%`);
         append(`%ADD${dcode}SHAPE${dcode}*%`);
-      } else append(`%ADD${dcode}C,${diameter.toFixed(6)}*%`);
+      } else append(`%ADD${dcode}C,${dimension(diameter)}*%`);
     } else if (obround) {
-      append(`%ADD${dcode}O,${obround.width.toFixed(6)}X${obround.height.toFixed(6)}*%`);
+      append(`%ADD${dcode}O,${dimension(obround.width)}X${dimension(obround.height)}*%`);
+    } else if (notches) {
+      const decimal = (words: number) => (words / 1e6).toFixed(7);
+      append(`%AMSHAPE${dcode}*`);
+      // Transparent cuts keep this one flash and affect only its own footprint.
+      for (const [index, { min, max }] of notches.entries())
+        append(
+          `21,${index ? 0 : 1},${decimal(max[0] - min[0])},${decimal(max[1] - min[1])},${decimal((min[0] + max[0]) / 2)},${decimal((min[1] + max[1]) / 2)},0*`,
+        );
+      append('%');
+      append(`%ADD${dcode}SHAPE${dcode}*%`);
     } else if (
       entry.anchor?.apertureAttributes?.['.AperFunction']?.[0] === 'ComponentPin' &&
       path?.vertices.length === 4 &&
-      path.vertices.every(
-        ([x, y, b]) =>
-          !b && ((Math.abs(x) === 0.18 && y === 0) || (x === 0 && Math.abs(y) === 0.18)),
-      )
+      path.vertices.every(([x, y, b]) => {
+        const xWord = grid(x);
+        const yWord = grid(y);
+        return (
+          !b &&
+          ((Math.abs(xWord) === keyPinRadiusWord && yWord === 0) ||
+            (xWord === 0 && Math.abs(yWord) === keyPinRadiusWord))
+        );
+      })
     ) {
-      append(`%ADD${dcode}P,0.36X4*%`);
+      append(`%ADD${dcode}P,${keyPinDiameter}X4*%`);
     } else if (path && fitsOutlineMacro(entry)) {
       // Outline macros have wider reader support than aperture blocks. The repeated first vertex
       // closes the macro explicitly; signed winding does not create an implicit hole.
       const closed = [...path.vertices, path.vertices[0] as Vertex];
       append(
-        `%AMSHAPE${dcode}*4,1,${path.vertices.length},${closed.flatMap(([x, y]) => [x.toFixed(6), y.toFixed(6)]).join(',')},0*%`,
+        `%AMSHAPE${dcode}*4,1,${path.vertices.length},${closed.flatMap(([x, y]) => [dimension(x), dimension(y)]).join(',')},0*%`,
       );
       append(`%ADD${dcode}SHAPE${dcode}*%`);
     } else if (path) {
@@ -840,7 +1065,7 @@ export function exportGerber(
     const dcode = writesFlash(entry) && key !== undefined ? apertures.get(key) : undefined;
     if (dcode !== undefined) {
       selectTool(dcode);
-      const to = profile === 'x2' ? attributeCommands('TO', entry.anchor?.objectAttributes) : [];
+      const to = profile === 'x2' ? resolvedAttributes('TO', entry.anchor?.objectAttributes) : [];
       for (const command of to) append(command);
       append(`${position(point.x, point.y)}D03*`);
       if (to.length) append('%TD*%');
@@ -849,8 +1074,8 @@ export function exportGerber(
       const attrs =
         profile === 'x2'
           ? [
-              ...attributeCommands('TA', entry.anchor?.apertureAttributes),
-              ...attributeCommands('TO', entry.anchor?.objectAttributes),
+              ...resolvedAttributes('TA', entry.anchor?.apertureAttributes),
+              ...resolvedAttributes('TO', entry.anchor?.objectAttributes),
             ]
           : [];
       const id = group(entry);

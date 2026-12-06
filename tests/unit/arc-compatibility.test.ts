@@ -144,12 +144,36 @@ describe('independently approved source arc deviation', () => {
     expect(stroke.centre.y + stroke.trackRadius * Math.sin(endAngle)).toBeCloseTo(4.00001, 10);
   });
 
-  it('uses a physical configurable limit and keeps unsafe arcs fatal', () => {
+  it('admits a quarter turn with 6 µm deviation, honours an explicit cap and rejects exterior centres', async () => {
     const source = `${header}G03X0Y4006000I-4000000J0D01*M02*`;
-    expect(interpretGerber(source).geometry).toBeNull();
-    expect(
-      interpretGerber(source).diagnostics.find((d) => d.code === 'INVALID_ARC')?.message,
-    ).toContain('limit 0.005 mm');
+    const result = interpretGerber(source);
+    expect(errors(result)).toEqual([]);
+    const [layer] = await importFiles(
+      [{ name: 'quarter.gbr', size: source.length, text: async () => source }],
+      () => 'quarter',
+    );
+    expect(layer?.state).toBe('ready');
+    expect(layer?.geometry?.contours).toEqual(result.geometry?.contours);
+    const shape = result.geometry?.sourceOperations?.[0]?.shape;
+    if (shape?.kind !== 'arcStroke') throw new Error('Missing reconstructed arc');
+    // Project the source centre onto the perpendicular bisector of the chord.
+    const correction = (4.006 ** 2 - 4 ** 2) / (2 * (4 ** 2 + 4.006 ** 2));
+    expect(shape.centre.x).toBeCloseTo(-4 * correction, 11);
+    expect(shape.centre.y).toBeCloseTo(4.006 * correction, 11);
+    for (let n = 0; n <= 100; n++) {
+      const angle = shape.startAngle + (shape.sweep * n) / 100;
+      const distance = Math.hypot(
+        shape.centre.x + shape.trackRadius * Math.cos(angle),
+        shape.centre.y + shape.trackRadius * Math.sin(angle),
+      );
+      expect(distance).toBeGreaterThanOrEqual(4 - 1e-10);
+      expect(distance).toBeLessThanOrEqual(4.006 + 1e-10);
+    }
+    const capped = interpretGerber(source, { maxArcDeviationMm: 0.005 });
+    expect(capped.geometry).toBeNull();
+    expect(capped.diagnostics.find((d) => d.code === 'INVALID_ARC')?.message).toContain(
+      'limit 0.005 mm',
+    );
     expect(errors(interpretGerber(source, { maxArcDeviationMm: 0.01 }))).toEqual([]);
     expect(
       interpretGerber(`${header}G03X0Y4000010I-4000000J0D01*M02*`, { maxArcDeviationMm: 0 })
@@ -157,7 +181,13 @@ describe('independently approved source arc deviation', () => {
     ).toBeNull();
     expect(interpretGerber(`${header}G03X4000010Y0I-4000000J0D01*M02*`).geometry).toBeNull();
     expect(interpretGerber(`${header}G03X0Y4000000I0J0D01*M02*`).geometry).toBeNull();
-    expect(interpretGerber(`${header}G03X0Y5000000I-4000000J0D01*M02*`).geometry).toBeNull();
+    expect(interpretGerber(`${header}G03X5000000Y1I-4000000J0D01*M02*`).diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'INVALID_ARC',
+        message: expect.stringContaining('outside its endpoints'),
+        span: expect.any(Object),
+      }),
+    );
   });
 
   it('validates file/standalone configuration and imports approved rounded arcs', async () => {

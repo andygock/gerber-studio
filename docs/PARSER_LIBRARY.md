@@ -10,6 +10,8 @@ Publishable TypeScript package: `@gerber-studio/gerber-parser`. Located at `pack
 
 The parser preserves numeric lexemes and source formatting. The interpreter owns format-dependent coordinate interpretation and modal state. The parser consumes the complete input or reports an error, and provides stable diagnostic codes. Strict parsing reports unknown commands as errors. Permissive parsing preserves them with warnings. By default the interpreter skips these commands and marks the recovered image as provisional with source-located warnings. Set the interpreter option `skipUnknownCommands: false` to require complete interpretation. Malformed recognised commands remain errors.
 
+Use `allowLegacySyntax: false` to require current syntax. For macro expressions the current grammar permits a unary sign at the start of an expression or a parenthesised subexpression. Primitive-zero comments occupy one line. Comma-separated primitive expressions can be folded across lines.
+
 ## Runtime and dependency rules
 
 - Pure TypeScript/JavaScript, ESM and type declarations, `exports` map, `sideEffects: false` where demonstrably true.
