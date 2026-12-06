@@ -6,13 +6,15 @@ When Gerber interpretation skips an unimplemented command, the layer retains a s
 
 Separate drawings carry their declared layer functions. When a manufacturing layer contains objects declared `.AperFunction,NonMaterial`, including inside flashed aperture blocks, Gerber Studio reports the source location and preserves the image. Exports flag the mixed artwork, and affected registration and netlist results are inconclusive.
 
-Complete-set registration compares `.AperFunction,Profile` replicas with the separate profile in their shared declared coordinate frame. Drawn profiles use the tool centreline and region-only copies use the boundary of the labelled dark and clear regions. The comparison includes cutouts and ignores segmentation and traversal direction. Missing or invalid reference paths and ambiguous tolerance cases produce inconclusive findings.
+Complete-set registration compares `.AperFunction,Profile` replicas with the separate profile in their shared declared coordinate frame. Drawn profiles use the tool centreline, and filled regions contribute their physical boundaries. Mixed profiles combine both, including cutouts defined by a retraced cut-in. The comparison ignores segmentation and traversal direction. Missing or invalid reference paths and ambiguous tolerance cases produce inconclusive findings.
 
 Registration checks that declared plated castellated bores cross an outer or cutout edge of a separate profile in the same declared frame. Netlist verification clips copper to that profile, subtracts the castellation bores through their declared spans and checks each retained plated arc independently. Splitting a straight edge or circular cutout into equivalent pieces preserves the result. A transverse crossing exactly at a corner can also be checked. Rounded profiles, tangencies and marginal contacts can leave the result inconclusive.
 
 Registration also checks paste components against a single matching declared pad in the shared coordinate frame. Overhangs beyond a CuDef copper footprint or an SMDef mask opening produce advisories. Shared apertures, missing mask evidence and contacts within tolerance produce inconclusive findings. Pads may have no paste component.
 
 If a later clear can reach a declared pad, mask, legend and paste checks use the copper that survives inside its original flash boundary. Copper restored by later dark objects contributes to physical coverage. The check makes no inference about which pin owns that restored material.
+
+Component pin registration checks whether a later clear affects the attributed copper at the marker. A clear that removes that copper or puts the marker within the boundary tolerance leaves the association inconclusive unless a later flash carries the same pin reference.
 
 Netlist verification uses the pin and net of each placed aperture-block member, including nested transformations and clear siblings. Conflicting labels, named nets without a verifiable pin and repeated placement of the same block terminal remain inconclusive. Older project snapshots with attributed blocks may need the original source reimported to recover the member placements.
 

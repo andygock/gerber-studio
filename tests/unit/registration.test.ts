@@ -359,6 +359,30 @@ it('matches mixed units on the copper layer referenced by an embedded component'
   ]);
 });
 
+it('checks the attributed copper under a component pin after ordered clears', () => {
+  const marker = component(2000000);
+  const flash = '%TO.P,U1,2*%D10*X2000000Y2000000D03*%TD*%';
+  const clear = (x: number) => `%LPC*%D11*X${x}Y2000000D03*%LPD*%`;
+  const copper = (body: string) =>
+    layer('Copper', 'Copper,L2,Bot', `%ADD10C,1*%%ADD11C,2*%${body}D10*X8000000Y0D03*`);
+  const inconclusive = [expect.stringContaining('cannot verify the copper pad for U1 pin 2')];
+  expect(validateGerberRegistration([marker, copper(clear(2000000) + flash)])).toEqual([]);
+  expect(validateGerberRegistration([marker, copper(flash + clear(2000000))])).toEqual(
+    inconclusive,
+  );
+  expect(validateGerberRegistration([marker, copper(flash + clear(2000000) + flash)])).toEqual([]);
+  expect(
+    validateGerberRegistration([
+      marker,
+      copper(`${flash}${clear(2000000)}D10*X2000000Y2000000D03*`),
+    ]),
+  ).toEqual(inconclusive);
+  expect(validateGerberRegistration([marker, copper(flash + clear(3200000))])).toEqual([]);
+  expect(validateGerberRegistration([marker, copper(flash + clear(3000000))])).toEqual(
+    inconclusive,
+  );
+});
+
 it('matches a backdrill to a coaxial plated bore with the same nominal diameter and a larger span', () => {
   expect(validateGerberRegistration([plated(), backdrill('0.4')])).toEqual([]);
   expect(validateGerberRegistration([plated(), backdrill('0.5')])).toEqual([
@@ -629,6 +653,41 @@ it('removes a clear region covered by a later dark region in a mixed profile', (
   expect(validateGerberRegistration([reference, mixed(outline + '%LPC*%' + hole)])).toContainEqual(
     expect.stringContaining('profile replica differs'),
   );
+});
+
+it('compares the physical edges of a cut-in region in a mixed profile', () => {
+  const tool = '%ADD10C,0*%D10*';
+  const outer = 'G01*X0Y0D02*X4000000D01*Y4000000D01*X0D01*Y0D01*';
+  const hole = 'G01*X1000000Y1000000D02*X3000000D01*Y3000000D01*X1000000D01*Y1000000D01*';
+  const other = 'G01*X8000000Y0D02*X14000000D01*Y4000000D01*X8000000D01*Y0D01*';
+  const cutIn =
+    'G01*G36*X0Y1000000D02*Y0D01*X4000000D01*Y4000000D01*X0D01*Y1000000D01*' +
+    'X1000000D01*Y3000000D01*X3000000D01*Y1000000D01*X1000000D01*X0D01*G37*';
+  const reference = layer('Board', 'Profile,NP', tool + outer + hole + other);
+  const mixed = layer('Mixed board', 'Profile,NP', tool + cutIn + other);
+  const labelled = `%TA.AperFunction,Profile*%${tool}`;
+  const replica = layer('Replica', 'Legend,Top', labelled + cutIn + other);
+  expect(validateGerberRegistration([reference, replica])).toEqual([]);
+  const drill = (x: number) =>
+    layer(
+      'Drill',
+      'Plated,1,2,PTH',
+      `%TA.AperFunction,CastellatedDrill*%%ADD10C,0.4*%D10*X${x}Y1000000D03*`,
+    );
+  expect(validateGerberRegistration([mixed, drill(500000)])).toEqual([
+    expect.stringContaining('does not cross a board edge'),
+  ]);
+  expect(validateGerberRegistration([mixed, drill(1100000)])).toEqual([]);
+
+  const enclosing = 'G01*X-1000000Y-1000000D02*X6000000D01*Y5000000D01*X-1000000D01*Y-1000000D01*';
+  const clear = layer('Clear cut-in', 'Legend,Top', `${labelled}${enclosing}%LPC*%${cutIn}`);
+  const island = layer('Board with island', 'Profile,NP', tool + enclosing + outer + hole);
+  expect(validateGerberRegistration([island, clear])).toEqual([]);
+
+  const smallHole = 'G01*X300000Y800000D02*X700000D01*Y1200000D01*X300000D01*Y800000D01*';
+  const twoHoles = layer('Board with two holes', 'Profile,NP', tool + outer + hole + smallHole);
+  const crossedBridge = layer('Replica with two holes', 'Legend,Top', labelled + cutIn + smallHole);
+  expect(validateGerberRegistration([twoHoles, crossedBridge])).toEqual([]);
 });
 
 it('identifies a relative reflection from three non-collinear pin references across declarations', () => {

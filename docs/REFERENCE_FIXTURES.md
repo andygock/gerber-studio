@@ -518,3 +518,14 @@ In the single-copy-axis SR cases, 10³⁰⁸ inches is an unused finite decimal.
 Using the same 10³⁰⁸ inch pitch on either active axis would need an offset of 2.54 × 10³⁰⁹ mm. Both variants fail at the closing SR with a source-located resource diagnostic before any copies are allocated.
 
 Twelve further strict macro cases divided 2 × 10ⁿ by 10ⁿ for n = 12, 18, 50, 150, 300 and 307 in both units. The result is a disc of radius 1 mm or 25.4 mm, with exact topology, radius agreement within 10⁻¹² mm and area agreement within 10⁻¹⁰ mm².
+
+### Mixed profile cut-ins and cleared component pads
+
+Codex, 2026-12-06. The [registration cases](../tests/unit/registration.test.ts) use a 4 × 4 mm region with a 2 × 2 mm square hole, plus a separate drawn rectangle. The paired cut-in from (0, 1) to (1, 1) mm contributes no physical edge. A 0.4 mm bore centred at (0.5, 1) mm is 0.5 mm from the nearest physical edge. Moving it to (1.1, 1) mm brings it within 0.1 mm of the hole edge. Both distances differ from the bore radius by more than the 1 µm registration tolerance. A second 0.4 × 0.4 mm cutout centred at (0.5, 1) mm crosses the bridge in two places and remains 0.3 mm from the nearest physical edges.
+
+For pin registration, a 2 mm diameter clear centred on the 1 mm diameter attributed pad erases all its copper. Moving the clear centre from (2, 2) to (3.2, 2) mm leaves the pin position 0.2 mm outside the clear and preserves copper at the pin. A clear centred at (3, 2) mm puts the pin on the clear boundary. An attributed flash after the clear supplies a new pad, while an unlabelled flash supplies copper without a pin association.
+
+| Synthetic Gerber source | UTF-8 SHA-256 |
+| --- | --- |
+| Mixed profile with horizontal cut-in | `8243d28bdbd966e5cf4ba558b51b6bba76da628ce3f31d68b6568b814b40e422` |
+| Copper with fully erased component pad | `682b0506deba9a96f49d724aab7232b173b7955e924fa6170548e7a2375d709b` |

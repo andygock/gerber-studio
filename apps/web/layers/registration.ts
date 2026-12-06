@@ -10,6 +10,7 @@ import {
   edgePoint,
   GEOMETRY_GRID_MM,
   type GeometryDocument,
+  profileRings,
   resolveExposures,
   type Shape,
   selectionItems,
@@ -91,33 +92,81 @@ function mixedProfileContours(
   operations: readonly Operation[],
   charge: (work: number) => void,
 ): readonly Contour[] | undefined {
-  const regions = new Map<string, { order: number; dark: boolean }>();
+  type Region = { order: number; dark: boolean; split: boolean };
+  type Material = { material: boolean; order: number };
+  type Path = Extract<Contour, { kind: 'path' }>;
+  const regions = new Map<string, Region>();
+  function ringsFor(vertices: Path['vertices']) {
+    charge(vertices.length);
+    const rings = profileRings(vertices);
+    if (!rings) return;
+    const contours = rings.map((ring): Path => ({ kind: 'path', vertices: ring, depth: 0 }));
+    const keys = contours.map(gerberBoundaryKey);
+    if (!keys.includes(null)) return { contours, key: JSON.stringify(keys.sort()) };
+  }
   for (const [order, { metadata, shape, polarity }] of operations.entries()) {
     if (metadata.aperture !== null) continue;
     if (shape.kind !== 'region') return;
     for (const vertices of shape.contours) {
-      charge(vertices.length);
-      const key = gerberBoundaryKey({ kind: 'path', vertices, depth: 0 });
-      if (key === null || regions.has(key)) return;
-      regions.set(key, { order, dark: polarity === 'dark' });
+      const rings = ringsFor(vertices);
+      if (!rings || regions.has(rings.key)) return;
+      regions.set(rings.key, {
+        order,
+        dark: polarity === 'dark',
+        split: rings.contours.length > 1,
+      });
     }
   }
-  const entries = paths.map((vertices) => {
-    const contour = { kind: 'path', vertices, depth: 0 } as const;
-    charge(vertices.length);
-    const key = gerberBoundaryKey(contour);
-    const region = key === null ? undefined : regions.get(key);
-    if (key !== null) regions.delete(key);
-    return { contour, region, area: contourArea(contour) };
-  });
+  const entries: { contour: Path; region: Region | undefined; area: number }[] = [];
+  for (const vertices of paths) {
+    const rings = ringsFor(vertices);
+    if (!rings) return;
+    const region = regions.get(rings.key);
+    regions.delete(rings.key);
+    for (const contour of rings.contours)
+      entries.push({ contour, region, area: contourArea(contour) });
+  }
   if (regions.size) return;
   entries.sort((a, b) => b.area - a.area);
   const query = boundsQuery(
     entries.map(({ contour }) => contourBounds(contour)),
     0,
   );
-  const state: { material: boolean; depth: number; order: number }[] = [];
+  const outside = { material: false, depth: 0, order: -1 };
+  const state: (Material & { depth: number; parent: number })[] = [];
   const contours: Contour[] = [];
+
+  function cross(enclosing: Material, region: Region | undefined): Material {
+    if (!region) return { material: !enclosing.material, order: enclosing.order };
+    return region.order > enclosing.order
+      ? { material: region.dark, order: region.order }
+      : enclosing;
+  }
+
+  function insideSplitRegion(index: number, parent: number): Material {
+    const ancestry = [index];
+    for (let i = parent; i >= 0; i = state[i]?.parent ?? -1) {
+      charge(1);
+      ancestry.push(i);
+    }
+    ancestry.reverse();
+    // Within a hole the region has no exposure. Replay the enclosing
+    // boundaries with only the regions that cover this side of the loop.
+    const active = new Map<Region, number>();
+    for (const i of ancestry) {
+      const region = entries[i]?.region;
+      if (!region) continue;
+      if (active.has(region)) active.delete(region);
+      else active.set(region, i);
+    }
+    let inside: Material = outside;
+    for (const i of ancestry) {
+      const region = entries[i]?.region;
+      if (!region || active.get(region) === i) inside = cross(inside, region);
+    }
+    return inside;
+  }
+
   for (const [index, { contour, region }] of entries.entries()) {
     const first = contour.vertices[0];
     if (!first) return;
@@ -131,18 +180,17 @@ function mixedProfileContours(
       }
       return false;
     });
-    const enclosing = state[parent] ?? { material: false, depth: 0, order: -1 };
+    const enclosing = state[parent] ?? outside;
     // A closed tool path changes the material side at its centreline.
     // An explicit region sets that side by polarity unless a later region
     // already covers it, in which case it leaves no effective boundary.
-    const effectiveRegion = region && region.order > enclosing.order ? region : undefined;
-    const material = region ? (effectiveRegion?.dark ?? enclosing.material) : !enclosing.material;
-    const changesMaterial = material !== enclosing.material;
+    const inside = region?.split ? insideSplitRegion(index, parent) : cross(enclosing, region);
+    const changesMaterial = inside.material !== enclosing.material;
     if (changesMaterial) contours.push({ ...contour, depth: enclosing.depth });
     state.push({
-      material,
+      ...inside,
       depth: enclosing.depth + Number(changesMaterial),
-      order: effectiveRegion?.order ?? enclosing.order,
+      parent,
     });
   }
   return contours;
@@ -304,7 +352,7 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
   });
   const copper = new Map<number, Layer[]>();
   const placements = new Map<string, Layer>();
-  const pins = new Map<Layer, Map<string, Operation[]>>();
+  const pins = new Map<Layer, ReturnType<typeof pinRegistration>>();
   const plated = new Map<string, Bore[]>();
   const platedFrames = new Set<string>();
   let work = 0;
@@ -321,7 +369,53 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
     findings.push(`Registration inconclusive: ${layer.displayName} ${reason}`);
   }
 
-  function matchesPad(point: PointMm, operation: Operation): boolean | undefined {
+  function pointInShape(point: PointMm, shape: Shape, margin: number): boolean | undefined {
+    let count = 0;
+    for (const contour of shapeContours(shape)) {
+      charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
+      if (boundaryEdges(contour).some((edge) => distanceToEdge(point, edge) <= margin))
+        return undefined;
+      if (contourContains(contour, point)) count++;
+    }
+    return count % 2 === 1;
+  }
+
+  function pinRegistration(operations: readonly Operation[], uncertaintyMm: number) {
+    charge(operations.length);
+    const pads = new Map<string, { operation: Operation; index: number }[]>();
+    const clears: { shape: Shape; index: number }[] = [];
+    for (const [index, operation] of operations.entries()) {
+      if (operation.polarity === 'clear') clears.push({ shape: operation.shape, index });
+      const id = identifier(operation);
+      if (!id) continue;
+      const group = pads.get(id) ?? [];
+      group.push({ operation, index });
+      pads.set(id, group);
+    }
+    const margin = toleranceMm + uncertaintyMm;
+    const nearClear = boundsQuery(
+      clears.map(({ shape }) => shapeBounds(shape)),
+      margin,
+    );
+    function hasLaterClear(
+      after: number,
+      bounds: BoundsMm,
+      touches: (shape: Shape) => boolean,
+    ): boolean {
+      return nearClear(bounds, clears.length, (candidate) => {
+        charge(1);
+        const clear = clears[candidate];
+        return !!clear && clear.index > after && touches(clear.shape);
+      });
+    }
+    return { pads, hasLaterClear, lastClear: clears.at(-1)?.index ?? -1, margin };
+  }
+
+  function matchesPad(
+    point: PointMm,
+    { operation, index }: { operation: Operation; index: number },
+    { hasLaterClear, lastClear, margin }: ReturnType<typeof pinRegistration>,
+  ): boolean | undefined {
     const { metadata, polarity, shape } = operation;
     const role = metadata.apertureAttributes['.AperFunction']?.[0] ?? '';
     const origin = metadata.flash?.origin ?? metadata.blockFlashOrigin;
@@ -331,16 +425,24 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
       ['ViaPad', 'WasherPad', 'EtchedComponent', 'ViaDrill'].includes(role)
     )
       return undefined;
-    if (Math.hypot(point.x - origin.x, point.y - origin.y) <= toleranceMm) return true;
-    const contours = shapeContours(shape);
-    let count = 0;
-    for (const contour of contours) {
-      charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
-      if (boundaryEdges(contour).some((edge) => distanceToEdge(point, edge) <= toleranceMm))
-        return undefined;
-      if (contourContains(contour, point)) count++;
-    }
-    return count % 2 === 1;
+    const atOrigin = Math.hypot(point.x - origin.x, point.y - origin.y) <= toleranceMm;
+    if (atOrigin && index >= lastClear) return true;
+    const inside = pointInShape(point, shape, toleranceMm);
+    if (!atOrigin && inside !== true) return inside;
+    // Later clear material can invalidate the pin association. A later
+    // unlabelled dark flash supplies material without restoring that association.
+    if (
+      hasLaterClear(
+        index,
+        { min: point, max: point },
+        (clear) => pointInShape(point, clear, margin) !== false,
+      ) ||
+      // An annular pad's reference point can lie in its hole. If a later
+      // clear can reach the annulus, the reference point alone is insufficient.
+      (atOrigin && inside !== true && hasLaterClear(index, shapeBounds(shape), () => true))
+    )
+      return undefined;
+    return true;
   }
 
   function checkMissingOperations(layer: Layer, operations: readonly Operation[], role: string) {
@@ -1088,18 +1190,14 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
           );
           continue;
         }
-        let pads = pins.get(target);
-        if (!pads) {
-          pads = new Map();
-          charge(copperOperations.length);
-          for (const operation of copperOperations) {
-            const id = identifier(operation);
-            if (!id) continue;
-            const group = pads.get(id) ?? [];
-            group.push(operation);
-            pads.set(id, group);
-          }
-          pins.set(target, pads);
+        let registration = pins.get(target);
+        if (!registration) {
+          const image = target.geometry;
+          registration = pinRegistration(
+            copperOperations,
+            image?.approximated ? image.toleranceMm : 0,
+          );
+          pins.set(target, registration);
         }
 
         const declared = sameFrame(layer, target);
@@ -1131,13 +1229,13 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
             continue;
           }
           const [ref, pin] = metadata.objectAttributes['.P'] ?? [];
-          const candidates = pads.get(id) ?? [];
+          const candidates = registration.pads.get(id) ?? [];
           charge(candidates.length);
           const markerNet = metadata.objectAttributes['.N'];
           const markerFunction = metadata.objectAttributes['.P']?.[2];
           if (
             declared &&
-            candidates.some(({ metadata: pad }) => {
+            candidates.some(({ operation: { metadata: pad } }) => {
               const nets = pad.objectAttributes['.N'];
               const fn = pad.objectAttributes['.P']?.[2];
               return (
@@ -1151,11 +1249,11 @@ export function validateGerberRegistration(layers: readonly Layer[]): string[] {
             );
           let ambiguous = false;
           const matches = candidates.some((candidate) => {
-            const result = matchesPad(point, candidate);
+            const result = matchesPad(point, candidate, registration);
             ambiguous ||= result === undefined;
             return result === true;
           });
-          const sole = candidates.length === 1 ? candidates[0]?.metadata : undefined;
+          const sole = candidates.length === 1 ? candidates[0]?.operation.metadata : undefined;
           const pad = sole?.flash?.origin ?? sole?.blockFlashOrigin;
           if (pad && !ambiguous) {
             outsidePad ||= !matches;

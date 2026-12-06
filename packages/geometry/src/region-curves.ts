@@ -182,15 +182,69 @@ export function validateRegionCurves(
   return uncertainClearance;
 }
 
+export function profileRings(vertices: readonly Vertex[]): (readonly Vertex[])[] | undefined {
+  const points = vertices.map(([x, y]) => `${x},${y}`);
+  if (new Set(points).size === points.length) return [vertices];
+  const lines = new Map<string, number>();
+  const bridges = new Set<number>();
+  for (const [index, [, , bulge]] of vertices.entries()) {
+    if (bulge) continue;
+    const end = (index + 1) % vertices.length;
+    const key = `${points[index]}:${points[end]}`;
+    const reverse = lines.get(`${points[end]}:${points[index]}`);
+    if (lines.has(key)) return;
+    lines.set(key, index);
+    if (reverse !== undefined) {
+      bridges.add(reverse);
+      bridges.add(index);
+    }
+  }
+  if (!bridges.size) return [vertices];
+
+  // Both traversals of a cut-in have zero fill. After dropping them, follow
+  // the remaining edges by endpoint to retain the exact line and arc loops.
+  const outgoing = new Map<string, number>();
+  for (const [index, point] of points.entries()) {
+    if (bridges.has(index)) continue;
+    if (outgoing.has(point)) return;
+    outgoing.set(point, index);
+  }
+  const rings: Vertex[][] = [];
+  for (const start of outgoing.keys()) {
+    const ring: Vertex[] = [];
+    let point = start;
+    do {
+      const index = outgoing.get(point);
+      if (index === undefined) return;
+      const vertex = vertices[index];
+      const next = points[(index + 1) % vertices.length];
+      if (!vertex || next === undefined) return;
+      outgoing.delete(point);
+      ring.push(vertex);
+      point = next;
+    } while (point !== start);
+    if (ring.length < 2) return;
+    rings.push(ring);
+  }
+  return rings.length ? rings : undefined;
+}
+
 // Distinct profile loops cannot share even an endpoint. Work on centrelines
 // so zero-width cutouts and non-zero-width profile tools obey the same rule.
 export function conflictingProfilePath(paths: readonly (readonly Vertex[])[]): number | undefined {
   const edges: (Edge & { path: number })[] = [];
-  for (const [path, vertices] of paths.entries())
-    for (const [i, start] of vertices.entries()) {
-      const end = vertices[i + 1];
-      if (end) edges.push({ path, start, end, arc: start[2] ? bulgeArc(start, end) : null });
-    }
+  for (const [path, vertices] of paths.entries()) {
+    const first = vertices[0];
+    const last = vertices.at(-1);
+    const closed = first && last && first[0] === last[0] && first[1] === last[1];
+    const rings = closed ? profileRings(vertices.slice(0, -1)) : [vertices];
+    if (!rings) throw new Error('Could not separate profile cut-in boundaries.');
+    for (const ring of rings)
+      for (const [i, start] of ring.entries()) {
+        const end = ring[i + 1] ?? (closed ? ring[0] : undefined);
+        if (end) edges.push({ path, start, end, arc: start[2] ? bulgeArc(start, end) : null });
+      }
+  }
   const bounds = edges.map(({ start, end }) =>
     contourBounds({ kind: 'path', depth: 0, vertices: [start, [end[0], end[1], 0]] }),
   );
