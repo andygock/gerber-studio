@@ -8,7 +8,7 @@ const result = parseGerber('%FSLAX26Y26*%%MOMM*%M02*');
 for (const diagnostic of result.diagnostics) console.log(diagnostic.code);
 ```
 
-`parseGerber(source, options?)` accepts an ASCII string or Uint8Array. It returns readonly typed commands, diagnostics and source information. It has no mutable cross-call state. Coordinates, aperture modifiers and macro expressions preserve original lexemes; units/modal interpretation and geometry belong to a separate interpreter. Invalid ASCII is diagnosed without replacement decoding.
+`parseGerber(source, options?)` accepts a string or UTF-8 Uint8Array. It returns readonly typed commands, diagnostics and source information. It has no mutable cross-call state. Coordinates, aperture modifiers and macro expressions preserve original lexemes; units/modal interpretation and geometry belong to a separate interpreter. Invalid byte encoding is diagnosed without replacement decoding.
 
 ## Syntax scope
 

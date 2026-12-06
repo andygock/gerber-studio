@@ -7,6 +7,7 @@ import {
   shapeContours,
   type Vertex,
 } from '@gerber-studio/geometry';
+import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
 import { gerberAnchors, gerberPadCentre, gerberPadHoles } from '../artwork/gerber-anchors';
 import { combineArtwork } from '../artwork/replacement';
@@ -16,6 +17,9 @@ export function exportGerberLayers(
   layers: readonly {
     readonly geometry: GeometryDocument | null;
     readonly visible: boolean;
+    readonly attributes?: Readonly<Record<string, readonly string[]>>;
+    readonly source?: string | Uint8Array;
+    readonly sourceFormat?: 'gerber' | 'svg';
     readonly artworkEdited?: boolean | undefined;
   }[],
 ): string {
@@ -28,11 +32,61 @@ export function exportGerberLayers(
       ? selected[0]
       : combineArtwork(selected.map((geometry) => ({ geometry, polarity: 'dark' })));
   if (!geometry) throw new Error('No resolved artwork.');
+  // Projects retain historical source after edits. Verify material before replay.
+  const fileAttributes: string[] = [];
+  if (selected.length === 1) {
+    const layer = layers.find((item) => item.visible && item.geometry === geometry);
+    const source = layer?.source;
+    if (
+      !layer?.artworkEdited &&
+      !geometry.gerberAnchors?.length &&
+      layer?.sourceFormat !== 'svg' &&
+      typeof source === 'string' &&
+      /(?:%|#@! +)T[FAO]/.test(source)
+    ) {
+      const original = interpretGerber(source);
+      if (
+        !original.diagnostics.length &&
+        original.geometry &&
+        original.geometry.contours.length === geometry.contours.length &&
+        original.geometry.contours.every(
+          (contour, i) => JSON.stringify(contour) === JSON.stringify(geometry.contours[i]),
+        )
+      )
+        return source;
+    }
+    // Layer identity survives material edits. Generation details, checksums and
+    // object associations describe the original file and must not be copied.
+    for (const name of [
+      '.FileFunction',
+      '.FilePolarity',
+      '.Part',
+      '.ProjectId',
+      '.SameCoordinates',
+    ]) {
+      const fields = layer?.attributes?.[name];
+      if (!fields) continue;
+      const escaped = fields.map((field) =>
+        [...field]
+          .map((char) => {
+            const code = char.charCodeAt(0);
+            return code < 32 || code === 127 || '%*,\\'.includes(char)
+              ? '\\u' + code.toString(16).padStart(4, '0')
+              : char;
+          })
+          .join(''),
+      );
+      fileAttributes.push('%TF' + [name, ...escaped].join(',') + '*%\n');
+    }
+  }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
-  return exportGerber(
-    geometry,
-    !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+  return (
+    fileAttributes.join('') +
+    exportGerber(
+      geometry,
+      !geometry.sourceOperations || layers.some((layer) => layer.visible && layer.artworkEdited),
+    )
   );
 }
 

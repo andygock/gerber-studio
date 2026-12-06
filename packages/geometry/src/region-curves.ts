@@ -1,0 +1,82 @@
+import { bulgeArc, contourBounds, type Vertex } from './core.js';
+import { boundsQuery } from './interactions.js';
+
+type Arc = ReturnType<typeof bulgeArc>;
+type Edge = { start: Vertex; end: Vertex; arc: Arc | null };
+const tau = 2 * Math.PI;
+
+// Test strict interiors. Adjacent endpoints and legal cut-in joins may coincide.
+function inside(arc: Arc, x: number, y: number, epsilon: number) {
+  const angle = Math.atan2(y - arc.centre.y, x - arc.centre.x);
+  const travel = ((angle - arc.startAngle) * Math.sign(arc.sweep) + tau) % tau;
+  const margin = epsilon / arc.radius;
+  return travel > margin && travel < Math.abs(arc.sweep) - margin;
+}
+
+function crosses(a: Arc, edge: Edge) {
+  const { x, y } = a.centre;
+  const b = edge.arc;
+  const epsilon =
+    64 * Number.EPSILON * Math.max(1, Math.abs(x), Math.abs(y), a.radius, b?.radius ?? 0);
+  if (!b) {
+    const [sx, sy] = edge.start;
+    const dx = edge.end[0] - sx,
+      dy = edge.end[1] - sy;
+    const length = Math.hypot(dx, dy);
+    const u = dx / length,
+      v = dy / length;
+    const along = (x - sx) * u + (y - sy) * v;
+    const distance = Math.abs((x - sx) * v - (y - sy) * u);
+    if (distance >= a.radius - epsilon) return false;
+    const half = Math.sqrt((a.radius - distance) * (a.radius + distance));
+    return [along - half, along + half].some(
+      (t) => t > epsilon && t < length - epsilon && inside(a, sx + t * u, sy + t * v, epsilon),
+    );
+  }
+  const dx = b.centre.x - x,
+    dy = b.centre.y - y;
+  const distance = Math.hypot(dx, dy);
+  const sum = a.radius + b.radius,
+    difference = a.radius - b.radius;
+  if (distance >= sum - epsilon || distance <= Math.abs(difference) + epsilon) return false;
+  // Intersections lie on the common chord perpendicular to the line of centres.
+  const along = (distance + (difference * sum) / distance) / 2;
+  const half = Math.sqrt(Math.max(0, (a.radius - along) * (a.radius + along)));
+  return [half, -half].some((t) => {
+    const px = x + (along * dx - t * dy) / distance;
+    const py = y + (along * dy + t * dx) / distance;
+    return inside(a, px, py, epsilon) && inside(b, px, py, epsilon);
+  });
+}
+
+/** Requires the repeated closing vertex. Exact line/line checks are separate. */
+export function validateRegionCurves(vertices: readonly Vertex[]) {
+  if (!vertices.some((v) => v[2])) return;
+  const edges: Edge[] = [];
+  for (const [i, start] of vertices.entries()) {
+    const end = vertices[i + 1];
+    if (end) edges.push({ start, end, arc: start[2] ? bulgeArc(start, end) : null });
+  }
+  const bounds = edges.map(({ start, end }) =>
+    contourBounds({
+      kind: 'path',
+      depth: 0,
+      vertices: [start, [end[0], end[1], 0]],
+    }),
+  );
+  const query = boundsQuery(bounds, 0);
+  let pairs = 0;
+  for (const [i, edge] of edges.entries()) {
+    const arc = edge.arc,
+      box = bounds[i];
+    if (!arc || !box) continue;
+    if (
+      query(box, edges.length, (j) => {
+        if (++pairs > 2_000_000) throw new Error('Region exceeds curved intersection work limit.');
+        const other = edges[j];
+        return !!other && (!other.arc || j < i) && crosses(arc, other);
+      })
+    )
+      throw new Error('Region contour crosses a curved edge.');
+  }
+}

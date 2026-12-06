@@ -12,6 +12,24 @@ import { combineArtwork, transformGeometry } from '../../apps/web/artwork/replac
 import { exportBatch } from '../../apps/web/export/batch';
 import { exportGerber, exportGerberLayers } from '../../apps/web/export/gerber';
 
+it('replays attributed source only for matching unedited material', () => {
+  const source = '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*%TO.N,GND*%X0Y0D03*M02*';
+  const layer = { source, visible: true, geometry: interpretGerber(source).geometry };
+  expect(exportGerberLayers([layer])).toBe(source);
+  expect(exportGerberLayers([{ ...layer, artworkEdited: true }])).not.toContain('TO.N');
+  expect(exportGerberLayers([{ ...layer, source: source.replace('C,1', 'C,2') }])).not.toContain(
+    'TO.N',
+  );
+});
+
+it('preserves layer identity and escapes reserved characters after edits', () => {
+  const geometry = flashedPads('%ADD10C,1*%D10*X0Y0D03*');
+  const attributes = { '.ProjectId': ['A,B%*', 'id', 'rev'], '.MD5': ['obsolete'] };
+  const output = exportGerberLayers([{ geometry, attributes, visible: true, artworkEdited: true }]);
+  expect(interpretGerber(output).fileAttributes['.ProjectId']).toEqual(attributes['.ProjectId']);
+  expect(output).not.toContain('.MD5');
+});
+
 const flashedPads = (commands: string) => {
   const geometry = interpretGerber(`%FSLAX66Y66*%\n%MOMM*%\n${commands}\nM02*\n`).geometry;
   if (!geometry) throw new Error('Missing Gerber reference fixture geometry.');

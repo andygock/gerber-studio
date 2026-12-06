@@ -177,13 +177,13 @@ describe('bounded clipping and geometric invariants', () => {
     expect(Math.abs(scaledCoordinate(1.2345678) / 1e6 - 1.2345678)).toBeLessThanOrEqual(0.0000005);
     expect(() => resolveShapes([rectangle(3e9, 0, 1, 1)])).toThrow();
   });
-  it('each tessellated circle chord has sagitta at most 0.005 mm, independent of radius', () => {
+  it('each tessellated circle chord has sagitta at most 0.00025 mm, independent of radius', () => {
     for (const r of [0.0005, 0.1, 1, 100, 10000]) {
       const points = tessellate({ kind: 'circle', centre: { x: 0, y: 0 }, radius: r, depth: 0 });
       for (const [i, p] of points.entries()) {
         const q = points[(i + 1) % points.length];
         if (!q) throw new Error();
-        expect(r - Math.hypot((p.x + q.x) / 2, (p.y + q.y) / 2)).toBeLessThanOrEqual(0.005000001);
+        expect(r - Math.hypot((p.x + q.x) / 2, (p.y + q.y) / 2)).toBeLessThanOrEqual(0.000250001);
       }
     }
   });

@@ -113,7 +113,7 @@ describe('AD standard syntax, grammar and source locations', () => {
     for (const command of result.commands)
       expect(source.slice(command.span.startOffset, command.span.endOffset)).toBe(command.raw);
   });
-  it('G02/G03 and I/J lexemes parse, with unsupported wide partial sweeps diagnosed', () => {
+  it('G02/G03 and I/J lexemes parse, including a retraced wide semicircle', () => {
     const source =
       '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*G75*X0Y0D02*G02X1000000Y0I500000J0D01*G03X0Y0I-500000J0D01*M02*';
     expect(errors(source)).toEqual([]);
@@ -123,8 +123,52 @@ describe('AD standard syntax, grammar and source locations', () => {
       ),
     ).toMatchObject({ coordinates: { x: '1000000', y: '0', i: '500000', j: '0' }, dCode: '01' });
     const result = interpretGerber(source);
+    expect(result.geometry?.areaMm2).toBeCloseTo(0.75 * Math.PI, 1);
+  });
+  it('retains the hole when round arc ends overlap', () => {
+    const result = interpretGerber(
+      '%FSLAX26Y26*%%MOMM*%%ADD10C,1.6*%D10*G75*X1000000Y0D02*G03X0Y-1000000I-1000000J0D01*M02*',
+    );
+    const lens = 1.28 * Math.acos(Math.SQRT2 / 1.6) - Math.sqrt(0.28);
+    expect(result.geometry?.holes).toBe(1);
+    expect(result.geometry?.areaMm2).toBeCloseTo(3.04 * Math.PI - lens, 8);
+  });
+  it('reads standard attribute comments and decodes escapes after splitting fields', () => {
+    const raw = 'G04 #@! TO.N,A\\u002CB\\U00000025*';
+    expect(parseGerber(raw + 'M02*').commands[0]).toMatchObject({
+      raw,
+      parameter: { code: 'TO', name: '.N', fields: ['A,B%'] },
+    });
+  });
+  it('verifies the file checksum ignoring CR and LF', () => {
+    const source =
+      '%FSLAX26Y26*%%MOMM*%%ADD10C,1*%D10*X0Y0D03*\r\n%TF.MD5,34f66cbdddf464b9a4bdeac36cdbb11d*%M02*';
+    expect(interpretGerber(source).geometry).not.toBeNull();
+    const altered = interpretGerber(source.replace('C,1', 'C,2'));
+    expect(altered.geometry).not.toBeNull();
+    expect(altered.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'CHECKSUM_MISMATCH' }),
+    );
+    expect(interpretGerber(source.replace('M02', 'G04 extra*M02')).geometry).toBeNull();
+  });
+  it('preserves UTF-8 attribute fields and comment spans', () => {
+    const source = 'G04 µm*%TO.N,電源*%M02*';
+    const parsed = parseGerber(new TextEncoder().encode(source));
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.commands[1]).toMatchObject({ parameter: { fields: ['電源'] } });
+  });
+  it('rejects a region line crossing a semicircle', () => {
+    const result = interpretGerber(
+      '%FSLAX26Y26*%%MOMM*%G75*G36*X1000000Y0D02*G03X-1000000Y0I-1000000J0D01*G01X-2000000Y500000D01*X2000000Y500000D01*X1000000Y0D01*G37*M02*',
+    );
     expect(result.geometry).toBeNull();
-    expect(result.diagnostics.some((d) => d.code === 'GEOMETRY_FAILURE')).toBe(true);
+    expect(result.diagnostics.some((d) => d.code === 'INVALID_REGION')).toBe(true);
+  });
+  it('rejects crossing region arcs', () => {
+    const result = interpretGerber(
+      '%FSLAX26Y26*%%MOMM*%G75*G36*X1000000Y0D02*G03X-1000000Y0I-1000000J0D01*G01Y1000000D01*G03X1000000I1000000J0D01*G01Y0D01*G37*M02*',
+    );
+    expect(result.diagnostics.some((d) => d.code === 'INVALID_REGION')).toBe(true);
   });
   it('bare CR and LF are both line endings, with a CRLF counted once', () => {
     for (const newline of ['\r', '\n', '\r\n']) {

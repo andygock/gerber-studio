@@ -41,7 +41,7 @@ export default {
   // Parser input characters (string) or bytes (Uint8Array).
   maxSourceLength: 1_000_000,
   // Parser command/extended-block statement budget per source.
-  maxCommands: 20_000,
+  maxCommands: 40_000,
   // Parser diagnostic cap; exhaustion fails as incomplete input.
   maxDiagnostics: 1000,
   // Operations after macro/block/repeat expansion, per layer/frame.

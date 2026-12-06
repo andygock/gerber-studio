@@ -1,5 +1,13 @@
 # Independently verified reference fixtures
 
+Codex, 2026-12-06. Doubled fixed rectangle on a unit quarter circle reaches (2 + 0.2, 2 + 0.4) mm in X/Y respectively, within 1 nm. SHA-256 999cedbf2cd95d93aeb7d194f99a1c7628e9468319b9264bcb43e18d8403ace8.
+
+Codex, 2026-12-06. Two facing unit semicircles 1 mm apart cross at the same points (SHA-256 87979daeaab5cb1a77d68f0509515aee673c4a1080c50c209987537e1805485f). Synthetic upper unit semicircle crosses y = 0.5 mm at x = ±sqrt(0.75) mm. Reject before filling. UTF-8 SHA-256 35b5c5df7cb44f751c0ce3001a41b98bc2b7a35b1a31d08dfe797dd6ea63b9a6.
+
+Codex, 2026-12-06. Synthetic doubled F026 thermal has four lobes, outer radius 6 mm, inner radius 4 mm and 2 mm cross gap. Compare with a direct doubled flash to 1e-8 mm² and maximum X sqrt(35) mm within 0.01 mm. LF SHA-256 1447a3c15f9a17c4490c7752c268fd5f1184e2702f7644de7f007a2c38de8571.
+
+Codex, 2026-12-06. Independent tube area for the synthetic 270 degree arc (1 mm radius, 1.6 mm width) is length times width plus a disc minus the lens of two 0.8 mm discs separated by sqrt(2) mm. One hole, area tolerance 1e-8 mm². UTF-8 SHA-256 c239f633cc14e81d58a9a8a31376e790fbe6e80ad0573af300f89588eaddbe0c.
+
 ## Child-first vector boundaries — 2026-12-01
 
 Codex checked the synthetic cases in the DXF and SVG unit tests by independent area arithmetic. Two concentric circles of radii 1 mm and 2 mm retain one hole and area 3π mm² in either source order (absolute tolerance 1 × 10⁻¹⁰ mm²). For the SVG path `M2 2V8H8V2Z M4 4H6V6H4Z M0 0H10V10H0Z`, the outer square, hole and island give 100 − 36 + 4 = 68 mm² exactly under either fill rule. SHA-256 of the UTF-8 path data without a trailing newline is `8a6e72775d56bd6cf89c9a2d53e889990e9a5dbca644b1406b287cfa0263affe`. Alpha-bearing hex fills require an import diagnostic before any artwork is published.

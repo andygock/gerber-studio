@@ -91,10 +91,17 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   let text: string;
   if (typeof source === 'string') text = source;
   else {
-    const chunks: string[] = [];
-    for (let n = 0; n < source.length; n += 8192)
-      chunks.push(String.fromCharCode(...source.subarray(n, n + 8192)));
-    text = chunks.join('');
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(source);
+    } catch {
+      return {
+        commands: [],
+        diagnostics: [
+          { severity: 'error', code: 'INVALID_ENCODING', message: 'Invalid UTF-8 source.' },
+        ],
+        sourceInfo: { encoding: 'ascii-compatible', length: source.length },
+      };
+    }
   }
   const commands: GerberCommand[] = [];
   const diagnostics: GerberDiagnostic[] = [];
@@ -180,13 +187,32 @@ export const parseGerber: GerberParser = (source, options = {}) => {
     stoppedAtLimit = true;
     return true;
   };
+  let wordStart = 0;
+  let stringField = false;
   for (let n = 0; n < text.length; n++) {
     const code = text.charCodeAt(n);
+    if (code === 42 || code === 37) {
+      wordStart = n + 1;
+      stringField = false;
+    }
+    if (code >= 128) {
+      stringField ||= /^\s*(?:G04|T[FAO][^,]*,|IN|LN|0\s)/.test(text.slice(wordStart, n));
+      if (stringField && (code < 0xd800 || code > 0xdfff)) continue;
+      if (stringField && (text.codePointAt(n) ?? 0) > 0xffff) {
+        n++;
+        continue;
+      }
+    }
     if (![9, 10, 13].includes(code) && (code < 32 || code > 126)) {
       report('INVALID_ENCODING', 'Gerber input must be ASCII-compatible.', span(n, n + 1));
       break;
     }
   }
+  const decodeString = (value: string) =>
+    value.replace(/\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g, (raw, short, long) => {
+      const code = Number.parseInt(short ?? long, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
+    });
   const parseParameter = (
     value: string,
     raw: string,
@@ -335,7 +361,13 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         };
       } else if (code === 'LM') parameter = { code, body, mirror: body as 'N' | 'X' | 'Y' | 'XY' };
       else if (code === 'LR' || code === 'LS') parameter = { code, body, value: Number(body) };
-      else parameter = { code, body, name: fields[0] ?? '', fields: fields.slice(1) };
+      else
+        parameter = {
+          code,
+          body,
+          name: fields[0] ?? '',
+          fields: fields.slice(1).map(decodeString),
+        };
     }
     if (region)
       report('INVALID_REGION', 'Parameter commands are forbidden inside a region.', location);
@@ -480,12 +512,16 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       if (/^(?:G04|G0*4(?=\D|$))/.test(value)) {
         if (!/^G04/.test(originalValue.replace(/^N\d+/i, '')))
           compatibility('Historical comment-code spelling.', location);
-        commands.push({
-          kind: 'comment',
-          text: originalValue.replace(/^N\d+/i, '').replace(/^G0*4\s?/i, ''),
-          raw,
-          span: location,
-        });
+        const comment = originalValue.replace(/^N\d+/i, '').replace(/^G0*4\s?/i, '');
+        const attribute = /^#@!\s+(T[FAOD].*)$/.exec(comment)?.[1];
+        if (attribute) parseParameter(attribute, raw, location, location);
+        else
+          commands.push({
+            kind: 'comment',
+            text: decodeString(comment),
+            raw,
+            span: location,
+          });
       } else if (sequence && value === '')
         commands.push({ kind: 'comment', text: sequence[0], raw, span: location });
       else if (/^M0*(?:0|2)$/.test(value)) {

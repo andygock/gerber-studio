@@ -1,5 +1,41 @@
 # Gerber specification coverage
 
+## RS-274X maintenance checklist
+
+Reference: [Ucamco Gerber Layer Format 2026.05](https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf), sections 3-8. Checked items indicate implemented command families within the limits below. The fixture table gives independent evidence. Historical milestone notes describe earlier releases.
+
+- [x] G04 comments, FS coordinate precision, MO units, M02 termination, omitted axes and modal graphics state.
+- [x] AD standard C/R/O/P apertures, transparent holes, Dnn selection, D02 move, D03 flash.
+- [x] AM parameters, arithmetic, variables, rotation, local exposure and primitives 0/1/4/5/7/20/21.
+- [x] D01 draws, G01 lines, G02/G03 arcs, I/J offsets, G75 full circles and rounded coordinates.
+- [x] Wide and overlapping-end circular draws.
+- [x] G36/G37 regions, multiple contours, cut-ins, islands and holes.
+- [x] LP ordered dark/clear operations, LM/LR/LS aperture transforms, nested AB blocks, SR ordered repeats.
+- [x] Enlarging approximated macro artwork inside blocks.
+- [x] TF/TA/TO/TD file, aperture and object attributes, deletion and inspection.
+- [x] G04 #@! attribute comments and UTF-8 text and Unicode escapes in comments and attribute fields.
+- [x] Verify .MD5 placement and checksum on interpretation. A stale signature warns and prevents source replay. Ucamco sample_macro.gbr declares 075015E87FCFEF1B0F82B6B1CE7AEF0D, while Python hashlib independently gives 88accc42080c37ea7aeb831d1096012a excluding CR/LF.
+- [ ] Audit all standard attribute semantics. Single unedited attributed text layers can replay verified source. Regenerated single layers retain FileFunction, FilePolarity, Part, ProjectId and SameCoordinates. Object associations and combined-layer metadata can be lost.
+- [x] Legacy G54/G55/G70/G71/G74/G90/G91, M00/M01, AS/IN/IP/IR/LN/MI/OF/SF, modal draws, older FS/SR forms, rectangular holes and sweeps, macro 2/6/22. IPNEG needs finite configured bounds.
+- [x] Default chord tolerance 0.25 µm, legacy centreline and beam sampling 0.1 µm each. Source arc admission is independent.
+- [x] Reject proper interior line/arc and arc/arc region crossings with bounded spatial queries. Tangencies and coincident arcs need further validation.
+- [ ] Verify coincident points, curved self-intersections, touching contours and cumulative image error within +/-0.5 micrometres.
+- [x] Bounded import defaults to 40,000 commands, 10,000 expanded exposures and 200,000 geometry vertices. Regenerated Ucamco sample_macro requires 31,804 terminated words.
+- [ ] Verify all legal state transitions and numerical output against independent references. Enforce resource limits before expansion.
+
+### Attribute inventory (sections 3.5 and 5)
+
+| Scope | Standard names | Current behaviour |
+| --- | --- | --- |
+| TF | .Part, .FileFunction, .FilePolarity, .SameCoordinates, .CreationDate, .GenerationSoftware, .ProjectId, .MD5 | Immutable file metadata. FileFunction informs layer classification. FilePolarity describes material meaning and is distinct from IPNEG. |
+| TA | .AperFunction, .DrillTolerance, .FlashText | Stored with aperture and region snapshots. |
+| TO | .N, .P, .C, .CRot, .CMfr, .CMPN, .CVal, .CMnt, .CFtp, .CPgN, .CPgD, .CHgt, .CLbN, .CLbD, .CSup | Stored with object snapshots. Inspection can query supplied nets and components. |
+| User names and TD | User-defined fields in each domain, named or complete deletion | Preserve fields. TD clears current aperture/object state and leaves file attributes intact. |
+
+Generic field storage does not validate every enumerated value or implement assembly, drill or fabrication workflows. The combined snapshot budget is 200,000 entries. AB nesting is limited to 16 levels. Sampled legacy sweeps, anisotropic regions and multi-piece arc draws rebuild at enlarged block scale within the original work limits. Tighter tessellation can exhaust vertex limits sooner. A finite IPNEG frame and source arc deviation are configured independently in gerber.config.ts.
+
+SR inside AB is outside the grammar. RS-274-D, Excellon/XNC and Gerber Job files are separate formats. For each change record physical expectations and fixture hashes before implementation, test interpretation and shared export geometry, then update this checklist and the evidence table.
+
 Gerber export preserves identifiable source D03 reference points and supports explicit points and geometric centroids on edited artwork. Aperture-block flash placement is captured separately from stencil replay metadata. The exporter writes new Gerber aperture definitions and resolved material, including holes, in board coordinates. [Vector interchange](VECTOR_INTERCHANGE.md#gerber-reference-points).
 
 Pick and place import adds a centroid overlay for assembly data. Radius selection queries the existing resolved artwork boundaries. [Import and alignment](IMPORT_AND_LAYERS.md#pick-and-place-centroids)
@@ -74,14 +110,14 @@ Status codes: `N` not implemented; `P` partial; `Y` fully implemented for docume
 | MO mm/in | V | V | V | V | V | Approved F001–F006 |
 | D01/D02/D03 | V | V | V | V | V | Approved F001–F003 |
 | G01 linear interpolation | V | V | V | V | V | Approved F003/L011; solid C and deprecated solid R sweeps |
-| G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; wide partial or overlapping-cap sweeps explicitly rejected |
+| G02/G03 arcs and I/J | Y | V | V | V | V | F008–F010/F017; G74/G75; analytic wide and overlapping-cap sweeps (parser-contract tests) |
 | G36/G37 regions | Y | V | V | V | V | F004/F013/F014/F016; closed lines/arcs, holes and islands |
 | AD circle/rectangle/obround/polygon | V | V | V | V | V | F027–F029/F039–F041; zero C/no-artwork and contained circular/rectangular holes; D01 solid C/R |
 | AM macro primitives/variables | V | V | V | V | V | F020–F026/F038; codes 1/2/20/21/22/4/5/6/7, arithmetic, local exposure; configurable reassignment; L001/L015–L019 |
 | LP dark/clear polarity | Y | V | V | V | V | F004/F011–F015/F018; per-layer ordered union/subtraction |
 | AB aperture blocks | V | V | V | V | V | F030–F033; nested offsets, ordered polarity/inversion; independent spec expansions, original gerbv incomplete |
 | SR step-and-repeat | V | V | V | V | V | F035/F036; Y-before-X ordered copies, unit-aware distances; historical identity/transition/EOF forms verified by L020; SR within AB rejected |
-| LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; enlarging already approximated block boundaries rejected |
+| LM/LR/LS transforms | V | V | V | V | V | F033/F034; mirror then rotate then scale, absolute states, region exclusion; macro boundaries rebuilt on enlargement (advanced tests), other approximations require a reconstruction recipe |
 | X2/X3 attributes | V | V | V | V | V | F037; typed domains/names/fields, shared immutable snapshots and inspector. Distinct aperture and object snapshots have a combined 200,000-entry budget per layer. Geometry is unaffected; artwork export does not promise metadata round-tripping. |
 | Image polarity/negative image | Y | V | V | V | V | L022/L023; explicit configured frame required for unbounded IPNEG |
 | Legacy/deprecated input handling | Y | V | V | V | V | L001–L026; Chapter8 inventory, context/config limits below; real Worker/configuration checks recorded |

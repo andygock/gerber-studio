@@ -9,7 +9,7 @@ import {
   type Vertex,
 } from '@gerber-studio/geometry';
 import type { PointMm } from '@gerber-studio/shared';
-import { type Aperture, type Transform, transformContours } from './apertures.js';
+import { type Aperture, reconstructible, type Transform, transformContours } from './apertures.js';
 import { defaultInterpretationLimits, type InterpretationOptions } from './options.js';
 
 export interface ArcMove {
@@ -28,11 +28,11 @@ export const mapCoordinate = (point: PointMm, scale: CoordinateScale): PointMm =
 });
 
 /** A transformed circular centreline has maximum second derivative r*max(|sx|,|sy|).
- * Keep its chord error <=1 µm, separate from the aperture-boundary 1 µm budget.
+ * Keep its chord error <=0.1 µm, separate from the aperture-boundary 0.1 µm budget.
  */
 function arcSamples(arc: ArcMove, scale: CoordinateScale): PointMm[] {
   const radius = arc.radius * Math.max(Math.abs(scale.x), Math.abs(scale.y));
-  const count = Math.max(1, Math.ceil(Math.abs(arc.sweep) / Math.sqrt(0.008 / radius)));
+  const count = Math.max(1, Math.ceil(Math.abs(arc.sweep) / Math.sqrt(0.0008 / radius)));
   if (!Number.isFinite(count) || count > 998)
     throw new Error('Legacy curve sampling exceeds 998 segments.');
   return Array.from({ length: count + 1 }, (_, i) =>
@@ -80,11 +80,14 @@ export function coordinateRegion(
     undefined,
     { maxVertices: limits.maxGeometryVertices },
   );
-  return {
-    kind: 'compound',
-    contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
-    approximated: true,
-  };
+  return reconstructible(
+    {
+      kind: 'compound',
+      contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
+      approximated: true,
+    },
+    (factor) => coordinateRegion(contours, { x: scale.x * factor, y: scale.y * factor }, options),
+  );
 }
 
 function hull(points: readonly PointMm[]): Vertex[] {
@@ -131,7 +134,7 @@ function fineBoundary(shape: Shape, maxVertices: number): Shape {
         kind: 'path',
         depth: c.depth,
         approximated: true,
-        vertices: tessellate(c, 0.001, maxVertices).map((p): Vertex => [p.x, p.y, 0]),
+        vertices: tessellate(c, 0.0001, maxVertices).map((p): Vertex => [p.x, p.y, 0]),
       }),
     ),
   };
@@ -198,9 +201,24 @@ export function apertureSweep(
   const resolved = resolveExposures(exposures, options.maxExpandedExposures, undefined, {
     maxVertices: limits.maxGeometryVertices,
   });
-  return {
-    kind: 'compound',
-    contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
-    approximated: true,
-  };
+  return reconstructible(
+    {
+      kind: 'compound',
+      contours: resolved.contours.map((contour) => ({ ...contour, approximated: true })),
+      approximated: true,
+    },
+    (factor) => {
+      const shape = apertureSweep(
+        aperture,
+        { ...transform, scale: transform.scale * factor },
+        start,
+        end,
+        arc,
+        { x: scale.x * factor, y: scale.y * factor },
+        options,
+      );
+      if (!shape) throw new Error('Scaled sweep lost its material.');
+      return shape;
+    },
+  );
 }

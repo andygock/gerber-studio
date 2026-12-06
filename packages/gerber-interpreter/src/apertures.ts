@@ -80,12 +80,26 @@ export function transformContours(
           },
   );
 }
+// Keep reconstruction recipes outside serialisable geometry. Uniform scale commutes
+// with rotation and reflection, but translations must also grow at each nesting level.
+const rebuild = new WeakMap<Shape, (scale: number) => Shape>();
+export function reconstructible(shape: Shape, recipe: (scale: number) => Shape): Shape {
+  rebuild.set(shape, recipe);
+  return shape;
+}
+function scaledPoint(point: PointMm, scale: number): PointMm {
+  return { x: point.x * scale, y: point.y * scale };
+}
+
 export function transformShape(
   shape: Shape,
   transform: Transform,
   at: PointMm = { x: 0, y: 0 },
   maxContours = defaultInterpretationLimits.maxGeometryVertices as number,
 ): Shape {
+  const recipe = rebuild.get(shape);
+  if (recipe && transform.scale > 1)
+    return transformShape(recipe(transform.scale), { ...transform, scale: 1 }, at, maxContours);
   if (shape.kind === 'compound' && shape.approximated && transform.scale > 1)
     throw new Error(
       'Scaling an already approximated block boundary would exceed its error budget.',
@@ -102,11 +116,21 @@ export function transformShape(
         return contour.vertices;
       }),
     };
-  return {
+  const result: Shape = {
     kind: 'compound',
     contours: transformContours(shapeContours(shape, maxContours), transform, at),
     approximated: shape.kind === 'compound' && !!shape.approximated,
   };
+  if (recipe)
+    rebuild.set(result, (scale) =>
+      transformShape(
+        shape,
+        { ...transform, scale: transform.scale * scale },
+        scaledPoint(at, scale),
+        maxContours,
+      ),
+    );
+  return result;
 }
 export function flashAperture(
   aperture: Aperture,
@@ -168,16 +192,24 @@ export function flashAperture(
     aperture.cache.set(key, geometry);
   }
   if (!geometry.contours.length) return [];
-  return [
-    {
-      shape: {
-        kind: 'compound',
-        contours: transformContours(geometry.contours, identity, at),
-        approximated: geometry.approximated,
-      },
-      polarity,
-    },
-  ];
+  const shape: Shape = {
+    kind: 'compound',
+    contours: transformContours(geometry.contours, identity, at),
+    approximated: geometry.approximated,
+  };
+  if (geometry.approximated)
+    rebuild.set(shape, (scale) => {
+      const [flash] = flashAperture(
+        aperture,
+        { ...transform, scale: transform.scale * scale },
+        scaledPoint(at, scale),
+        polarity,
+        limits,
+      );
+      if (!flash) throw new Error('Scaled aperture lost its material.');
+      return flash.shape;
+    });
+  return [{ shape, polarity }];
 }
 const dark = (shape: Shape): Exposure => ({ shape, polarity: 'dark' });
 function positive(maxCoordinateMm: number, ...values: number[]) {

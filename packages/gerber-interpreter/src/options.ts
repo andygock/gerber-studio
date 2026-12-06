@@ -11,7 +11,7 @@ export interface CoordinateFormat {
 // Packages never import the application configuration or mutate process-wide limits.
 export const defaultInterpretationLimits = {
   maxSourceLength: 1_000_000,
-  maxCommands: 20_000,
+  maxCommands: 40_000,
   maxDiagnostics: 1_000,
   maxRegionVertices: 20_000,
   maxGeometryVertices: 200_000,

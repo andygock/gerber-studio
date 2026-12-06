@@ -148,16 +148,24 @@ describe('independently approved advanced geometry', () => {
     expect(result.geometry?.areaMm2).toBeCloseTo(16 * Math.PI, 9);
     expect(result.geometry?.holes).toBe(0);
   });
-  it('refuses enlarging an already approximated block instead of exceeding tolerance silently', () => {
+  it('resamples enlarged legacy block sweeps', () => {
+    const result = interpretGerber(
+      '%FSLAX26Y26*%%MOMM*%%ADD10R,0.2X0.4*%%ABD11*%D10*G75*X1000000Y0D02*G03X0Y1000000I-1000000J0D01*%AB*%%LS2*%D11*X0Y0D03*M02*',
+    );
+    expect(result.geometry?.boundsMm?.max.x).toBeCloseTo(2.2, 6);
+    expect(result.geometry?.boundsMm?.max.y).toBeCloseTo(2.4, 6);
+  });
+  it('rebuilds enlarged thermal blocks at the final physical scale', () => {
     const source = readFileSync('tests/fixtures/m06/f026.gbr', 'utf8');
     const body = source.replace(
       'D10*\nX0Y0D03*',
       '%ABD11*%\nD10*\nX0Y0D03*\n%AB*%\n%LS2*%\nD11*\nX0Y0D03*',
     );
-    expect(interpretGerber(body).geometry).toBeNull();
-    expect(interpretGerber(body).diagnostics.some((d) => d.message.includes('error budget'))).toBe(
-      true,
-    );
+    const direct = interpretGerber(source.replace('D10*', '%LS2*%D10*')).geometry;
+    const scaled = interpretGerber(body).geometry;
+    expect(scaled?.contours).toHaveLength(4);
+    expect(scaled?.areaMm2).toBeCloseTo(direct?.areaMm2 ?? NaN, 8);
+    expect(Math.abs((scaled?.boundsMm?.max.x ?? NaN) - Math.sqrt(35))).toBeLessThan(0.01);
   });
   it.each([
     '%AMBad*$1=2*1,1,$1,0,0*%%ADD10Bad,1*%D10*X0Y0D03*',

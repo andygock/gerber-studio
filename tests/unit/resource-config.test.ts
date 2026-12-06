@@ -94,9 +94,9 @@ describe('resource configuration', () => {
     const large = `G04 ${'x'.repeat(1_000_001)}*${square}`;
     expect(interpretGerber(large).geometry).toBeNull();
     expect(interpretGerber(large, { maxSourceLength: large.length }).geometry?.areaMm2).toBe(1);
-    const manyCommands = `${'G04 comment*'.repeat(20_001)}${square}`;
+    const manyCommands = `${'G04 comment*'.repeat(40_001)}${square}`;
     expect(interpretGerber(manyCommands).geometry).toBeNull();
-    expect(interpretGerber(manyCommands, { maxCommands: 20_100 }).geometry?.areaMm2).toBe(1);
+    expect(interpretGerber(manyCommands, { maxCommands: 40_100 }).geometry?.areaMm2).toBe(1);
     const incomplete = interpretGerber('BAD*BAD*BAD*', { maxDiagnostics: 2 });
     expect(incomplete.geometry).toBeNull();
     expect(incomplete.parseResult.diagnostics).toHaveLength(2);
@@ -105,7 +105,7 @@ describe('resource configuration', () => {
 
   it('preserves the precise parser limit and location on the rejected import layer', async () => {
     const { importFiles, importLimits } = await import('../../apps/web/import/board');
-    const source = `%FSLAX66Y66*%%MOMM*%${'G04 comment*'.repeat(19_998)}\nM02*`;
+    const source = `%FSLAX66Y66*%%MOMM*%${'G04 comment*'.repeat(39_998)}\nM02*`;
     const layers = await importFiles(
       [
         { name: 'dense.gbr', size: source.length, text: async () => source },
@@ -119,7 +119,7 @@ describe('resource configuration', () => {
       diagnostics: [
         {
           code: 'RESOURCE_LIMIT',
-          message: expect.stringContaining('Parsed 20000 Gerber commands (limit 20000).'),
+          message: expect.stringContaining('Parsed 40000 Gerber commands (limit 40000).'),
           span: { startLine: 2, startColumn: 1 },
         },
       ],

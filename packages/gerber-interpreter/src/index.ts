@@ -7,6 +7,7 @@ import {
   resolveExposures,
   type Shape,
   type Vertex,
+  validateRegionCurves,
 } from '@gerber-studio/geometry';
 import {
   type GerberDiagnostic,
@@ -17,7 +18,8 @@ import {
   type SourceSpan,
 } from '@gerber-studio/gerber-parser';
 import type { PointMm } from '@gerber-studio/shared';
-
+import { md5 } from '@noble/hashes/legacy';
+import { bytesToHex, bytesToUtf8 } from '@noble/hashes/utils';
 import {
   type Aperture,
   type Attributes,
@@ -25,6 +27,7 @@ import {
   identity,
   macroAperture,
   type ObjectMetadata,
+  reconstructible,
   standardAperture,
   type Transform,
   transformShape,
@@ -317,6 +320,7 @@ export function interpretGerber(
     }
     try {
       validateRegionLines(contourPoints, contourLinear);
+      validateRegionCurves(contour);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Invalid region contour.';
       fail(message.includes('exceeds') ? 'RESOURCE_LIMIT' : 'INVALID_REGION', message, span);
@@ -619,6 +623,20 @@ export function interpretGerber(
               throw new Error('Attribute names must be unique across TF, TA and TO domains.');
             if (p.code === 'TF' && map.has(p.name))
               throw new Error('File attributes are immutable.');
+            if (p.code === 'TF' && p.name === '.MD5') {
+              const commands = parseResult.commands;
+              if (commands[commands.length - 2] !== command || commands.at(-1)?.raw !== 'M02*')
+                throw new Error('.MD5 must immediately precede M02.');
+              const text = typeof source === 'string' ? source : bytesToUtf8(source);
+              const prefix = text.slice(0, command.span.startOffset).replace(/[\r\n]/g, '');
+              if (p.fields.length !== 1 || p.fields[0]?.toLowerCase() !== bytesToHex(md5(prefix)))
+                diagnostics.push({
+                  severity: 'warning',
+                  code: 'CHECKSUM_MISMATCH',
+                  message: 'Gerber .MD5 checksum mismatch. File integrity is unverified.',
+                  span: command.span,
+                });
+            }
             if (map.size >= 1000 && !map.has(p.name))
               throw new Error(
                 `${p.code} already has ${map.size} attributes (limit 1000). Adding "${p.name}" would exceed that limit.`,
@@ -1145,17 +1163,35 @@ export function interpretGerber(
                 return shape ? [{ shape, polarity: 'dark' as const }] : [];
               });
               if (pieces.length) {
-                const resolved = resolveExposures(
-                  pieces,
-                  maxExpandedExposures,
-                  undefined,
-                  geometryLimits,
-                );
-                shape = {
-                  kind: 'compound',
-                  contours: resolved.contours,
-                  approximated: resolved.approximated,
+                const resolvePieces = (scale: number): Shape => {
+                  const scaled =
+                    scale === 1
+                      ? pieces
+                      : pieces.map((piece) => ({
+                          ...piece,
+                          shape: transformShape(
+                            piece.shape,
+                            { ...identity, scale },
+                            undefined,
+                            limits.maxGeometryVertices,
+                          ),
+                        }));
+                  const resolved = resolveExposures(
+                    scaled,
+                    maxExpandedExposures,
+                    undefined,
+                    geometryLimits,
+                  );
+                  const compound: Shape = {
+                    kind: 'compound',
+                    contours: resolved.contours,
+                    approximated: resolved.approximated,
+                  };
+                  return resolved.approximated
+                    ? reconstructible(compound, (factor) => resolvePieces(scale * factor))
+                    : compound;
                 };
+                shape = resolvePieces(1);
               }
             } else
               shape =

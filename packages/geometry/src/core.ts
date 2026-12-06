@@ -87,7 +87,7 @@ export interface GeometryLimits {
   readonly maxVertices?: number | undefined;
 }
 export const DEFAULT_MAX_GEOMETRY_VERTICES = 200_000;
-export const DEFAULT_TOLERANCE_MM = 0.005;
+export const DEFAULT_TOLERANCE_MM = 0.00025;
 // The Boolean grid has 1 nm spacing; validate scaled coordinates before integer clipping.
 export const INTEGER_SCALE = 1_000_000;
 export const MAX_SCALED_COORDINATE = 2 ** 51 - 1;
@@ -425,6 +425,40 @@ export function shapeContours(
           },
         ]
       : [outer];
+  }
+  if (shape.kind === 'arcStroke') {
+    const sweep = Math.abs(shape.sweep);
+    const gap = (TAU - sweep) / 2;
+    const track = shape.trackRadius;
+    const beam = shape.radius;
+    const halfChord = track * Math.sin(gap);
+    if (beam >= track || (sweep > Math.PI && halfChord <= beam)) {
+      // The two cap intersections lie on the bisector of the missing arc.
+      // Only the farther intersection survives when the beam covers the centre.
+      const start = shape.startAngle + Math.min(shape.sweep, 0);
+      const end = start + sweep;
+      const offset = Math.sqrt((beam - halfChord) * (beam + halfChord));
+      const angle = Math.atan2(halfChord, offset);
+      const midpoint = track * Math.cos(gap);
+      const vertex = (radius: number, theta: number, turn: number): Vertex => [
+        shape.centre.x + radius * Math.cos(theta),
+        shape.centre.y + radius * Math.sin(theta),
+        Math.tan(turn / 4),
+      ];
+      const loop = (depth: number, radius: number, crossing: number, cap: number): Contour => ({
+        kind: 'path',
+        depth,
+        vertices: [
+          vertex(radius, depth ? end : start, depth ? -sweep : sweep),
+          vertex(radius, depth ? start : end, cap),
+          vertex(crossing, end + gap, cap),
+        ],
+      });
+      const outer = loop(0, track + beam, midpoint + offset, gap + angle);
+      return beam >= track
+        ? [outer]
+        : [outer, loop(1, track - beam, midpoint - offset, angle - gap)];
+    }
   }
   return [{ kind: 'path', vertices: boundary(shape), depth: 0 }];
 }

@@ -14,8 +14,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@gerber-studio/gerber-parser": "workspace:*",
     "@gerber-studio/geometry": "workspace:*",
-    "@gerber-studio/shared": "workspace:*"
+    "@gerber-studio/gerber-parser": "workspace:*",
+    "@gerber-studio/shared": "workspace:*",
+    "@noble/hashes": "1.8.0"
   }
 }
