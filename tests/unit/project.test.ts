@@ -127,6 +127,42 @@ describe('versioned compressed project persistence', () => {
     expect(restored && exportGerber(restored)).toContain('X4250000Y6500000D03*');
   });
 
+  it('persists original G75 offsets for strict native draw regeneration', async () => {
+    const original = await snapshot();
+    const layer = original.board.layers[0];
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%ADD10C,0.01*%D10*G75*G03*X1000000Y0D02*X1000000Y-1I-1000000J0D01*M02*';
+    const geometry = interpretGerber(source).geometry;
+    if (!layer || !geometry) throw new Error('Missing arc');
+    original.board = withLayers([
+      { ...layer, source, geometry },
+      ...original.board.layers.slice(1),
+    ]);
+    const restored = (await decodeProject(await encodeProject(original))).board.layers[0]?.geometry;
+    if (!restored) throw new Error('Missing restored arc');
+    expect(restored.sourceOperations?.[0]?.metadata.arcDraw?.offset).toEqual({ x: -1, y: 0 });
+    expect(
+      interpretGerber(exportGerber(restored), { allowLegacySyntax: false }).geometry?.contours,
+    ).toEqual(geometry.contours);
+  });
+
+  it('preserves analytic profile centrelines with zero resolved material', async () => {
+    const original = await snapshot();
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G75*G03*X4000000Y3000000D02*I-1000000J0D01*M02*';
+    const [layer] = await importFiles(
+      [{ name: 'profile.gbr', size: source.length, text: async () => source }],
+      () => 'profile',
+    );
+    if (!layer?.geometry) throw new Error('Missing profile');
+    original.board = withLayers([layer]);
+    original.selected = layer.id;
+    const restored = (await decodeProject(await encodeProject(original))).board.layers[0]?.geometry;
+    expect(restored?.boundsMm).toBeNull();
+    expect(restored?.gerberProfilePaths).toHaveLength(1);
+    expect(restored?.gerberProfilePaths).toEqual(layer.geometry.gerberProfilePaths);
+  });
+
   it('keeps distinct pin and net snapshots when moving one pad and reopening', async () => {
     const original = await snapshot();
     const layer = original.board.layers[0];

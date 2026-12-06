@@ -1,5 +1,21 @@
 # Independently verified reference fixtures
 
+## Profile centrelines and translated aperture blocks — 2026-12-06
+
+Codex used exact Python fractions for the synthetic 4 mm square profile with a 1 mm radius circular cutout. The circle's leftmost point falls 1,000 nm or 999 nm inside the boundary, or the circle crosses it by 0.1 mm. The first case meets the 1 µm clearance and the others fail. Source SHA-256 values in that order are `6d50bf322e2da7a68a7b1bb0224b4dd6ff91e3c8e5973bf1c198efa7e08a64c2`, `ad90fae6e09b87167674d7dbafab6bdabfbb2301099a0d28cbf8dd7f41039ccc` and `4ce39ed1a50447c356c402f5b9e8c1dbc75cc72c4c1d6fea5fbb83115be673fb`.
+
+The square repeats at X pitches 4.001, 4.000999, 4 and 3.9 mm. Subtracting 4 mm gives a legal 1 µm gap, an insufficient 999 nm gap, coincident edges and a 0.1 mm overlap. Source SHA-256 values in that order are `d4b6f9adfa07e9fe051fe0d39f31620e6b9e4b29785a61f5af60658b71f3ebae`, `b15cab5ccef32fdf10d7017b760a0fbece6a726f44e090dc035b8716e43547f6`, `851e855d325f59500c7c2948c04d05acfacd40bdbd982c5c60b734e5f53fc49b` and `05d6115e24e49937c5377442bf47cc6a6fd2441145bd4fcd9cb9a94266a81716`.
+
+The nested block adds offsets (1, 0), (0, 2) and (3, 4) mm before translation by (5, −2) mm. The regenerated image is one circle of radius 0.5 mm centred at (9, 4) mm. The two block-local offsets remain unchanged. LF source SHA-256 `2a609f789710f67c5d943169c23069e990680c56d70d9c846d61d3d7ee5c498b`. Existing goldens are unchanged.
+
+## Composite clearances near the FS66 coordinate extremes — 2026-12-06
+
+Codex checked the analytical reference independently with Python. Two unit disks 1 mm apart subtract a connected opening from a 6 × 4 mm plate. Their lens area is 2π/3 − √3/2 mm², so the plate retains 18.945184391429173 mm² with one hole. At the midpoint of the two centres, the exact opening edge lies at ±√3/2 mm. The accepted radial and probe tolerance is 0.0005 mm, with absolute area tolerance 0.004189576 mm² based on the clearance perimeter. The synthetic Gerbers at −999990 and 999990 mm have SHA-256 `6d927fb8c055800321b624495f3c3384dea792b4f1c562bb8be5dd1b75bb5df8` and `4aed01d9ef4b9a6f299f72a0183ede5521746c0c66408989d965c3589400670f`, respectively.
+
+## Plated slot rim — 2026-12-06
+
+Codex checked a 0.2 mm wide quarter-circle slot at radius 1 mm from (3, 2) to (2, 3) mm. The end caps and outer radius give bounds (1.9, 1.9)–(3.1, 3.1) mm. Both 3 × 3 mm copper lands centred at (2, 2) mm enclose the slot, with at least 0.4 mm to the edge of either land. A standalone interpretation and connectivity check confirmed the bounds, the same-net connection and the distinct-net short. Drill source SHA-256 `fd2c80b491471e86646e50551554e1b3c1f5e728937e47081117c48497e1025e`.
+
 Codex, 2026-12-06. The synthetic curved import regression repeats a 0.254 mm circular flash on a 200 × 110 grid at 1 mm pitch. Independent circle arithmetic gives 22,000 separate components, no holes, exact bounds (−0.127, −0.127)–(199.127, 109.127) mm and area 22,000π × 0.127² mm² (absolute tolerance 5 × 10⁻⁹ mm²). The 0.00025 mm chord tolerance requires 52 vertices per circle with a multiple of four for cardinal points, or 1,144,000 in total. UTF-8 source SHA-256 `abeb722be52d87f0c3ba8f3a24cc5e0f64402c82ac38d1b2ef4ac3acb5450b4c`. The separate exposure boundary case repeats 1 mm squares on a 200 × 200 grid at 2 mm pitch. The squares are disjoint, giving exactly 40,000 components, no holes and 40,000 mm² of material. UTF-8 source SHA-256 `44478788b20782290f534b9c1fdcb6f093d067df917ad7d3d5969109ee59aede`.
 
 Codex, 2026-12-06. Doubled fixed rectangle on a unit quarter circle reaches (2 + 0.2, 2 + 0.4) mm in X/Y respectively, within 1 nm. SHA-256 999cedbf2cd95d93aeb7d194f99a1c7628e9468319b9264bcb43e18d8403ace8.
@@ -288,14 +304,26 @@ Codex and Sol, 2026-12-06. Synthetic netlist checks in tests/unit/netlist.test.t
 
 Codex, 2026-12-06. Official ZIP SHA-256 7e1e6bacdc24deb92fbf08940d37ccd26cff25fc9e5ca608b919d4d542d2698f, individual provenance in tests/fixtures/official/inventory.json. Two square boxes have two holes and two components. Each area is 25 + 20r + πr² − (5 − 2r)² mm² for r = 0.005 mm, total tolerance 0.00002 mm². Polarity probes in official-gerber.test.ts sample the rectangular pour, clear window and interior and rim of the 2.5 mm circular stroke. Check both original and regenerated images.
 
-Codex and Sol, 2026-12-06. The independently authored worked-example generator and per-case expectations in tests/unit/spec-examples.test.ts have SHA-256 bf5d2e8bce8c494575d0012e288abc45e33056f842036c538ad40930301a4caf. Component source SHA-256 197973c62df51c4780692544dd0d515c06da578925cd2e8ff3a0d13ddf5d8553. A 0.1 mm stroke around a 6 × 4 mm courtyard encloses two discs and a square. Area 2.1411937979737194 mm² within 0.002 mm², four components, one hole. The hexagon example allows 0.00001 mm² for 1 nm vertex quantisation. No approved golden changed.
+Codex and Sol, 2026-12-06. The independently authored worked-example generator and per-case expectations in tests/unit/spec-examples.test.ts have SHA-256 1ff177b1d52ad30660d0d2b975f673191dc3e09bd1cb474a7ed5579ea6008850. The diagnostic assertions now cover characteristics inherited by four courtyard draws and two pins. The source and physical expectations are unchanged. Component source SHA-256 197973c62df51c4780692544dd0d515c06da578925cd2e8ff3a0d13ddf5d8553. A 0.1 mm stroke around a 6 × 4 mm courtyard encloses two discs and a square. Area 2.1411937979737194 mm² within 0.002 mm², four components, one hole. The hexagon example allows 0.00001 mm² for 1 nm vertex quantisation. No approved golden changed.
 
-Codex and Sol, 2026-12-06. Registration fixtures and expected outcomes in tests/unit/registration.test.ts, generator SHA-256 21ff909670dafce33e103b5d5f9555fdb2be5e4dbf29823594ac3f345a35c2db. A 0.1 inch reference is 2.54 mm. The offset from (2,2) mm exceeds the 0.5 mm land radius. A coaxial backdrill must match nominal diameter and occupy a proper sub-span. Position and diameter tolerance 1 µm.
+Codex and Sol, 2026-12-06. Registration fixtures and expected outcomes in tests/unit/registration.test.ts, generator SHA-256 bba714ab27a5bd0d02d62622f83f43eb0a1d263a98198edc67e1533a0e118265. A 0.1 inch reference is 2.54 mm. The offset from (2,2) mm exceeds the 0.5 mm land radius. A coaxial backdrill must match nominal diameter and occupy a proper sub-span. Position and diameter tolerance 1 µm.
 
-Codex, 2026-12-06. Extended netlist generator SHA-256 62f50a9d4a8b93b1de91629a9a2c1b268e9e9a94975b40e695235408e7e291b3. Two 1 mm lands 2 mm apart are electrically isolated when joined solely by an etched device. An overlapping ordinary trace must retain the short. A 0.2 mm straight slot of centreline length 0.2 mm has enclosing radius 0.2 mm, strictly inside both 0.5 mm lands.
+Codex, 2026-12-06. Extended netlist generator SHA-256 9cc357d669507f9c1cf9cd0c9cd5a131d5c6c34d60035ef3b94cd054505c4d6e. Two 1 mm lands 2 mm apart are electrically isolated when joined solely by an etched device. An overlapping ordinary trace must retain the short. A 0.2 mm straight slot of centreline length 0.2 mm has enclosing radius 0.2 mm, strictly inside both 0.5 mm lands.
 
 Codex, 2026-12-06. The affine sweep in tests/unit/gerber-accuracy.test.ts (generator SHA-256 0bd17a8b53aebd0bdbd1382a23a19d7c70ba974d6ecb863b32b561f4c2478878) checks 240 combinations. Reflect, rotate and scale the off-centre aperture, then translate and convert to millimetres. The expected radius is 0.05 source units. Bound each extremum within 0.0005 mm and area error by the area of a 0.0005 mm outer annulus. Check one component without holes on both interpretations.
 
 Codex, 2026-12-06. Additional checks on the same hashed official archive. Four disjoint transformed blocks each contain a ring, a disc and a bent stroke, giving 12 components and four holes. The drill example has 29 separate holes represented as dark disks with respective counts 8, 8, 2 and 11 and radii 0.07, 0.12, 0.215 and 0.11 mm. Check their summed circular area within 5 × 10⁻⁹ mm² on import and regeneration.
 
 Codex, 2026-12-06. Two pairs of unit semicircles meet at the origin in one contour. Four incident circular edges without a linear cut-in are invalid. Splitting into two contours is valid. Source SHA-256 0c49c3fecfd63b06929c65224cb8e2d9d49af13ae5f22cdac5cdbcd04b7baa1b.
+
+### Additional synthetic Gerber checks on 6 December 2026
+
+Codex reviewed the analytical expectations. No approved golden changed. A 1 mm radius anticlockwise track starting on +X with a ±1 nm endpoint displacement in Y makes a short or nearly full sweep respectively. A 0.005 mm tool radius gives left extrema 0.995 mm and −1.005 mm within 0.0005 mm, with zero and one hole respectively. Two 1 × 0.001 mm strips have union area equal to their combined area less the overlap. A translated disc of radius 0.125 mm has area π/64 mm² and extrema at centre ± radius within 0.0005 mm. A 1 mm through-cut in a 3 × 2 mm region leaves two 1 × 2 mm pieces. The quadratic and cubic outline areas integrate to 16/3 and 9.6 mm², with combined sampling error below 0.01 mm². A circular cutout of radius 1 mm inside a 4 mm square has left clearance equal to its centre X minus 1 mm. Check 1 µm, 0.999 µm, tangency and a 0.1 mm crossing. Generator SHA-256 values follow.
+
+- region-integrity.test.ts bcaa4266aa56a2834e30f6cd91dcd1c68810013e9ec2246f4d3c93f48f25719e
+- gerber-export.test.ts 261f9fa29ab2ae79fa47db99fda49f56f1c0c615ca0729f01416eb1879cfdd99
+- stencil-svg.test.ts bff3c84084d8d6aba2f241956f8d0426e186c9dccaff4b84658870f96b8b253c
+- attribute-semantics.test.ts 0a006abbd23550c18a1c2334229f9c79669a352530a4fb0c34e2137deffa2a2b
+- project.test.ts d0866821c6221c763b1253aca2aa1bf80940cf3520737d5d1327fd239926add5
+- registration.test.ts bba714ab27a5bd0d02d62622f83f43eb0a1d263a98198edc67e1533a0e118265
+- netlist.test.ts 9cc357d669507f9c1cf9cd0c9cd5a131d5c6c34d60035ef3b94cd054505c4d6e

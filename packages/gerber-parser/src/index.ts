@@ -145,4 +145,5 @@ export type GerberParser = (
 ) => GerberParseResult;
 export const parserImplementationStatus = 'IMPLEMENTED' as const;
 
+export { standardAttributeScope } from './attribute-names.js';
 export { parseGerber } from './parse.js';

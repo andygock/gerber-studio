@@ -8,7 +8,7 @@ import {
   shapeContours,
   type Vertex,
 } from '@gerber-studio/geometry';
-import { interpretGerber } from '@gerber-studio/gerber-interpreter';
+import { attributeIssue, interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
 import {
   gerberAnchors,
@@ -17,15 +17,37 @@ import {
   gerberPadHoles,
 } from '../artwork/gerber-anchors';
 import { combineArtwork, transformGeometry } from '../artwork/replacement';
+import { hasGerberArtwork } from './gerber-eligibility';
 
 export type GerberProfile = 'x1' | 'x2';
+function stripAttributes(
+  source: string,
+  commands: ReturnType<typeof interpretGerber>['parseResult']['commands'],
+): string | undefined {
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const command of commands) {
+    if (command.kind !== 'parameter' || !['TF', 'TA', 'TO', 'TD'].includes(command.parameter.code))
+      continue;
+    if (
+      command.span.startOffset !== command.blockSpan.startOffset ||
+      command.span.endOffset !== command.blockSpan.endOffset
+    )
+      return;
+    parts.push(source.slice(cursor, command.span.startOffset));
+    cursor = command.span.endOffset;
+  }
+  return parts.join('') + source.slice(cursor);
+}
+
 function attributeCommands(
   scope: 'TF' | 'TA' | 'TO',
   attributes: Readonly<Record<string, readonly string[]>> = {},
 ) {
-  return Object.entries(attributes).map(([name, fields]) => {
+  return Object.entries(attributes).flatMap(([name, fields]) => {
     if (!/^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name))
       throw new Error('Invalid Gerber attribute name.');
+    if (attributeIssue(scope, name, fields)) return [];
     const escaped = fields.map((field) =>
       [...field]
         .map((char) => {
@@ -47,19 +69,26 @@ function translatedGerberSource(
   source: string,
   target: GeometryDocument,
   attributes: Readonly<Record<string, readonly string[]>>,
+  profile: GerberProfile,
 ): string | undefined {
   const original = interpretGerber(source, { allowLegacySyntax: false });
   const base = original.geometry;
   if (
-    !base?.boundsMm ||
-    !target.boundsMm ||
+    !base ||
     original.diagnostics.length ||
     JSON.stringify(original.fileAttributes) !== JSON.stringify(attributes)
   )
     return;
+  const datum = (geometry: GeometryDocument): PointMm | undefined => {
+    const first = geometry.gerberProfilePaths?.[0]?.[0];
+    return geometry.boundsMm?.min ?? (first && { x: first[0], y: first[1] });
+  };
+  const start = datum(base);
+  const end = datum(target);
+  if (!start || !end) return;
   const delta = {
-    x: target.boundsMm.min.x - base.boundsMm.min.x,
-    y: target.boundsMm.min.y - base.boundsMm.min.y,
+    x: end.x - start.x,
+    y: end.y - start.y,
   };
   const moved = transformGeometry(base, { angle: 0, translation: delta });
   // Compare at output resolution, including pad identity and reference points.
@@ -69,6 +98,7 @@ function translatedGerberSource(
     );
   const whole =
     serial(moved.previewHairlines) === serial(target.previewHairlines) &&
+    serial(moved.gerberProfilePaths) === serial(target.gerberProfilePaths) &&
     serial(moved.contours) === serial(target.contours) &&
     serial(gerberAnchors(moved)) === serial(gerberAnchors(target));
   const scale = 1e6 / (original.sourceUnits === 'in' ? 25.4 : 1);
@@ -78,31 +108,76 @@ function translatedGerberSource(
   if (whole && (!onGrid(delta.x) || !onGrid(delta.y))) return;
   const changes = new Map<number, string>();
   if (!whole) {
-    const originals = new Map(
-      gerberAnchors(base).flatMap((a) =>
-        a.provenance ? [[a.provenance.span.startOffset, a] as const] : [],
-      ),
+    const sourceDraws = new Map(
+      base.sourceOperations?.flatMap(({ metadata, shape }) => {
+        if (metadata.flash || metadata.blockFlashOrigin || metadata.aperture === null) return [];
+        const draw = metadata.arcDraw ?? (shape.kind === 'capsule' ? shape : undefined);
+        return draw ? [[metadata.span.startOffset, draw] as const] : [];
+      }),
     );
+    const originals = new Map<number, ReturnType<typeof gerberAnchors>[number][]>();
+    for (const anchor of gerberAnchors(base)) {
+      if (!anchor.provenance) continue;
+      const offset = anchor.provenance.span.startOffset;
+      const group = originals.get(offset) ?? [];
+      group.push(anchor);
+      originals.set(offset, group);
+    }
     const position = (p: PointMm) => `X${Math.round(p.x * scale)}Y${Math.round(p.y * scale)}`;
     for (const anchor of gerberAnchors(target)) {
-      if (!anchor.provenance || anchor.provenance.nonFlash || anchor.custom) continue;
+      if (!anchor.provenance || anchor.custom) continue;
       const offset = anchor.provenance.span.startOffset;
-      const prior = originals.get(offset);
-      if (!prior || changes.has(offset) || !onGrid(anchor.point.x) || !onGrid(anchor.point.y))
-        return;
-      if (position(prior.point) === position(anchor.point)) continue;
+      const group = originals.get(offset);
+      if (
+        group?.some(
+          ({ point }) =>
+            Math.abs(anchor.point.x - point.x) <= 1e-9 &&
+            Math.abs(anchor.point.y - point.y) <= 1e-9,
+        )
+      )
+        continue;
+      const prior = group?.length === 1 ? group[0] : undefined;
+      if (!prior || changes.has(offset)) return;
+      const dx = anchor.point.x - prior.point.x;
+      const dy = anchor.point.y - prior.point.y;
       // Restore the previous modal point for following omitted axes and draws.
-      changes.set(offset, position(anchor.point) + 'D03*' + position(prior.point) + 'D02*');
+      if (anchor.provenance.nonFlash) {
+        const draw = sourceDraws.get(offset);
+        if (!draw || !onGrid(dx) || !onGrid(dy)) return;
+        const movedPoint = (p: PointMm) => position({ x: p.x + dx, y: p.y + dy });
+        const arc =
+          'offset' in draw
+            ? `I${Math.round(draw.offset.x * scale)}J${Math.round(draw.offset.y * scale)}`
+            : '';
+        changes.set(
+          offset,
+          movedPoint(draw.start) +
+            'D02*' +
+            movedPoint(draw.end) +
+            arc +
+            'D01*' +
+            position(draw.end) +
+            'D02*',
+        );
+      } else {
+        if (!onGrid(anchor.point.x) || !onGrid(anchor.point.y)) return;
+        changes.set(offset, position(anchor.point) + 'D03*' + position(prior.point) + 'D02*');
+      }
     }
     if (!changes.size) return;
   }
   const parts: string[] = [];
   let cursor = 0;
+  let blockDepth = 0;
   for (const command of original.parseResult.commands) {
     let replacement: string | undefined;
     if (command.kind === 'parameter') {
       const p = command.parameter;
-      if (p.code === 'AB' || (!whole && p.code === 'SR')) return;
+      if (p.code === 'AB') {
+        if (!whole) return;
+        blockDepth += p.action === 'open' ? 1 : -1;
+      }
+      if (!whole && p.code === 'SR') return;
       if (p.code === 'TF' && ['.MD5', '.CreationDate', '.GenerationSoftware'].includes(p.name))
         replacement = '';
       if (p.code === 'FS') replacement = '%FSLAX66Y66*%';
@@ -112,9 +187,12 @@ function translatedGerberSource(
           command.span.endOffset !== command.blockSpan.endOffset)
       )
         return;
-    } else if (command.kind === 'operation') {
+    } else if (command.kind === 'operation' && !blockDepth) {
       if (!whole)
-        replacement = command.dCode === '03' ? changes.get(command.span.startOffset) : undefined;
+        replacement =
+          command.dCode === '03' || command.dCode === '01'
+            ? changes.get(command.span.startOffset)
+            : undefined;
       else
         replacement = command.raw.replace(
           /([XY])([+-]?\d+)/g,
@@ -128,8 +206,26 @@ function translatedGerberSource(
   const output = parts.join('') + source.slice(cursor);
   const verified = interpretGerber(output, { allowLegacySyntax: false });
   if (verified.diagnostics.length || !verified.geometry) return;
+  const exported =
+    profile === 'x2' ? output : stripAttributes(output, verified.parseResult.commands);
   if (whole)
-    return serial(verified.geometry.contours) === serial(target.contours) ? output : undefined;
+    return serial(verified.geometry.contours) === serial(target.contours) &&
+      serial(verified.geometry.previewHairlines) === serial(target.previewHairlines) &&
+      serial(verified.geometry.gerberProfilePaths) === serial(target.gerberProfilePaths) &&
+      serial(
+        gerberAnchors(verified.geometry).map(({ provenance, ...anchor }) => ({
+          ...anchor,
+          nonFlash: provenance?.nonFlash,
+        })),
+      ) ===
+        serial(
+          gerberAnchors(target).map(({ provenance, ...anchor }) => ({
+            ...anchor,
+            nonFlash: provenance?.nonFlash,
+          })),
+        )
+      ? exported
+      : undefined;
   // Union and subset edits can reorder contours. Compare complete boundaries
   // and their retained attributes without relying on transient indices or spans.
   const signature = (g: GeometryDocument) => {
@@ -153,7 +249,7 @@ function translatedGerberSource(
     return serial([keys.sort(), g.previewHairlines ?? []]);
   };
   const expected = signature(target);
-  return expected && signature(verified.geometry) === expected ? output : undefined;
+  return expected && signature(verified.geometry) === expected ? exported : undefined;
 }
 
 // A Gerber file describes one physical image; union complete layers before emitting clear holes.
@@ -170,11 +266,7 @@ export function exportGerberLayers(
   report?: (message: string) => void,
 ): string {
   const selected = layers.flatMap((layer) =>
-    layer.visible &&
-    layer.geometry &&
-    (layer.geometry.boundsMm || (layer.source && layer.geometry.sourceOperations))
-      ? [layer.geometry]
-      : [],
+    layer.visible && layer.geometry && hasGerberArtwork(layer) ? [layer.geometry] : [],
   );
   if (!selected.length) throw new Error('No visible resolved layers to export.');
   const geometry =
@@ -208,10 +300,23 @@ export function exportGerberLayers(
     ) {
       const original = interpretGerber(source, { allowLegacySyntax: false });
       if (
-        !original.diagnostics.length &&
+        original.diagnostics.every(
+          (d) =>
+            d.severity === 'warning' &&
+            [
+              'POSSIBLE_PAINTED_PAD',
+              'POSSIBLE_PAINTED_POUR',
+              'REDUNDANT_FLASH',
+              'REDUNDANT_DRAW',
+            ].includes(d.code),
+        ) &&
         original.geometry &&
         JSON.stringify(geometry.previewHairlines) ===
           JSON.stringify(original.geometry.previewHairlines) &&
+        // Older projects predate stored profile centrelines; original operands still verify replay.
+        (!geometry.gerberProfilePaths ||
+          JSON.stringify(geometry.gerberProfilePaths) ===
+            JSON.stringify(original.geometry.gerberProfilePaths)) &&
         (!layer?.attributes ||
           JSON.stringify(layer.attributes) === JSON.stringify(original.fileAttributes)) &&
         geometry.sourceOperations?.length === original.geometry.sourceOperations?.length &&
@@ -226,44 +331,21 @@ export function exportGerberLayers(
         if (profile === 'x2') return source;
         // Remove whole attribute commands by original spans, including structured
         // comments. Reuse the exact drawing stream, preserving hidden operands.
-        const parts: string[] = [];
-        let cursor = 0;
-        let safe = true;
-        for (const command of original.parseResult.commands) {
-          if (
-            command.kind !== 'parameter' ||
-            !['TF', 'TA', 'TO', 'TD'].includes(command.parameter.code)
-          )
-            continue;
-          if (
-            command.span.startOffset !== command.blockSpan.startOffset ||
-            command.span.endOffset !== command.blockSpan.endOffset
-          ) {
-            safe = false;
-            break;
-          }
-          parts.push(source.slice(cursor, command.span.startOffset));
-          cursor = command.span.endOffset;
-        }
-        if (safe) return parts.join('') + source.slice(cursor);
+        const x1 = stripAttributes(source, original.parseResult.commands);
+        if (x1 !== undefined) return x1;
       }
     }
     const manufacturing = layer?.attributes?.['.FileFunction']?.[0];
     if (
-      profile === 'x2' &&
       source &&
       layer?.attributes &&
       !geometry.sourceOperations &&
       (manufacturing || /(?:%|#@! +)T[AO]/.test(source))
     ) {
-      const translated = translatedGerberSource(source, geometry, layer.attributes);
+      const translated = translatedGerberSource(source, geometry, layer.attributes, profile);
       if (translated) return translated;
     }
-    if (
-      profile === 'x2' &&
-      manufacturing &&
-      ['Component', 'Profile', 'Plated', 'NonPlated'].includes(manufacturing)
-    )
+    if (manufacturing && ['Component', 'Profile', 'Plated', 'NonPlated'].includes(manufacturing))
       report?.(
         `Regenerated ${manufacturing} image. Original tool paths, marker types and invisible objects may be lost. Verify before fabrication.`,
       );
@@ -278,8 +360,12 @@ export function exportGerberLayers(
         ([name]) => !['.CreationDate', '.GenerationSoftware', '.MD5'].includes(name),
       ),
     );
-    if (profile === 'x2')
-      for (const command of attributeCommands('TF', retained)) fileAttributes.push(command + '\n');
+    if (profile === 'x2') {
+      const commands = attributeCommands('TF', retained);
+      if (commands.length !== Object.keys(retained).length)
+        report?.('Regenerated X2 omitted invalid or deprecated file attributes.');
+      for (const command of commands) fileAttributes.push(command + '\n');
+    }
   }
   // An imported region has no source flash point. Edited and newly drawn material can
   // use centroid flashes even when there is only one pad of a particular shape.
@@ -299,12 +385,13 @@ export function exportGerber(
   flashSingletons = false,
   profile: GerberProfile = 'x2',
 ): string {
-  const coordinate = (value: number) => {
-    const integer = Math.round(value * 1_000_000);
+  const coordinateWord = (integer: number) => {
     if (!Number.isSafeInteger(integer) || Math.abs(integer) >= 1_000_000_000_000)
-      throw new Error('Gerber FS66 coordinate exceeds ±999999.999999 mm.');
+      throw new Error('Gerber FS66 coordinate or offset exceeds ±999999.999999 mm.');
     return String(integer === 0 ? 0 : integer);
   };
+  const grid = (value: number) => Math.round(value * 1_000_000);
+  const coordinate = (value: number) => coordinateWord(grid(value));
   const position = (x: number, y: number) => `X${coordinate(x)}Y${coordinate(y)}`;
   const lines = [
     'G04 Gerber Studio resolved artwork; millimetres; 1 nm grid*',
@@ -319,6 +406,125 @@ export function exportGerber(
     if (bytes > 8_000_000) throw new Error('Gerber export exceeds 8 MB.');
     lines.push(line);
   };
+  // Bound recognition before allocating keys/definitions as well as during region emission.
+  if (
+    geometry.contours.reduce((n, c) => n + (c.kind === 'circle' ? 2 : c.vertices.length), 0) >
+    200000
+  )
+    throw new Error('Gerber export exceeds 200000 edges.');
+  // Near-coincident arc ends can leave sub-micrometre cap edges when
+  // flattened to a region. Replay a native draw only after exact image verification.
+  const operands = geometry.sourceOperations;
+  const drawUnits = operands?.[0]?.metadata.definition?.units;
+  if (
+    operands &&
+    operands.length <= 200_000 &&
+    operands.some(
+      ({ metadata: m }) =>
+        m.arcDraw ||
+        (!m.flash &&
+          (Object.keys(m.apertureAttributes).length || Object.keys(m.objectAttributes).length)),
+    ) &&
+    !geometry.negativeImage &&
+    !geometry.gerberAnchors?.length &&
+    operands.every(
+      ({ shape, metadata: m }) =>
+        m.definition &&
+        m.definition.units === drawUnits &&
+        m.definition.template === 'C' &&
+        m.definition.modifiers.length === 1 &&
+        (m.arcDraw || shape.kind === 'capsule' || shape.kind === 'circle'),
+    )
+  ) {
+    const checkpoint = lines.length,
+      initialBytes = bytes;
+    const tools = new Map<string, number>();
+    const selections = operands.map(({ metadata: m }) => {
+      const diameter = (Number(m.definition?.modifiers[0]) * (m.transform?.scale ?? 1)).toFixed(9);
+      const attrs = profile === 'x2' ? attributeCommands('TA', m.apertureAttributes) : [];
+      const key = JSON.stringify([diameter, attrs]);
+      const previous = tools.get(key);
+      if (previous !== undefined) return previous;
+      const tool = 10 + tools.size;
+      tools.set(key, tool);
+      for (const cmd of attrs) append(cmd);
+      append(`%ADD${tool}C,${diameter}*%`);
+      if (attrs.length) append('%TD*%');
+      return tool;
+    });
+    // Keep inch draws on their original grid. Rounding a centre offset
+    // independently to nanometres can change the reconstructed sweep.
+    const drawCoordinate = (v: number) => coordinate(drawUnits === 'in' ? v / 25.4 : v);
+    const drawPosition = (x: number, y: number) =>
+      'X' + drawCoordinate(x) + 'Y' + drawCoordinate(y);
+    let current: string | undefined;
+    const move = (x: number, y: number) => {
+      const next = drawPosition(x, y);
+      if (current !== next) append(next + 'D02*');
+    };
+    for (const [index, { shape, metadata: m, polarity }] of operands.entries()) {
+      append(polarity === 'dark' ? '%LPD*%' : '%LPC*%');
+      append(`D${selections[index]}*`);
+      const attrs = profile === 'x2' ? attributeCommands('TO', m.objectAttributes) : [];
+      for (const cmd of attrs) append(cmd);
+      if (m.arcDraw) {
+        const { start, end, offset, clockwise } = m.arcDraw;
+        move(start.x, start.y);
+        current = drawPosition(end.x, end.y);
+        append(clockwise ? 'G02*' : 'G03*');
+        append(
+          drawPosition(end.x, end.y) +
+            'I' +
+            drawCoordinate(offset.x) +
+            'J' +
+            drawCoordinate(offset.y) +
+            'D01*',
+        );
+      } else if (m.flash) {
+        current = undefined;
+        append(drawPosition(m.flash.origin.x, m.flash.origin.y) + 'D03*');
+      } else if (shape.kind === 'capsule' || shape.kind === 'circle') {
+        const start = shape.kind === 'capsule' ? shape.start : shape.centre;
+        const end = shape.kind === 'capsule' ? shape.end : shape.centre;
+        append('G01*');
+        move(start.x, start.y);
+        current = drawPosition(end.x, end.y);
+        append(drawPosition(end.x, end.y) + 'D01*');
+      }
+      if (attrs.length) append('%TD*%');
+    }
+    append('M02*');
+    const nativeLines =
+      drawUnits === 'in'
+        ? [
+            'G04 Gerber Studio native draws in inches*',
+            '%FSLAX66Y66*%',
+            '%MOIN*%',
+            'G75*',
+            ...lines.slice(checkpoint),
+          ]
+        : lines;
+    const candidate = nativeLines.join('\n') + '\n';
+    const verified = interpretGerber(candidate, {
+      allowLegacySyntax: false,
+      maxCoordinateMm: 1_000_000,
+    });
+    if (
+      !verified.diagnostics.length &&
+      verified.geometry &&
+      verified.geometry.sourceOperations?.length === operands.length &&
+      verified.geometry.sourceOperations.every(
+        (op, i) => JSON.stringify(op.shape) === JSON.stringify(operands[i]?.shape),
+      ) &&
+      JSON.stringify(verified.geometry.contours) === JSON.stringify(geometry.contours)
+    ) {
+      if (geometry.boundsMm)
+        for (const edge of [geometry.boundsMm.min, geometry.boundsMm.max]) position(edge.x, edge.y);
+      return candidate;
+    }
+    lines.length = checkpoint;
+    bytes = initialBytes;
+  }
   // Translation keys are evaluated on the same 1 nm grid as output, never on the viewer's
   // matching tolerance. Reversed traversal and cyclic start vertices describe the same boundary;
   // reflection, rotation, scale and different bulges deliberately remain different apertures.
@@ -358,12 +564,6 @@ export function exportGerber(
       vertices: keyA < keyB ? a : b,
     };
   };
-  // Bound recognition before allocating keys/definitions as well as during region emission.
-  if (
-    geometry.contours.reduce((n, c) => n + (c.kind === 'circle' ? 2 : c.vertices.length), 0) >
-    200000
-  )
-    throw new Error('Gerber export exceeds 200000 edges.');
   const anchors = new Map(gerberAnchors(geometry).map((anchor) => [anchor.contour, anchor]));
   const holes = geometry.contours.some((c) => c.depth % 2) ? gerberPadHoles(geometry) : undefined;
   const entries = geometry.contours
@@ -434,7 +634,7 @@ export function exportGerber(
   const counts = new Map<string, number>();
   for (const { path } of entries) if (path) counts.set(path.key, (counts.get(path.key) ?? 0) + 1);
   const writesFlash = ({ path, contour, anchor }: (typeof entries)[number]) =>
-    path && anchor?.provenance?.nonFlash && !anchor.custom
+    anchor?.provenance?.nonFlash && !anchor.custom
       ? false
       : !path ||
         !!anchor ||
@@ -447,7 +647,7 @@ export function exportGerber(
     path.vertices.length <= 5000 &&
     path.vertices.every((v) => v[2] === 0);
   const usesRegions = entries.some(
-    (entry) => entry.path && (!writesFlash(entry) || (!entry.obround && !fitsOutlineMacro(entry))),
+    (entry) => !writesFlash(entry) || (entry.path && !entry.obround && !fitsOutlineMacro(entry)),
   );
   // Pure flash images need no spare drawing aperture. Region/block output selects a small
   // circular tool only to satisfy readers that require a selected aperture inside regions.
@@ -457,10 +657,10 @@ export function exportGerber(
   }
   const apertures = new Map<string, number>();
   let nextDcode = usesRegions ? 11 : 10;
-  const region = (vertices: readonly Vertex[]) => {
+  const region = (vertices: readonly Vertex[], open = true, close = true) => {
     const first = vertices[0];
     if (!first || vertices.length < 2) throw new Error('Gerber region has no closed boundary.');
-    append('G36*');
+    if (open) append('G36*');
     append(`${position(first[0], first[1])}D02*`);
     for (const [index, start] of vertices.entries()) {
       if (++edges > 200_000) throw new Error('Gerber export exceeds 200000 edges.');
@@ -480,9 +680,11 @@ export function exportGerber(
         const draw = (from: Vertex, to: Vertex) => {
           if (position(from[0], from[1]) === position(to[0], to[1]))
             throw new Error('Arc collapses on the output grid.');
-          append(
-            `${arc.sweep > 0 ? 'G03' : 'G02'}*${position(to[0], to[1])}I${coordinate(arc.centre.x - from[0])}J${coordinate(arc.centre.y - from[1])}D01*`,
-          );
+          // Quantise the absolute centre once. Both halves of a split arc
+          // must reconstruct the same nominal centre from their own start.
+          const i = coordinateWord(grid(arc.centre.x) - grid(from[0]));
+          const j = coordinateWord(grid(arc.centre.y) - grid(from[1]));
+          append(`${arc.sweep > 0 ? 'G03' : 'G02'}*${position(to[0], to[1])}I${i}J${j}D01*`);
         };
         if (Math.abs(arc.sweep) > Math.PI + 1e-12) {
           if (++edges > 200000) throw new Error('Gerber export exceeds 200000 edges.');
@@ -497,8 +699,17 @@ export function exportGerber(
         } else draw(start, end);
       } else append(`G01*${position(end[0], end[1])}D01*`);
     }
-    append('G37*');
+    if (close) append('G37*');
   };
+  if (!geometry.contours.length && geometry.gerberProfilePaths?.length) {
+    if (profile === 'x2') append('%TA.AperFunction,Profile*%');
+    append('%ADD10C,0*%');
+    if (profile === 'x2') append('%TD*%');
+    append('D10*');
+    for (const vertices of geometry.gerberProfilePaths) region(vertices, false, false);
+    append('M02*');
+    return `${lines.join('\n')}\n`;
+  }
   // Definitions precede image objects. A block contains one dark boundary; the image polarity
   // at each flash supplies its material/hole role, preserving depth-ordered island restoration.
   for (const entry of entries) {
@@ -561,7 +772,24 @@ export function exportGerber(
   // Independent resolved components can have local depth zero inside another
   // component's hole. Larger enclosing boundaries must be painted first.
   // This applies to regions and flashes alike; historical source commands are never reused after edits.
-  for (const entry of entries) {
+  // Keep adjacent pieces of a multi-net region under one G36/G37. The
+  // source net list describes the whole object, never an individual island.
+  const group = (entry: (typeof entries)[number] | undefined) => {
+    const anchor = entry?.anchor;
+    return profile === 'x2' &&
+      entry &&
+      !writesFlash(entry) &&
+      anchor?.provenance?.nonFlash &&
+      (anchor.objectAttributes?.['.N']?.length ?? 0) > 1
+      ? JSON.stringify([
+          entry.contour.depth,
+          anchor.provenance,
+          anchor.apertureAttributes,
+          anchor.objectAttributes,
+        ])
+      : undefined;
+  };
+  for (const [index, entry] of entries.entries()) {
     const { contour, point, key } = entry;
     const polarity = contour.depth % 2 ? '%LPC*%' : '%LPD*%';
     if (polarity !== lastPolarity) append(polarity);
@@ -573,7 +801,7 @@ export function exportGerber(
       for (const command of to) append(command);
       append(`${position(point.x, point.y)}D03*`);
       if (to.length) append('%TD*%');
-    } else if (contour.kind === 'path') {
+    } else {
       selectTool(10);
       const attrs =
         profile === 'x2'
@@ -582,9 +810,26 @@ export function exportGerber(
               ...attributeCommands('TO', entry.anchor?.objectAttributes),
             ]
           : [];
-      for (const command of attrs) append(command);
-      region(contour.vertices);
-      if (attrs.length) append('%TD*%');
+      const id = group(entry);
+      const open = !id || id !== group(entries[index - 1]);
+      const close = !id || id !== group(entries[index + 1]);
+      if (open) for (const command of attrs) append(command);
+      if (contour.kind === 'path') region(contour.vertices, open, close);
+      else {
+        const {
+          centre: { x, y },
+          radius,
+        } = contour;
+        region(
+          [
+            [x + radius, y, 1],
+            [x - radius, y, 1],
+          ],
+          open,
+          close,
+        );
+      }
+      if (close && attrs.length) append('%TD*%');
     }
   }
   append('M02*');

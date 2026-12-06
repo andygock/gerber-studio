@@ -28,6 +28,8 @@ export function moveArtwork(
     throw new Error('Move offsets must be finite and within 1000000 mm.');
   const subset = artworkSubset(document, ids);
   if (offset.x === 0 && offset.y === 0) return document;
+  if (subset.contours.length === document.contours.length)
+    return transformGeometry(document, { angle: 0, translation: offset });
   const moved = transformGeometry(subset, { angle: 0, translation: offset });
   return replaceArtworkSubset(document, ids, moved);
 }

@@ -53,6 +53,7 @@ const metadata = object(
       scale: positive,
     }),
     blockFlashOrigin: point,
+    arcDraw: object({ start: point, end: point, offset: point, clockwise: { type: 'boolean' } }),
     span,
     polarity: choices('dark', 'clear'),
     aperture: nullable({ type: 'integer', minimum: 10, maximum: 2_147_483_647 }),
@@ -145,6 +146,7 @@ const geometry = object(
       object({ start: point, end: point }),
       gerberOptions.maxCommands ?? 20_000,
     ),
+    gerberProfilePaths: array(vertices),
     sourceOperations: array(
       object({ shape, metadata: { $ref: '#/$defs/metadata' }, polarity: choices('dark', 'clear') }),
     ),

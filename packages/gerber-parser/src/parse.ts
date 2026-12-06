@@ -1,3 +1,4 @@
+import { standardAttributeScope } from './attribute-names.js';
 import type {
   CoordinateLexemes,
   GerberCommand,
@@ -188,6 +189,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
   let offset = 0;
   let ended = false;
   let region = false;
+  let regionHasMove = false;
   let block = 0;
   let repeat = false;
   let stoppedAtLimit = false;
@@ -360,7 +362,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
         );
         valid =
           body === ''
-            ? repeat || legacy
+            ? block === 0 && (repeat || legacy)
             : !!sr &&
               (!repeat || legacy) &&
               block === 0 &&
@@ -393,9 +395,15 @@ export const parseGerber: GerberParser = (source, options = {}) => {
       } else {
         const comma = body.indexOf(',');
         const name = comma === -1 ? body : body.slice(0, comma);
+        const scope = standardAttributeScope(name);
         valid =
           (code === 'TD' && body === '') ||
-          ((code !== 'TD' || comma === -1) && /^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name));
+          ((code !== 'TD' || comma === -1) &&
+            /^\.?[A-Za-z_$][A-Za-z_0-9]*$/.test(name) &&
+            (legacy ||
+              !name.startsWith('.') ||
+              (scope !== undefined && (code === 'TD' || code === scope))) &&
+            (legacy || code !== 'TO' || name !== '.C' || comma !== -1));
       }
       if (!valid) report('INVALID_PARAMETER', `Invalid ${code} syntax/state.`, location);
       const fields = body.split(',');
@@ -613,6 +621,10 @@ export const parseGerber: GerberParser = (source, options = {}) => {
           'Only plot commands, moves and draws are allowed before G37.',
           location,
         );
+      if (!legacy && region && !regionHasMove) {
+        if (originalValue.endsWith('D02')) regionHasMove = true;
+        else report('INVALID_REGION', 'A region must start with D02.', location);
+      }
       const sequence = originalValue.match(/^N\d+/i);
       const value = originalValue.replace(/^N\d+/i, '').toUpperCase();
       if (sequence) compatibility('Historical sequence number metadata.', location);
@@ -688,6 +700,7 @@ export const parseGerber: GerberParser = (source, options = {}) => {
             if (Number(number) === 36) {
               if (region) report('INVALID_REGION', 'Nested G36.', location);
               region = true;
+              regionHasMove = false;
             }
             if (Number(number) === 37) {
               if (!region) report('INVALID_REGION', 'G37 without G36.', location);

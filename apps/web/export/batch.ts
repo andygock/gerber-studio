@@ -5,6 +5,7 @@ import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { strToU8, zipSync } from 'fflate';
 import { exportGerberLayers } from './gerber';
+import { hasGerberArtwork } from './gerber-eligibility';
 export interface BatchOptions {
   format: 'svg' | 'dxf' | 'pdf' | 'gbr';
   arrangement: 'individual' | 'grouped';
@@ -58,8 +59,7 @@ export async function exportBatch(
       state: !layer.visible
         ? 'hidden'
         : layer.state === 'ready' &&
-            (layer.geometry?.boundsMm ||
-              (options.format === 'gbr' && layer.source && layer.geometry?.sourceOperations))
+            (options.format === 'gbr' ? hasGerberArtwork(layer) : layer.geometry?.boundsMm)
           ? 'selected'
           : 'rejected',
       output: null as string | null,

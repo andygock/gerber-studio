@@ -10,6 +10,7 @@ import {
   selectionItems,
   transformPoint,
   unionBounds,
+  type Vertex,
 } from '@gerber-studio/geometry';
 import type { BoundsMm, PointMm } from '@gerber-studio/shared';
 import { closestEdges } from '../viewer/clearance';
@@ -83,16 +84,18 @@ export function transformGeometry(
   )
     throw new Error('Alignment values must be finite.');
   const point = (p: PointMm) => transformPoint({ x: mirrorX ? -p.x : p.x, y: p.y }, transform);
+  const vertices = (path: readonly Vertex[]) =>
+    path.map(([x, y, bulge]): Vertex => {
+      const p = point({ x, y });
+      return [p.x, p.y, mirrorX ? -bulge : bulge];
+    });
   const contours = document.contours.map(
     (c): Contour =>
       c.kind === 'circle'
         ? { ...c, centre: point(c.centre) }
         : {
             ...c,
-            vertices: c.vertices.map(([x, y, b]) => {
-              const p = point({ x, y });
-              return [p.x, p.y, mirrorX ? -b : b];
-            }),
+            vertices: vertices(c.vertices),
           },
   );
   // Source command locations no longer describe transformed artwork; contour ownership and area still do.
@@ -101,6 +104,9 @@ export function transformGeometry(
     ...clean,
     shapes: [],
     contours,
+    ...(document.gerberProfilePaths
+      ? { gerberProfilePaths: document.gerberProfilePaths.map(vertices) }
+      : {}),
     ...(document.previewHairlines
       ? {
           previewHairlines: document.previewHairlines.map((line) => ({
@@ -198,6 +204,7 @@ export function combineArtwork(
       ),
     },
     present.filter(({ polarity }) => polarity === 'dark').map(({ geometry }) => geometry),
+    present.some(({ polarity }) => polarity === 'clear'),
   );
 }
 const union = (geometries: readonly GeometryDocument[]) =>

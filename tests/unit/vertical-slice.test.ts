@@ -79,6 +79,17 @@ describe('shared picker/drop import and layers', () => {
     expect(exportDxf(geometry)).toBe(exportDxf(material));
   });
 
+  it('reports a legacy filename without rejecting its Gerber image', async () => {
+    const text = source('f005-layer-mm-rectangle');
+    const [legacy, standard] = await importFiles(
+      [file('top.GTL', text), file('top.GBR', text)],
+      id,
+    );
+    expect(legacy?.geometry?.contours).toEqual(standard?.geometry?.contours);
+    expect(legacy?.diagnostics.filter(({ code }) => code === 'GERBER_FILENAME')).toHaveLength(1);
+    expect(standard?.diagnostics.some(({ code }) => code === 'GERBER_FILENAME')).toBe(false);
+  });
+
   it('mixed units and duplicate names retain absolute alignment, visibility and order', async () => {
     const files = selectedFiles({
       0: file('same.gbr', source('f005-layer-mm-rectangle')),

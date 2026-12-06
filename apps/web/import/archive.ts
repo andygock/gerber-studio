@@ -23,6 +23,10 @@ export async function expandArchives(
         throw new Error(
           `Batch input through this file is ${inputBytes} bytes (limit ${importLimits.totalBytes} bytes).`,
         );
+      if (/\.(?:rar|7z|tar|tgz|gz|bz2|xz|zst|cab)$/i.test(file.name))
+        throw new Error(
+          'Fabrication archives must use ZIP. Select the individual files or a ZIP archive.',
+        );
       if (!/\.zip$/i.test(file.name)) {
         expandedBytes += file.size;
         if (expandedBytes > importLimits.totalBytes)

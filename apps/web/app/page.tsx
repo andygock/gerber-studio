@@ -41,6 +41,7 @@ import {
 import type { BatchOptions } from '../export/batch';
 import { ExportSettingsDialog } from '../export/ExportSettingsDialog';
 import { exportGerberLayers } from '../export/gerber';
+import { hasGerberArtwork } from '../export/gerber-eligibility';
 import { PdfExportDialog } from '../export/PdfExportDialog';
 import type { PdfPrintSettings } from '../export/PdfSettingsFields';
 import {
@@ -1160,11 +1161,7 @@ export default function Home() {
   const save = (id: string, type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
     if (replacementController.current || exportController.current || busy) return;
     const layer = board.layers.find((l) => l.id === id);
-    if (
-      !layer?.geometry ||
-      (!layer.geometry.boundsMm &&
-        !(type === 'gbr' && layer.source && layer.geometry.sourceOperations))
-    )
+    if (!layer?.geometry || !(type === 'gbr' ? hasGerberArtwork(layer) : layer.geometry.boundsMm))
       return;
     const name =
       (layer.displayName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*]/g, '_') || 'layer') +
@@ -1218,11 +1215,12 @@ export default function Home() {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
   };
-  // Workers need resolved artwork and diagnostics, not original source text or parser/object snapshots.
-  const exportSnapshot = (layers: readonly BoardLayer<GeometryDocument>[]) =>
+  // Gerber ZIP replay verifies source tools against the clicked snapshot.
+  // Other formats need only resolved artwork and diagnostics.
+  const exportSnapshot = (layers: readonly BoardLayer<GeometryDocument>[], retainSource = false) =>
     layers.map((layer) => ({
       ...layer,
-      source: '',
+      source: retainSource ? layer.source : '',
       parseResult: null,
       objectMetadata: [],
     }));
@@ -1260,7 +1258,7 @@ export default function Home() {
   };
   const saveZip = () => {
     const request = {
-      layers: exportSnapshot(board.layers),
+      layers: exportSnapshot(board.layers, batchFormat === 'gbr'),
       options: {
         gerberProfile,
         format: batchFormat,
@@ -2202,11 +2200,7 @@ export default function Home() {
                     busy ||
                     exporting ||
                     replacementApplying ||
-                    !board.layers.some(
-                      (l) =>
-                        l.visible &&
-                        (l.geometry?.boundsMm || (l.source && l.geometry?.sourceOperations)),
-                    ),
+                    !board.layers.some((l) => l.visible && hasGerberArtwork(l)),
                 },
                 {
                   label: 'Export visible PDF',

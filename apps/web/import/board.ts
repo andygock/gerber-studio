@@ -140,12 +140,22 @@ export async function importFiles(
             ? interpretSvgTree(svgTree(source))
             : interpretGerber(source, gerberOptions);
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
+        const filenameAdvisory = geometry && parseResult && !/\.gbr$/i.test(file.name);
         return {
           ...base,
           source,
           sourceUnits,
           parseResult,
-          diagnostics,
+          diagnostics: filenameAdvisory
+            ? [
+                ...diagnostics,
+                {
+                  severity: 'info',
+                  code: 'GERBER_FILENAME',
+                  message: 'Use the .gbr extension for Gerber fabrication files.',
+                },
+              ]
+            : diagnostics,
           attributes: Object.freeze(
             Object.fromEntries(
               Object.entries(interpreted.fileAttributes).map(([name, fields]) => [

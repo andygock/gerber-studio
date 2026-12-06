@@ -15,10 +15,10 @@ function inside(arc: Arc, x: number, y: number, epsilon: number) {
 
 // The minimum distance is attained at an endpoint or at a common normal.
 // Shared joins and the two traversals of a cut-in are intentional coincidences.
-function tooClose(a: Edge, b: Edge, limit: number) {
+function tooClose(a: Edge, b: Edge, limit: number, separate = false) {
   const ends = (e: Edge) => [e.start, e.end];
   for (const p of ends(a))
-    for (const q of ends(b)) if (p[0] === q[0] && p[1] === q[1]) return false;
+    for (const q of ends(b)) if (p[0] === q[0] && p[1] === q[1]) return separate;
   function near(x: number, y: number, e: Edge) {
     if (ends(e).some((p) => Math.hypot(p[0] - x, p[1] - y) < limit)) return true;
     if (e.arc) {
@@ -163,5 +163,50 @@ export function validateRegionCurves(vertices: readonly Vertex[], robust = false
       })
     )
       throw new Error('Region contour crosses a curved edge.');
+  }
+}
+
+// Distinct profile loops cannot share even an endpoint. Work on centrelines
+// so zero-width cutouts and non-zero-width profile tools obey the same rule.
+export function conflictingProfilePath(paths: readonly (readonly Vertex[])[]): number | undefined {
+  const edges: (Edge & { path: number })[] = [];
+  for (const [path, vertices] of paths.entries())
+    for (const [i, start] of vertices.entries()) {
+      const end = vertices[i + 1];
+      if (end) edges.push({ path, start, end, arc: start[2] ? bulgeArc(start, end) : null });
+    }
+  const bounds = edges.map(({ start, end }) =>
+    contourBounds({ kind: 'path', depth: 0, vertices: [start, [end[0], end[1], 0]] }),
+  );
+  const query = boundsQuery(bounds, 0.001);
+  const side = (e: Edge, p: Vertex) =>
+    Math.sign(
+      (e.end[0] - e.start[0]) * (p[1] - e.start[1]) - (e.end[1] - e.start[1]) * (p[0] - e.start[0]),
+    );
+  let pairs = 0;
+  for (const [i, a] of edges.entries()) {
+    const box = bounds[i];
+    if (!box) continue;
+    if (
+      query(box, edges.length, (j) => {
+        if (++pairs > 2_000_000) throw new Error('Profile intersection work limit exceeded.');
+        const b = edges[j];
+        if (!b || j >= i || a.path === b.path) return false;
+        const magnitude = Math.max(
+          1,
+          a.arc?.radius ?? 0,
+          b.arc?.radius ?? 0,
+          Math.abs(box.min.x),
+          Math.abs(box.max.x),
+          Math.abs(box.min.y),
+          Math.abs(box.max.y),
+        );
+        if (tooClose(a, b, 0.001 - 64 * Number.EPSILON * magnitude, true)) return true;
+        if (a.arc || b.arc)
+          return !!((a.arc && crosses(a.arc, b, a)) || (b.arc && crosses(b.arc, a, b)));
+        return side(a, b.start) * side(a, b.end) < 0 && side(b, a.start) * side(b, a.end) < 0;
+      })
+    )
+      return a.path;
   }
 }

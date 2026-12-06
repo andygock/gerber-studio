@@ -132,3 +132,14 @@ describe('SVG replacement physical artwork', () => {
     expect(() => read('<svg><path></svg>')).toThrow('XML');
   });
 });
+
+it('exports outlined quadratic and cubic glyph strokes as strict Gerber geometry', async () => {
+  const { interpretGerber } = await import('@gerber-studio/gerber-interpreter');
+  const { exportGerber } = await import('../../apps/web/export/gerber');
+  const outlines = read(svg('<path d="M0 0Q2 4 4 0Z M5 0C5 4 9 4 9 0Z"/>'));
+  const result = interpretGerber(exportGerber(outlines), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.areaMm2).toBeCloseTo(outlines.areaMm2, 5);
+  expect(Math.abs(outlines.areaMm2 - (16 / 3 + 9.6))).toBeLessThan(0.01);
+});

@@ -1,5 +1,7 @@
 import {
   boundaryEdges,
+  boundsQuery,
+  contourBounds,
   contourContains,
   distanceToEdge,
   itemContains,
@@ -11,6 +13,7 @@ import {
 } from '@gerber-studio/geometry';
 import { validateFabricationSet } from '@gerber-studio/gerber-interpreter';
 import type { PointMm } from '@gerber-studio/shared';
+import { closestEdges } from '../viewer/clearance';
 import type { Layer } from './order';
 
 const separationMm = 0.001;
@@ -23,7 +26,7 @@ interface Island {
 }
 
 interface Terminal {
-  readonly net: string;
+  readonly net: string | undefined;
   readonly description: string;
   readonly node: number;
 }
@@ -59,11 +62,18 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       'the fabrication set needs original, ready copper, drill and profile layers.',
     );
 
+  const incomplete = new Set<string>();
   const islandsByLayer = new Map<number, Island[]>();
   const parents: number[] = [];
   const terminals = new Map<string, Terminal>();
   const sourcePositions = new Map<string, PointMm>();
-  const bores: { centre: PointMm; radius: number; first: number; last: number }[] = [];
+  const bores: {
+    contour: ReturnType<typeof shapeContours>[number];
+    edges: ReturnType<typeof boundaryEdges>;
+    bounds: ReturnType<typeof contourBounds>;
+    first: number;
+    last: number;
+  }[] = [];
   let work = 0;
   function charge(units: number) {
     work += units;
@@ -85,11 +95,11 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       right = root(b);
     parents[Math.max(left, right)] = Math.min(left, right);
   }
-  function contacts(islands: readonly Island[], point: PointMm, radius: number) {
+  function terminalContacts(islands: readonly Island[], point: PointMm) {
     charge(islands.length);
     const connected: number[] = [];
     for (const { item, node, edges } of islands) {
-      const distance = radius + separationMm + item.uncertaintyMm;
+      const distance = separationMm + item.uncertaintyMm;
       const { min, max } = item.bounds;
       if (
         point.x < min.x - distance ||
@@ -100,10 +110,32 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         continue;
       charge(2 * edges.length);
       if (edges.some((edge) => distanceToEdge(point, edge) <= distance))
-        throw new Error('a pin or drill has uncertain contact with a copper boundary.');
+        throw new Error('a pin has uncertain contact with a copper boundary.');
       if (itemContains(item, point)) connected.push(node);
     }
     return connected;
+  }
+
+  function nearby(
+    a: ReturnType<typeof contourBounds>,
+    b: ReturnType<typeof contourBounds>,
+    margin: number,
+  ) {
+    return (
+      a.min.x - margin <= b.max.x &&
+      a.max.x + margin >= b.min.x &&
+      a.min.y - margin <= b.max.y &&
+      a.max.y + margin >= b.min.y
+    );
+  }
+
+  function boundariesMeet(
+    a: ReturnType<typeof boundaryEdges>,
+    b: ReturnType<typeof boundaryEdges>,
+    margin: number,
+  ) {
+    charge(a.length * b.length);
+    return a.some((left) => b.some((right) => closestEdges(left, right).distance <= margin));
   }
 
   try {
@@ -141,6 +173,31 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         parents.push(node);
         return { node, item, edges: item.geometry.contours.flatMap(boundaryEdges) };
       });
+      const maxUncertainty = islands.reduce(
+        (max, { item }) => Math.max(max, item.uncertaintyMm),
+        0,
+      );
+      const query = boundsQuery(
+        islands.map(({ item }) => item.bounds),
+        separationMm + 2 * maxUncertainty,
+      );
+      for (const [index, island] of islands.entries())
+        if (
+          query(island.item.bounds, index, (other) => {
+            const candidate = islands[other];
+            return (
+              !!candidate &&
+              boundariesMeet(
+                island.edges,
+                candidate.edges,
+                separationMm + island.item.uncertaintyMm + candidate.item.uncertaintyMm,
+              )
+            );
+          })
+        )
+          return inconclusive(
+            `${layer.displayName} has copper islands separated by an uncertain gap.`,
+          );
       islandsByLayer.set(Number(layerNumber?.slice(1)), islands);
       for (const operation of electrical) {
         const { metadata } = operation;
@@ -149,19 +206,36 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           return inconclusive(
             `${layer.displayName} contains copper artwork requiring separate interpretation.`,
           );
-        if (metadata.contained?.length)
+        const children = metadata.contained;
+        const child = children?.[0];
+        // A single unlabelled dark operand has no competing terminal or
+        // etched-device semantics. Its placed shape still passes all contact checks.
+        if (
+          child &&
+          (children.length !== 1 ||
+            child.polarity !== 'dark' ||
+            child.contained?.length ||
+            Object.keys(child.apertureAttributes).length ||
+            Object.keys(child.objectAttributes).length)
+        )
           return inconclusive(
             `${layer.displayName} contains aperture blocks with unverified copper attribution.`,
           );
         const [ref, pin] = metadata.objectAttributes['.P'] ?? [];
         const net = metadata.objectAttributes['.N'];
-        if (!ref || !pin || !net?.some(Boolean)) continue;
-        if (operation.polarity !== 'dark' || net.length !== 1 || !net[0] || !metadata.flash)
+        if (ref && pin && !net?.length)
+          incomplete.add(`Netlist inconclusive: ${ref} pin ${pin} has no .N assignment.`);
+        if (ref && !pin && net?.some((name) => name && name !== 'N/C'))
+          incomplete.add(
+            `Netlist inconclusive: ${ref} has a connected pad without a pin identifier.`,
+          );
+        if (!ref || !pin) continue;
+        const origin = metadata.flash?.origin ?? metadata.blockFlashOrigin;
+        if (operation.polarity !== 'dark' || (net?.length ?? 0) > 1 || !origin)
           return inconclusive(
-            `${layer.displayName} contains a pin without an unambiguous dark pad flash and net.`,
+            `${layer.displayName} contains a pin without an unambiguous dark pad flash or net assignment.`,
           );
 
-        const origin = metadata.flash.origin;
         const location = `${layerIndex}:${metadata.span.startOffset}`;
         const previousOrigin = sourcePositions.get(location);
         if (previousOrigin && (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y))
@@ -171,19 +245,37 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
         sourcePositions.set(location, origin);
         const id = JSON.stringify([ref, pin]);
         const previous = terminals.get(id);
-        if (previous && previous.net !== net[0])
+        const name = net?.[0];
+        if (previous?.net !== undefined && name !== undefined && previous.net !== name)
           return inconclusive(`${ref} pin ${pin} has conflicting net assignments.`);
-        const nodes = contacts(islands, origin, 0);
-        const [node] = nodes;
         const padBounds = shapeBounds(operation.shape);
         const padContours = shapeContours(operation.shape);
         for (const contour of padContours)
           charge(contour.kind === 'circle' ? 1 : contour.vertices.length);
+        const inPad = (point: PointMm) =>
+          padContours.filter((contour) => contourContains(contour, point)).length % 2 === 1;
+        const [outer, hole] = padContours;
+        let witness = origin;
+        // A component pad can have a coaxial aperture hole at its flash
+        // origin. In a circular annulus the radial midpoint is material.
+        if (!inPad(witness) && outer?.kind === 'circle' && outer.depth === 0) {
+          if (padContours.length === 1) witness = outer.centre;
+          else if (
+            padContours.length === 2 &&
+            hole?.kind === 'circle' &&
+            hole.depth === 1 &&
+            hole.centre.x === outer.centre.x &&
+            hole.centre.y === outer.centre.y
+          )
+            witness = { x: outer.centre.x + (outer.radius + hole.radius) / 2, y: outer.centre.y };
+        }
+        const nodes = terminalContacts(islands, witness);
+        const [node] = nodes;
         charge(islands.length);
         if (
           node === undefined ||
           nodes.length !== 1 ||
-          padContours.filter((contour) => contourContains(contour, origin)).length % 2 !== 1 ||
+          !inPad(witness) ||
           islands.some(
             ({ node: candidate, item: { bounds } }) =>
               candidate !== node &&
@@ -194,12 +286,15 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           )
         )
           return inconclusive(`${ref} pin ${pin} could not be associated with one copper island.`);
+        // The pin identifier links all of its flashes, even when one copy
+        // omits .N. Only an explicit net can name the resulting connection.
         if (previous) join(previous.node, node);
-        else terminals.set(id, { net: net[0], description: `${ref} pin ${pin}`, node });
+        if (!previous || (previous.net === undefined && name !== undefined))
+          terminals.set(id, { net: name, description: `${ref} pin ${pin}`, node });
       }
     }
 
-    if (!terminals.size)
+    if (![...terminals.values()].some(({ net }) => net))
       return inconclusive('the copper files contain no usable CAD pin and net assignments.');
     for (const layer of gerber) {
       const [role, a, b] = layer.attributes['.FileFunction'] ?? [];
@@ -216,14 +311,14 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
       charge(layer.geometry.sourceOperations.length);
       for (const { shape, polarity, metadata } of layer.geometry.sourceOperations) {
         if (
-          (shape.kind !== 'circle' && shape.kind !== 'capsule') ||
+          (shape.kind !== 'circle' && shape.kind !== 'capsule' && shape.kind !== 'arcStroke') ||
           polarity !== 'dark' ||
           (shape.kind === 'circle' ? !metadata.flash : !!metadata.flash) ||
           metadata.definition?.template !== 'C' ||
           metadata.definition.modifiers.length !== 1
         )
           return inconclusive(
-            `${layer.displayName} contains drill artwork other than solid circular flashes or straight slots.`,
+            `${layer.displayName} contains drill artwork other than solid circular flashes or single strokes.`,
           );
         if (
           ['BackDrill', 'CastellatedDrill'].includes(
@@ -231,37 +326,52 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
           )
         )
           return inconclusive(`${layer.displayName} contains backdrilled or castellated holes.`);
-        // A disk enclosing a straight slot is conservative. Accept only
-        // lands containing the entire envelope or wholly outside it.
-        const envelope =
-          shape.kind === 'circle'
-            ? shape
-            : {
-                centre: {
-                  x: (shape.start.x + shape.end.x) / 2,
-                  y: (shape.start.y + shape.end.y) / 2,
-                },
-                radius:
-                  shape.radius +
-                  Math.hypot(shape.end.x - shape.start.x, shape.end.y - shape.start.y) / 2,
-              };
+        const outlines = shapeContours(shape);
+        const [contour] = outlines;
+        if (!contour || outlines.length !== 1 || contour.approximated)
+          return inconclusive(
+            `${layer.displayName} contains a slot with uncertain tool boundaries.`,
+          );
+        const rim = boundaryEdges(contour);
+        const witness = rim[0]?.start;
+        if (!witness) return inconclusive(`${layer.displayName} contains an empty drill boundary.`);
+        const bounds = contourBounds(contour);
         charge(bores.length + last - first + 1);
         if (
-          bores.some(
-            (bore) =>
-              bore.first <= last &&
-              bore.last >= first &&
-              Math.hypot(bore.centre.x - envelope.centre.x, bore.centre.y - envelope.centre.y) <=
-                bore.radius + envelope.radius + separationMm,
-          )
+          bores.some((bore) => {
+            if (
+              bore.first > last ||
+              bore.last < first ||
+              !nearby(bounds, bore.bounds, separationMm)
+            )
+              return false;
+            const other = bore.edges[0]?.start;
+            charge(bore.edges.length + rim.length);
+            return (
+              boundariesMeet(rim, bore.edges, separationMm) ||
+              contourContains(bore.contour, witness) ||
+              !!(other && contourContains(contour, other))
+            );
+          })
         )
           return inconclusive('drill bores overlap within the same span.');
-        bores.push({ centre: envelope.centre, radius: envelope.radius, first, last });
+        bores.push({ contour, edges: rim, bounds, first, last });
         const nodes: number[] = [];
         for (let layerNumber = first; layerNumber <= last; layerNumber++) {
-          nodes.push(
-            ...contacts(islandsByLayer.get(layerNumber) ?? [], envelope.centre, envelope.radius),
-          );
+          const islands = islandsByLayer.get(layerNumber) ?? [];
+          charge(islands.length);
+          for (const { item, node, edges } of islands) {
+            const margin = separationMm + item.uncertaintyMm;
+            if (!nearby(bounds, item.bounds, margin)) continue;
+            if (boundariesMeet(rim, edges, margin))
+              return inconclusive('a drill rim has uncertain contact with a copper boundary.');
+            charge(edges.length + rim.length);
+            // A connected rim separated from the copper boundaries is either
+            // entirely in copper or entirely outside. The witness selects the side.
+            if (itemContains(item, witness)) nodes.push(node);
+            else if (edges[0] && contourContains(contour, edges[0].start))
+              return inconclusive('a bore may remove a complete copper island.');
+          }
         }
         const [firstNode, ...remainingNodes] = nodes;
         if (role === 'Plated' && firstNode !== undefined) {
@@ -277,6 +387,7 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
   const byNet = new Map<string, Terminal>();
   const findings: string[] = [];
   for (const terminal of terminals.values()) {
+    if (!terminal.net) continue;
     const component = root(terminal.node);
     const sharing = byIsland.get(component);
     if (sharing && (sharing.net !== terminal.net || terminal.net === 'N/C')) {
@@ -294,5 +405,5 @@ export function validateGerberNetlist(layers: readonly Layer[]): string[] {
     }
     if (!first) byNet.set(terminal.net, terminal);
   }
-  return findings;
+  return [...findings, ...incomplete];
 }

@@ -1,3 +1,4 @@
+import { containsPoint } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { describe, expect, it } from 'vitest';
 
@@ -34,6 +35,56 @@ it('bounds cumulative radial error through transformed repeated ring regeneratio
     }
   }
 });
+
+it.each([-999990, 999990])(
+  'keeps overlapping circular clearances as a single hole at %s mm through regeneration',
+  (datum) => {
+    const nm = (mm: number) => (datum + mm) * 1e6;
+    const source =
+      '%FSLAX66Y66*%%MOMM*%%ADD10R,6X4*%%ADD11C,2*%D10*' +
+      `X${nm(0)}Y${nm(0)}D03*%LPC*%D11*X${nm(-0.5)}D03*X${nm(0.5)}D03*M02*`;
+    const options = { allowLegacySyntax: false, maxCoordinateMm: 1_000_000 };
+    const original = interpretGerber(source, options);
+    expect(original.diagnostics).toEqual([]);
+    if (!original.geometry) throw new Error('Missing composite geometry');
+    const roundTrip = interpretGerber(exportGerber(original.geometry), options);
+    expect(roundTrip.diagnostics).toEqual([]);
+    for (const geometry of [original.geometry, roundTrip.geometry]) {
+      if (!geometry) throw new Error('Missing regenerated geometry');
+      // Two unit disks one radius apart have overlap 2π/3 − √3/2.
+      const area = 24 - ((4 * Math.PI) / 3 + Math.sqrt(3) / 2);
+      const epsilon = 0.0005;
+      expect(geometry.components).toBe(1);
+      expect(geometry.holes).toBe(1);
+      expect(Math.abs(geometry.areaMm2 - area)).toBeLessThan(
+        ((8 * Math.PI) / 3) * epsilon + Math.PI * epsilon ** 2,
+      );
+      expect(containsPoint(geometry, { x: datum, y: datum + Math.sqrt(3) / 2 - epsilon })).toBe(
+        false,
+      );
+      expect(containsPoint(geometry, { x: datum, y: datum + Math.sqrt(3) / 2 + epsilon })).toBe(
+        true,
+      );
+      const hole = geometry.contours.find(({ depth }) => depth % 2);
+      expect(hole?.kind).toBe('path');
+      if (hole?.kind !== 'path') throw new Error('Missing sampled clearance');
+      for (const [index, [x, y]] of hole.vertices.entries()) {
+        const next = hole.vertices[(index + 1) % hole.vertices.length];
+        if (!next) throw new Error('Missing clearance segment');
+        if ((x <= datum && next[0] <= datum) || (x >= datum && next[0] >= datum)) {
+          const centre = datum + (x < datum || next[0] < datum ? -0.5 : 0.5);
+          const u = x - centre;
+          const v = y - datum;
+          const dx = next[0] - x;
+          const dy = next[1] - y;
+          const t = Math.min(1, Math.max(0, -(u * dx + v * dy) / (dx * dx + dy * dy)));
+          for (const k of [0, t, 1])
+            expect(Math.abs(Math.hypot(u + k * dx, v + k * dy) - 1)).toBeLessThanOrEqual(epsilon);
+        }
+      }
+    }
+  },
+);
 
 const header = '%FSLAX36Y36*%%MOMM*%G01*';
 const triangle = 'X0Y0D02*X2000000Y0D01*X0Y2000000D01*';
@@ -398,4 +449,38 @@ it('distinguishes a four-arc self-join from two touching contours', () => {
     '%FSLAX26Y26*%%MOMM*%G75*G03*G36*X0Y0D02*X2000000I1000000J0D01*X0I-1000000J0D01*X-2000000I-1000000J0D01*X0I1000000J0D01*G37*M02*';
   expect(errors(source).length).toBeGreaterThan(0);
   expect(errors(source.replace('X-2000000', 'X0Y0D02*X-2000000'))).toEqual([]);
+});
+
+it.each([-1, 1])('distinguishes near-full and short arcs with a %s nm endpoint offset', (dy) => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%ADD10C,0.01*%D10*G75*G03*X1000000Y0D02*X1000000Y' +
+    dy +
+    'I-1000000J0D01*M02*';
+  const first = interpretGerber(source, { allowLegacySyntax: false }).geometry;
+  if (!first) throw new Error('Missing arc');
+  for (const g of [
+    first,
+    interpretGerber(exportGerber(first), { allowLegacySyntax: false }).geometry,
+  ]) {
+    expect(g?.components).toBe(1);
+    expect(g?.holes).toBe(dy < 0 ? 1 : 0);
+    expect(
+      Math.abs((g?.boundsMm?.min.x ?? Infinity) - (dy < 0 ? -1.005 : 0.995)),
+    ).toBeLessThanOrEqual(0.0005);
+  }
+});
+
+it.each([-1000, 0, 1000])('preserves conductor contact across a %s nm gap', (gap) => {
+  const first = interpretGerber(
+    '%FSLAX36Y36*%%MOMM*%%ADD10R,1X0.001*%D10*X0Y0D03*X' + (1000000 + gap) + 'Y0D03*M02*',
+  ).geometry;
+  if (!first) throw new Error('Missing conductors');
+  for (const g of [
+    first,
+    interpretGerber(exportGerber(first), { allowLegacySyntax: false }).geometry,
+  ]) {
+    expect(g?.components).toBe(gap > 0 ? 2 : 1);
+    expect(g?.holes).toBe(0);
+    expect(g?.areaMm2).toBeCloseTo((2 + Math.min(0, gap) / 1e6) * 0.001, 10);
+  }
 });

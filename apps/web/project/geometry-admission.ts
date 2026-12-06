@@ -30,6 +30,17 @@ export function validateDocument(value: unknown): GeometryDocument {
     scaledCoordinate(point.y);
     indices.add(contour);
   }
+  for (const vertices of document.gerberProfilePaths ?? []) {
+    if (vertices.length < 2) fail('Saved Gerber profile requires a closed path.');
+    const contour = { kind: 'path', vertices, depth: 0 } as const;
+    const bounds = contourBounds(contour);
+    for (const point of [bounds.min, bounds.max]) {
+      scaledCoordinate(point.x);
+      scaledCoordinate(point.y);
+    }
+    const area = contourArea(contour);
+    if (!(area > 0 && Number.isFinite(area))) fail('Saved Gerber profile encloses no material.');
+  }
   // Recompute cheap analytic summaries to catch inconsistent bounds/topology before preview/export.
   // This is structural admission, not a general self-intersection or independent fixture approval.
   const bounds = unionBounds(document.contours.map(contourBounds));

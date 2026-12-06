@@ -89,3 +89,102 @@ it('matches a backdrill to a coaxial plated bore with the same nominal diameter 
     validateGerberRegistration([{ ...plated(), artworkEdited: true }, backdrill('0.4')]),
   ).toEqual([expect.stringContaining('inconclusive')]);
 });
+
+it('compares electrical labels and unique placements across assembly layers', () => {
+  const pad = layer(
+    'Copper',
+    'Copper,L2,Inr',
+    '%ADD10C,1*%D10*%TO.P,U1,2,VCC*%%TO.N,Power*%X0Y0D03*',
+  );
+  const marker = (net: string) =>
+    layer(
+      'Front',
+      'Component,L2,Top',
+      '%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%%TA.AperFunction,ComponentPin*%%ADD11C,0.1*%D10*%TO.C,U1*%X0Y0D03*D11*%TO.P,U1,2,VCC*%%TO.N,' +
+        net +
+        '*%X0Y0D03*',
+    );
+  expect(validateGerberRegistration([pad, marker('Power')])).toEqual([]);
+  expect(validateGerberRegistration([pad, marker('Ground')])[0]).toContain(
+    'conflicting electrical attributes',
+  );
+  expect(validateGerberRegistration([pad, marker('Power'), component(0)])[0]).toContain(
+    'placed on both',
+  );
+});
+
+it('uses profile centrelines and cutouts for registration in a common declared frame', () => {
+  const profile = layer(
+    'Board outline',
+    'Profile,NP',
+    '%ADD10C,0*%D10*G01*X0Y0D02*X6000000D01*Y6000000D01*X0D01*Y0D01*' +
+      'G75*G03*X4000000Y3000000D02*I-1000000J0D01*',
+  );
+  expect(profile.diagnostics).toEqual([]);
+  const hole = (x: number, y: number) =>
+    layer('Tooling', 'NonPlated,1,2,NPTH', `%ADD10C,0.4*%D10*X${x}Y${y}D03*`);
+  expect(validateGerberRegistration([profile, hole(1000000, 3000000)])).toEqual([]);
+  expect(validateGerberRegistration([profile, hole(3000000, 3000000)])).toEqual([
+    expect.stringContaining('lies outside board material'),
+  ]);
+  expect(validateGerberRegistration([profile, hole(-100000, 3000000)])).toEqual([]);
+  expect(validateGerberRegistration([profile, hole(7000000, 3000000)])).toEqual([
+    expect.stringContaining('Tooling lies outside Board outline'),
+  ]);
+  const mask = layer('Mask', 'Soldermask,Top', '%ADD10C,1*%D10*X10000000Y0D03*', 'MM', 'other');
+  expect(validateGerberRegistration([profile, mask])).toEqual([
+    expect.stringContaining('no matching coordinate declaration'),
+  ]);
+});
+
+it('uses dark and clear region polarity to establish board material', () => {
+  const outline = (polarity: string) =>
+    layer(
+      'Board outline',
+      'Profile,NP',
+      'G01*G36*X0Y0D02*X6000000D01*Y6000000D01*X0D01*Y0D01*G37*' +
+        polarity +
+        'G36*X2000000Y2000000D02*X4000000D01*Y4000000D01*X2000000D01*Y2000000D01*G37*',
+    );
+  const tool = layer('Drill', 'NonPlated,1,2,NPTH', '%ADD10C,0.4*%D10*X3000000Y3000000D03*');
+  expect(validateGerberRegistration([outline('%LPD*%'), tool])).toEqual([]);
+  expect(validateGerberRegistration([outline('%LPC*%'), tool])).toEqual([
+    expect.stringContaining('lies outside board material'),
+  ]);
+});
+
+it('identifies a relative reflection from three non-collinear pin references across declarations', () => {
+  const body = (positions: readonly (readonly [number, number])[]) =>
+    positions.map(([x, y], i) => `%TO.P,U1,${i + 1}*%X${x * 1e6}Y${y * 1e6}D03*`).join('');
+  const pads = layer(
+    'Copper',
+    'Copper,L1,Top',
+    '%ADD10C,0.4*%D10*' +
+      body([
+        [1, 1],
+        [3, 1],
+        [1, 4],
+      ]),
+  );
+  const markers = (y: number) =>
+    layer(
+      'Placement',
+      'Component,L1,Top',
+      '%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%%TA.AperFunction,ComponentPin*%%ADD11C,0.1*%' +
+        '%TO.C,U1*%D10*X1000000Y9000000D03*D11*' +
+        body([
+          [1, 9],
+          [3, 9],
+          [1, y],
+        ]),
+      'MM',
+      'other',
+    );
+  expect(validateGerberRegistration([pads, markers(6)])).toEqual([
+    expect.stringContaining('inconclusive'),
+    expect.stringContaining('consistent with a reflection'),
+  ]);
+  expect(validateGerberRegistration([pads, markers(8)])).toEqual([
+    expect.stringContaining('inconclusive'),
+  ]);
+});

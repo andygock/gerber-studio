@@ -178,3 +178,15 @@ it('rejects excessive archive roots before reading or starting extraction', asyn
   await expect(expandArchives(files)).rejects.toThrow('Selected 33 input files (batch limit 32).');
   expect(reads).toBe(0);
 });
+
+it.each(['RAR', '7z', 'tar.gz'])(
+  'rejects a %s fabrication archive without reading it',
+  async (ext) => {
+    const { expandArchives } = await import('../../apps/web/import/archive');
+    const file = { name: 'set.' + ext, size: 1, text: async () => '' };
+    const plain = { ...file, name: 'top.gbr' };
+    const result = await expandArchives([file, plain]);
+    expect(result[0]?.failure).toContain('must use ZIP');
+    expect(result[1]).toBe(plain);
+  },
+);

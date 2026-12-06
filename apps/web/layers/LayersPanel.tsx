@@ -1,6 +1,7 @@
 'use client';
 
 import { type DragEvent, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { hasGerberArtwork } from '../export/gerber-eligibility';
 import { layerKinds } from '../import/classification';
 import { importLimits, isDiagnosticVisible } from '../import/config';
 import { ProjectDialog } from '../project/ProjectDialog';
@@ -265,12 +266,7 @@ export function LayersPanel({
         },
         {
           label: 'Export layer Gerber',
-          disabled:
-            !canExport ||
-            !(
-              menuLayer.geometry?.boundsMm ||
-              (menuLayer.source && menuLayer.geometry?.sourceOperations)
-            ),
+          disabled: !canExport || !hasGerberArtwork(menuLayer),
           run: () => onExport(menuLayer.id, 'gbr'),
         },
         {

@@ -44,6 +44,33 @@ it('checks component placement and drill spans against the copper stack', () => 
   ]);
 });
 
+it('checks declared mask indices, V-cut sides and project revisions without requiring optional files', () => {
+  const layer = (fn: string[], revision = 'a') => ({
+    '.FileFunction': fn,
+    '.FilePolarity': ['Positive'],
+    '.SameCoordinates': [],
+    '.ProjectId': ['Board', 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6', revision],
+  });
+  const profile = layer(['Profile', 'NP']);
+  const copper = layer(['Copper', 'L1', 'Top']);
+  const mask = layer(['Soldermask', 'Top']);
+  const scoring = layer(['Vcut', 'Top']);
+  expect(validateFabricationSet([profile, copper], true)).toEqual([]);
+  expect(
+    validateFabricationSet([profile, copper, mask, scoring, layer(['Vcut', 'Bot'])], true),
+  ).toEqual([]);
+  expect(
+    validateFabricationSet(
+      [profile, copper, mask, scoring, layer(['Soldermask', 'Top', '3'], 'b')],
+      true,
+    ),
+  ).toEqual([
+    'Conflicting project identifiers or revisions.',
+    'V-cut requires either one common file or separate Top and Bot files.',
+    'Soldermask Top has duplicate or missing layer indices.',
+  ]);
+});
+
 it('reports a component pin without a matching main reference', () => {
   const result = interpretGerber(
     '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Component,L2,Top*%%TA.AperFunction,ComponentPin*%%ADD10C,0.1*%D10*%TO.P,U1,2*%X0Y0D03*M02*',
@@ -138,4 +165,256 @@ it.each(['Soldermask,Top', 'Paste,Bot', 'Copper,L2,Inr'])('checks pad use on %s'
     file +
     '*%%TA.AperFunction,SMDPad,CuDef*%%ADD10C,1*%D10*X0Y0D03*M02*';
   expect(interpretGerber(source).diagnostics.some((d) => d.code === 'OBJECT_SEMANTICS')).toBe(true);
+});
+
+const componentMain =
+  '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Component,L1,Top*%' +
+  '%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%D10*%TO.C,U1*%';
+
+it.each('CRot CMfr CMPN CVal CMnt CFtp CPgN CPgD CHgt CLbN CLbD CSup'.split(' '))(
+  'locates a leaked .%s on the pin and honours TD',
+  (name) => {
+    const value = name === 'CSup' ? 'supplier,part' : name === 'CMnt' ? 'SMD' : '1';
+    const source =
+      componentMain +
+      '%TO.' +
+      name +
+      ',' +
+      value +
+      '*%X0Y0D03*' +
+      '%TA.AperFunction,ComponentPin*%%ADD11C,0.1*%D11*%TO.P,U1,2*%X1000000Y0D03*' +
+      '%TD.' +
+      name +
+      '*%X2000000Y0D03*M02*';
+    expect(interpretGerber(source).diagnostics).toMatchObject([
+      {
+        code: 'OBJECT_SEMANTICS',
+        message: 'Component characteristics require a ComponentMain flash.',
+        span: { startOffset: source.indexOf('X1000000') },
+      },
+    ]);
+  },
+);
+
+it.each([
+  ['0', '%LR45*%', false],
+  ['90', '', true],
+  ['30', '%LMX*%%LR30*%', true],
+  ['30', '%LMXY*%%LR30*%', false],
+] as const)(
+  'checks the placed key-pin diamond at %s degrees with %s',
+  (angle, transform, valid) => {
+    const source =
+      componentMain +
+      'X0Y0D03*%TA.AperFunction,ComponentPin*%%ADD11P,0.36X4X' +
+      angle +
+      '*%D11*%TO.P,U1,1*%' +
+      transform +
+      'X1000000Y0D03*M02*';
+    expect(interpretGerber(source).diagnostics.map((d) => d.message)).toEqual(
+      valid ? [] : ['ComponentPin requires a pin marker flash and .P.'],
+    );
+  },
+);
+
+it('accepts a copper block pad and checks its terminal reference', () => {
+  const source =
+    '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,1*%' +
+    '%TA.AperFunction,ComponentPad*%%ABD11*%D10*X0Y0D03*%AB*%D11*%TO.C,U1*%%TO.P,U2,1*%X0Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics.map((d) => d.message)).toEqual([
+    'Pin and component references disagree.',
+  ]);
+});
+
+it.each([
+  ['0.05', 0],
+  ['0.1', 4],
+] as const)('checks scaled outline width for %s mm', (diameter, count) => {
+  const source =
+    componentMain +
+    'X0Y0D03*%TA.AperFunction,ComponentOutline,Body*%%ADD11C,' +
+    diameter +
+    '*%D11*%LS2*%G01*X0Y0D02*X1000000D01*Y1000000D01*X0D01*Y0D01*M02*';
+  expect(interpretGerber(source).diagnostics.map((d) => d.message)).toEqual(
+    Array(count).fill('ComponentOutline requires circular draws and .C.'),
+  );
+});
+
+it('detects polarity fragments and dangling references even without a copper stack', () => {
+  const layer = (fn: string[], polarity = 'Positive') => ({
+    '.FileFunction': fn,
+    '.FilePolarity': [polarity],
+    '.SameCoordinates': [],
+  });
+  const layers = [
+    layer(['Profile', 'NP']),
+    layer(['Profile', 'NP'], 'Negative'),
+    layer(['Component', 'L2', 'Bot']),
+    layer(['Plated', '1', '2', 'PTH']),
+  ];
+  expect(validateFabricationSet(layers, true)).toEqual([
+    'Layer 2: Conflicting polarities for the same layer function.',
+    'Missing copper stack.',
+    'Multiple separate profiles.',
+    'Layer 3: Component layer references missing copper.',
+    'Layer 4: Drill span conflicts with stack.',
+  ]);
+});
+
+it('locates redundant flashes and possible painted pads without mistaking full arcs for dots', () => {
+  const s =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.1*%D10*X0Y0D03*X0Y0D03*G01*X0Y0D01*G75*G03*X0Y0I1000000J0D01*M02*';
+  const r = interpretGerber(s);
+  expect(r.geometry).not.toBeNull();
+  expect(r.diagnostics.map((d) => [d.code, d.span?.startOffset])).toEqual([
+    ['POSSIBLE_PAINTED_PAD', s.indexOf('X0Y0D01')],
+    ['REDUNDANT_FLASH', s.lastIndexOf('X0Y0D03')],
+  ]);
+});
+
+it('diagnoses repeated copper draws within one polarity run', () => {
+  const start = '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%ADD10C,0.2*%D10*G01*';
+  const segment = 'X0Y0D02*X2000000D01*';
+  const source =
+    start +
+    segment +
+    'X1000000Y3000000D03*' +
+    segment +
+    '%LPC*%' +
+    segment +
+    '%LPD*%' +
+    segment +
+    'M02*';
+  const diagnostics = interpretGerber(source).diagnostics;
+  expect(diagnostics.map(({ code }) => code)).toEqual(['REDUNDANT_DRAW']);
+  expect(diagnostics[0]?.span?.startOffset).toBe(
+    source.indexOf('X2000000D01*', start.length + segment.length),
+  );
+});
+
+it.each([
+  ['Drill', 1],
+  ['Rout', 1],
+  ['Mixed', 0],
+] as const)('checks the %s label against holes and slots', (label, count) => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Plated,1,2,PTH,' +
+    label +
+    '*%%ADD10C,0.2*%D10*X0Y0D03*G01*X1000000Y0D02*X2000000D01*M02*';
+  const result = interpretGerber(source);
+  expect(result.diagnostics.map((d) => d.message)).toEqual(
+    Array(count).fill('Drill/rout label conflicts with the object operation. Use Mixed for both.'),
+  );
+  expect(result.geometry?.boundsMm?.max.y).toBeCloseTo(0.1, 9);
+});
+
+it('flags drawing and assembly markers on physical copper', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%TA.AperFunction,NonMaterial*%%ADD10C,1*%D10*X0Y0D03*%TA.AperFunction,ComponentMain*%%ADD11C,0.3*%D11*X3000000Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics.map((d) => d.message)).toEqual([
+    'Drawing elements should be supplied separately from manufacturing data.',
+    'Component markers belong on a Component layer.',
+  ]);
+});
+
+it('reserves copper flashes for pads and requires profile replicas to be paths or regions', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%TA.AperFunction,Conductor*%%ADD10C,1*%D10*X0Y0D03*%TA.AperFunction,Profile*%%ADD11C,1*%D11*X3000000Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics.map((d) => d.message)).toEqual([
+    'Reserve copper flashes for pads.',
+    'Profile requires a closed path or region.',
+  ]);
+});
+
+it('checks each zero-width profile cutout independently of the outside path', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X4000000D01*Y4000000D01*X0D01*Y0D01*X1000000Y1000000D02*X2000000D01*Y2000000D01*X1000000D01*Y1000000D01*M02*';
+  expect(interpretGerber(source).diagnostics).toEqual([]);
+  expect(interpretGerber(source.replace('Y1000000D01*M02', 'M02')).diagnostics).toContainEqual(
+    expect.objectContaining({ code: 'MANUFACTURING_PATH', span: expect.any(Object) }),
+  );
+});
+
+it('checks inch key and ordinary pin markers, including the required pin identifier', () => {
+  const source =
+    '%FSLAX36Y36*%%MOIN*%%TF.FileFunction,Component,L2,Bot*%%TA.AperFunction,ComponentMain*%%ADD10C,0.012*%%TA.AperFunction,ComponentPin*%%ADD11P,0.014X4*%%ADD12C,0.004*%D10*%TO.C,U1*%X0Y0D03*D11*%TO.P,U1,A1*%X100000Y0D03*D12*%TO.P,U1,A2*%X200000Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics).toEqual([]);
+  expect(interpretGerber(source.replace(',A2*', ',*')).diagnostics.map((d) => d.message)).toEqual([
+    'ComponentPin requires a pin marker flash and .P.',
+  ]);
+  expect(
+    interpretGerber(componentMain.replace('C,0.3', 'C,0.1') + '%LS3*%X0Y0D03*M02*').diagnostics,
+  ).toEqual([]);
+});
+
+it.each([
+  [1000, false],
+  [999, true],
+  [0, true],
+  [-100000, true],
+] as const)('checks a circular profile cutout %s nm from a straight edge', (gap, conflict) => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X4000000D01*Y4000000D01*X0D01*Y0D01*G75*G03*X' +
+    (2000000 + gap) +
+    'Y2000000D02*I-1000000J0D01*M02*';
+  const result = interpretGerber(source, { allowLegacySyntax: false });
+  expect(result.diagnostics.map((d) => d.code)).toEqual(conflict ? ['MANUFACTURING_PATH'] : []);
+  if (conflict) expect(result.diagnostics[0]?.span?.startOffset).toBe(source.indexOf('I-1000000'));
+});
+
+it('warns about a disconnected terminal macro but permits repeated flashes for one pad', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Copper,L1,Top*%%AMpair*1,1,1,0,0,0*1,1,1,2,0,0*%%ADD10pair*%D10*%TO.P,J1,1*%X0Y0D03*M02*';
+  expect(interpretGerber(source).diagnostics.map((d) => d.code)).toEqual([
+    'POSSIBLE_MULTIPLE_PADS',
+  ]);
+  expect(
+    interpretGerber(source.replace('ADD10pair', 'ADD10C,1').replace('M02', 'X2000000Y0D03*M02'))
+      .diagnostics,
+  ).toEqual([]);
+});
+
+const profileHeader = '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*';
+const squareProfile = 'X0Y0D02*X4000000D01*Y4000000D01*X0D01*Y0D01*';
+
+it('rejects a profile that exceeds the geometry budget before repeat expansion', () => {
+  const source = profileHeader + '%SRX2Y1I5J0*%' + squareProfile + '%SR*%M02*';
+  const result = interpretGerber(source, { maxGeometryVertices: 7 });
+  expect(result.geometry).toBeNull();
+  expect(result.diagnostics).toContainEqual(
+    expect.objectContaining({
+      severity: 'error',
+      code: 'RESOURCE_LIMIT',
+      message: expect.stringContaining('Repeated profile paths'),
+    }),
+  );
+});
+
+it.each([
+  [1000, false],
+  [999, true],
+  [-100000, true],
+] as const)('checks a profile cutout %s nm from a region edge', (gap, conflict) => {
+  const source =
+    profileHeader +
+    'G36*' +
+    squareProfile +
+    'G37*G75*G03*X' +
+    (2000000 + gap) +
+    'Y2000000D02*I-1000000J0D01*M02*';
+  expect(
+    interpretGerber(source, { allowLegacySyntax: false }).diagnostics.map((d) => d.code),
+  ).toEqual(conflict ? ['MANUFACTURING_PATH'] : []);
+});
+
+it.each([
+  ['4.001', false],
+  ['4.000999', true],
+  ['4', true],
+  ['3.9', true],
+] as const)('checks repeated profile loops at %s mm pitch', (pitch, conflict) => {
+  const source = profileHeader + '%SRX2Y1I' + pitch + 'J0*%' + squareProfile + '%SR*%M02*';
+  expect(
+    interpretGerber(source, { allowLegacySyntax: false }).diagnostics.map((d) => d.code),
+  ).toEqual(conflict ? ['MANUFACTURING_PATH'] : []);
 });

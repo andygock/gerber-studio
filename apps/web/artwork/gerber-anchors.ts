@@ -1,12 +1,15 @@
 import {
+  boundsQuery,
   type Contour,
   contourArea,
+  contourBounds,
   contourCentroid,
   contourContains,
   freezeGeometry,
   type GeometryDocument,
   reverseVertices,
   scaledCoordinate,
+  shapeBounds,
   shapeContours,
   type Vertex,
 } from '@gerber-studio/geometry';
@@ -51,7 +54,7 @@ function padKey(outer: Contour, holes: readonly Contour[]): string | null {
 
 // Use immediate ownership so an island inside a hole gets a point of its own.
 export function gerberPadHoles(
-  document: GeometryDocument,
+  document: Pick<GeometryDocument, 'contours' | 'contourParents'>,
 ): ReadonlyMap<number, readonly Contour[]> {
   const holes = new Map<number, Contour[]>();
   let remaining = 4_000_000;
@@ -144,6 +147,38 @@ function matchingAnchors(
   });
 }
 
+function addClippedRegionAnchors(
+  resolved: GeometryDocument,
+  anchors: Anchor[],
+  sources: readonly {
+    bounds: ReturnType<typeof contourBounds>;
+    anchor: Omit<Candidate, 'point'> | undefined;
+  }[],
+) {
+  const query = boundsQuery(
+    sources.map(({ bounds }) => bounds),
+    resolved.toleranceMm + 0.000001,
+  );
+  const known = new Set(anchors.map(({ contour }) => contour));
+  const holes = gerberPadHoles(resolved);
+  for (const [contour, outer] of resolved.contours.entries()) {
+    if (outer.depth % 2 || known.has(contour)) continue;
+    let owner = -1;
+    const ambiguous = query(contourBounds(outer), sources.length, (i) => {
+      if (owner !== -1) return true;
+      owner = i;
+      return false;
+    });
+    const candidate = sources[owner]?.anchor;
+    if (ambiguous || !candidate) continue;
+    anchors.push({
+      ...candidate,
+      contour,
+      point: gerberPadCentre(outer, holes.get(contour) ?? []),
+    });
+  }
+}
+
 // Imported provenance describes the original operands. Only an unambiguous, complete surviving
 // dark flash gets its source reference. A coincident draw or differently anchored flash is ambiguous.
 const importedAnchors = new WeakMap<GeometryDocument, readonly Anchor[]>();
@@ -165,12 +200,11 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
     return [];
   const candidates = new Map<string, Candidate | null>();
   const flashedOuters = new Map<string, Candidate | null>();
+  const soleDark =
+    geometry.sourceOperations.reduce((count, op) => count + Number(op.polarity === 'dark'), 0) ===
+    1;
   for (const operation of geometry.sourceOperations) {
     if (operation.polarity !== 'dark') continue;
-    const contours = shapeContours(operation.shape);
-    const outer = contours[0];
-    if (outer?.depth !== 0 || contours.slice(1).some((c) => c.depth !== 1)) continue;
-    const key = padKey(outer, contours.slice(1));
     const point = operation.metadata.flash?.origin ?? operation.metadata.blockFlashOrigin;
     let { apertureAttributes, objectAttributes } = operation.metadata;
     // Resolved artwork and regenerated coordinates are in mm. Source replay
@@ -188,31 +222,70 @@ export function gerberAnchors(geometry: GeometryDocument): readonly Anchor[] {
     }
     const attributed =
       Object.keys(apertureAttributes).length || Object.keys(objectAttributes).length;
-    // Non-flash centres only locate intact attributed contours through edits.
-    // They must not turn a surviving region into a source flash.
-    const candidate =
-      point || attributed
-        ? {
-            point: point ?? gerberPadCentre(outer, contours.slice(1)),
-            ...(attributed
-              ? {
-                  provenance: {
-                    span: operation.metadata.span,
-                    aperture: operation.metadata.aperture,
-                    nonFlash: !point,
-                  },
-                }
-              : {}),
-            ...(Object.keys(apertureAttributes).length ? { apertureAttributes } : {}),
-            ...(Object.keys(objectAttributes).length ? { objectAttributes } : {}),
-          }
-        : null;
-    if (key !== null) addCandidate(candidates, key, candidate);
-    const boundary = boundaryKey(outer);
-    if (boundary !== null)
-      addCandidate(flashedOuters, boundary, point && contours.length === 1 ? candidate : null);
+    // Clear operations cannot introduce material. Every surviving island of a
+    // sole dark region therefore has the same source, even after a through-cut.
+    const resolvedRegion = soleDark && !point && attributed && operation.metadata.aperture === null;
+    const boundaries = resolvedRegion ? geometry.contours : shapeContours(operation.shape);
+    const holes = boundaries.some((c) => c.depth % 2)
+      ? gerberPadHoles(resolvedRegion ? geometry : { contours: boundaries })
+      : undefined;
+    for (const [index, outer] of boundaries.entries()) {
+      if (outer.depth % 2) continue;
+      const inner = holes?.get(index) ?? [];
+      const key = padKey(outer, inner);
+      // Non-flash centres only locate intact attributed contours through edits.
+      // They must not turn a surviving region into a source flash.
+      const candidate =
+        point || attributed
+          ? {
+              point: point ?? gerberPadCentre(outer, inner),
+              ...(attributed
+                ? {
+                    provenance: {
+                      span: operation.metadata.span,
+                      aperture: operation.metadata.aperture,
+                      nonFlash: !point,
+                    },
+                  }
+                : {}),
+              ...(Object.keys(apertureAttributes).length ? { apertureAttributes } : {}),
+              ...(Object.keys(objectAttributes).length ? { objectAttributes } : {}),
+            }
+          : null;
+      if (key !== null) addCandidate(candidates, key, candidate);
+      const boundary = boundaryKey(outer);
+      if (boundary !== null)
+        addCandidate(flashedOuters, boundary, point && !inner.length ? candidate : null);
+    }
   }
-  const anchors = matchingAnchors(geometry, candidates, flashedOuters);
+  const anchors = [...matchingAnchors(geometry, candidates, flashedOuters)];
+  // A clear cut can change every boundary key. With complete source operands,
+  // an island intersecting just one dark operand's expanded bounds can only
+  // come from that operand. Any competing footprint makes the result ambiguous.
+  if (
+    !soleDark &&
+    geometry.sourceOperations.some((op) => op.polarity === 'clear') &&
+    geometry.sourceOperations.some(({ metadata }) => metadata.aperture === null)
+  ) {
+    addClippedRegionAnchors(
+      geometry,
+      anchors,
+      geometry.sourceOperations
+        .filter(({ polarity }) => polarity === 'dark')
+        .map(({ shape, metadata: m }) => ({
+          bounds: shapeBounds(shape),
+          anchor:
+            m.aperture === null &&
+            (Object.keys(m.apertureAttributes).length || Object.keys(m.objectAttributes).length)
+              ? {
+                  provenance: { span: m.span, aperture: null, nonFlash: true },
+                  apertureAttributes: m.apertureAttributes,
+                  objectAttributes: m.objectAttributes,
+                }
+              : undefined,
+        })),
+    );
+  }
   importedAnchors.set(geometry, anchors);
   return anchors;
 }
@@ -250,12 +323,33 @@ function transferredAnchors(
   return matchingAnchors(resolved, candidates);
 }
 
-// Boolean operations can reorder boundaries or change topology. Reattach points only to whole pads.
+// Boolean operations can reorder boundaries. Pad reference points require whole pads.
 export function carryGerberAnchors(
   resolved: GeometryDocument,
   inputs: readonly GeometryDocument[],
+  allowClippedRegions = false,
 ): GeometryDocument {
-  return freezeGeometry({ ...resolved, gerberAnchors: transferredAnchors(resolved, inputs) });
+  const anchors = [...transferredAnchors(resolved, inputs)];
+  if (allowClippedRegions) {
+    const sources = inputs.flatMap((input) => {
+      const originals = new Map(
+        gerberAnchors(input)
+          .filter(
+            ({ provenance, custom, objectAttributes }) =>
+              provenance?.nonFlash &&
+              provenance.aperture === null &&
+              !custom &&
+              (objectAttributes?.['.N']?.length ?? 0) <= 1,
+          )
+          .map((anchor) => [anchor.contour, anchor]),
+      );
+      return input.contours.flatMap((outer, index) =>
+        outer.depth % 2 ? [] : [{ bounds: contourBounds(outer), anchor: originals.get(index) }],
+      );
+    });
+    if (sources.some(({ anchor }) => anchor)) addClippedRegionAnchors(resolved, anchors, sources);
+  }
+  return freezeGeometry({ ...resolved, gerberAnchors: anchors });
 }
 
 // Drawing and replacement replays use an earlier baseline. Reapply explicit points to surviving pads.

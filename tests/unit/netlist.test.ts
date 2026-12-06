@@ -77,6 +77,23 @@ it('keeps N/C pins distinct and joins separately flashed copies of the same pin'
   expect(validateGerberNetlist(layers(profile, repeatedPin))).toEqual([]);
 });
 
+it('links copies of the same pin when only one flash carries its net', () => {
+  const copper = (second: string) =>
+    source(
+      'Copper,L1,Top',
+      '%ADD10C,1*%D10*%TO.N,A*%%TO.P,U1,1*%X2000000Y2000000D03*' +
+        second +
+        'X4000000Y2000000D03*%TO.P,U2,1*%%TO.N,B*%X4500000Y2000000D03*',
+    );
+  expect(validateGerberNetlist(layers(profile, copper('%TD.N*%')))).toEqual([
+    expect.stringContaining('Netlist short'),
+    expect.stringContaining('U1 pin 1 has no .N assignment'),
+  ]);
+  expect(validateGerberNetlist(layers(profile, copper('%TO.N,*%')))).toEqual([
+    expect.stringContaining('U1 pin 1 has conflicting net assignments'),
+  ]);
+});
+
 it('removes etched devices without removing overlapping ordinary copper', () => {
   // Two 1 mm lands 2 mm apart are isolated after excluding a 0.2 mm etched bridge.
   // A coincident ordinary conductor must still short the two different nets.
@@ -95,4 +112,75 @@ it('connects a plated straight slot strictly enclosed by both lands', () => {
     '%ADD10C,0.2*%D10*G01*X1900000Y2000000D02*X2100000D01*',
   );
   expect(validateGerberNetlist(layers(profile, top, bottom('N1'), slot))).toEqual([]);
+});
+
+it('checks a slot by its rim when its enclosing circle would leave the land', () => {
+  const land = (number: number, side: string) =>
+    source(
+      `Copper,L${number},${side}`,
+      `%ADD10R,3X0.6*%D10*%TO.P,U${number},1*%%TO.N,N1*%X2000000Y2000000D03*`,
+    );
+  const slot = source(
+    'Plated,1,2,PTH,Rout',
+    '%ADD10C,0.2*%D10*G01*X1000000Y2000000D02*X3000000D01*',
+  );
+  expect(validateGerberNetlist(layers(profile, land(1, 'Top'), land(2, 'Bot'), slot))).toEqual([]);
+});
+
+it('checks plated contact outside a smaller coaxial clearance', () => {
+  const land = (number: number, side: string) =>
+    source(
+      `Copper,L${number},${side}`,
+      '%ADD10C,1X0.3*%%ADD11C,0.5*%D10*X2000000Y2000000D03*' +
+        `D11*%TO.P,U${number},1*%%TO.N,N1*%X2550000Y2000000D03*`,
+    );
+  const data = (tool: string) => layers(profile, land(1, 'Top'), land(2, 'Bot'), tool);
+  expect(validateGerberNetlist(data(drill()))).toEqual([]);
+  expect(validateGerberNetlist(data(drill().replace('C,0.4', 'C,0.2')))).toEqual([
+    expect.stringContaining('Netlist open'),
+  ]);
+  expect(validateGerberNetlist(data(drill().replace('C,0.4', 'C,0.3')))).toEqual([
+    expect.stringContaining('uncertain contact'),
+  ]);
+});
+
+it('associates an annular component pad when the flash origin lies in its hole', () => {
+  const annulus = (text: string) => text.replace('ADD10C,1*', 'ADD10C,1X0.3*');
+  expect(
+    validateGerberNetlist(layers(profile, annulus(top), annulus(bottom('N1')), drill())),
+  ).toEqual([]);
+});
+
+it('reports separated copper inside the combined perturbation budget as inconclusive', () => {
+  const top = (x: number) =>
+    source(
+      'Copper,L1,Top',
+      `%ADD10C,1*%D10*%TO.N,A*%%TO.P,U1,1*%X2000000Y2000000D03*%TO.P,U2,1*%X${x}D03*`,
+    );
+  expect(validateGerberNetlist(layers(profile, top(3000999)))).toEqual([
+    expect.stringContaining('uncertain gap'),
+  ]);
+  expect(validateGerberNetlist(layers(profile, top(3002000)))).toEqual([
+    expect.stringContaining('Netlist open'),
+  ]);
+});
+
+it('checks a single-operand block terminal without overriding nested net labels', () => {
+  const block = (label: string) =>
+    top.replace('D10*%TO.P', '%ABD11*%D10*' + label + 'X0Y0D03*%TD*%%AB*%D11*%TO.P');
+  expect(validateGerberNetlist(layers(profile, block(''), bottom('N1'), drill()))).toEqual([]);
+  expect(validateGerberNetlist(layers(profile, block(''), bottom('N2'), drill()))[0]).toContain(
+    'short',
+  );
+  expect(
+    validateGerberNetlist(layers(profile, block('%TO.N,Other*%'), bottom('N1'), drill()))[0],
+  ).toContain('inconclusive');
+});
+
+it('distinguishes unspecified terminal nets from explicitly netless pads', () => {
+  const absent = bottom('N1', 4).replace('%TO.N,N1*%', '');
+  expect(validateGerberNetlist(layers(profile, top, absent))).toEqual([
+    'Netlist inconclusive: U2 pin 1 has no .N assignment.',
+  ]);
+  expect(validateGerberNetlist(layers(profile, top, bottom('', 4)))).toEqual([]);
 });

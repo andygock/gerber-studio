@@ -25,10 +25,28 @@ it('replays attributed source only for matching unedited material', () => {
 
 it('preserves layer identity and escapes reserved characters after edits', () => {
   const geometry = flashedPads('%ADD10C,1*%D10*X0Y0D03*');
-  const attributes = { '.ProjectId': ['A,B%*', 'id', 'rev'], '.MD5': ['obsolete'] };
+  const attributes = {
+    '.ProjectId': ['A,B%*', 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6', 'rev'],
+    '.MD5': ['obsolete'],
+  };
   const output = exportGerberLayers([{ geometry, attributes, visible: true, artworkEdited: true }]);
   expect(interpretGerber(output).fileAttributes['.ProjectId']).toEqual(attributes['.ProjectId']);
   expect(output).not.toContain('.MD5');
+});
+
+it('keeps custom metadata and omits deprecated or invalid attributes during regeneration', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.ProjectId,Board,bad,rev*%%TA.AperFunction,Drawing*%%ADD10C,1*%' +
+    '%TOCustom,valid*%%TO.UnknownReserved,bad*%D10*X0Y0D03*M02*';
+  const original = interpretGerber(source);
+  const output = exportGerberLayers([
+    { visible: true, geometry: original.geometry, attributes: original.fileAttributes, source },
+  ]);
+  expect(output).not.toMatch(/ProjectId|Drawing|UnknownReserved/);
+  const regenerated = interpretGerber(output, { allowLegacySyntax: false });
+  expect(regenerated.diagnostics).toEqual([]);
+  expect(regenerated.objects[0]?.objectAttributes.Custom).toEqual(['valid']);
+  expect(regenerated.geometry?.contours).toEqual(original.geometry?.contours);
 });
 
 const flashedPads = (commands: string) => {
@@ -313,6 +331,89 @@ it('rebases a translated plated slot as a round tool path', () => {
   expect(interpretGerber(output).diagnostics).toEqual([]);
 });
 
+it.each(['x1', 'x2'] as const)(
+  'translates nested block flashes without moving their local operands in %s',
+  (profile) => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%\n' +
+      '%ADD10C,1*%\n%ABD11*%D10*X1000000Y0D03*%AB*%\n' +
+      '%ABD12*%D11*X0Y2000000D03*%AB*%\n' +
+      '%TO.N,GND*%D12*X3000000Y4000000D03*M02*';
+    const original = interpretGerber(source);
+    if (!original.geometry) throw new Error('Missing nested flash');
+    const geometry = transformGeometry(original.geometry, {
+      angle: 0,
+      translation: { x: 5, y: -2 },
+    });
+    const output = exportGerberLayers(
+      [
+        {
+          visible: true,
+          artworkEdited: true,
+          geometry,
+          attributes: original.fileAttributes,
+          source,
+        },
+      ],
+      profile,
+    );
+    expect(output).toContain('%ABD11*%D10*X1000000Y0D03*%AB*%');
+    expect(output).toContain('%ABD12*%D11*X0Y2000000D03*%AB*%');
+    expect(output).toContain('D12*X8000000Y2000000D03*');
+    const result = interpretGerber(output, { allowLegacySyntax: false });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.geometry?.contours).toEqual([
+      { kind: 'circle', centre: { x: 9, y: 4 }, radius: 0.5, depth: 0 },
+    ]);
+    expect(result.objects[0]?.objectAttributes['.N']).toEqual(
+      profile === 'x2' ? ['GND'] : undefined,
+    );
+  },
+);
+
+it('translates a zero-width profile on the original tool stream', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X1000000D01*Y1000000D01*X0Y0D01*M02*';
+  const original = interpretGerber(source);
+  if (!original.geometry) throw new Error('Missing profile');
+  const geometry = transformGeometry(original.geometry, {
+    angle: 0,
+    translation: { x: -1, y: 3 },
+  });
+  const output = exportGerberLayers([
+    { visible: true, artworkEdited: true, geometry, attributes: original.fileAttributes, source },
+  ]);
+  expect(output).toContain('X-1000000Y3000000D02*X0D01*Y4000000D01*X-1000000Y3000000D01*');
+  const result = interpretGerber(output, { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.previewHairlines).toEqual(geometry.previewHairlines);
+});
+
+it('regenerates a rotated zero-width profile as a circular tool centreline', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G75*G03*X1000000Y0D02*I-1000000J0D01*M02*';
+  const original = interpretGerber(source);
+  if (!original.geometry) throw new Error('Missing profile');
+  const geometry = transformGeometry(original.geometry, {
+    angle: Math.PI / 6,
+    translation: { x: 3, y: 4 },
+  });
+  const output = exportGerberLayers([
+    { visible: true, artworkEdited: true, geometry, attributes: original.fileAttributes, source },
+  ]);
+  expect(output).toContain('%ADD10C,0*%');
+  expect(output).not.toContain('G36*');
+  const result = interpretGerber(output, { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.contours).toEqual([]);
+  const path = result.geometry?.gerberProfilePaths?.[0];
+  expect(path).toHaveLength(2);
+  for (const [x, y, bulge] of path ?? []) {
+    expect(Math.hypot(x - 3, y - 4)).toBeCloseTo(1, 6);
+    expect(bulge).toBeCloseTo(1);
+  }
+});
+
 it('retains zero-material profiles and converts inch metadata when regenerating', () => {
   const source =
     '%FSLAX26Y26*%%MOMM*%%TF.FileFunction,Profile,NP*%%ADD10C,0*%D10*G01*X0Y0D02*X1000000D01*Y1000000D01*X0Y0D01*M02*';
@@ -369,4 +470,177 @@ it('keeps identical aperture shapes distinct when their functions differ', () =>
     'ComponentPad',
     'ViaPad',
   ]);
+});
+
+it.each([false, true])('retains text on disjoint strokes after translation (block %s)', (block) => {
+  const strokes =
+    'G01*G36*X0Y0D02*X1000000D01*Y2000000D01*X0D01*Y0D01*X3000000Y0D02*X4000000D01*Y2000000D01*X3000000D01*Y0D01*G37*';
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TA.FlashText,II,B*%' +
+    (block ? '%ABD11*%' + strokes + '%AB*%D11*X0Y0D03*' : strokes) +
+    'M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing text');
+  const moved = transformGeometry(base, { angle: 0, translation: { x: 5, y: 7 } });
+  const result = interpretGerber(exportGerber(moved, true, 'x2'), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.areaMm2).toBeCloseTo(4);
+  expect(result.objects.map((o) => o.apertureAttributes['.FlashText'])).toEqual([
+    ['II', 'B'],
+    ['II', 'B'],
+  ]);
+});
+
+it.each([0, 999, -999, 999999.874999, -999999.874999])(
+  'keeps a circular conductor region at %s mm on regeneration',
+  (x) => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%TA.AperFunction,Conductor*%%TO.N,GND*%G75*G03*G36*X125000Y0D02*X125000Y0I-125000J0D01*G37*M02*';
+    const base = interpretGerber(source).geometry;
+    if (!base) throw new Error('Missing disc');
+    const output = exportGerber(
+      transformGeometry(base, { angle: 0, translation: { x, y: -x } }),
+      true,
+      'x2',
+    );
+    expect(output).not.toContain('D03*');
+    const result = interpretGerber(output, {
+      allowLegacySyntax: false,
+      maxCoordinateMm: 1_000_000,
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.objects[0]?.objectAttributes['.N']).toEqual(['GND']);
+    expect(result.geometry?.holes).toBe(0);
+    expect(result.geometry?.areaMm2).toBeCloseTo(Math.PI / 64, 6);
+    const bounds = result.geometry?.boundsMm;
+    if (!bounds) throw new Error('Missing bounds');
+    for (const [edge, delta] of [
+      [bounds.min, -0.125],
+      [bounds.max, 0.125],
+    ] as const) {
+      expect(Math.abs(edge.x - (x + delta))).toBeLessThanOrEqual(0.0005);
+      expect(Math.abs(edge.y - (-x + delta))).toBeLessThanOrEqual(0.0005);
+    }
+  },
+);
+
+it('retains the complete source net list across a clear through-cut', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%ADD10R,1X4*%%TA.AperFunction,Conductor*%%TO.N,A,B*%G01*G36*X0Y0D02*X3000000D01*Y2000000D01*X0D01*Y0D01*G37*%TD*%%LPC*%D10*X1500000Y1000000D03*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing cut region');
+  const output = exportGerber(
+    transformGeometry(base, { angle: 0, translation: { x: 5, y: 7 } }),
+    true,
+    'x2',
+  );
+  const result = interpretGerber(output, { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.components).toBe(2);
+  expect(result.geometry?.areaMm2).toBeCloseTo(4);
+  expect(result.objects.map((o) => o.objectAttributes['.N'])).toEqual([['A', 'B']]);
+});
+
+it.each([false, true])(
+  'rotates component orientation anticlockwise after an optional flip about X (%s)',
+  (flip) => {
+    const source =
+      '%FSLAX36Y36*%%MOMM*%%TF.FileFunction,Component,L1,Top*%%TA.AperFunction,ComponentMain*%%ADD10C,0.3*%D10*%TO.C,U1*%%TO.CRot,30*%X0Y0D03*M02*';
+    const base = interpretGerber(source).geometry;
+    if (!base) throw new Error('Missing component');
+    // Negating X followed by a half turn negates Y, i.e. reflection about X.
+    const moved = transformGeometry(
+      base,
+      { angle: (flip ? Math.PI : 0) + Math.PI / 4, translation: { x: 0, y: 0 } },
+      flip,
+    );
+    expect(
+      interpretGerber(exportGerber(moved, true, 'x2')).objects[0]?.objectAttributes['.CRot'],
+    ).toEqual([flip ? '15' : '75']);
+  },
+);
+
+it('regenerates a native arc with overlapping terminal and trace associations', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TA.AperFunction,Conductor*%%ADD10C,0.01*%%TA.AperFunction,ComponentPad*%%ADD11C,0.1*%%TD*%%TO.N,A*%D10*G75*G03*X1000000Y0D02*X1000000Y-1I-1000000J0D01*G01*X2000000Y0D01*D11*%TO.P,J1,1*%X2000000Y0D03*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing trace');
+  const result = interpretGerber(exportGerber(base), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.geometry?.contours).toEqual(base.contours);
+  expect(result.objects.map((o) => o.objectAttributes['.N'])).toEqual([['A'], ['A'], ['A']]);
+  expect(result.objects[2]?.objectAttributes['.P']).toEqual(['J1', '1']);
+});
+
+it('retains a cut region net beside an unrelated pad without attributing the pad to the pour', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%ADD10R,1X4*%%TO.N,A*%G01*G36*X0Y0D02*X3000000D01*Y2000000D01*X0D01*Y0D01*G37*D10*%TO.N,B*%X6000000Y1000000D03*%TD*%%LPC*%X1500000Y1000000D03*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing region');
+  const moved = transformGeometry(base, { angle: 0, translation: { x: 5, y: 7 } });
+  const result = interpretGerber(exportGerber(moved, true, 'x2'), { allowLegacySyntax: false });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.objects.map((o) => o.objectAttributes['.N']?.[0]).sort()).toEqual(['A', 'A', 'B']);
+});
+
+it('preserves the original inch grid for a near-full native arc', () => {
+  const source =
+    '%FSLAX36Y36*%%MOIN*%%ADD10C,0.001*%D10*G75*G03*X100000Y0D02*X100000Y-1I-100000J0D01*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing inch arc');
+  const output = exportGerber(base);
+  expect(output).toContain('%MOIN*%');
+  expect(interpretGerber(output, { allowLegacySyntax: false }).geometry?.contours).toEqual(
+    base.contours,
+  );
+});
+
+it('keeps region attributes through an editor through-cut with one possible dark contributor', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TA.AperFunction,Conductor*%%TO.N,GND*%%TOZone,plane*%' +
+    'G01*G36*X0Y0D02*X3000000D01*Y2000000D01*X0D01*Y0D01*G37*M02*';
+  const base = interpretGerber(source).geometry;
+  if (!base) throw new Error('Missing region');
+  const cutter = resolveShapes([
+    { kind: 'rectangle', centre: { x: 1.5, y: 1 }, width: 1, height: 4 },
+  ]);
+  const geometry = combineArtwork([
+    { geometry: base, polarity: 'dark' },
+    { geometry: cutter, polarity: 'clear' },
+  ]);
+  const regenerated = interpretGerber(exportGerber(geometry), { allowLegacySyntax: false });
+  expect(regenerated.diagnostics).toEqual([]);
+  expect(regenerated.geometry?.areaMm2).toBe(4);
+  expect(
+    regenerated.objects.map(({ apertureAttributes, objectAttributes }) => [
+      apertureAttributes['.AperFunction'],
+      objectAttributes['.N'],
+      objectAttributes.Zone,
+    ]),
+  ).toEqual(Array(2).fill([['Conductor'], ['GND'], ['plane']]));
+});
+
+it('moves a circular-tool draw independently while keeping other source operations', () => {
+  const source =
+    '%FSLAX36Y36*%%MOMM*%%TA.AperFunction,Conductor*%%ADD10C,0.2*%%TD*%%ADD11C,1*%' +
+    'D10*%TO.N,A*%G01*X0Y0D02*X2000000D01*%TD*%D11*%TO.N,B*%Y3000000D03*M02*';
+  const original = interpretGerber(source);
+  const base = original.geometry;
+  if (!base) throw new Error('Missing trace');
+  const trace = selectionItems(base).find(({ bounds }) => bounds.max.y < 1);
+  if (!trace) throw new Error('Missing trace selection');
+  const moved = transformGeometry(artworkSubset(base, [trace.id]), {
+    angle: 0,
+    translation: { x: 1, y: -1 },
+  });
+  const geometry = replaceArtworkSubset(base, [trace.id], moved);
+  const output = exportGerberLayers([
+    { visible: true, artworkEdited: true, geometry, attributes: original.fileAttributes, source },
+  ]);
+  expect(output).toContain('X1000000Y-1000000D02*X3000000Y-1000000D01*X2000000Y0D02*');
+  const regenerated = interpretGerber(output, { allowLegacySyntax: false });
+  expect(regenerated.diagnostics).toEqual([]);
+  expect(regenerated.objects[0]?.objectAttributes['.N']).toEqual(['A']);
+  expect(regenerated.objects[1]?.flash?.origin).toEqual({ x: 2, y: 3 });
 });

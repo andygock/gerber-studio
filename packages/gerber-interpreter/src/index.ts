@@ -1,4 +1,6 @@
 import {
+  conflictingProfilePath,
+  contourArea,
   type Exposure,
   freezeGeometry,
   type GeometryDocument,
@@ -39,7 +41,7 @@ import {
 } from './arcs.js';
 import { attributeIssue, objectIssues } from './attributes.js';
 
-export { validateFabricationSet } from './attributes.js';
+export { attributeIssue, validateFabricationSet } from './attributes.js';
 
 import {
   addExact,
@@ -153,11 +155,15 @@ export function interpretGerber(
   const objects: ObjectMetadata[] = [];
   const sourceRecords: ObjectMetadata[] = [];
   const previewHairlines: { start: PointMm; end: PointMm }[] = [];
+  type ProfilePath = { vertices: readonly Vertex[]; span: SourceSpan; offset: PointMm };
+  const profiles: ProfilePath[] = [];
+  let profileEdges = 0;
   const frames: {
     kind: 'AB' | 'SR';
     operations: Exposure[];
     objects: ObjectMetadata[];
     sources: ObjectMetadata[];
+    profiles?: ProfilePath[];
     aperture?: number;
     repeat?: { xCount: number; yCount: number; xStep: number; yStep: number };
   }[] = [];
@@ -364,6 +370,16 @@ export function interpretGerber(
         vertices: Vertex[];
       }
     | undefined;
+  const recordProfile = (vertices: readonly Vertex[], span: SourceSpan) => {
+    const frame = frames.at(-1);
+    if (frame?.kind === 'AB') return;
+    if (profileEdges + vertices.length - 1 > limits.maxGeometryVertices) {
+      fail('RESOURCE_LIMIT', 'Profile paths exceed the geometry vertex limit.', span);
+      return;
+    }
+    profileEdges += vertices.length - 1;
+    (frame?.profiles ?? profiles).push({ vertices, span, offset: { x: 0, y: 0 } });
+  };
   const finishChain = () => {
     if (!chain) return;
     const { role, span, points, linear, vertices } = chain;
@@ -379,7 +395,13 @@ export function interpretGerber(
     else if (closed) {
       try {
         validateRegionLines(points, linear);
-        validateRegionCurves(vertices);
+        validateRegionCurves(vertices, options.allowLegacySyntax === false);
+        if (role === 'Profile') {
+          const loop = vertices.slice(0, -1);
+          if (loop.length < 2 || contourArea({ kind: 'path', vertices: loop, depth: 0 }) === 0)
+            throw new Error('Profile boundary encloses no material.');
+          recordProfile(vertices, span);
+        }
       } catch (cause) {
         message = role + ' path: ' + (cause instanceof Error ? cause.message : 'Invalid contour.');
       }
@@ -394,11 +416,11 @@ export function interpretGerber(
     const repeat = frame.repeat;
     const repeatExposures = repeat.xCount * repeat.yCount * frame.operations.length;
     if (repeatExposures > maxExpandedExposures)
-      throw new Error(
+      throw new RangeError(
         `Step-and-repeat would produce ${repeatExposures} exposures (limit ${maxExpandedExposures}) from ${frame.operations.length} exposures repeated ${repeat.xCount} × ${repeat.yCount}.`,
       );
     if (exposures.length + repeatExposures > maxExpandedExposures)
-      throw new Error(
+      throw new RangeError(
         `This command would bring the expanded exposure count to ${exposures.length + repeatExposures} (limit ${maxExpandedExposures}).`,
       );
     // Coordinate-only MI/SF was applied when plotting; I/J copy distances remain physical.
@@ -406,18 +428,20 @@ export function interpretGerber(
       objects.length + repeat.xCount * repeat.yCount * frame.objects.length >
       maxExpandedExposures
     )
-      throw new Error('Step-and-repeat object metadata exceeds the expansion limit.');
+      throw new RangeError('Step-and-repeat object metadata exceeds the expansion limit.');
+    const profileCopies = frame.profiles ?? [];
+    const edgesPerCopy = profileCopies.reduce((sum, path) => sum + path.vertices.length - 1, 0);
+    profileEdges += (repeat.xCount * repeat.yCount - 1) * edgesPerCopy;
+    if (profileEdges > limits.maxGeometryVertices)
+      throw new RangeError('Repeated profile paths exceed the geometry vertex limit.');
     for (let x = 0; x < repeat.xCount; x++)
-      for (let y = 0; y < repeat.yCount; y++)
+      for (let y = 0; y < repeat.yCount; y++) {
+        const offset = { x: x * repeat.xStep, y: y * repeat.yStep };
+        for (const path of profileCopies) profiles.push({ ...path, offset });
         append(
           frame.operations.map((e) => ({
             ...e,
-            shape: transformShape(
-              e.shape,
-              identity,
-              { x: x * repeat.xStep, y: y * repeat.yStep },
-              limits.maxGeometryVertices,
-            ),
+            shape: transformShape(e.shape, identity, offset, limits.maxGeometryVertices),
           })),
           frame.objects,
           frame.sources.map((record) =>
@@ -443,6 +467,7 @@ export function interpretGerber(
                 : record,
           ),
         );
+      }
     point = null;
     exactPoint = null;
   };
@@ -662,6 +687,7 @@ export function interpretGerber(
               operations: [],
               objects: [],
               sources: [],
+              profiles: [],
               repeat: {
                 xCount: repeat.xCount,
                 yCount: repeat.yCount,
@@ -744,7 +770,7 @@ export function interpretGerber(
         }
       } catch (cause) {
         error(
-          exceededSnapshotBudget
+          exceededSnapshotBudget || cause instanceof RangeError
             ? 'RESOURCE_LIMIT'
             : p.code === 'AD'
               ? 'UNSUPPORTED_APERTURE'
@@ -810,6 +836,14 @@ export function interpretGerber(
             error('INVALID_REGION', 'Region requires closed non-degenerate contours.');
           else {
             try {
+              if (
+                fileAttributes.get('.FileFunction')?.[0] === 'Profile' ||
+                apertureAttributes.get('.AperFunction')?.[0] === 'Profile'
+              )
+                for (const vertices of region) {
+                  const first = vertices[0];
+                  if (first) recordProfile([...vertices, first], command.span);
+                }
               append(
                 // Gerber fills each contour independently, then unions its material.
                 region.map((vertices) => ({
@@ -943,6 +977,7 @@ export function interpretGerber(
       error('UNDEFINED_PLOT_STATE', 'Set G01, G02 or G03 before D01.');
       continue;
     }
+    let arcDraw: ObjectMetadata['arcDraw'];
     if (d === 1 && interpolation !== 1 && point) {
       if (
         options.allowLegacySyntax === false &&
@@ -962,6 +997,13 @@ export function interpretGerber(
         );
       else {
         const start = point;
+        if (quadrant === 75 && !frames.length && !region)
+          arcDraw = Object.freeze({
+            start: Object.freeze({ ...point }),
+            end: Object.freeze({ ...next }),
+            offset: Object.freeze({ x: i, y: j }),
+            clockwise: interpolation === 2,
+          });
         const exactStart = exactPoint;
         const coincident = sameExactPoint(exactPoint, exactNext);
         const displacement = {
@@ -1282,6 +1324,20 @@ export function interpretGerber(
           }
         } else {
           try {
+            if (
+              !arcs &&
+              point.x === next.x &&
+              point.y === next.y &&
+              polarity === 'dark' &&
+              fileAttributes.get('.FileFunction')?.[0] === 'Copper' &&
+              diagnostics.length < limits.maxDiagnostics
+            )
+              diagnostics.push({
+                severity: 'warning',
+                code: 'POSSIBLE_PAINTED_PAD',
+                message: 'Zero-length copper draw. Use D03 if this object is a pad.',
+                span: command.span,
+              });
             if (aperture.simple?.kind === 'rectangle') {
               if (options.allowLegacySyntax === false)
                 throw new Error('Legacy rectangular strokes disabled.');
@@ -1356,7 +1412,10 @@ export function interpretGerber(
         }
         if (shape) {
           try {
-            append([{ shape, polarity }], [metadata(selected)]);
+            append(
+              [{ shape, polarity }],
+              [arcDraw ? Object.freeze({ ...metadata(selected), arcDraw }) : metadata(selected)],
+            );
           } catch (cause) {
             error(
               'RESOURCE_LIMIT',
@@ -1449,9 +1508,23 @@ export function interpretGerber(
           x: (point.x + imageOffset.x) * cos - (point.y + imageOffset.y) * sin,
           y: (point.x + imageOffset.x) * sin + (point.y + imageOffset.y) * cos,
         });
+        const scale = coordinateScale();
+        const profilePaths =
+          !negativeImage && Math.abs(scale.x) === Math.abs(scale.y)
+            ? profiles.map(({ vertices, offset }) =>
+                vertices.slice(0, -1).map(([x, y, bulge]): Vertex => {
+                  const point = imagePoint({
+                    x: x * scale.x + offset.x,
+                    y: y * scale.y + offset.y,
+                  });
+                  return [point.x, point.y, bulge * Math.sign(scale.x * scale.y)];
+                }),
+              )
+            : [];
         geometry = freezeGeometry({
           ...geometry,
           negativeImage,
+          ...(profilePaths.length ? { gerberProfilePaths: profilePaths } : {}),
           ...(!negativeImage && previewHairlines.length
             ? {
                 previewHairlines: previewHairlines.map(({ start, end }) => ({
@@ -1497,6 +1570,63 @@ export function interpretGerber(
     }
   }
   if (fileAttributes.get('.FileFunction')?.[0] === 'Copper') {
+    let polarity: Exposure['polarity'] | undefined;
+    const seen = new Map<Attributes, Map<string, number>>();
+    for (const operation of geometry?.sourceOperations ?? []) {
+      if (diagnostics.length >= limits.maxDiagnostics) break;
+      const { metadata, shape } = operation;
+      // A change of polarity may remove or restore material. Only compare
+      // repeated exposures within a run whose operations commute.
+      if (polarity !== operation.polarity) {
+        seen.clear();
+        polarity = operation.polarity;
+      }
+      const reference = metadata.flash ?? metadata.blockFlashOrigin;
+      const primitive =
+        shape.kind === 'capsule' || shape.kind === 'circle' || shape.kind === 'arcStroke';
+      const operand = reference ?? metadata.arcDraw ?? (primitive ? shape : undefined);
+      if (!operand) continue;
+      const positions = seen.get(metadata.objectAttributes) ?? new Map<string, number>();
+      const key = JSON.stringify([
+        metadata.aperture,
+        metadata.transform,
+        reference !== undefined,
+        operand,
+      ]);
+      const previous = positions.get(key);
+      if (previous !== undefined && previous !== metadata.span.startOffset)
+        diagnostics.push({
+          severity: 'warning',
+          code: reference ? 'REDUNDANT_FLASH' : 'REDUNDANT_DRAW',
+          message: reference
+            ? 'Repeated identical copper flash.'
+            : 'Repeated identical copper draw.',
+          span: metadata.span,
+        });
+      positions.set(key, metadata.span.startOffset);
+      seen.set(metadata.objectAttributes, positions);
+    }
+    for (const { shape, metadata, polarity } of geometry?.sourceOperations ?? []) {
+      if (diagnostics.length >= limits.maxDiagnostics) break;
+      if (
+        polarity !== 'dark' ||
+        !metadata.objectAttributes['.P'] ||
+        !(metadata.flash || metadata.blockFlashOrigin) ||
+        shape.kind !== 'compound'
+      )
+        continue;
+      let islands = 0;
+      for (const boundary of shape.contours) {
+        if (boundary.depth % 2 || ++islands < 2) continue;
+        diagnostics.push({
+          severity: 'warning',
+          code: 'POSSIBLE_MULTIPLE_PADS',
+          span: metadata.span,
+          message: 'Disconnected terminal flash. Use separate flashes for distinct pads.',
+        });
+        break;
+      }
+    }
     // Repeated overlapping parallel strokes can paint a pour. This is only
     // an advisory because a hatch or a serpentine may be intentional.
     let previous:
@@ -1538,6 +1668,40 @@ export function interpretGerber(
       }
     }
   }
+  const profilePaths = geometry?.gerberProfilePaths;
+  if (profilePaths && profilePaths.length > 1 && diagnostics.length < limits.maxDiagnostics) {
+    try {
+      const conflict = conflictingProfilePath(
+        profilePaths.map((vertices) => [...vertices, ...vertices.slice(0, 1)]),
+      );
+      const path = conflict === undefined ? undefined : profiles[conflict];
+      if (path)
+        diagnostics.push({
+          severity: 'warning',
+          code: 'MANUFACTURING_PATH',
+          span: path.span,
+          message: 'Separate profile paths intersect or have less than 1 µm clearance.',
+        });
+    } catch (cause) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'MANUFACTURING_PATH',
+        message: cause instanceof Error ? cause.message : 'Unable to verify profile paths.',
+      });
+    }
+  }
+  if (
+    geometry &&
+    fileAttributes.get('.FileFunction')?.[0] === 'Profile' &&
+    !profiles.length &&
+    !diagnostics.some(({ code }) => code === 'MANUFACTURING_PATH') &&
+    diagnostics.length < limits.maxDiagnostics
+  )
+    diagnostics.push({
+      severity: 'warning',
+      code: 'MANUFACTURING_PATH',
+      message: 'The profile file has no closed contour or connected closed tool path.',
+    });
   for (const issue of objectIssues(fileAttributes.get('.FileFunction') ?? [], objects)) {
     if (diagnostics.length >= limits.maxDiagnostics) break;
     diagnostics.push({ severity: 'warning', code: 'OBJECT_SEMANTICS', ...issue });

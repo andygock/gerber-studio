@@ -8,14 +8,14 @@ Baseline 540ffdd. Reference is the local Ucamco May 2026 PDF. See docs/SPEC_COVE
 
 All six stages have committed implementations. The [feature inventory](#feature-implementation-and-evidence) separates implemented behaviour from partial coverage. The [follow-up log](#follow-up-verification) records subsequent fixes and test results.
 
-| Stage | Delivered | Remaining verification |
-| --- | --- | --- |
-| 1 | Clause index, inherited evidence and feature inventory | Reconcile individual exceptions as new evidence arrives |
-| 2 | Retained pad and contour snapshots, project persistence and inspection | Provenance through ambiguous Boolean edits |
-| 3 | Modern and legacy readers, diagnostics and state checks | Exhaustive grammar and historical variants |
-| 4 | Topology, clearance, affine accuracy and independent examples | Composite error bounds across the full coordinate range |
-| 5 | Attribute, manufacturing, registration and electrical checks | Uncertain contacts and physical alignment without matching references |
-| 6 | X1/X2 regeneration, verified source moves and loss reports | Full tool-stream preservation after arbitrary edits |
+| Stage | Delivered                                                              | Remaining verification                                                |
+| ----- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1     | Clause index, inherited evidence and feature inventory                 | Reconcile individual exceptions as new evidence arrives               |
+| 2     | Retained pad and contour snapshots, project persistence and inspection | Provenance through ambiguous Boolean edits                            |
+| 3     | Modern and legacy readers, diagnostics and state checks                | Exhaustive grammar and historical variants                            |
+| 4     | Topology, clearance, affine accuracy and independent examples          | Composite error bounds across the full coordinate range               |
+| 5     | Attribute, manufacturing, registration and electrical checks           | Uncertain contacts and physical alignment without matching references |
+| 6     | X1/X2 regeneration, verified source moves and loss reports             | Full tool-stream preservation after arbitrary edits                   |
 
 - [x] Stage 2 pad milestone. Optional anchor snapshots survive subset edits, transforms and project admission. Distinct pin regression passed in project.test.ts. Conflicting coincident candidates are discarded. General split/merge provenance remains open.
 
@@ -27,16 +27,30 @@ All six stages have committed implementations. The [feature inventory](#feature-
 
 - [x] Stage 6 X1/X2 selection for direct and ZIP output. Moved pad project regression verifies identical re-imported contours and distinct pin/net pairs. Typecheck, lint and focused tests passed. General metadata loss warning only.
 
+## Implementation and verification on 6 December 2026
+
+| Clauses | Verified behaviour | Remaining limits |
+| --- | --- | --- |
+| 3.4–3.5, 4.11–4.12 | [Strict parser](../tests/unit/legacy-parser.test.ts) checks signed integer limits, finite decimal literals and AB closure inside SR. | Complete grammar and state-transition audit remains open. |
+| 4.14 | [Topology tests](../tests/unit/region-integrity.test.ts) cover 1 nm arc endpoint separation, 1 µm conductors, exact joins and 1 µm gaps and overlaps. [Circular regions](../tests/unit/gerber-export.test.ts) reach both FS66 extremes with a test-only coordinate limit. | These examples do not bound every Boolean operation or accumulated approximation. |
+| 5.6–5.7 | [X2 regeneration](../tests/unit/gerber-export.test.ts) preserves disjoint text strokes, circular regions and adjacent multi-net pieces of a sole dark region. After a clear cut, a region net also survives beside unrelated pads when only one dark operand can contribute. [Outlined glyphs](../tests/unit/stencil-svg.test.ts) use the SVG importer's 1 µm sampling tolerance. [Project persistence](../tests/unit/project.test.ts) retains original G75 offsets. | Native metric or inch circular-tool replay requires exact operand and image agreement. Arbitrary edits, interleaved pieces, nested blocks and combined layers can lose provenance. |
+| 6.1–6.7, 7 | [Fabrication checks](../tests/unit/attribute-semantics.test.ts) cover missing copper, duplicate profiles, polarity fragments, open cutouts, intersections and sub-micrometre clearance between separate profile paths, drill/rout labels, non-material drawings, non-pad flashes, disconnected terminal macros, repeated flashes and zero-length strokes. [Archive tests](../tests/unit/zip.test.ts) cover individual files, ZIP and unsupported archive extensions. | Unlabelled shapes cannot reliably establish manufacturing intent. Profile containment and alignment across all layers remain open. |
+| 6.8–6.9 | [Netlist](../tests/unit/netlist.test.ts) distinguishes absent and empty terminal nets and checks simple block pads. [Registration](../tests/unit/registration.test.ts) compares pin functions, nets and placement references. Marker tests cover metric and inch sizes. Orientation tests cover reflection about X followed by anticlockwise rotation. | Package-specific IPC zero, ambiguous contacts, complex blocks and complete assembly registration still require independent evidence. |
+
+The integrated run passed 1,398 unit tests, workspace type checking, lint, the browser API check, the packed standalone parser check and the approved reference manifest check. No browser smoke test or independent fabrication sign-off was performed.
+
+The local March 2026 Ucamco corpus contains 11 Gerber examples. Nine render without strict diagnostics. `sample_macro.gbr` renders with a two-field GenerationSoftware warning. `sample_macro_X1.gbr` omits initial plot state and renders in compatibility mode. This check exercised interpretation only.
+
 ## Resume points
 
-| Specification stage | Evidence and next check |
-| --- | --- |
-| 1 | Initial index. Reconcile each clause against its prose, tables and examples. |
-| 2 | tests/unit/project.test.ts. Extend provenance to draws, regions and ambiguous merges. |
-| 3 | tests/unit/legacy-parser.test.ts. Audit all state transitions. |
-| 4 | tests/unit/region-integrity.test.ts. Expand independent numerical bounds. |
-| 5 | tests/unit/attribute-semantics.test.ts. Audit qualifiers and cross-layer constraints. |
-| 6 | tests/unit/gerber-export.test.ts and project.test.ts. Check regenerated metadata beyond pads. |
+| Specification stage | Evidence and next check                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| 1                   | Initial index. Reconcile each clause against its prose, tables and examples.                  |
+| 2                   | tests/unit/project.test.ts. Extend provenance to draws, regions and ambiguous merges.         |
+| 3                   | tests/unit/legacy-parser.test.ts. Audit all state transitions.                                |
+| 4                   | tests/unit/region-integrity.test.ts. Expand independent numerical bounds.                     |
+| 5                   | tests/unit/attribute-semantics.test.ts. Audit qualifiers and cross-layer constraints.         |
+| 6                   | tests/unit/gerber-export.test.ts and project.test.ts. Check regenerated metadata beyond pads. |
 
 ## Inherited implementation inventory
 
@@ -59,12 +73,11 @@ All six stages have committed implementations. The [feature inventory](#feature-
 - [x] Bounded import defaults to 40,000 commands, 40,000 expanded exposures and 4,000,000 geometry vertices. Regenerated Ucamco sample_macro requires 31,804 terminated words.
 - [ ] Verify all legal state transitions and numerical output against independent references. Enforce resource limits before expansion.
 
-
 ## Feature implementation and evidence
 
 | Implemented | Partial | Open | Reference |
-| ---: | ---: | ---: | ---: |
-| 441 | 42 | 0 | 26 |
+| ----------: | ------: | ---: | --------: |
+|         458 |      25 |    0 |        26 |
 
 - A tick means the stated behaviour is implemented. For attribute tables it covers recognition, storage and value validation. For historical syntax it covers reading.
 - **Partial** means only some cases or workflows are supported.
@@ -227,7 +240,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Fields
 - [x] Four-digit `\u` and eight-digit `\U` escapes. See [parser contract tests](../tests/unit/parser-contract.test.ts) for decoded fields and UTF-8 spans.
 - [x] Reserved delimiters and literal backslash escapes, including escaped commas within fields
-- [ ] **Partial** · Length and range limits
+- [x] Length and range limits
 - [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Integers (p. 36)
 - [x] [Modern numeric boundaries](../tests/unit/legacy-parser.test.ts) · Decimals (p. 36)
 - [x] Strings (p. 36)
@@ -238,7 +251,7 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 
 Evidence for this section includes [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [legacy-parser.test.ts](../tests/unit/legacy-parser.test.ts), [advanced-parser.test.ts](../tests/unit/advanced-parser.test.ts).
 
-- [ ] **Partial** · Complete grammar acceptance
+- [ ] **Partial** · Complete grammar acceptance. Strict mode checks the reserved attribute namespaces and requires D02 to start a region.
 - [x] Invalid input locations
 - [x] Truncated input
 - [x] Unknown commands
@@ -474,12 +487,12 @@ Evidence for this section includes [region-integrity.test.ts](../tests/unit/regi
 - [x] Coincident points
 - [x] Chord error
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Cumulative transforms
-- [ ] **Partial** · Boolean topology
+- [ ] **Partial** · Boolean topology. Independent tests cover a single composite opening cut by two overlapping circular tools near both FS66 coordinate limits.
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Output quantisation
 - [x] [Affine sweep](../tests/unit/gerber-accuracy.test.ts) · Physical bounds
 - [ ] **Partial** · Per-object device accuracy, invisible zero-size objects and absence of spurious objects or holes
 - [ ] **Partial** · Image-processing perturbations within ±0.5 µm, with coincident coordinates remaining coincident and robust contours separated by at least 1 µm outside intended joins
-- [ ] **Partial** · Robust conductor overlap, minimum feature size and arcs with near-coincident endpoints. The [transformed annulus regression](../tests/unit/region-integrity.test.ts) covers one cumulative radius and hole-topology case.
+- [x] Robust conductor overlap, minimum feature size and arcs with near-coincident endpoints. The [numerical regressions](../tests/unit/region-integrity.test.ts) cover transformed annuli, 1 µm conductors and ±1 nm endpoint offsets. Broader numerical guarantees remain open above.
 - **Reference** · Visualization (p. 131)
 - **Reference** · Image Processing (p. 131)
 
@@ -546,7 +559,7 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] .AperFunction
 - [x] `.DrillTolerance` gives the positive plus and minus tolerances in MO units, in that order
 - [x] `.FlashText` metadata describes existing artwork with text, representation and optional readability, font, size and comment fields
-- [ ] **Partial** · `.N` scope on applicable conductive objects and component markers. Distinguish absent from empty and `N/C` as in §6.8, and include all nets for pieces disconnected by clear objects.
+- [x] `.N` scope on applicable conductive objects and component markers. Distinguish absent from empty and `N/C` as in §6.8, and include all nets for pieces disconnected by clear objects.
 - [ ] **Partial** · `.P` identifies a component pin by reference and number or name, with optional function. Permit an empty pin field for unconnected footprint pads. Repeat the identifier across flashes of one pad and prevent a single flash from representing several pads.
 - [x] `.C` can identify objects on any layer. On a component layer it links each main flash and outline draw to the same component reference.
 - [ ] **Partial** · `.CRot` follows IPC-7351B top-side zero, flips the zero orientation along X for the bottom side, and measures positive rotation anticlockwise from the top view
@@ -561,7 +574,7 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] .CLbN
 - [x] .CLbD
 - [x] `.CSup` accepts one or more supplier name and supplier part name pairs
-- [ ] **Partial** · All `.Cxxx` characteristics apply only to ComponentMain objects. See [semantic and component-marker tests](../tests/unit/attribute-semantics.test.ts) and [retained pad metadata tests](../tests/unit/project.test.ts).
+- [x] All twelve standard `.Cxxx` characteristics are checked on emitted objects for ComponentMain flash scope, including inheritance and named deletion. See [semantic and component-marker tests](../tests/unit/attribute-semantics.test.ts) and [retained pad metadata tests](../tests/unit/project.test.ts).
 - [x] MD5 prefix and newline handling
 - [x] MD5 placement
 - [x] MD5 mismatch
@@ -637,17 +650,17 @@ Evidence for this section includes [attributes.ts](../packages/gerber-interprete
 - [x] .AperFunction (p. 151)
 - [x] .DrillTolerance (p. 160)
 - [x] .FlashText (p. 160)
-- [ ] **Partial** · .N (Net) (p. 162)
+- [x] .N (Net) (p. 162)
 - [x] [Ordered copper replay](../tests/unit/netlist.test.ts) · Etched components can connect conductor artwork while having distinct CAD nets on each side and no `.P` (§5.6.13.1)
-- [ ] **Partial** · .P (Pin) (p. 164)
+- [x] .P (Pin) (p. 164)
 - [x] .C (Component Refdes) (p. 165)
-- [ ] **Partial** · . Cxxx (Component Characteristics) (p. 166)
+- [x] . Cxxx (Component Characteristics) (p. 166)
 
 ### 5.7 Text in the Image (p. 168)
 
 Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.test.ts), [parser-contract.test.ts](../tests/unit/parser-contract.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
 
-- [ ] **Partial** · Text is drawn as image geometry. Verify linear or circular approximation of font splines and retention of text attributes on regions and block flashes.
+- [x] Text is drawn as image geometry. Outlined quadratic and cubic paths export as linear geometry. Disjoint region and block strokes retain text attributes after translation.
 - [x] Barcode
 - [x] Character text
 - [x] Mirrored text
@@ -665,8 +678,8 @@ Evidence for this section includes [advanced.test.ts](../tests/unit/advanced.tes
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [index.ts](../packages/gerber-interpreter/src/index.ts).
 
 - [x] Layer stack
-- [ ] **Partial** · Fabrication set completeness
-- [ ] **Partial** · Fabrication sets may use a directory or a ZIP archive. Other archive formats are excluded.
+- [ ] **Partial** · Fabrication set completeness. Check declared project revisions, indexed mask and legend layers, sided V-cut files, duplicate component faces and the copper and drill stack. Design-specific omissions need independent evidence.
+- [x] Fabrication sets may use a directory or a ZIP archive. Other archive formats are excluded.
 
 ### 6.2 Mandatory Attributes (p. 171)
 
@@ -680,9 +693,9 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 Evidence for this section includes [vertical-slice.test.ts](../tests/unit/vertical-slice.test.ts), [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts).
 
-- [ ] **Partial** · Shared origin
-- [ ] **Partial** · Top view
-- [ ] **Partial** · No mirroring
+- [ ] **Partial** · Shared origin. Compare declared frames and fit relative offsets from named pin pairs when available.
+- [ ] **Partial** · Top view. When declared layers have common references, check registration without reversing bottom-side data. Absolute orientation needs a trusted assembly reference.
+- [ ] **Partial** · No mirroring. Non-collinear pin pairs can distinguish a relative reflection from rotation, even across different coordinate declarations.
 - [x] Unit scale
 - [x] Mixed-unit registration
 
@@ -701,7 +714,7 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 - [ ] **Partial** · Machine-readable profile in a separate file. Copies on other layers require `.AperFunction,Profile`.
 - [x] Profile as a closed region or cleanly connected closed D01 path following the contour rules
-- [ ] **Partial** · Cutouts
+- [x] Check closed drawn paths, circular cutouts and region boundaries for crossings, tangency and 1 µm clearance, including between step-and-repeat copies.
 - [x] Profile P and NP distinguish edge plating (§5.6.3).
 - [x] Profile centreline
 
@@ -710,12 +723,12 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/attribute-semantics.test.ts), [official-gerber.test.ts](../tests/unit/official-gerber.test.ts), [gerber-export.test.ts](../tests/unit/gerber-export.test.ts).
 
 - [x] Finished diameter
-- [ ] **Partial** · Positive drill/rout files separated by span and plating class. See [fabrication-set metadata diagnostics](../tests/unit/attribute-semantics.test.ts) for partial stack and layer-span evidence.
+- [x] Positive drill/rout files separated by span and plating class. See [fabrication-set metadata diagnostics](../tests/unit/attribute-semantics.test.ts) for stack, span, plating and operation-label checks.
 - [x] Through holes
 - [x] Blind holes
 - [x] Buried holes
 - [x] Circular apertures only. Holes are flashes and slots are a single draw or arc or an open chain of them.
-- [ ] **Partial** · Routed widths follow the aperture diameter. General milled openings and cutouts belong to the profile.
+- [x] Routed widths follow the aperture diameter. General milled openings and cutouts belong to the profile.
 - [x] [Circular bore checks](../tests/unit/registration.test.ts) · Back drilling uses a separate non-plated sub-span file referring to the via diameter, with fabrication determining the back-drill tool diameter
 - [x] Tool tolerances
 - [x] Via protection
@@ -738,7 +751,7 @@ Evidence for this section includes [netlist.test.ts](../tests/unit/netlist.test.
 - [x] Pin mapping
 - [x] Component references
 - [x] Endpoints include component leads, edge connectors and test points. Via and washer pads cannot carry `.P`.
-- [ ] **Partial** · Same reference and pin identify electrically joined flashes. Exclude etched components when checking the artwork for same-net continuity and distinct-net isolation.
+- [ ] **Partial** · Same reference and pin identify electrically joined flashes. Exclude etched components when checking same-net continuity and distinct-net isolation. Compare circular bore and single-slot rims with copper boundaries, and report small inter-island gaps as uncertain.
 - **Reference** · Benefits of Including the CAD Netlist (p. 177)
 - **Reference** · IP Considerations (p. 178)
 
@@ -748,10 +761,10 @@ Evidence for this section includes [attribute-semantics.test.ts](../tests/unit/a
 
 - [x] Top and bottom component layers
 - [x] ComponentMain uses a circular centroid flash, 0.300 mm or 0.012 in, with `.C`
-- [ ] **Partial** · ComponentOutline uses consecutive closed, non-self-intersecting draws and arcs, 0.100 mm or 0.004 in, with `.C`. Types are Body, Lead2Lead, Footprint and Courtyard.
-- [ ] **Partial** · ComponentPin uses a four-vertex diamond of 0.360 mm or 0.014 in for the key pin, and a circle of 0.100 mm or 0.004 in for other pins
+- [x] ComponentOutline uses consecutive closed, non-self-intersecting draws and arcs, 0.100 mm or 0.004 in, with `.C`. Types are Body, Lead2Lead, Footprint and Courtyard.
+- [x] ComponentPin uses a four-vertex diamond of 0.360 mm or 0.014 in for the key pin, and a circle of 0.100 mm or 0.004 in for other pins
 - [x] Mandatory pin identifiers
-- [ ] **Partial** · Component characteristics
+- [x] Component characteristics
 - [ ] **Partial** · Rotation convention
 - [x] Mount type
 - [x] Supplier pairs
@@ -768,9 +781,9 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 - [x] Missing definitions
 - [x] Invalid arcs
 - [x] Invalid contours
-- [ ] **Partial** · Misalignment
+- [ ] **Partial** · Misalignment. Check physical profile bounds, cutouts, component pins and circular drill flashes in a shared declared frame.
 - [x] Incomplete files
-- [ ] **Partial** · Concrete malformed examples include `%ICAS*%`, `%FSD…*%`, `%FSLAN2X26Y26*%` and an I offset without digits. Verify that multiple images and polarity fragments split between files do not pass as one valid layer.
+- [x] Concrete malformed examples include `%ICAS*%`, `%FSD…*%`, `%FSLAN2X26Y26*%` and an I offset without digits. Commands after M02, duplicate copper indices and opposing polarities for identical layer functions are diagnosed.
 - [x] Verify polarity through standard and macro holes, macro rotation about the origin, circumscribed polygon diameters, and legacy MI/SF effects on coordinates
 
 ### 7.2 Bad Practices (p. 184)
@@ -779,10 +792,10 @@ Evidence for this section includes [parser-contract.test.ts](../tests/unit/parse
 
 - [ ] **Partial** · Painted pads and pads drawn as contours or zero-length strokes instead of flashes
 - [ ] **Partial** · [Parallel-stroke advisory](../tests/unit/attribute-semantics.test.ts) · Painted copper pours and pours sliced through clearances instead of using contours and holes
-- [ ] **Partial** · Redundant objects
+- [ ] **Partial** · Redundant objects. Warn on repeated identical copper flashes and draws with the same metadata in a single polarity run.
 - [ ] **Partial** · Poor precision
 - [ ] **Partial** · Mixed drawing and manufacturing data
-- [ ] **Partial** · Missing machine-readable profile or netlist, imprecise arc centres, non-standard filename extensions and deprecated writer constructs
+- [x] Report missing machine-readable profiles and usable CAD net assignments, rounded arc centres, non-standard Gerber filename extensions and deprecated source constructs. Regenerated output uses current constructs.
 
 ### 8.1 Deprecated Commands (p. 186)
 
@@ -871,6 +884,8 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 
 ## Follow-up verification
 
+- [x] §§5.6, 6.4 and 6.9. [Object diagnostics](../tests/unit/attribute-semantics.test.ts) distinguish copper block flashes from draws, check conflicting pin and component references, and account for polygon rotation, mirroring and aperture rotation on key pins and scaling on outlines. Package zero orientation, nested block contents and assembly-wide consistency remain unverified.
+
 - [x] Fabrication metadata findings available separately in layer diagnostics. Added stack side, component and drill span checks and four missing function values. First full suite passed 1191/1192. The snapshot test used reserved .Net for a custom name. Changed it to Net. Advanced and attribute suites passed, as did typecheck.
 
 - [x] Intact attributed non-flash contours now carry source locations into inspection and regenerate path regions with TA and TO. Translation regression initially exposed a flash-only fast path. Both region and moved-pad regressions passed after correction. Split or overlapping operands remain ambiguous.
@@ -885,7 +900,7 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 
 - [x] Source path validation checks closure of profiles and component outlines, open routed slots and closed centreline intersections. Corrected nonzero 1 × 1 SR, AB opening state, repeated component diagnostics, fractional timestamps and embedded layer references. Curved broad-phase roundoff and vertex contacts covered. Strict mode checks 1 µm clearance using endpoints and common normals. 104 focused tests, typecheck, packed parser and reference manifest passed. Earlier concurrent full run used stale geometry and reported two failures, both now covered by passing focused tests.
 
-- [x] Verified whole-layer translations of modern profile, drill and component sources can preserve the original tool stream. Recheck contours and anchors, enforce the source grid, discard stale generation/signature data and strictly re-interpret output. Plated slot translation passed. General rotations, selective edits and AB streams still fall back to image export with a warning.
+- [x] Verified whole-layer translations of modern sources can preserve their tool stream in X1 and X2, including zero-width profiles and nested aperture blocks. Recheck contours, centrelines and anchors, enforce the source grid, discard stale generation/signature data and strictly re-interpret output. General rotations and selective edits without verifiable provenance may fall back to image export.
 
 - [x] Complete-set diagnostics now compare supplied terminals against resolved copper islands and supported circular plated spans. Three independent netlist tests passed. Uncertain contact, unsupported shapes, edited provenance and work limits produce inconclusive results. This does not certify all board connections.
 
@@ -917,15 +932,19 @@ Evidence for this section includes [legacy-parser.test.ts](../tests/unit/legacy-
 
 - [x] Count exact arc endpoints alongside straight edges at cut-ins and shared joins. Reject arc endpoints on line interiors and distinguish a four-edge self-join from two touching contours. 64 focused tests passed, including a rerun of the stencil-panel test that timed out under concurrent load.
 
+- [x] Persist profile centrelines and use them for board containment, cutout checks and zero-width profile regeneration after rotation. Validate repeated and mixed region/draw boundaries with the same clearance rule. Keep the source available to Gerber ZIP workers for verified tool replay.
+
+- [x] Preserve attributes on uniquely attributable regions through clear edits and replay selectively translated circular-tool draws with the original modal point restored. Report cases where merged operands or detached metadata cannot be assigned uniquely.
+
 ## Milestone commits
 
-| Commit | Milestone |
-| --- | --- |
-| `41a3172` | Establish Gerber 2026.05 coverage and attributed X1/X2 export |
-| `12ff487` | Validate Gerber inputs and preserve drawing provenance through edits |
-| `fac9232` | Verify manufacturing paths, connectivity and Gerber export fidelity |
-| `98c8c93` | Extend Gerber registration, marker and connectivity checks |
-| Introduces this index | Record Gerber numerical and integrated verification |
+| Commit                | Milestone                                                            |
+| --------------------- | -------------------------------------------------------------------- |
+| `41a3172`             | Establish Gerber 2026.05 coverage and attributed X1/X2 export        |
+| `12ff487`             | Validate Gerber inputs and preserve drawing provenance through edits |
+| `fac9232`             | Verify manufacturing paths, connectivity and Gerber export fidelity  |
+| `98c8c93`             | Extend Gerber registration, marker and connectivity checks           |
+| Introduces this index | Record Gerber numerical and integrated verification                  |
 
 ## Integrated verification on 6 December 2026
 
@@ -937,4 +956,21 @@ The product and test files match the final milestone in the index. This run used
 - [x] `pnpm test` passed all 1,337 tests in 136 files. The registered official archive was available locally.
 - [x] All local checklist links resolve. Fixture generator hashes match the register. No browser smoke tests, network downloads or pushes were performed.
 
-The 42 partial entries remain the next work queue. Prioritise arbitrary-edit provenance and tool paths, then independent composite geometry bounds, ambiguous drill contacts and assembly registration. The passing suite does not establish full conformance.
+The partial entries remain the work queue. Prioritise arbitrary-edit provenance and tool paths, independent composite geometry bounds, ambiguous drill contacts and assembly registration.
+
+### Evidence needed for the remaining checks
+
+| Area | Remaining evidence or constraint |
+| --- | --- |
+| Object and tool provenance | A Boolean result can have several contributing operands. Preserving the original pin, net or tool stream through such an edit requires an explicit association from the edit or independent source data. Coincident and overlapping assignments still need a way to represent each contributor. |
+| Absolute assembly alignment | Named pins provide relative alignment. Verifying the top view and package-specific IPC-7351B zero requires independently identified package orientations or placement references. Symmetric or unlabelled files can admit several alignments. |
+| Fabrication intent | A standalone Gerber image cannot identify all intended pads, copper pours, profile copies, drawings and omitted process layers. Complete-set checks use declared roles and identifiable geometry. |
+| Numerical conformance | Existing analytical cases cover representative boundaries and tolerances. Arbitrary composite Boolean sequences and topology near degeneracy need separate error bounds and independent witnesses. |
+| Syntax and historical reader coverage | Existing source-located tests cover reported grammar and state cases. Complete coverage requires a clause-by-clause corpus of positive and negative transitions, including surviving historical files. |
+
+### Current verification
+
+- The 13 local legacy `reference/samples/*.art` layers all produced geometry in compatibility mode. Diagnostics covered historical format or syntax and accepted arc rounding. This run verified interpretation.
+- The final unit run passed 1,436 tests. One simulated stencil rule preview timed out while the production build ran. Both tests in that file passed on an isolated rerun.
+- The packed offline parser, type checking, production web build, lint, formatting and approved manifest checks passed.
+- Independent SVG and DXF read-back passed, including all six registered DXF analytical references and production DXF round trips in millimetres and inches.

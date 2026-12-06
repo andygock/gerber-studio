@@ -4,6 +4,40 @@ import { parseGerber } from '@gerber-studio/gerber-parser';
 import { describe, expect, it } from 'vitest';
 import { importFiles } from '../../apps/web/import/board.js';
 
+it.each([
+  '%TF.N,GND*%',
+  '%TA.FilePolarity,Positive*%',
+  '%TO.UnknownReserved,value*%',
+  '%TO.C*%',
+  '%TD.UnknownReserved*%',
+  'G04 #@! TO.AperFunction,Conductor*',
+])('rejects reserved attribute syntax %s in the modern grammar', (command) => {
+  const source = command + 'M02*';
+  expect(parseGerber(source, { allowLegacySyntax: false }).diagnostics).toEqual([
+    expect.objectContaining({
+      code: 'INVALID_PARAMETER',
+      severity: 'error',
+      span: expect.objectContaining({ startOffset: 0, endOffset: command.length }),
+    }),
+  ]);
+  expect(parseGerber(source).diagnostics).toEqual([]);
+});
+
+it('accepts named deletion and recognised and custom attribute scopes', () => {
+  const source = '%TF.SameCoordinates*%%TAColour,green*%%TO.C,U1*%%TD.C*%%TDColour*%M02*';
+  expect(parseGerber(source, { allowLegacySyntax: false }).diagnostics).toEqual([]);
+});
+
+it.each(['G36*G37*', 'G36*G01*X0Y0D02*G37*', 'G36*X0Y0D01*G37*'])(
+  'requires a D02 to start the region in %s',
+  (body) => {
+    expect(parseGerber(body + 'M02*', { allowLegacySyntax: false }).diagnostics[0]).toMatchObject({
+      code: 'INVALID_REGION',
+      span: { startOffset: 4 },
+    });
+  },
+);
+
 it.each(['%TD.N,ignored*%', '%TO.bad.name,x*%', 'G04 #@! TO.,x*'])(
   'diagnoses invalid attribute syntax %s',
   (command) => {
@@ -228,4 +262,30 @@ it('admits the maximum D-code and twelve-digit FS coordinates independently', ()
   const source =
     '%FSLAX66Y66*%%MOMM*%%ADD2147483647C,0.1*%D2147483647*X123456789012Y-123456789012D03*M02*';
   expect(parseGerber(source, { allowLegacySyntax: false }).diagnostics).toEqual([]);
+});
+
+it('requires AB inside SR to close before the repeat', () => {
+  const prefix = '%FSLAX36Y36*%%MOMM*%%SRX2Y1I1J0*%%ABD11*%';
+  const strict = { allowLegacySyntax: false };
+  expect(parseGerber(prefix + '%AB*%%SR*%M02*', strict).diagnostics).toEqual([]);
+  expect(parseGerber(prefix + '%SR*%%AB*%M02*', strict).diagnostics).toContainEqual(
+    expect.objectContaining({
+      severity: 'error',
+      span: expect.objectContaining({ startOffset: prefix.length }),
+    }),
+  );
+});
+
+it('accepts the signed integer ceiling and rejects overflowing macro variables and decimals', () => {
+  const strict = { allowLegacySyntax: false };
+  const body =
+    '%FSLAX36Y36*%%MOMM*%%AMtest*$2147483647=1*1,1,$2147483647,0,0,0*%%ADD2147483647test*%D2147483647*X0Y0D03*M02*';
+  expect(parseGerber(body, strict).diagnostics).toEqual([]);
+  for (const invalid of [
+    body.replaceAll('$2147483647', '$2147483648'),
+    body.replace('=1*', '=' + '9'.repeat(309) + '*'),
+  ])
+    expect(parseGerber(invalid, strict).diagnostics).toContainEqual(
+      expect.objectContaining({ severity: 'error', span: expect.any(Object) }),
+    );
 });

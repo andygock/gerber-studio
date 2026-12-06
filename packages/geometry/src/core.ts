@@ -62,6 +62,8 @@ export interface GeometryDocument {
   readonly approximated: boolean;
   // Open zero-width source lines in world mm. These are display guides, outside material bounds and topology.
   readonly previewHairlines?: readonly { readonly start: PointMm; readonly end: PointMm }[];
+  /** Closed fabrication profile centrelines, independent of the plotted tool width. */
+  readonly gerberProfilePaths?: readonly (readonly Vertex[])[];
   /** Explicit operand-to-command mapping; never infer this from the shapes/objects array indices. */
   readonly sourceOperations?: readonly {
     readonly shape: Shape;

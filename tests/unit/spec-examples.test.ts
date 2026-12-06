@@ -271,7 +271,14 @@ describe('May 2026 worked examples', () => {
         '%TO.C,J7*%D14*X2000000Y1000000D03*%TD*%',
     );
     const interpreted = interpretGerber(source, modern);
-    expect(interpreted.diagnostics).toEqual([]);
+    expect(interpreted.diagnostics).toEqual(
+      interpreted.objects.slice(1, 7).map(({ span }) => ({
+        span,
+        severity: 'warning',
+        code: 'OBJECT_SEMANTICS',
+        message: 'Component characteristics require a ComponentMain flash.',
+      })),
+    );
     expect(interpreted.fileAttributes['.FileFunction']).toEqual(['Component', 'L1', 'Top']);
     expect(
       interpreted.objects
