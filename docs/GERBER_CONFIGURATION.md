@@ -14,8 +14,9 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 | --- | ---: | --- |
 | `imports.workers` | 8 | Maximum simultaneous artwork imports (1–8). The app leaves one reported logical processor available for the UI where possible. Lower values reduce peak memory from concurrent geometry jobs and result copies. |
 | `imports.files` | 32 | Workspace layer capacity including existing/rejected rows, root input count per batch. Import adapters, layer-create/copy UI and project layer schema. |
-| `imports.bytes` | 1,000,000 | Declared file bytes and actual decoded characters; original Gerber/replacement source bytes on project save/open. `import/board.ts`, `project/codec.ts`. |
-| `imports.totalBytes` | 8,000,000 | Cumulative bytes per batch; input and expanded archive batches. `import/board.ts`, `import/archive.ts`. |
+| `imports.bytes` | 1,000,000 | Declared file bytes and actual decoded characters for ordinary artwork and replacement sources. `import/board.ts`, `project/codec.ts`. |
+| `imports.svgBytes` | 60,000,000 | Standalone board SVG interchange and original SVG layer sources in saved projects. Keep this aligned with the bundled validator's board SVG cap. Ordinary SVG normalisation uses a 1 MB cap. |
+| `imports.totalBytes` | 8,000,000 | Cumulative input and expanded bytes per batch. A batch containing a loose SVG can use the larger SVG budget. ZIP transport keeps its own limits. `import/board.ts`, `import/archive.ts`. |
 | `zip.compressed` | 8,000,000 | Compressed Gerber archive bytes. |
 | `zip.total` | 8,000,000 | Declared/actual expanded bytes across Gerber ZIP members. |
 | `zip.entry` | 1,000,000 | Declared/actual expanded bytes per member; extracted Gerbers also obey `imports.bytes`. |
@@ -23,7 +24,7 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 | `zip.ratio` | 100 | Maximum declared uncompressed/compressed ratio per member. |
 | `project.compressed` | 32,000,000 | Saved/opened compressed project bytes. |
 | `project.total` | 128,000,000 | Expanded project bytes across assets/manifest. |
-| `project.entry` | 32,000,000 | Expanded bytes per project member. |
+| `project.entry` | 32,000,000 | Expanded bytes per project member. Original SVG source members use `imports.svgBytes`. |
 | `project.entries` | 4096 | Maximum project archive entries. |
 | `project.ratio` | 2000 | Per-member expansion ratio for repetitive artwork. |
 | `maxSourceLength` | 1,000,000 | Parser characters for strings / bytes for Uint8Array; interpretation and project syntax reconstruction. |
@@ -40,7 +41,9 @@ MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` a
 
 The coordinate maximum must stay within the fixed safe integer clipping envelope `(2 ** 51 - 1) / 1_000_000` mm. The standalone parser retains its independent 16,000,000-character/byte and 250,000-command defaults; interpreter callers can explicitly provide the new options. The app's configured values override package defaults.
 
-Project save/open applies both `imports.bytes` (encoded bytes) and `maxSourceLength` (parser characters/bytes) to original sources. Open reconstructs syntax using current command/diagnostic budgets, and rejects resource-limited parsing before publishing the project; it never silently presents truncated provenance alongside ready artwork. Historical interpretation settings remain available for provenance, and canonical artwork is not reinterpreted. Projects saved under higher budgets may fail on an installation with lower budgets.
+Project save and open apply `imports.bytes` and `maxSourceLength` to original Gerber sources and `imports.svgBytes` to original SVG layers. Open reconstructs Gerber syntax using current command and diagnostic budgets and rejects resource-limited parsing before publishing the project. Historical interpretation settings remain available for provenance, and canonical artwork stays in the saved coordinate frame. Projects saved under higher budgets may fail on an installation with lower budgets.
+
+Canonical geometry assets use a 4,700,000-node JSON limit on both save and open. Other project JSON retains its 2,000,000-node limit. The project archive total and compression limits apply to all members.
 
 These settings cover Gerber admission and their project counterparts. Legacy anisotropic regions use the remaining region vertex budget for curve samples. Legacy swept arcs use the exposure limit and remaining geometry vertex budget. Export serialisation, matching and inspection, macro expression complexity and region-validation work retain separate budgets. Increasing workspace layers does not raise exporters' separate layer budgets.
 

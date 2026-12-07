@@ -1,4 +1,4 @@
-import { type DxfPrimitive, exportDxfLinework } from '@gerber-studio/exporter-dxf';
+import { type DxfPrimitive, dxfLimits, exportDxfLinework } from '@gerber-studio/exporter-dxf';
 import {
   boundaryEdges,
   contourBounds,
@@ -77,7 +77,8 @@ export function dxfLinework(
       } else {
         ({ primitive, material, output } = readPlacedPolyline(e, factor));
         vertices += primitive.vertices.length;
-        if (vertices > 50000) throw new Error('DXF preview exceeds 50000 vertices.');
+        if (vertices > dxfLimits.vertices)
+          throw new Error(`DXF preview exceeds ${dxfLimits.vertices} vertices.`);
       }
       return {
         id: e.sourceId ?? `entity:${pattern.entities.indexOf(e)}`,
@@ -149,7 +150,8 @@ export function dxfLinework(
             : p.vertices;
       if (p.type === 'SPLINE') {
         vertices += points.length;
-        if (vertices > 50000) throw new Error('DXF preview exceeds 50000 vertices.');
+        if (vertices > dxfLimits.vertices)
+          throw new Error(`DXF preview exceeds ${dxfLimits.vertices} vertices.`);
       }
       // Open polyline bounds use each actual edge, without an invented closing segment.
       if (p.type === 'LWPOLYLINE')

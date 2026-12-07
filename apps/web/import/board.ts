@@ -5,7 +5,7 @@ import { type ImportInterpretation, svgInterpretation } from '../artwork/svg';
 import type { ImportedSvgLayer } from '../artwork/svg-wasm';
 import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
-import { gerberOptions, importLimits, maxImportWorkers } from './config';
+import { artworkBatchByteLimit, gerberOptions, importLimits, maxImportWorkers } from './config';
 import { abortError, type GerberWorkerTiming } from './worker';
 
 // File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
@@ -81,6 +81,7 @@ export async function importFiles(
     throw new Error(`Import concurrency must be an integer from 1 to ${maxImportWorkers}.`);
   // Reserve IDs, colours, row capacity and cumulative bytes in source order before
   // any parallel reads. Completion order must not decide which files fit the limits.
+  const batchByteLimit = artworkBatchByteLimit(files);
   const plans = files.map((file, index) => {
     total += file.size;
     return { file, index, totalBytes: total, id: makeId() };
@@ -98,6 +99,8 @@ export async function importFiles(
     if (options.signal?.aborted) throw abortError();
     const startedAt = performance.now();
     options.onProgress?.(completed, files.length, file.name, index);
+    const svg = /\.svg$/i.test(file.name);
+    const byteLimit = svg ? importLimits.svgBytes : importLimits.bytes;
     const base = {
       id,
       sourceName: file.name,
@@ -109,7 +112,7 @@ export async function importFiles(
       attributes: {},
       ...classifyLayer(file.name, {}),
       source: '',
-      ...(file.name.toLowerCase().endsWith('.svg') ? { sourceFormat: 'svg' as const } : {}),
+      ...(svg ? { sourceFormat: 'svg' as const } : {}),
       sourceUnits: null,
       interpretationOptions: { ...gerberOptions },
       parseResult: null,
@@ -127,15 +130,15 @@ export async function importFiles(
         'RESOURCE_LIMIT',
         `This file would occupy layer ${firstIndex + index + 1} (layer limit ${importLimits.files}).`,
       );
-    if (file.size > importLimits.bytes)
+    if (file.size > byteLimit)
       return reject(
         'RESOURCE_LIMIT',
-        `File size is ${file.size} bytes (per-file limit ${importLimits.bytes} bytes).`,
+        `File size is ${file.size} bytes (per-file limit ${byteLimit} bytes).`,
       );
-    if (totalBytes > importLimits.totalBytes)
+    if (totalBytes > batchByteLimit)
       return reject(
         'RESOURCE_LIMIT',
-        `Batch size through this file is ${totalBytes} bytes (batch limit ${importLimits.totalBytes} bytes).`,
+        `Batch size through this file is ${totalBytes} bytes (batch limit ${batchByteLimit} bytes).`,
       );
     if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
       return reject(
@@ -147,17 +150,17 @@ export async function importFiles(
     else {
       try {
         let source: string;
-        if (file.arrayBuffer && base.sourceFormat !== 'svg') {
+        if (file.arrayBuffer) {
           const bytes = await file.arrayBuffer();
           if (options.signal?.aborted) throw abortError();
-          if (bytes.byteLength > importLimits.bytes)
+          if (bytes.byteLength > byteLimit)
             return reject(
               'RESOURCE_LIMIT',
-              `Source length is ${bytes.byteLength} bytes (per-file limit ${importLimits.bytes} bytes).`,
+              `Source length is ${bytes.byteLength} bytes (per-file limit ${byteLimit} bytes).`,
             );
           if (bytes.byteLength >= 4 && new DataView(bytes).getUint32(0) === 0x504b0304)
             return reject('UNSUPPORTED_FILE', 'Expand ZIP archives before Gerber interpretation.');
-          // File.text() substitutes invalid UTF-8 before the parser can report it.
+          // File.text() can silently substitute invalid UTF-8 in artwork and live SVG text.
           try {
             source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
           } catch {
@@ -166,17 +169,17 @@ export async function importFiles(
         } else source = await file.text();
         if (options.signal?.aborted) throw abortError();
         // Recheck actual content after reading: declared file size and extension are insufficient validation.
-        if (source.length > importLimits.bytes)
+        if (source.length > byteLimit)
           return reject(
             'RESOURCE_LIMIT',
-            `Decoded source length is ${source.length} UTF-16 code units (limit ${importLimits.bytes}).`,
+            `Decoded source length is ${source.length} UTF-16 code units (limit ${byteLimit}).`,
           );
         if (source.startsWith('PK\x03\x04'))
           return reject('UNSUPPORTED_FILE', 'Expand ZIP archives before Gerber interpretation.');
         const readAt = performance.now();
         const interpreted: TimedImportInterpretation = options.process
           ? await options.process(source, file, index)
-          : file.name.toLowerCase().endsWith('.svg')
+          : svg
             ? await interpretSvg(source)
             : interpretGerber(source, gerberOptions);
         const processedAt = performance.now();

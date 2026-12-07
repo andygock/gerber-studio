@@ -1,7 +1,41 @@
 import type { ImportFile } from './board';
-import { importLimits } from './board';
+import { artworkBatchByteLimit, importLimits } from './config';
 import { abortError } from './worker';
 import { extractZip, type ZipEntry, zipLimits } from './zip';
+
+function isArtworkExportReport(entry: ZipEntry, names: ReadonlySet<string>): boolean {
+  if (entry.name !== 'report.json') return false;
+  try {
+    const report = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes));
+    const format = report?.options?.format;
+    const arrangement = report?.options?.arrangement;
+    if (
+      report?.version !== 1 ||
+      report.worldUnits !== 'mm' ||
+      !['gbr', 'svg', 'dxf', 'pdf'].includes(format) ||
+      !['grouped', 'individual'].includes(arrangement) ||
+      !Array.isArray(report.files)
+    )
+      return false;
+    const output = new Set<string>();
+    for (const file of report.files) {
+      if (typeof file?.name !== 'string' || typeof file.source !== 'string') return false;
+      if (file.output === null) continue;
+      if (
+        typeof file.output !== 'string' ||
+        !(arrangement === 'grouped'
+          ? file.output === `board.${format}`
+          : /^\d{2}-[a-z0-9_-]+\.[a-z]+$/i.test(file.output) && file.output.endsWith(`.${format}`))
+      )
+        return false;
+      output.add(file.output);
+    }
+    return output.size > 0 && [...output].every((name) => names.has(name));
+  } catch {
+    return false;
+  }
+}
+
 /** Both picker and drop expand into the same ordered file queue; archive paths never become filesystem paths. */
 export async function expandArchives(
   files: readonly ImportFile[],
@@ -12,6 +46,7 @@ export async function expandArchives(
 ): Promise<readonly ImportFile[]> {
   if (files.length > importLimits.files)
     throw new Error(`Selected ${files.length} input files (batch limit ${importLimits.files}).`);
+  const batchByteLimit = artworkBatchByteLimit(files);
   const expanded: ImportFile[] = [];
   let inputBytes = 0,
     expandedBytes = 0;
@@ -19,9 +54,9 @@ export async function expandArchives(
     if (options.signal?.aborted) throw abortError();
     inputBytes += file.size;
     try {
-      if (inputBytes > importLimits.totalBytes)
+      if (inputBytes > batchByteLimit)
         throw new Error(
-          `Batch input through this file is ${inputBytes} bytes (limit ${importLimits.totalBytes} bytes).`,
+          `Batch input through this file is ${inputBytes} bytes (limit ${batchByteLimit} bytes).`,
         );
       if (/\.(?:rar|7z|tar|tgz|gz|bz2|xz|zst|cab)$/i.test(file.name))
         throw new Error(
@@ -29,9 +64,9 @@ export async function expandArchives(
         );
       if (!/\.zip$/i.test(file.name)) {
         expandedBytes += file.size;
-        if (expandedBytes > importLimits.totalBytes)
+        if (expandedBytes > batchByteLimit)
           throw new Error(
-            `Expanded batch would total ${expandedBytes} bytes (limit ${importLimits.totalBytes} bytes).`,
+            `Expanded batch would total ${expandedBytes} bytes (limit ${batchByteLimit} bytes).`,
           );
         expanded.push(file);
         continue;
@@ -49,12 +84,14 @@ export async function expandArchives(
       if (!entries.length) throw new Error('Archive contains no files.');
       // Reserve the entire archive expansion before appending members; a failed archive contributes only its error row.
       const size = entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
-      if (expandedBytes + size > importLimits.totalBytes)
+      if (expandedBytes + size > batchByteLimit)
         throw new Error(
-          `Expanded batch would total ${expandedBytes + size} bytes (limit ${importLimits.totalBytes} bytes).`,
+          `Expanded batch would total ${expandedBytes + size} bytes (limit ${batchByteLimit} bytes).`,
         );
       expandedBytes += size;
-      for (const entry of entries)
+      const names = new Set(entries.map(({ name }) => name));
+      for (const entry of entries) {
+        if (isArtworkExportReport(entry, names)) continue;
         expanded.push({
           name: entry.name.split('/').at(-1) ?? entry.name,
           // Archive provenance is display-only; duplicate basenames remain independent ordered files.
@@ -63,6 +100,7 @@ export async function expandArchives(
           text: async () => new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes),
           arrayBuffer: async () => Uint8Array.from(entry.bytes).buffer,
         });
+      }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') throw error;
       expanded.push({

@@ -1,5 +1,8 @@
-import { dxfDocument } from './document.js';
+import { dxfArtworkAppId, dxfDocument } from './document.js';
+import { dxfLimits } from './limits.js';
 
+export { dxfArtworkAppId } from './document.js';
+export { dxfLimits } from './limits.js';
 export { type DxfLineworkLayer, type DxfPrimitive, exportDxfLinework } from './linework.js';
 
 import type { Contour, GeometryDocument } from '@gerber-studio/geometry';
@@ -51,6 +54,7 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
     names,
     units,
     visible.map((layer) => layer.colour),
+    true,
   );
   // Encode circles as two semicircles with the same signed unit bulge; depth parity sets winding for holes.
   const vertices = (contour: Contour) =>
@@ -65,6 +69,14 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
       name = names[index];
     if (!geometry || !name) throw new Error('Missing layer geometry.');
     if (mode === 'filled') {
+      const count = geometry.contours.reduce(
+        (total, contour) => total + vertices(contour).length,
+        0,
+      );
+      if (count > dxfLimits.hatchVertices)
+        throw new Error(
+          `DXF layer "${name}" exceeds ${dxfLimits.hatchVertices} HATCH boundary vertices. Use outline export.`,
+        );
       entity('HATCH', name);
       put(
         100,
@@ -101,6 +113,7 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
         put(97, 0);
       }
       put(75, 0, 76, 1, 98, 0);
+      put(1001, dxfArtworkAppId, 1070, 1);
     } else
       for (const contour of geometry.contours) {
         entity(contour.kind === 'circle' ? 'CIRCLE' : 'LWPOLYLINE', name);
@@ -122,6 +135,7 @@ export function exportDxfLayers(layers: readonly DxfLayer[], options: DxfOptions
           for (const [x, y, bulge] of contour.vertices)
             put(10, x * scale, 20, y * scale, 42, bulge);
         }
+        put(1001, dxfArtworkAppId, 1070, 1);
       }
   }
   return finish();

@@ -25,6 +25,7 @@
     "test": "pnpm test:unit",
     "test:reference": "tsx scripts/reference/verify.ts --require-approved",
     "test:svg": "pnpm build:packages && tsx scripts/check-exports.ts svg",
+    "test:vector-roundtrip": "pnpm test:unit tests/unit/large-vector-roundtrip.test.ts",
     "test:dxf": "pnpm build:packages && python scripts/reference/validate_dxf.py && tsx scripts/check-exports.ts dxf && tsx scripts/check-dxf-production.ts"
   },
   "devDependencies": {

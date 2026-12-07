@@ -1,5 +1,27 @@
 # Independently verified reference fixtures
 
+## BeagleBone Black sample vector round trips — 2026-12-08
+
+The [sample suite](../tests/unit/large-vector-roundtrip.test.ts) uses the workspace's resolved Gerber layers as interchange baselines. Codex checked the measurements across the 13 films. The measurements use UTF-8 output bytes, expanded model-space DXF group 10 records, HATCH boundary vertices excluding elevation and the count of values and containers visited in canonical project geometry JSON. The shared budgets are twice the largest observed requirement, rounded up to two significant figures. The HATCH boundary limit reserves one record for elevation within the rounded DXF coordinate budget.
+
+| Stage | Limiting sample and mode | Measured requirement | New limit |
+| --- | --- | ---: | ---: |
+| DXF read and write | `fab.art`, outlines | 19,475,151 bytes | 39,000,000 bytes |
+| DXF read and write | `fab.art`, filled HATCH | 566,995 coordinate records | 1,200,000 coordinate records |
+| HATCH boundary read and write | `fab.art`, filled HATCH | 566,994 vertices | 1,199,999 vertices |
+| Standalone board SVG import, export validation and project source member | `fab.art`, SVG outlines | 29,517,272 bytes | 60,000,000 bytes |
+| Project canonical geometry save and open | `fab.art`, SVG artwork | 2,305,448 JSON nodes | 4,700,000 JSON nodes |
+
+The fabrication sample SHA-256 is `18ab88c294e25ea96e1e4f312a35767b6e5359ed7d7139c1019628a41954ed43`. The bottom silkscreen sample SHA-256 is `047952788ebad03c91591d4c946d308f6066d5ce5f3b034f4633a30f8ab768b3`. Its resolved contours share a horizontal span at Y = 32.8422 mm from X = 41.55694 to 41.64330 mm and a vertical span at X = 49.3522 mm from Y = 36.334104 to 36.334192 mm. Direct coordinate comparison gives shared lengths of 0.08636 mm and 0.000088 mm. The paired bounds lie on opposite sides of the respective separating axes, so their interiors do not overlap. Reopening marked board DXF material retains these separate contours and their original analytic edges.
+
+## BeagleBone Black top copper interchange — 2026-12-08
+
+Codex checked [the BeagleBone Black sample](../samples/lyr1.art), SHA-256 `804513997da3ee899293669e826062d3dac4892bacba9756cdc14129d0258e59`. The imported Gerber provides the round-trip baseline of `(-34.884646, -48.4505)–(121.115582, 58.42)` mm, 1,929.933971244527 mm², 1,600 components and 211 holes. The [production-path regression](../tests/unit/large-vector-roundtrip.test.ts) compares exact DXF boundary endpoints, bulges and material parity, with circles represented by two semicircles in filled mode. It checks area to 5 × 10⁻¹⁰ mm². Both SVG modes restore the exact contours and parent indices from the Gerber baseline. This checks format interchange against the resolved source geometry.
+
+## Dense DXF reopening — 2026-12-07
+
+Codex authored and checked the analytic input in [the DXF regression](../tests/unit/dxf.test.ts). The 2,001 circles have radius 1 mm and centres `(3i, 0)` mm for `i = 0…2000`. The 1 mm gaps establish 2,001 separate components and no holes. Exact bounds are `(-1, -1)–(6001, 1)` mm and the area is `2001π mm²`, checked to 5 × 10⁻⁸ mm². SHA-256 of the compact UTF-8 JSON array of circle definitions is `9255116994a6e08281cddd856ed75581f4c53bd9f3673abeabd9980a0ea47995`. The outline and solid hatch exports are both checked against these expectations.
+
 ## SVG vector normalisation — 2026-12-07
 
 Codex authored and reviewed [css-stroke-clip.svg](../tests/fixtures/svg-interchange/css-stroke-clip.svg). LF SHA-256 `ccbf1fe7f64e755d1b91dcfcd094d4510412258da58f798d239e9233502e26b3`. A 4 mm horizontal segment at (3, −3) mm with a 2 mm square-capped stroke covers X 2–8 mm and Y −4 to −2 mm. A clipping rectangle restricts X to 2–6 mm and leaves the Y interval unchanged. The result has area 8 mm². Acceptance tolerances are 5 × 10⁻⁶ mm and 5 × 10⁻⁶ mm² for this fixture.

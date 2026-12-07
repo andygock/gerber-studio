@@ -66,16 +66,15 @@ function sameElement(a: Element, b: Element): boolean {
 }
 
 // Verify both the physical contour data and that it reproduces what an ordinary SVG viewer draws.
-function readBoardSvg(source: string, unionLayers: boolean): ImportedSvg {
+function readBoardSvg(source: string, root: Element) {
   check_svg_export(source);
-  const root = document(source);
   const attributes = root.attributes;
   if (attributes['data-gerber-studio-svg'] !== '1')
     throw new Error('Unsupported board SVG version.');
   const mode = attributes['data-mode'];
   if (mode !== 'artwork' && mode !== 'outlines') throw new Error('Invalid board SVG mode.');
   const groups = root.children[0]?.children ?? [];
-  if (!groups.length || groups.length > 32) throw new Error('Invalid board SVG layer count.');
+  if (!groups.length) throw new Error('Invalid board SVG layer count.');
   const layers = groups.map((group) => {
     const metadata = group.children[1];
     if (metadata?.name !== 'metadata' || group.children[0]?.name !== 'title')
@@ -97,14 +96,10 @@ function readBoardSvg(source: string, unionLayers: boolean): ImportedSvg {
     strokeWidthMm: Number(attributes['data-stroke-mm']),
   });
   if (!sameElement(root, document(expected)))
-    throw new Error(
-      'Board SVG artwork differs from its layer metadata. Remove the board SVG metadata to import it as ordinary SVG artwork.',
-    );
-  const geometry = unionLayers
-    ? combineArtwork(layers.map((layer) => ({ geometry: layer.geometry, polarity: 'dark' })))
-    : layers[0]?.geometry;
+    throw new Error('Board SVG artwork differs from its layer metadata.');
+  const geometry = layers[0]?.geometry;
   if (!geometry?.boundsMm) throw new Error('Board SVG contains no material.');
-  return { entities: [], units: 'mm', layers: ['Artwork'], geometry, svgLayers: layers };
+  return { entities: [], units: 'mm' as const, layers: ['Artwork'], geometry, svgLayers: layers };
 }
 
 function withSvgError<T>(run: () => T): T {
@@ -133,15 +128,54 @@ async function loadSvgFonts(): Promise<void> {
 
 export async function readSvgWithWasm(source: string, unionLayers = true): Promise<ImportedSvg> {
   await initialise();
-  if (/<svg\b[^>]*\bdata-gerber-studio-svg\s*=/.test(source))
-    return withSvgError(() => readBoardSvg(source, unionLayers));
+  const root = source.includes('data-gerber-studio-svg') ? document(source) : undefined;
+  let boardError: string | undefined;
+  if (root?.attributes['data-gerber-studio-svg'] !== undefined) {
+    let board: ReturnType<typeof readBoardSvg> | undefined;
+    try {
+      board = withSvgError(() => readBoardSvg(source, root));
+    } catch (error) {
+      boardError = error instanceof Error ? error.message : String(error);
+    }
+    if (board) {
+      if (board.svgLayers.length > importLimits.files)
+        throw new Error('The board SVG layer group exceeds the workspace layer limit.');
+      return unionLayers
+        ? {
+            ...board,
+            geometry: combineArtwork(
+              board.svgLayers.map(({ geometry }) => ({ geometry, polarity: 'dark' })),
+            ),
+          }
+        : board;
+    }
+  }
   if (/<(?:[^<>\s/:]+:)?text(?=[\s/>])/.test(source)) await loadSvgFonts();
-  return withSvgError(() => resolveNormalisedSvg(JSON.parse(normalise_svg(source))));
+  const result = withSvgError(() => resolveNormalisedSvg(JSON.parse(normalise_svg(source))));
+  if (!boardError) return result;
+  return {
+    ...result,
+    diagnostics: [
+      {
+        severity: 'warning',
+        code: 'SVG_BOARD_METADATA_IGNORED',
+        message: `${boardError} Imported visible fills and strokes as ordinary SVG using the SVG viewport origin. Original board placement and layer information were discarded.`,
+      },
+      ...(result.diagnostics ?? []),
+    ],
+  };
 }
 
 export async function validateSvgExport(source: string): Promise<void> {
-  if (new TextEncoder().encode(source).length > importLimits.bytes)
-    throw new Error(`SVG exceeds the ${importLimits.bytes}-byte artwork interchange limit.`);
+  if (new TextEncoder().encode(source).length > importLimits.svgBytes)
+    throw new Error(`SVG exceeds the ${importLimits.svgBytes}-byte artwork interchange limit.`);
   await initialise();
-  withSvgError(() => check_svg_export(source));
+  withSvgError(() => {
+    const root = document(source);
+    if (root.attributes['data-gerber-studio-svg'] !== undefined) {
+      const board = readBoardSvg(source, root);
+      if (board.svgLayers.length > importLimits.files)
+        throw new Error('The board SVG layer group exceeds the workspace layer limit.');
+    } else check_svg_export(source);
+  });
 }

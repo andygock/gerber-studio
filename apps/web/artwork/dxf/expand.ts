@@ -1,3 +1,4 @@
+import { dxfLimits } from '@gerber-studio/exporter-dxf';
 import type { DxfEntity, DxfTag } from '../dxf';
 import {
   type Affine,
@@ -214,9 +215,11 @@ export function expandDxf(
   let work = 0,
     vertices = 0;
   const emit = (entity: DxfEntity) => {
-    if (output.length >= 10_000) throw new Error('DXF exceeds 10000 expanded entities.');
+    if (output.length >= dxfLimits.entities)
+      throw new Error(`DXF exceeds ${dxfLimits.entities} expanded entities.`);
     vertices += entity.tags.filter(([code]) => code === 10).length;
-    if (vertices > 50_000) throw new Error('DXF exceeds 50000 expanded vertices.');
+    if (vertices > dxfLimits.vertices)
+      throw new Error(`DXF exceeds ${dxfLimits.vertices} expanded vertices.`);
     output.push({ ...entity, sourceId: `entity:${output.length}` });
   };
   const visit = (entity: DxfEntity, parent: Affine, inherited: string, path: readonly string[]) => {

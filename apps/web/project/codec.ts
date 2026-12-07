@@ -32,6 +32,13 @@ export { projectLimits } from '../import/config';
 export { validateDocument } from './geometry-admission';
 export type { ProjectPin, ProjectView } from './pins';
 
+const projectArchiveLimits = {
+  ...projectLimits,
+  // An original SVG has its own interchange limit. Other project members retain their entry cap.
+  entry: (name: string) =>
+    /^sources\/[a-f0-9]{64}\.svg$/.test(name) ? importLimits.svgBytes : projectLimits.entry,
+};
+
 const features = [
   'canonical-geometry-v1',
   'replacement-recipes-v1',
@@ -153,6 +160,7 @@ function childContext(context: JsonContext | undefined, key: string): JsonContex
 // Attribute names are source data in these dictionaries. Other objects, including unknown
 // extensions, still reject prototype keys. Never assign an untrusted key to another object.
 function boundedJson(value: unknown, root?: JsonContext): void {
+  const nodeLimit = root === 'geometry' ? 4_700_000 : 2_000_000;
   let nodes = 0;
   let characters = 0;
   const charge = (length: number) => {
@@ -160,7 +168,7 @@ function boundedJson(value: unknown, root?: JsonContext): void {
     if (characters > projectLimits.entry) fail('Project JSON exceeds its entry size limit.');
   };
   const visit = (item: unknown, depth: number, context?: JsonContext) => {
-    if (++nodes > 2_000_000 || depth > 64) fail('Project JSON exceeds structural limits.');
+    if (++nodes > nodeLimit || depth > 64) fail('Project JSON exceeds structural limits.');
     if (typeof item === 'number' && !Number.isFinite(item))
       fail('Project contains a non-finite number.');
     if (typeof item === 'string') charge(item.length);
@@ -328,7 +336,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (files[path]) return;
     total += bytes.length;
     if (
-      bytes.length > projectLimits.entry ||
+      bytes.length > projectArchiveLimits.entry(path) ||
       total > projectLimits.total ||
       Object.keys(files).length >= projectLimits.entries
     )
@@ -384,11 +392,12 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (layer.sourceFormat === 'svg' && typeof source !== 'string')
       fail('SVG sources require XML text.');
     const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
-    // Byte admission and parser character/byte admission are independent configured budgets.
-    // Apply both on save/open so a saved source cannot exceed this installation's parser policy.
+    const svg = layer.sourceFormat === 'svg';
+    const sourceLimit = svg ? importLimits.svgBytes : importLimits.bytes;
+    // Gerber source reconstruction has a separate parser budget on save and open.
     if (
-      sourceBytes.length > importLimits.bytes ||
-      source.length > gerberOptions.maxSourceLength ||
+      sourceBytes.length > sourceLimit ||
+      (!svg && source.length > gerberOptions.maxSourceLength) ||
       (layer.state === 'ready') !== !!current
     )
       fail('Invalid source size or layer readiness.');
@@ -485,11 +494,11 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
   const result = zipSync(files, { level: 6 });
   if (result.length > projectLimits.compressed)
     fail(`Compressed project exceeds ${projectLimits.compressed} bytes.`);
-  inspectZip(result, projectLimits);
+  inspectZip(result, projectArchiveLimits);
   return result;
 }
 export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot> {
-  const entries = extractZip(bytes, () => {}, projectLimits);
+  const entries = extractZip(bytes, () => {}, projectArchiveLimits);
   const files = new Map<string, Uint8Array>();
   for (const entry of entries) {
     if (files.has(entry.name)) fail('Duplicate project archive entry.');
@@ -567,10 +576,11 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if ((stored.sourceFormat === 'svg') !== stored.source.endsWith('.svg'))
       fail('Source format disagrees with its asset reference.');
     const sourceBytes = files.get(stored.source) ?? fail('Missing original source.');
-    if (sourceBytes.length > importLimits.bytes)
-      fail(`Original source exceeds ${importLimits.bytes} bytes.`);
+    const svg = stored.sourceFormat === 'svg';
+    const sourceLimit = svg ? importLimits.svgBytes : importLimits.bytes;
+    if (sourceBytes.length > sourceLimit) fail(`Original source exceeds ${sourceLimit} bytes.`);
     const source = stored.source.endsWith('.bin') ? sourceBytes : decoder.decode(sourceBytes);
-    if (source.length > gerberOptions.maxSourceLength)
+    if (!svg && source.length > gerberOptions.maxSourceLength)
       fail(
         `Original source exceeds the configured parser limit (${gerberOptions.maxSourceLength}).`,
       );

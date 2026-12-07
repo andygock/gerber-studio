@@ -63,11 +63,8 @@ export function exportDxfLinework(
     units,
   );
   const scale = units === 'in' ? 1 / 25.4 : 1;
-  let count = 0,
-    vertices = 0;
   for (const layer of layers)
     for (const e of layer.entities) {
-      if (++count > 10000) throw new Error('DXF exceeds 10000 linework entities.');
       entity(e.type, layer.name);
       if (e.type === 'CIRCLE' || e.type === 'ARC') {
         if (!(e.radius > 0)) throw new Error('DXF radius must be positive.');
@@ -127,11 +124,9 @@ export function exportDxfLinework(
           e.end,
         );
       } else if (e.type === 'SPLINE') {
-        vertices += e.control.length;
         if (
           e.degree < 1 ||
           e.control.length <= e.degree ||
-          vertices > 50000 ||
           e.knots.length !== e.control.length + e.degree + 1 ||
           (e.weights.length && e.weights.length !== e.control.length)
         )
@@ -161,9 +156,7 @@ export function exportDxfLinework(
         for (const weight of e.weights) put(41, weight);
         for (const [x, y] of e.control) put(10, x * scale, 20, y * scale, 30, 0);
       } else {
-        vertices += e.vertices.length;
-        if (e.vertices.length < 2 || vertices > 50000)
-          throw new Error('Invalid DXF linework vertex count.');
+        if (e.vertices.length < 2) throw new Error('Invalid DXF linework vertex count.');
         put(100, 'AcDbPolyline', 90, e.vertices.length, 70, e.closed ? 1 : 0);
         if (
           e.widths &&
@@ -178,7 +171,5 @@ export function exportDxfLinework(
         }
       }
     }
-  const text = finish();
-  if (text.length > 8_000_000) throw new Error('DXF exceeds 8 MB output limit.');
-  return text;
+  return finish();
 }

@@ -15,6 +15,7 @@
       "!!**/.next",
       "!!**/dist",
       "!!**/generated-svg-wasm",
+      "!!tools/svg-wasm/target",
       "!!**/.venv",
       "!!**/.ruff_cache",
       "!!**/.git",

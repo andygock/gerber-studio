@@ -11,7 +11,7 @@ See the [Gerber coverage matrix](SPEC_COVERAGE.md) for feature-level support and
 | ZIP | ZIP32 archives with bounds on member count, sizes and declared expansion ratio. Nested ZIPs, encryption, symlinks and ZIP64 are rejected. |
 | Browser storage | Standard file input and drop for opening files and standard downloads for saving. The native file picker and downloads have no Firefox interoperability claim from the release checks. |
 
-The application defaults to 32 retained layer rows, 1 MB per Gerber source, 8 MB total per import batch and 128 ZIP directory entries. Larger or more complex files can also hit independent parser and geometry budgets. See [configuration](GERBER_CONFIGURATION.md) for the full settings and when they apply.
+The application defaults to 32 retained layer rows, 1 MB per Gerber source, 12 MB per standalone board SVG, 8 MB total per ordinary import batch and 128 ZIP directory entries. A batch containing a loose SVG can use up to 12 MB. Larger or more complex files can also hit independent parser, ZIP transport and geometry budgets. See [configuration](GERBER_CONFIGURATION.md) for the full settings and when they apply.
 
 Geometry uses millimetres internally. Circular geometry is retained where representable and operations that require polygonisation use bounded tolerances. Exported artwork contours describe resolved material. Tool compensation and machine toolpaths are outside the scope of these exports.
 

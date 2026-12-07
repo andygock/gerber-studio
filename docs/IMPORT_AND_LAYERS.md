@@ -116,9 +116,9 @@ The [Gerber configuration](GERBER_CONFIGURATION.md) lists the current file, comm
 
 ZIP import accepts stored and DEFLATE entries in ZIP32 archives with safe UTF-8 or ASCII names. It validates local and central records and CRCs, and rejects ZIP64, encrypted entries, symlinks and nested archives. Paths are retained as provenance. Exact duplicate paths and basenames are retained, and display names can be changed. `.FileFunction` overrides extension heuristics, and manual type changes retain source attributes.
 
-Gerber file contents are validated as UTF-8 when importing loose files and expanded ZIP entries. A malformed byte sequence produces a per-file diagnostic, so valid siblings can still be loaded.
+Gerber and SVG contents are validated as UTF-8 when importing loose files and expanded ZIP entries. A malformed byte sequence produces a per-file diagnostic, so valid siblings can still be loaded.
 
-Archive import and export Workers terminate on cancellation. ZIP exports use indexed ASCII filenames and include `report.json` with settings, per-source status and diagnostics. Export ZIPs have separate limits of 8 MB per entry and 32 MB in total. Grouped layers retain separate colours, names and absolute geometry.
+Archive import and export Workers terminate on cancellation. ZIP exports use indexed ASCII filenames and include `report.json` with settings, per-source status and diagnostics. Import recognises this report when its output names match files in the archive and excludes it from the artwork queue. Export ZIPs have separate limits of 8 MB per entry and 32 MB in total. Grouped layers retain separate colours, names and absolute geometry.
 
 ## SVG layer input — 14 October 2026
 

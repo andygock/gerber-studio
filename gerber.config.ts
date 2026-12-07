@@ -10,6 +10,8 @@ export default {
     files: 32,
     // File bytes before reading, and decoded characters after reading.
     bytes: 1_000_000,
+    // Board SVG includes both visible paths and exact contour metadata.
+    svgBytes: 60_000_000,
     // Cumulative input/expanded bytes per import batch.
     totalBytes: 8_000_000,
   },

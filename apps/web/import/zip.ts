@@ -1,6 +1,6 @@
 import { Inflate } from 'fflate';
 
-// Bound compressed input, declared expansion and actual output separately; no limit relies on filenames.
+// Bound compressed input, declared expansion and actual output separately.
 // Root gerber.config.ts supplies Gerber ZIP policy; project callers pass their separate policy.
 import { zipLimits } from './config';
 
@@ -10,7 +10,7 @@ export { zipLimits } from './config';
 export interface ZipLimits {
   readonly compressed: number;
   readonly total: number;
-  readonly entry: number;
+  readonly entry: number | ((name: string) => number);
   readonly entries: number;
   readonly ratio: number;
 }
@@ -21,6 +21,7 @@ export interface ZipEntry {
 interface Member {
   name: string;
   size: number;
+  limit: number;
   compressed: number;
   crc: number;
   method: number;
@@ -141,9 +142,10 @@ export function inspectZip(bytes: Uint8Array, limits: ZipLimits): Member[] {
     if ((mode & 0xf000) === 0xa000) throw new ZipError('Symbolic links are unsupported.');
     if (method === 0 && compressed !== original) throw new ZipError('Stored ZIP length mismatch.');
     total += original;
-    if (original > limits.entry)
+    const limit = typeof limits.entry === 'number' ? limits.entry : limits.entry(name);
+    if (original > limit)
       throw new ZipError(
-        `ZIP member "${name}" declares ${original} expanded bytes (per-member limit ${limits.entry} bytes).`,
+        `ZIP member "${name}" declares ${original} expanded bytes (per-member limit ${limit} bytes).`,
       );
     if (total > limits.total)
       throw new ZipError(
@@ -194,6 +196,7 @@ export function inspectZip(bytes: Uint8Array, limits: ZipLimits): Member[] {
     members.push({
       name,
       size: original,
+      limit,
       compressed,
       crc,
       method,
@@ -228,9 +231,9 @@ export function extractZip(
       // Do not trust declared sizes: check each emitted chunk before copying into the bounded destination.
       const inflate = new Inflate((chunk, final) => {
         const expandedBytes = written + chunk.length;
-        if (expandedBytes > member.size || expandedBytes > limits.entry)
+        if (expandedBytes > member.size || expandedBytes > member.limit)
           throw new ZipError(
-            `Actual ZIP expansion of "${member.name}" reached ${expandedBytes} bytes (declared ${member.size} bytes, per-member limit ${limits.entry} bytes).`,
+            `Actual ZIP expansion of "${member.name}" reached ${expandedBytes} bytes (declared ${member.size} bytes, per-member limit ${member.limit} bytes).`,
           );
         data.set(chunk, written);
         written += chunk.length;

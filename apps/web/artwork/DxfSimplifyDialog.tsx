@@ -1,6 +1,6 @@
 'use client';
 
-import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
+import { type DxfPrimitive, dxfLimits } from '@gerber-studio/exporter-dxf';
 import { contourPath } from '@gerber-studio/exporter-svg';
 import { GEOMETRY_GRID_MM, type GeometryDocument } from '@gerber-studio/geometry';
 import { strToU8, zipSync } from 'fflate';
@@ -148,7 +148,7 @@ export function DxfSimplifyDialog({
       invalidate();
       setPattern(null);
       void run(async (signal) => {
-        if (file.size > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+        if (file.size > dxfLimits.bytes) throw new Error(`DXF exceeds ${dxfLimits.bytes} bytes.`);
         const text = await file.text();
         if (signal.aborted) return;
         const next = await replacementInWorker({ kind: 'read', text }, signal);
@@ -453,6 +453,9 @@ export function DxfSimplifyDialog({
                   ? `Header: ${pattern.headerUnit?.[0] ?? pattern.units}`
                   : 'Header units missing or unsupported; choose units explicitly.'}
               </p>
+              {pattern.diagnostics?.map(({ code, message }) => (
+                <p key={code}>{message}</p>
+              ))}
               <fieldset>
                 <legend>Layers</legend>
                 {pattern.layers.map((layer) => (

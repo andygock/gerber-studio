@@ -1,4 +1,4 @@
-import type { DxfPrimitive } from '@gerber-studio/exporter-dxf';
+import { type DxfPrimitive, dxfLimits } from '@gerber-studio/exporter-dxf';
 import {
   boundaryEdges,
   freezeGeometry,
@@ -49,7 +49,7 @@ export function readPolyline(tags: readonly DxfTag[], factor: number): Polyline 
     ![0, 1, 128, 129].includes(flags) ||
     vertices.length < 2 ||
     vertices.length !== dxfNumber(tags, 90) ||
-    vertices.length > 10000
+    vertices.length > dxfLimits.vertices
   )
     throw new Error('Invalid DXF polyline flags or vertex count.');
   return {

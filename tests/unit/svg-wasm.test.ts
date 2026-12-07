@@ -26,6 +26,25 @@ const svg = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="10mm" viewBox="0 0 20 10">${body}</svg>`;
 
 describe('usvg WebAssembly interchange', () => {
+  it('rejects malformed UTF-8 in loose SVG files before the file reader substitutes text', async () => {
+    const valid = svg('<title>µ</title><rect width="5" height="2"/>');
+    const bytes = new TextEncoder().encode(valid);
+    bytes[bytes.indexOf(0xc2) + 1] = 0x41;
+    const [layer] = await importFiles(
+      [
+        {
+          name: 'damaged.svg',
+          size: bytes.length,
+          text: async () => new TextDecoder().decode(bytes),
+          arrayBuffer: async () => Uint8Array.from(bytes).buffer,
+        },
+      ],
+      () => 'damaged',
+    );
+    expect(layer?.state).toBe('error');
+    expect(layer?.diagnostics[0]).toMatchObject({ code: 'INVALID_ENCODING' });
+  });
+
   it('imports a boundary containing 190,000 straight segments', async () => {
     const horizontalSteps = '1 '.repeat(190_000);
     const source = svg(`<path d="M0 0h${horizontalSteps}v20000H0Z"/>`).replace(
@@ -281,14 +300,49 @@ describe('usvg WebAssembly interchange', () => {
         process,
       });
       expect(atLimit.map((layer) => layer.state)).toEqual(['error']);
-      await expect(readSvgWithWasm(source.replace('scale(1,-1)', 'scale(2,-1)'))).rejects.toThrow(
-        'differs',
-      );
+      const edited = source.replace('scale(1,-1)', 'translate(0.25 0) scale(1,-1)');
+      const fallback = await readSvgWithWasm(edited);
+      expect(fallback.svgLayers).toBeUndefined();
+      expect(fallback.diagnostics?.[0]).toMatchObject({ code: 'SVG_BOARD_METADATA_IGNORED' });
+      await expect(validateSvgExport(edited)).rejects.toThrow('differs');
     },
   );
 
+  it('imports visible geometry when an editor removes the board metadata elements', async () => {
+    const geometry = (await readSvgWithWasm(svg('<rect x="3" y="4" width="5" height="2"/>')))
+      .geometry;
+    const source = exportSvgLayers(
+      [
+        {
+          geometry: geometry ?? null,
+          id: 'rect',
+          displayName: 'Board',
+          colour: '#115577',
+          opacity: 1,
+          visible: true,
+        },
+      ],
+      { preserveBoard: true },
+    );
+    const edited = source.replace(/<metadata>.*?<\/metadata>/gs, '');
+    const [layer] = await importFiles(
+      [{ name: 'edited.svg', size: edited.length, text: async () => edited }],
+      () => 'edited',
+    );
+    expect(layer?.state).toBe('ready');
+    expect(layer?.displayName).toBe('edited.svg');
+    expect(layer?.geometry?.areaMm2).toBeCloseTo(10, 5);
+    expect(layer?.boundsMm?.min.x).toBeCloseTo(0, 5);
+    expect(layer?.boundsMm?.max.y).toBeCloseTo(0, 5);
+    expect(layer?.diagnostics[0]).toMatchObject({ code: 'SVG_BOARD_METADATA_IGNORED' });
+    await expect(validateSvgExport(edited)).rejects.toThrow('metadata is missing');
+    await expect(
+      readSvgWithWasm(edited.replace('</svg>', '<script>invalid</script></svg>')),
+    ).rejects.toThrow(/script/i);
+  });
+
   it('rejects a board export that could not be imported under the workspace file limit', async () => {
-    await expect(validateSvgExport(' '.repeat(importLimits.bytes + 1))).rejects.toThrow(
+    await expect(validateSvgExport(' '.repeat(importLimits.svgBytes + 1))).rejects.toThrow(
       'interchange limit',
     );
   });

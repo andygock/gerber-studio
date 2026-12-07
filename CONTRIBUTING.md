@@ -11,10 +11,17 @@ pnpm test:parser-package
 pnpm test:reference
 pnpm test:svg
 pnpm test:dxf
+pnpm test:vector-roundtrip
 pnpm build
 ```
 
 The product tests exercise the parser, geometry, exporters, workers and simulated UI. The parser package check packs it and installs it into an isolated offline consumer. The reference checks verify registered hashes and approval records. SVG and DXF checks compare production output with independent geometry and DXF read-back. These commands run without browser automation.
+
+## Sample vector round trips
+
+Run `pnpm test:vector-roundtrip` from the repository root. Allow several minutes. The suite discovers every `.art` file in `samples/`, imports each through the workspace and compares the resolved material with DXF outlines, DXF filled HATCH, board SVG artwork and board SVG outlines reopened through the normal review or import path. It checks bounds, area, topology and every boundary. It also saves and reopens the imported SVG artwork in a project.
+
+Set `GERBER_VECTOR_MEASURE=1` in the environment to print the serialised byte sizes, DXF coordinate and HATCH vertex counts and project geometry JSON node counts. The [measured limits and sample provenance](docs/REFERENCE_FIXTURES.md#beaglebone-black-sample-vector-round-trips--2026-12-08) record the limiting cases.
 
 ## SVG WebAssembly maintenance
 

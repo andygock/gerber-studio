@@ -1,6 +1,8 @@
+import { dxfArtworkAppId, dxfLimits } from '@gerber-studio/exporter-dxf';
 import {
   type BoundaryEdge,
   boundaryEdges,
+  boundsQuery,
   type Contour,
   contourArea,
   contourBounds,
@@ -82,7 +84,8 @@ const distance = (a: PointMm, b: PointMm) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Read ASCII model-space drawings and expand stored blocks; unknown selected geometry never disappears.
 export function readDxf(text: string): DxfPattern {
-  if (text.length > 1_000_000) throw new Error('DXF exceeds 1 MB.');
+  if (text.length > dxfLimits.bytes || new TextEncoder().encode(text).length > dxfLimits.bytes)
+    throw new Error(`DXF exceeds ${dxfLimits.bytes} bytes.`);
   const lines = text
     .replace(/^\uFEFF/, '')
     .trimEnd()
@@ -99,6 +102,7 @@ export function readDxf(text: string): DxfPattern {
     unitCode: string | null = null,
     conflictingUnits = false,
     eof = false;
+  let paperSpaceCount = 0;
   const entities: DxfEntity[] = [];
   const blocks: DxfBlock[] = [];
   let block: { name: string; tags: Tag[]; entities: DxfEntity[] } | null = null;
@@ -141,10 +145,18 @@ export function readDxf(text: string): DxfPattern {
         continue;
       }
       if (section === 'BLOCKS' && !block) throw new Error('DXF entity outside block.');
-      if (section === 'ENTITIES' && entities.length >= 2000)
-        throw new Error('DXF exceeds 2000 entities.');
-      if (section === 'ENTITIES' && body.some(([code, value]) => code === 67 && value !== '0'))
-        throw new Error('Paper-space DXF entities are unsupported.');
+      if (
+        section === 'ENTITIES' &&
+        body.some(([code, value]) => code === 67 && (!value || ![0, 1].includes(Number(value))))
+      )
+        throw new Error('Invalid DXF entity space flag.');
+      const paperSpace =
+        section === 'ENTITIES' &&
+        body.some(([code, value]) =>
+          code === 67 ? Number(value) === 1 : code === 410 && value.toLowerCase() !== 'model',
+        );
+      if (section === 'ENTITIES' && entities.length + paperSpaceCount >= dxfLimits.entities)
+        throw new Error(`DXF exceeds ${dxfLimits.entities} entities.`);
       const layer = body.find(([code]) => code === 8)?.[1] ?? '0';
       const entity: DxfEntity = {
         layer,
@@ -153,6 +165,23 @@ export function readDxf(text: string): DxfPattern {
         source: { type: tag[1], layer, handle: body.find(([code]) => code === 5)?.[1], line },
       };
       const target = block?.entities ?? entities;
+      if (paperSpace) {
+        paperSpaceCount++;
+        // Legacy compound entities can have unflagged children that belong to the paper-space parent.
+        const child =
+          entity.type === 'POLYLINE' ? 'VERTEX' : entity.type === 'INSERT' ? 'ATTRIB' : null;
+        if (child) {
+          while (tags[i + 1]?.[1] === child) {
+            i++;
+            readBody();
+          }
+          if (tags[i + 1]?.[1] === 'SEQEND') {
+            i++;
+            readBody();
+          }
+        }
+        continue;
+      }
       if (entity.type === 'POLYLINE') {
         const vertices: Tag[][] = [];
         while (tags[i + 1]?.[1] === 'VERTEX') {
@@ -169,6 +198,8 @@ export function readDxf(text: string): DxfPattern {
       } else target.push(entity);
     }
   }
+  if (eof && !entities.length && paperSpaceCount)
+    throw new Error('DXF contains only paper-space entities. Export the artwork from model space.');
   if (!eof || !entities.length) throw new Error('DXF has no complete model-space entities.');
   const expanded = expandDxf(entities, blocks);
   if (!expanded.length) throw new Error('DXF has no expanded model-space entities.');
@@ -186,6 +217,17 @@ export function readDxf(text: string): DxfPattern {
     entities: expanded,
     units,
     ...(headerUnit ? { headerUnit } : {}),
+    ...(paperSpaceCount
+      ? {
+          diagnostics: [
+            {
+              severity: 'warning',
+              code: 'DXF_PAPER_SPACE',
+              message: `Excluded ${paperSpaceCount} paper-space ${paperSpaceCount === 1 ? 'entity' : 'entities'}. The review shows model space.`,
+            },
+          ],
+        }
+      : {}),
     layers: [...new Set(expanded.map((entity) => entity.layer))],
   };
 }
@@ -324,6 +366,16 @@ export function resolveDxf(
 export const hasExplicitMaterial = (entity: DxfEntity) =>
   entity.type === 'HATCH' || hasPolylineWidth(entity);
 
+function isBoardArtwork({ tags }: DxfEntity): boolean {
+  return tags.some(
+    ([code, value], i) =>
+      code === 1001 &&
+      value === dxfArtworkAppId &&
+      tags[i + 1]?.[0] === 1070 &&
+      tags[i + 1]?.[1] === '1',
+  );
+}
+
 // Each HATCH contributes its own odd-parity image, independently of the outline interpretation.
 // A positive-width polyline similarly defines its material on either side of the centreline.
 function resolveExplicitMaterial(
@@ -367,7 +419,10 @@ export function resolveDxfHatches(entities: readonly DxfEntity[], factor: number
       try {
         assertDxfEntity(entity);
         const { contours, approximated } = hatchContours(entity, factor);
-        const geometry = nestContours(contours, tick, true).geometry;
+        const geometry = nestContours(contours, tick, {
+          explicitParity: true,
+          preserveSeparated: isBoardArtwork(entity),
+        }).geometry;
         return {
           id: entity.sourceId,
           geometry: approximated
@@ -397,70 +452,71 @@ export function resolveNestedDxf(
     throw new Error('Choose available DXF layers.');
   let vertexCount = 0;
   let approximated = false;
-  const contours: Contour[] = pattern.entities
-    .filter((entity) => layers.includes(entity.layer))
-    .map((entity) => {
-      assertDxfEntity(entity);
-      const { type, tags } = entity;
-      // Width/extrusion would change the filled footprint; group 40 is instead the radius for CIRCLE.
-      for (const code of [30, 38, 39, 40, 41, 43, 210, 220, 230]) {
-        if (
-          (type === 'CIRCLE' && code === 40) ||
-          (['ELLIPSE', 'SPLINE'].includes(type) && [40, 41].includes(code)) ||
-          (type === 'SPLINE' && [210, 220, 230].includes(code))
-        )
-          continue;
-        const expected = code === 230 ? 1 : 0;
-        for (const [key, value] of tags)
-          if (key === code && (!Number.isFinite(Number(value)) || Number(value) !== expected))
-            throw new Error(
-              'DXF must have zero elevation/width/thickness and normal +Z extrusion.',
-            );
-      }
-      if (type === 'CIRCLE') {
-        const radius = number(tags, 40) * factor,
-          centre = { x: number(tags, 10) * factor, y: number(tags, 20) * factor };
-        if (!(radius > 0)) throw new Error('DXF circle radius must be positive.');
-        scaledCoordinate(centre.x - radius);
-        scaledCoordinate(centre.x + radius);
-        scaledCoordinate(centre.y - radius);
-        scaledCoordinate(centre.y + radius);
-        return { kind: 'circle', centre, radius, depth: 0 };
-      }
-      if (type === 'ELLIPSE' || type === 'SPLINE') {
-        const curve = type === 'ELLIPSE' ? readEllipse(tags, factor) : readSpline(tags, factor);
-        if (!(curve.type === 'ELLIPSE' ? ellipseClosed(curve) : curve.closed))
-          throw new Error(`Open DXF ${type} can be used as linework.`);
-        const vertices =
-          curve.type === 'ELLIPSE' ? approximateEllipse(curve) : approximateSpline(curve);
-        vertexCount += vertices.length;
-        if (vertexCount > 10000) throw new Error('DXF exceeds 10000 vertices.');
-        approximated = true;
-        return { kind: 'path', vertices, depth: 0 };
-      }
-      if (type !== 'LWPOLYLINE')
-        throw new Error(
-          `Unsupported DXF entity ${type}; use closed LWPOLYLINE or CIRCLE boundaries.`,
-        );
-      const {
-        primitive: { closed, vertices },
-        output,
-      } = readPlacedPolyline(entity, factor);
-      if (output?.some(({ type }) => type === 'ELLIPSE')) approximated = true;
-      if (!closed) throw new Error('DXF polyline must be closed and un-fitted.');
-      vertexCount += vertices.length;
-      if (vertexCount > 10000) throw new Error('DXF exceeds 10000 vertices.');
+  const entities = pattern.entities.filter((entity) => layers.includes(entity.layer));
+  const contours = entities.map((entity): Contour => {
+    assertDxfEntity(entity);
+    const { type, tags } = entity;
+    // Width/extrusion would change the filled footprint; group 40 is instead the radius for CIRCLE.
+    for (const code of [30, 38, 39, 40, 41, 43, 210, 220, 230]) {
       if (
-        vertices.some((v, i) => {
-          const next = vertices[(i + 1) % vertices.length];
-          return next && v[0] === next[0] && v[1] === next[1];
-        })
+        (type === 'CIRCLE' && code === 40) ||
+        (['ELLIPSE', 'SPLINE'].includes(type) && [40, 41].includes(code)) ||
+        (type === 'SPLINE' && [210, 220, 230].includes(code))
       )
-        throw new Error('DXF has a zero-length edge.');
+        continue;
+      const expected = code === 230 ? 1 : 0;
+      for (const [key, value] of tags)
+        if (key === code && (!Number.isFinite(Number(value)) || Number(value) !== expected))
+          throw new Error('DXF must have zero elevation/width/thickness and normal +Z extrusion.');
+    }
+    if (type === 'CIRCLE') {
+      const radius = number(tags, 40) * factor,
+        centre = { x: number(tags, 10) * factor, y: number(tags, 20) * factor };
+      if (!(radius > 0)) throw new Error('DXF circle radius must be positive.');
+      scaledCoordinate(centre.x - radius);
+      scaledCoordinate(centre.x + radius);
+      scaledCoordinate(centre.y - radius);
+      scaledCoordinate(centre.y + radius);
+      return { kind: 'circle', centre, radius, depth: 0 };
+    }
+    if (type === 'ELLIPSE' || type === 'SPLINE') {
+      const curve = type === 'ELLIPSE' ? readEllipse(tags, factor) : readSpline(tags, factor);
+      if (!(curve.type === 'ELLIPSE' ? ellipseClosed(curve) : curve.closed))
+        throw new Error(`Open DXF ${type} can be used as linework.`);
+      const vertices =
+        curve.type === 'ELLIPSE' ? approximateEllipse(curve) : approximateSpline(curve);
+      vertexCount += vertices.length;
+      if (vertexCount > dxfLimits.vertices)
+        throw new Error(`DXF exceeds ${dxfLimits.vertices} boundary vertices.`);
+      approximated = true;
       return { kind: 'path', vertices, depth: 0 };
-    });
+    }
+    if (type !== 'LWPOLYLINE')
+      throw new Error(
+        `Unsupported DXF entity ${type}; use closed LWPOLYLINE or CIRCLE boundaries.`,
+      );
+    const {
+      primitive: { closed, vertices },
+      output,
+    } = readPlacedPolyline(entity, factor);
+    if (output?.some(({ type }) => type === 'ELLIPSE')) approximated = true;
+    if (!closed) throw new Error('DXF polyline must be closed and un-fitted.');
+    vertexCount += vertices.length;
+    if (vertexCount > dxfLimits.vertices)
+      throw new Error(`DXF exceeds ${dxfLimits.vertices} boundary vertices.`);
+    if (
+      vertices.some((v, i) => {
+        const next = vertices[(i + 1) % vertices.length];
+        return next && v[0] === next[0] && v[1] === next[1];
+      })
+    )
+      throw new Error('DXF has a zero-length edge.');
+    return { kind: 'path', vertices, depth: 0 };
+  });
   if (!contours.length) throw new Error('No DXF opening boundaries selected.');
-  const nested = nestContours(contours, boundaryBudget());
+  const nested = nestContours(contours, boundaryBudget(), {
+    preserveSeparated: layers.length === 1 && entities.every(isBoardArtwork),
+  });
   return approximated
     ? {
         ...nested,
@@ -473,54 +529,123 @@ export function resolveNestedDxf(
     : nested;
 }
 
+const boundaryValidationLimit = 2_000_000;
+
 function boundaryBudget() {
   let work = 0;
   return () => {
-    if (++work > 200000) throw new Error('DXF validation exceeds 200000 boundary pairs.');
+    if (++work > boundaryValidationLimit)
+      throw new Error(`DXF validation exceeds ${boundaryValidationLimit} boundary checks.`);
   };
 }
 
-function nestContours(contours: readonly Contour[], tick: () => void, explicitParity = false) {
-  const edges = contours.map(boundaryEdges);
+function indexBoundary(contour: Contour) {
+  const edges = boundaryEdges(contour);
+  const box = contourBounds(contour);
+  const edgeBounds =
+    contour.kind === 'circle'
+      ? [box]
+      : contour.vertices.map((start, i) => {
+          const [x, y] = contour.vertices[i + 1] ?? contour.vertices[0] ?? start;
+          return contourBounds({ kind: 'path', depth: 0, vertices: [start, [x, y, 0]] });
+        });
+  return { edges, box, edgeBounds, edgeCandidates: boundsQuery(edgeBounds, EPS) };
+}
+
+function boundariesTouch(
+  a: ReturnType<typeof indexBoundary>,
+  b: ReturnType<typeof indexBoundary>,
+  tick: () => void,
+): boolean {
+  const [smaller, larger] = a.edges.length <= b.edges.length ? [a, b] : [b, a];
+  return smaller.edgeBounds.some((box, i) => {
+    tick();
+    const first = smaller.edges[i];
+    return (
+      first !== undefined &&
+      larger.edgeCandidates(box, larger.edges.length, (j) => {
+        tick();
+        const second = larger.edges[j];
+        return second !== undefined && closestEdges(first, second).distance <= EPS;
+      })
+    );
+  });
+}
+
+function boundsEnclose(
+  outer: ReturnType<typeof contourBounds>,
+  inner: ReturnType<typeof contourBounds>,
+) {
+  return (
+    outer.min.x <= inner.min.x &&
+    outer.min.y <= inner.min.y &&
+    outer.max.x >= inner.max.x &&
+    outer.max.y >= inner.max.y
+  );
+}
+
+function nestContours(
+  contours: readonly Contour[],
+  tick: () => void,
+  { explicitParity = false, preserveSeparated = false } = {},
+) {
+  const items = contours.map((contour) => ({
+    contour,
+    area: contourArea(contour),
+    ...indexBoundary(contour),
+  }));
+  const candidates = boundsQuery(
+    items.map(({ box }) => box),
+    EPS,
+  );
   let needsParityResolution = false;
-  for (const [k, contour] of contours.entries()) {
-    const bounds = contourBounds(contour);
-    for (const p of [bounds.min, bounds.max]) {
+  for (const [k, item] of items.entries()) {
+    const { contour, edges, box, area, edgeBounds, edgeCandidates } = item;
+    for (const p of [box.min, box.max]) {
       scaledCoordinate(p.x);
       scaledCoordinate(p.y);
     }
-    if (!(contourArea(contour) > 1e-12)) throw new Error('DXF has a degenerate boundary.');
+    if (!(area > 1e-12)) throw new Error('DXF has a degenerate boundary.');
     if (contour.kind === 'path') {
-      const own = edges[k] ?? [];
-      for (let i = 0; i < own.length; i++)
-        for (let j = i + 1; j < own.length; j++) {
+      for (const [j, edgeBox] of edgeBounds.entries())
+        edgeCandidates(edgeBox, j, (i) => {
           tick();
-          const a = own[i],
-            b = own[j];
-          if (!a || !b) continue;
+          const a = edges[i],
+            b = edges[j];
+          if (!a || !b) throw new Error('Missing DXF boundary edge.');
           // A two-edge arc/chord loop shares both endpoints; larger loops may share only one adjacent vertex.
-          const adjacent = j === i + 1 || (i === 0 && j === own.length - 1);
+          const adjacent = j === i + 1 || (i === 0 && j === edges.length - 1);
           const allowed = j === i + 1 ? a.end : a.start;
           if (
             intersections(a, b).some(
               (p) =>
                 !adjacent ||
-                (distance(p, allowed) > EPS && !(own.length === 2 && distance(p, a.start) <= EPS)),
+                (distance(p, allowed) > EPS &&
+                  !(edges.length === 2 && distance(p, a.start) <= EPS)),
             )
           )
             throw new Error('DXF boundary crosses, touches or overlaps itself.');
-        }
+          return false;
+        });
     }
-    for (let j = 0; j < k && !needsParityResolution; j++)
-      for (const a of edges[k] ?? [])
-        for (const b of edges[j] ?? []) {
-          tick();
-          if (closestEdges(a, b).distance <= EPS) {
-            if (!explicitParity)
-              throw new Error('DXF boundaries cross or touch; separate the openings.');
-            needsParityResolution = true;
-          }
-        }
+    if (!needsParityResolution)
+      needsParityResolution = candidates(box, k, (j) => {
+        const other = items[j];
+        if (!other) return false;
+        // Exported contours can share a seam while remaining separate in the canonical board.
+        // A separating axis proves their interiors disjoint without sampling either boundary.
+        if (
+          preserveSeparated &&
+          (['x', 'y'] as const).some(
+            (axis) => box.max[axis] <= other.box.min[axis] || other.box.max[axis] <= box.min[axis],
+          )
+        )
+          return false;
+        if (!boundariesTouch(item, other, tick)) return false;
+        if (!explicitParity)
+          throw new Error('DXF boundaries cross or touch; separate the openings.');
+        return true;
+      });
   }
   if (needsParityResolution) {
     // Explicit hatch parity determines the material even when strict containment is ambiguous.
@@ -540,19 +665,29 @@ function nestContours(contours: readonly Contour[], tick: () => void, explicitPa
     if (!geometry.boundsMm) throw new Error('HATCH defines no material.');
     return { geometry, sourceIndices: [] };
   }
-  // Crossing/touching has already failed validation, so one boundary point identifies strict containment.
+  // Strict containment requires the entire inner bounds. A point on an admitted shared seam
+  // cannot identify containment by itself.
   // Choose the smallest containing loop as the immediate parent, preserving islands inside holes.
-  const parents = contours.map((contour, i) => {
-    const point = boundaryEdges(contour)[0]?.start;
+  const parents = items.map(({ edges, box }, i) => {
+    const point = edges[0]?.start;
     let parent: number | null = null;
+    let parentArea = Infinity;
     if (!point) throw new Error('Empty DXF boundary.');
-    for (const [j, other] of contours.entries())
+    candidates({ min: point, max: point }, contours.length, (j) => {
+      if (j === i) return false;
+      tick();
+      const other = items[j];
       if (
-        j !== i &&
-        contourContains(other, point) &&
-        (parent === null || contourArea(other) < contourArea(contours[parent] as Contour))
-      )
+        other &&
+        (other.area < parentArea || (other.area === parentArea && parent !== null && j < parent)) &&
+        boundsEnclose(other.box, box) &&
+        contourContains(other.contour, point)
+      ) {
         parent = j;
+        parentArea = other.area;
+      }
+      return false;
+    });
     return parent;
   });
   const resolved = contours.map((contour, i): Contour => {
@@ -634,20 +769,26 @@ export function resolveMergedDxf(
     throw new Error('Choose 1–10000 closed DXF boundaries.');
   if (entities.some(hasExplicitMaterial))
     return resolveExplicitMaterial({ ...pattern, entities }, units, layers, 'nested', true);
+  if (layers.length === 1 && entities.every(isBoardArtwork))
+    return resolveNestedDxf({ ...pattern, entities }, units, layers).geometry;
   // Reuse all existing entity, self-intersection, coordinate-range and analytic-curve validation.
-  const contours = entities.map((entity) => {
-    const contour = resolveDxf({ ...pattern, entities: [entity] }, units, layers).contours[0];
+  const resolved = entities.map((entity) =>
+    resolveDxf({ ...pattern, entities: [entity] }, units, layers),
+  );
+  const contours = resolved.map(({ contours: boundaries }) => {
+    const contour = boundaries[0];
     if (!contour) throw new Error('Empty DXF boundary.');
     return contour;
   });
-  const bounds = contours.map(contourBounds),
-    edges = contours.map(boundaryEdges),
+  const boundaries = contours.map(indexBoundary);
+  const bounds = boundaries.map(({ box }) => box),
     areas = contours.map(contourArea);
   const candidates = contours.map(() => [] as number[]),
     contacts: [number, number][] = [];
   let work = 0;
   const tick = () => {
-    if (++work > 200000) throw new Error('DXF merged nesting exceeds 200000 validation steps.');
+    if (++work > boundaryValidationLimit)
+      throw new Error(`DXF merged nesting exceeds ${boundaryValidationLimit} validation steps.`);
   };
   const containsBounds = (a: number, b: number) => {
     const outer = bounds[a],
@@ -661,44 +802,32 @@ export function resolveMergedDxf(
       outer.max.y >= inner.max.y
     );
   };
-  for (let i = 0; i < contours.length; i++)
-    for (let j = 0; j < i; j++) {
+  const query = boundsQuery(bounds, EPS);
+  for (const [i, box] of bounds.entries())
+    query(box, i, (j) => {
       tick();
-      const a = bounds[i],
-        b = bounds[j];
-      if (!a || !b) throw new Error('Missing DXF bounds.');
       // Physical bounds are a broad phase only; all potential containment/contact uses analytic edges.
-      if (
-        a.max.x < b.min.x - EPS ||
-        b.max.x < a.min.x - EPS ||
-        a.max.y < b.min.y - EPS ||
-        b.max.y < a.min.y - EPS
-      )
-        continue;
-      let contact = false;
-      for (const left of edges[i] ?? []) {
-        for (const right of edges[j] ?? []) {
-          tick();
-          if (closestEdges(left, right).distance <= EPS) {
-            contact = true;
-            break;
-          }
-        }
-        if (contact) break;
-      }
-      if (contact) {
+      const leftBoundary = boundaries[i],
+        rightBoundary = boundaries[j];
+      if (!leftBoundary || !rightBoundary) throw new Error('Missing DXF boundary.');
+      if (boundariesTouch(leftBoundary, rightBoundary, tick)) {
         contacts.push([i, j]);
-        continue;
+        return false;
       }
-      const first = edges[i]?.[0]?.start,
-        second = edges[j]?.[0]?.start;
+      const first = leftBoundary.edges[0]?.start,
+        second = rightBoundary.edges[0]?.start;
       const left = contours[i],
         right = contours[j];
       if (!first || !second || !left || !right) throw new Error('Missing DXF boundary.');
       // Simple, non-intersecting loops have constant containment along their complete boundary.
       if (containsBounds(j, i) && contourContains(right, first)) candidates[i]?.push(j);
       if (containsBounds(i, j) && contourContains(left, second)) candidates[j]?.push(i);
-    }
+      return false;
+    });
+  // Disjoint and strictly nested contours already define material. A Boolean union would
+  // tessellate every analytic curve and could exhaust the clipping budget on a valid drawing.
+  if (!contacts.length && resolved.every(({ approximated }) => !approximated))
+    return nestContours(contours, boundaryBudget()).geometry;
   const parents = candidates.map(
     (list) => [...list].sort((a, b) => (areas[a] ?? 0) - (areas[b] ?? 0))[0] ?? null,
   );

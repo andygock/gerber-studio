@@ -1,3 +1,4 @@
+import { dxfLimits } from '@gerber-studio/exporter-dxf';
 import { type Contour, scaledCoordinate, type Vertex } from '@gerber-studio/geometry';
 import type { DxfEntity } from '../dxf';
 import { boardAxes, boardPoint, compose, identity, objectCoordinates, point } from './coordinates';
@@ -40,7 +41,7 @@ export function hatchContours(
       throw new Error(`Invalid HATCH group ${code} count.`);
     return value;
   };
-  const loops = count(91, 1, 5000);
+  const loops = count(91, 1, dxfLimits.hatchVertices / 2);
   const contours: Contour[] = [];
   let approximated = false;
   let placedVertices = 0;
@@ -52,7 +53,7 @@ export function hatchContours(
     const bulges = read(72);
     if (![0, 1].includes(bulges) || read(73) !== 1)
       throw new Error('Invalid HATCH bulge flag or open boundary path.');
-    const length = count(93, 2, 10000 - vertexCount);
+    const length = count(93, 2, dxfLimits.hatchVertices - vertexCount);
     vertexCount += length;
     const vertices: Vertex[] = [];
     for (let j = 0; j < length; j++) {
@@ -88,7 +89,8 @@ export function hatchContours(
         });
     approximated ||= usesEllipse;
     placedVertices += placed.length;
-    if (placedVertices > 10000) throw new Error('HATCH exceeds 10000 placed vertices.');
+    if (placedVertices > dxfLimits.hatchVertices)
+      throw new Error(`HATCH exceeds ${dxfLimits.hatchVertices} placed vertices.`);
     contours.push({ kind: 'path', vertices: placed, depth: 0 });
   }
   const footer = tags.slice(index);

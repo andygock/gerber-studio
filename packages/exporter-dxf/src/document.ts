@@ -1,11 +1,27 @@
+import { dxfLimits } from './limits.js';
+
+export const dxfArtworkAppId = 'GERBER_STUDIO_ARTWORK';
+
 // Shared R2013 ownership, layers and handles for material and independent CAD linework.
 export function dxfDocument(
   names: readonly string[],
   units: 'mm' | 'in',
   colours: readonly (string | undefined)[] = [],
+  artwork = false,
 ) {
   const pairs: (string | number)[] = [];
-  const put = (...values: (string | number)[]) => pairs.push(...values);
+  let count = 0;
+  let vertices = 0;
+  const put = (...values: (string | number)[]) => {
+    if (count) {
+      for (let i = 0; i < values.length; i += 2) {
+        // The reader counts group 10 records after expanding the model-space entities.
+        if (values[i] === 10 && ++vertices > dxfLimits.vertices)
+          throw new Error(`DXF exceeds ${dxfLimits.vertices} vertices.`);
+      }
+    }
+    pairs.push(...values);
+  };
   let handle = 256;
   const id = () => (handle++).toString(16).toUpperCase();
   put(
@@ -121,7 +137,30 @@ export function dxfDocument(
       70,
       0,
     );
-  put(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS');
+  put(0, 'ENDTAB');
+  if (artwork) {
+    const table = id();
+    put(0, 'TABLE', 2, 'APPID', 5, table, 330, '0', 100, 'AcDbSymbolTable', 70, 1);
+    put(
+      0,
+      'APPID',
+      5,
+      id(),
+      330,
+      table,
+      100,
+      'AcDbSymbolTableRecord',
+      100,
+      'AcDbRegAppTableRecord',
+      2,
+      dxfArtworkAppId,
+      70,
+      0,
+      0,
+      'ENDTAB',
+    );
+  }
+  put(0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS');
   for (const [name, h] of [
     ['*Model_Space', '6'],
     ['*Paper_Space', '7'],
@@ -157,8 +196,11 @@ export function dxfDocument(
     put(0, 'ENDBLK', 5, id(), 330, h ?? '', 100, 'AcDbEntity', 8, '0', 100, 'AcDbBlockEnd');
   }
   put(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-  const entity = (type: string, name: string) =>
+  const entity = (type: string, name: string) => {
+    if (++count > dxfLimits.entities)
+      throw new Error(`DXF exceeds ${dxfLimits.entities} entities.`);
     put(0, type, 5, id(), 330, '6', 100, 'AcDbEntity', 8, name);
+  };
   return {
     put,
     entity,
@@ -166,7 +208,15 @@ export function dxfDocument(
       put(0, 'ENDSEC', 0, 'EOF');
       if (pairs.some((value) => typeof value === 'number' && !Number.isFinite(value)))
         throw new Error('Invalid DXF coordinate.');
-      return `${pairs.join('\n')}\n`;
+      const result = `${pairs.join('\n')}\n`;
+      let bytes = result.length;
+      // The document is normally ASCII. Layer names in static linework can include Unicode.
+      for (const character of result) {
+        const code = character.codePointAt(0) ?? 0;
+        if (code >= 0x80) bytes += code < 0x800 ? 1 : 2;
+      }
+      if (bytes > dxfLimits.bytes) throw new Error(`DXF exceeds ${dxfLimits.bytes} bytes.`);
+      return result;
     },
   };
 }

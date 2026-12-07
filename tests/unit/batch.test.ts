@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { exportDxfLayers } from '@gerber-studio/exporter-dxf';
 import { exportPdfLayers } from '@gerber-studio/exporter-pdf';
 import { exportSvgLayers } from '@gerber-studio/exporter-svg';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { exportBatch } from '../../apps/web/export/batch';
@@ -52,6 +52,31 @@ describe('attributes-first classification', () => {
   });
 });
 describe('bounded deterministic batch exports', () => {
+  it.each(['grouped', 'individual'] as const)(
+    'reopens a %s Gerber ZIP without importing the export report as artwork',
+    async (arrangement) => {
+      const layer = required((await load())[0]);
+      const archive = await exportBatch([layer], { format: 'gbr', arrangement, svg: {}, dxf: {} });
+      const expand = (bytes: Uint8Array) =>
+        expandArchives([
+          {
+            name: 'gerber-export.zip',
+            size: bytes.length,
+            text: async () => '',
+            arrayBuffer: async () => Uint8Array.from(bytes).buffer,
+          },
+        ]);
+      const files = await expand(archive);
+      expect(files).toHaveLength(1);
+      const reopened = await importFiles(files, () => 'reopened');
+      expect(reopened[0]?.state).toBe('ready');
+      expect(reopened[0]?.boundsMm).toEqual(layer.boundsMm);
+
+      const unrelated = { ...unzipSync(archive), 'report.json': strToU8('{"name":"unrelated"}') };
+      expect((await expand(zipSync(unrelated))).map(({ name }) => name)).toContain('report.json');
+    },
+  );
+
   it('enforces opaque black PDF output and records actual settings even if callers request colours', async () => {
     const layers = await load();
     const bytes = await exportBatch(layers, {

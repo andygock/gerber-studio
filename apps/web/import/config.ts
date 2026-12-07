@@ -64,6 +64,13 @@ const appConfiguration = validateGerberConfiguration(configuration);
 /** Bundled into both import paths; edit the root file then rebuild/restart the app. */
 export const gerberOptions = appConfiguration.gerberOptions;
 export const importLimits = appConfiguration.importLimits;
+
+export function artworkBatchByteLimit(files: readonly { name: string }[]): number {
+  return files.some(({ name }) => /\.svg$/i.test(name))
+    ? Math.max(importLimits.totalBytes, importLimits.svgBytes)
+    : importLimits.totalBytes;
+}
+
 export const zipLimits = appConfiguration.zipLimits;
 export const projectLimits = appConfiguration.projectLimits;
 export const hideDeprecationWarnings = appConfiguration.hideDeprecationWarnings;

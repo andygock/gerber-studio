@@ -519,8 +519,9 @@ export function executeReplacementJob(
     if (job.materialMode && materialEntities.length) {
       const source = { ...pattern, entities: materialEntities };
       try {
-        material =
-          job.materialMode === 'nested' && job.mergeTouchingOuter
+        material = materialEntities.every(({ type }) => type === 'HATCH')
+          ? combineArtwork(hatches.map(({ geometry }) => ({ geometry, polarity: 'dark' })))
+          : job.materialMode === 'nested' && job.mergeTouchingOuter
             ? resolveMergedDxf(source, job.units, job.layers)
             : resolveDxf(source, job.units, job.layers, {
                 mode: job.materialMode,
