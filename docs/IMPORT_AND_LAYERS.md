@@ -87,7 +87,7 @@ The layer diagnostics dialog checks individual files, a complete fabrication set
 - Reordering layers changes visual stacking **only**. It must not change individual shapes, units, source coordinates or per-layer physical bounds.
 - Gerber clear/dark polarity resolves *within each Gerber layer*. Do not subtract a clear area in one layer from copper artwork in another. Overall multi-layer preview visually composites independent resolved layers.
 - Use X2 metadata for layer name/type if present; use filename patterns as a fallback and allow explicit user correction. Avoid inferring a guaranteed stack-up/order from incomplete filenames.
-- Treat `.GTL`, `.GBL`, `.GTS`, `.GBS`, `.GTO`, `.GBO`, `.GKO`, `.GM1`, `.GBR` and similarly common Gerber extensions as candidates, not guarantees. Excellon `.DRL` and unrelated files must be flagged separately until formally supported.
+- Treat `.GTL`, `.GBL`, `.GTS`, `.GBS`, `.GTO`, `.GBO`, `.GKO`, `.GM1`, `.GBR` and similarly common Gerber extensions as candidates, not guarantees. Excellon drill import recognises an `M48` header by content, including in `.drl` files.
 - Duplicate filenames (including repeated drops) retain independent IDs and can be renamed/replaced/removed deliberately; exact duplicate content may be detected via hash but must not be silently discarded.
 - SVG and DXF can export layers together or as separate files. Combined SVG groups and DXF layers retain the artwork's shared board coordinates. See [Vector interchange](VECTOR_INTERCHANGE.md) for format limits.
 
@@ -123,3 +123,9 @@ Archive import and export Workers terminate on cancellation. ZIP exports use ind
 ## SVG layer input — 14 October 2026
 
 The picker and drop routes use the same SVG Worker as aperture libraries and pattern replacement. External SVG uses a physical viewport datum with Y-up board coordinates. Gerber Studio exports carry the original board datum. Projects preserve the original SVG text and the resolved geometry. [SVG artwork features and limits](VECTOR_INTERCHANGE.md#svg-artwork).
+
+## Excellon drill input
+
+Open or drop the drill file to add an **NC drill** layer. Bores render as discs at their original board coordinates, with diameters from the tool table. Projects preserve the original drill text and resolved geometry. The import supports absolute round hits, omitted axes and relative `R` repeats. Routed paths, slots, incremental coordinate mode and plating classification are outside this import. An unsupported geometry command rejects the layer with its source line.
+
+Decimal coordinates carry their own precision. Fixed-point coordinates require an explicit format, except for full-width seven-digit inch coordinates with an Allegro tool report. That case uses 2:5 and reports the assumption in layer diagnostics. The BeagleBone Black sample uses this layout, confirmed by its NC settings.

@@ -61,7 +61,7 @@ export function centroidGerberBounds(layers: readonly BoardLayer<unknown>[]): Bo
       .filter(
         (layer) =>
           layer.state === 'ready' &&
-          layer.sourceFormat !== 'svg' &&
+          (layer.sourceFormat === undefined || layer.sourceFormat === 'gerber') &&
           layer.sourceUnits !== null &&
           layer.source.length > 0,
       )

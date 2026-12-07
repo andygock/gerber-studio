@@ -44,6 +44,7 @@ const features = [
   'replacement-recipes-v1',
   'vector-replacement-sources-v1',
   'vector-layer-sources-v1',
+  'excellon-layer-sources-v1',
   'editable-drawings-v1',
   'rectangular-arrays-v1',
   'polar-arrays-v1',
@@ -380,6 +381,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (layer.state === 'pending') fail('Wait for imports to finish before saving.');
     freezeDrawings(layer.drawings ?? []);
     if (layer.sourceFormat === 'svg') required.add('vector-layer-sources-v1');
+    if (layer.sourceFormat === 'excellon') required.add('excellon-layer-sources-v1');
     for (const drawing of layer.drawings ?? []) {
       required.add('editable-drawings-v1');
       if (drawing.boolean) required.add('drawing-booleans-v1');
@@ -389,10 +391,13 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     if (layer.drawings?.length && (!drawingBase || layer.artworkReplacements?.length))
       fail('Editable drawings require an exclusive saved baseline.');
     validateInterpretationOptions(layer.interpretationOptions ?? snapshot.interpretationOptions);
-    if (layer.sourceFormat === 'svg' && typeof source !== 'string')
-      fail('SVG sources require XML text.');
-    const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
     const svg = layer.sourceFormat === 'svg';
+    const drill = layer.sourceFormat === 'excellon';
+    if ((svg || drill) && typeof source !== 'string')
+      fail('SVG and Excellon sources require text.');
+    const sourceExtension =
+      typeof source !== 'string' ? 'bin' : svg ? 'svg' : drill ? 'drl' : 'gbr';
+    const sourceBytes = typeof source === 'string' ? strToU8(source) : source;
     const sourceLimit = svg ? importLimits.svgBytes : importLimits.bytes;
     // Gerber source reconstruction has a separate parser budget on save and open.
     if (
@@ -439,11 +444,7 @@ export async function encodeProject(snapshot: ProjectSnapshot): Promise<Uint8Arr
     layers.push({
       ...data,
       interpretationOptions: layer.interpretationOptions ?? { ...snapshot.interpretationOptions },
-      source: await asset(
-        'sources',
-        sourceBytes,
-        typeof source === 'string' ? (layer.sourceFormat === 'svg' ? 'svg' : 'gbr') : 'bin',
-      ),
+      source: await asset('sources', sourceBytes, sourceExtension),
       geometry: await geometry(current),
       artworkReplacementBase: await geometry(artworkReplacementBase),
       drawingBase: await geometry(drawingBase),
@@ -505,7 +506,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     files.set(entry.name, entry.bytes);
     if (entry.name !== 'project.json') {
       if (
-        !/^(sources\/[a-f0-9]{64}\.(gbr|bin|dxf|svg)|(geometry|recipes)\/[a-f0-9]{64}\.json)$/.test(
+        !/^(sources\/[a-f0-9]{64}\.(gbr|bin|dxf|svg|drl)|(geometry|recipes)\/[a-f0-9]{64}\.json)$/.test(
           entry.name,
         )
       )
@@ -573,10 +574,13 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     if (stored.interpretationOptions) validateInterpretationOptions(stored.interpretationOptions);
     if (!stored.source.startsWith('sources/')) fail('Invalid source asset reference.');
     // The declared source format owns provenance reconstruction, so its asset suffix must agree.
-    if ((stored.sourceFormat === 'svg') !== stored.source.endsWith('.svg'))
-      fail('Source format disagrees with its asset reference.');
-    const sourceBytes = files.get(stored.source) ?? fail('Missing original source.');
     const svg = stored.sourceFormat === 'svg';
+    const drill = stored.sourceFormat === 'excellon';
+    if (svg !== stored.source.endsWith('.svg') || drill !== stored.source.endsWith('.drl'))
+      fail('Source format disagrees with its asset reference.');
+    if (drill && !manifest.requiredFeatures.includes('excellon-layer-sources-v1'))
+      fail('Excellon sources require their capability flag.');
+    const sourceBytes = files.get(stored.source) ?? fail('Missing original source.');
     const sourceLimit = svg ? importLimits.svgBytes : importLimits.bytes;
     if (sourceBytes.length > sourceLimit) fail(`Original source exceeds ${sourceLimit} bytes.`);
     const source = stored.source.endsWith('.bin') ? sourceBytes : decoder.decode(sourceBytes);
@@ -631,7 +635,7 @@ export async function decodeProject(bytes: Uint8Array): Promise<ProjectSnapshot>
     // Retain canonical artwork, but never publish truncated syntax/provenance when the current
     // installation has lower command/diagnostic budgets than the project was saved with.
     const parseResult =
-      stored.state === 'ready' && sourceBytes.length && stored.sourceFormat !== 'svg'
+      stored.state === 'ready' && sourceBytes.length && !svg && !drill
         ? parseGerber(source, {
             strict:
               (stored.interpretationOptions ?? manifest.interpretationOptions)

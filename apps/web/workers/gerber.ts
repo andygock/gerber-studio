@@ -1,5 +1,7 @@
+import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import { gerberOptions } from '../import/config';
+import { hasExcellonHeader, interpretExcellon } from '../import/excellon';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 // This endpoint owns CPU work only; file reading, board publication and cancellation live in the web adapter.
@@ -11,7 +13,7 @@ scope.onmessage = (event) => {
   const start = performance.now();
   let lastSent = -Infinity;
   try {
-    const interpretation = interpretGerber(event.data.source, gerberOptions, (progress) => {
+    const reportProgress = (progress: ProcessingProgress) => {
       const now = performance.now();
       // Group transitions can occur thousands of times per second. Sample the
       // current progress synchronously since timers cannot run during interpretation.
@@ -23,7 +25,11 @@ scope.onmessage = (event) => {
         });
         lastSent = now;
       }
-    });
+    };
+    const { source } = event.data;
+    const interpretation = hasExcellonHeader(source)
+      ? interpretExcellon(source, reportProgress)
+      : interpretGerber(source, gerberOptions, reportProgress);
     const finished = performance.now();
     scope.postMessage({
       kind: 'result',

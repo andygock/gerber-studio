@@ -10,6 +10,7 @@ export const layerKinds = [
   'Paste top',
   'Paste bottom',
   'Profile',
+  'NC drill',
   'Other',
 ] as const;
 export type LayerKind = (typeof layerKinds)[number];

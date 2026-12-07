@@ -4,14 +4,10 @@ import {
   type GeometryDocument,
   resolveWindingRegion,
 } from '@gerber-studio/geometry';
-import type { Interpretation } from '@gerber-studio/gerber-interpreter';
+import type { ImportInterpretation } from '../import/contracts';
 import type { DxfPattern } from './dxf';
 import { combineArtwork } from './replacement';
 
-// Non-Gerber layers have canonical artwork but no Gerber AST or aperture/source-operation metadata.
-export type ImportInterpretation = Omit<Interpretation, 'parseResult'> & {
-  readonly parseResult: Interpretation['parseResult'] | null;
-};
 export function svgInterpretation(
   geometry: GeometryDocument,
   diagnostics: ImportInterpretation['diagnostics'] = [],

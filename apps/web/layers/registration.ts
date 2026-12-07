@@ -337,7 +337,7 @@ function fittedOrientation(pairs: readonly PinPair[]): string | undefined {
 export function validateGerberRegistration(layers: readonly Layer[]): string[] {
   const findings: string[] = [];
   const gerber = layers.filter((layer) => {
-    if (layer.sourceFormat === 'svg') return false;
+    if (layer.sourceFormat !== undefined && layer.sourceFormat !== 'gerber') return false;
     if (layer.diagnostics.some(isMixedDrawingDiagnostic)) {
       findings.push(
         `Registration inconclusive: ${layer.displayName} contains declared drawing elements.`,

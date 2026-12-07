@@ -374,7 +374,7 @@ export function exportGerberLayers(
     readonly visible: boolean;
     readonly attributes?: Readonly<Record<string, readonly string[]>>;
     readonly source?: string | Uint8Array;
-    readonly sourceFormat?: 'gerber' | 'svg';
+    readonly sourceFormat?: 'gerber' | 'svg' | 'excellon';
     readonly sourceUnits?: 'mm' | 'in' | null;
     readonly artworkEdited?: boolean | undefined;
     readonly diagnostics?: readonly GerberDiagnostic[];
@@ -417,7 +417,8 @@ export function exportGerberLayers(
   if (selected.length === 1) {
     const layer = layers.find((item) => item.visible && item.geometry === geometry);
     let source = typeof layer?.source === 'string' ? layer.source : undefined;
-    if (layer?.sourceFormat !== 'svg' && layer?.source instanceof Uint8Array) {
+    const gerberSource = layer?.sourceFormat === undefined || layer.sourceFormat === 'gerber';
+    if (gerberSource && layer?.source instanceof Uint8Array) {
       try {
         source = new TextDecoder('utf-8', { fatal: true }).decode(layer.source);
       } catch {
@@ -427,7 +428,7 @@ export function exportGerberLayers(
     if (
       !layer?.artworkEdited &&
       !geometry.gerberAnchors?.length &&
-      layer?.sourceFormat !== 'svg' &&
+      gerberSource &&
       typeof source === 'string'
     ) {
       const strict = interpretGerber(source, {

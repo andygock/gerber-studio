@@ -1,11 +1,13 @@
 import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
-import { type ImportInterpretation, svgInterpretation } from '../artwork/svg';
+import { svgInterpretation } from '../artwork/svg';
 import type { ImportedSvgLayer } from '../artwork/svg-wasm';
 import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
 import { artworkBatchByteLimit, gerberOptions, importLimits, maxImportWorkers } from './config';
+import type { ImportInterpretation } from './contracts';
+import { hasExcellonHeader, interpretExcellon } from './excellon';
 import { abortError, type GerberWorkerTiming } from './worker';
 
 // File-like input shared by native picks and archive entries; extraction failures become diagnostic rows.
@@ -140,7 +142,7 @@ export async function importFiles(
         'RESOURCE_LIMIT',
         `Batch size through this file is ${totalBytes} bytes (batch limit ${batchByteLimit} bytes).`,
       );
-    if (/\.(zip|drl|xln|pdf|png|jpg)$/i.test(file.name))
+    if (/\.(zip|pdf|png|jpg)$/i.test(file.name))
       return reject(
         'UNSUPPORTED_FILE',
         /\.zip$/i.test(file.name)
@@ -181,9 +183,13 @@ export async function importFiles(
           ? await options.process(source, file, index)
           : svg
             ? await interpretSvg(source)
-            : interpretGerber(source, gerberOptions);
+            : hasExcellonHeader(source)
+              ? interpretExcellon(source)
+              : interpretGerber(source, gerberOptions);
         const processedAt = performance.now();
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
+        const drill = interpreted.sourceFormat === 'excellon';
+        const processLabel = drill ? 'Process NC drill' : svg ? 'Process SVG' : 'Process Gerber';
         const filenameAdvisory = geometry && parseResult && !/\.gbr$/i.test(file.name);
         const layer: BoardLayer<GeometryDocument> = {
           ...base,
@@ -208,7 +214,13 @@ export async function importFiles(
               ]),
             ),
           ),
-          ...classifyLayer(file.name, interpreted.fileAttributes),
+          ...(drill
+            ? {
+                sourceFormat: 'excellon',
+                classification: 'NC drill',
+                classificationSource: 'content',
+              }
+            : classifyLayer(file.name, interpreted.fileAttributes)),
           objectMetadata: interpreted.objects,
           geometry: geometry ? freezeGeometry(geometry) : null,
           boundsMm: geometry?.boundsMm ?? null,
@@ -241,12 +253,12 @@ export async function importFiles(
           phases.push(
             { label: 'Worker startup', durationMs: readyAt - readAt },
             { label: 'Send source', durationMs: workerStarted - readyAt },
-            { label: 'Process Gerber', durationMs: workerFinished - workerStarted },
+            { label: processLabel, durationMs: workerFinished - workerStarted },
             { label: 'Receive result', durationMs: processedAt - workerFinished },
           );
         } else {
           phases.push({
-            label: base.sourceFormat === 'svg' ? 'Process SVG' : 'Process Gerber',
+            label: processLabel,
             durationMs: processedAt - readAt,
           });
         }

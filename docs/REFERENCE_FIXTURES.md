@@ -1,5 +1,11 @@
 # Independently verified reference fixtures
 
+## BeagleBone Black NC drill — 2026-12-08
+
+Codex checked the supplied Cadence Allegro drill and companion settings before implementing import. The drill SHA-256 is `d72d5b0aec7e91db9f95ed83e36bdfcf35a0210d0b10c9280351b59e7a25a8ca`, and `nc_param.txt` SHA-256 is `2e5daa7fa723d02a2a6039acb2911375dea3a4795f5e9a983649527d1863e2e3`. The settings specify absolute 2:5 inch coordinates with both zero suppressions off, which agrees with the matching copper film's 2:5 inch declaration.
+
+An independent Python decimal calculation applied 0.000254 mm per coordinate step, accumulated each signed repeat increment and checked all pairwise squared centre distances against the squared sums of radii. It found 991 separate bores, with tool counts of 29, 801, 30, 97, 26, 2, 4 and 2. The outer bounds including tool radii are (1.803400, 1.460500)–(83.258660, 53.149500) mm. The first bore is centred at (32.345122, 42.910252) mm with radius 0.0762 mm. A five-hit X repeat starting at (42.545, 7.62) mm reaches (55.245, 7.62) mm in 2.54 mm steps, with radius 0.508 mm. Regression checks allow 10⁻⁹ mm for the analytic geometry.
+
 ## BeagleBone Black sample vector round trips — 2026-12-08
 
 The [sample suite](../tests/unit/large-vector-roundtrip.test.ts) uses the workspace's resolved Gerber layers as interchange baselines. Codex checked the measurements across the 13 films. The measurements use UTF-8 output bytes, expanded model-space DXF group 10 records, HATCH boundary vertices excluding elevation and the count of values and containers visited in canonical project geometry JSON. The shared budgets are twice the largest observed requirement, rounded up to two significant figures. The HATCH boundary limit reserves one record for elevation within the rounded DXF coordinate budget.

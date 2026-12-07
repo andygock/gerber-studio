@@ -200,6 +200,10 @@ Filled SVG imports into aligned layer and replacement flows with explicit source
 
 7 December follow-up uses usvg through WebAssembly for static SVG normalisation, stroke outlines, local references and clipping. Gerber Studio's labelled artwork and outline SVGs retain validated board coordinates, layer groups and resolved contour data on re-import. See the [SVG fixture register](REFERENCE_FIXTURES.md#svg-vector-normalisation--2026-12-07) and [interchange limits](VECTOR_INTERCHANGE.md#svg-artwork).
 
+## Excellon drill input — 2026-12-08
+
+The artwork importer recognises an `M48` header separately from Gerber syntax. It resolves tool selections, absolute round hits, modal axes and signed `R` repeats to circular geometry in the board coordinate frame. Routed paths, slots and incremental positioning fail explicitly. Plating comments are retained in the source text. The [BeagleBone Black drill reference](REFERENCE_FIXTURES.md#beaglebone-black-nc-drill--2026-12-08) checks scale, bounds, hit counts and preview geometry.
+
 ## Gerber replacement source — 14 October 2026
 
 The normal interpreter now admits Gerber into pattern replacement without expanding Gerber geometry support. Resolved source units/holes and recorded compatibility settings remain authoritative; unknown geometry/errors/empty input fail before replacement. Approved F004/F006 plus actual saved-project/Worker/native-download checks verify the bounded adapter. SVG curve approximation and Gerber output scope remain separately documented in docs/VECTOR_INTERCHANGE.md.

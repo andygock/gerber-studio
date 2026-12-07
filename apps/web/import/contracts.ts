@@ -1,4 +1,11 @@
+import type { Interpretation } from '@gerber-studio/gerber-interpreter';
 import type { GerberSource } from '@gerber-studio/gerber-parser';
+
+// Non-Gerber layers have canonical artwork but no Gerber AST or aperture/source-operation metadata.
+export type ImportInterpretation = Omit<Interpretation, 'parseResult'> & {
+  readonly parseResult: Interpretation['parseResult'] | null;
+  readonly sourceFormat?: 'excellon';
+};
 
 export interface ImportedSource {
   readonly id: string;

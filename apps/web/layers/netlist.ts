@@ -49,7 +49,9 @@ function inconclusive(reason: string): string[] {
 
 // This image check requires the full fabrication stack and original, aligned copper and drill data.
 export function validateGerberNetlist(layers: readonly Layer[]): string[] {
-  const gerber = layers.filter((layer) => layer.sourceFormat !== 'svg');
+  const gerber = layers.filter(
+    ({ sourceFormat }) => sourceFormat === undefined || sourceFormat === 'gerber',
+  );
   if (
     validateFabricationSet(
       gerber.map(({ attributes }) => attributes),

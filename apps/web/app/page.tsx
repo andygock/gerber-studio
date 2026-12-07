@@ -1757,7 +1757,7 @@ export default function Home() {
           ref={input}
           className={styles.fileInput}
           tabIndex={-1}
-          aria-label="Choose Gerber, SVG or DXF files"
+          aria-label="Choose Gerber, NC drill, SVG or DXF files"
           type="file"
           multiple
           onChange={(event) => {
@@ -2188,7 +2188,7 @@ export default function Home() {
                   disabled: busy || exporting || replacementApplying,
                 },
                 {
-                  label: 'Import Gerber/SVG/DXF files…',
+                  label: 'Import artwork or NC drill files…',
                   run: () => input.current?.click(),
                   disabled: !!projectKind,
                 },

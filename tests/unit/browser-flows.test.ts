@@ -21,6 +21,7 @@ import Home from '../../apps/web/app/page.js';
 import type { BatchRequest, MapExportRequest, PdfRequest } from '../../apps/web/export/worker';
 import { type ImportFile, importFiles } from '../../apps/web/import/board.js';
 import * as config from '../../apps/web/import/config.js';
+import { hasExcellonHeader, interpretExcellon } from '../../apps/web/import/excellon';
 import { DiagnosticsDialog } from '../../apps/web/layers/DiagnosticsDialog.js';
 import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 import type { ProjectRequest } from '../../apps/web/project/worker';
@@ -129,7 +130,10 @@ vi.mock('../../apps/web/import/worker', async (importOriginal) => {
           return new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(original.abortError()), { once: true }),
           );
-        return Promise.resolve({ ...interpretGerber(source), processingMs: 1 });
+        const interpretation = hasExcellonHeader(source)
+          ? interpretExcellon(source)
+          : interpretGerber(source);
+        return Promise.resolve({ ...interpretation, processingMs: 1 });
       },
     ),
   };
@@ -225,7 +229,9 @@ const file = (name: string, fixture: string) => {
 const mm = () => file('board.gbr', 'tests/fixtures/gerber/f005-layer-mm-rectangle.gbr');
 const inch = () => file('board.gbr', 'tests/fixtures/gerber/f006-layer-inch-circle.gbr');
 const picker = (files: readonly ImportFile[]) =>
-  fireEvent.change(screen.getByLabelText('Choose Gerber, SVG or DXF files'), { target: { files } });
+  fireEvent.change(screen.getByLabelText('Choose Gerber, NC drill, SVG or DXF files'), {
+    target: { files },
+  });
 
 function downloadedGerber() {
   const downloads = vi.mocked(URL.createObjectURL);
@@ -933,6 +939,14 @@ describe('DXF review drop routing', () => {
 });
 
 describe('DOM picker/drop and desktop controls', () => {
+  it('imports an Excellon drill file through the artwork picker', async () => {
+    const name = 'BeagleBone Black_PCB_RevC_no_logo_210401-1-6.drl';
+    render(createElement(Home));
+    picker([file(name, `samples/${name}`)]);
+    await screen.findByText('1 imported, 0 rejected, 0 duplicate names retained.');
+    expect(screen.getByRole('button', { name: `Select layer 1: ${name}` })).toBeTruthy();
+  });
+
   it('links to the GitHub source from the workspace footer', () => {
     render(createElement(Home));
     const source = screen.getByRole('link', { name: 'GitHub' });
@@ -1642,10 +1656,10 @@ describe('DOM picker/drop and desktop controls', () => {
         .map((button) => button.textContent),
     ).toEqual(['File', 'Export', 'Snaps', 'Edit', 'Draw', 'View', 'Inspect', 'Measure']);
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
-    const input = screen.getByLabelText('Choose Gerber, SVG or DXF files');
+    const input = screen.getByLabelText('Choose Gerber, NC drill, SVG or DXF files');
     const open = vi.spyOn(input, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'File menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Import Gerber/SVG/DXF files…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import artwork or NC drill files…' }));
     expect(open).toHaveBeenCalledOnce();
     const exportMenu = screen.getByRole('button', { name: 'Export menu' });
     fireEvent.click(exportMenu);

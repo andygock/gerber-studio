@@ -1,4 +1,5 @@
-import type { Interpretation } from '@gerber-studio/gerber-interpreter';
+import type { ProcessingProgress } from '@gerber-studio/geometry';
+import type { ImportInterpretation } from '../import/contracts';
 export interface WorkerRequest {
   readonly source: string;
 }
@@ -8,10 +9,8 @@ export type WorkerResponse =
   | { readonly kind: 'progress'; readonly message: string; readonly progress?: ProcessingProgress }
   | {
       readonly kind: 'result';
-      readonly interpretation: Interpretation;
+      readonly interpretation: ImportInterpretation;
       readonly finishedAt: number;
       readonly processingMs: number;
     }
   | { readonly kind: 'error'; readonly message: string };
-
-import type { ProcessingProgress } from '@gerber-studio/geometry';

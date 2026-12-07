@@ -20,7 +20,11 @@ export function DiagnosticsDialog({
   onClose: () => void;
 }) {
   const files = useMemo(
-    () => layers.filter((item) => item.sourceFormat !== 'svg' && item.source !== undefined),
+    () =>
+      layers.filter(
+        ({ sourceFormat, source }) =>
+          (sourceFormat === undefined || sourceFormat === 'gerber') && source !== undefined,
+      ),
     [layers],
   );
   const [setType, setSetType] = useState('layers');

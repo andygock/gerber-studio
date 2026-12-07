@@ -166,7 +166,7 @@ const geometry = object(
 );
 const reference = {
   type: 'string',
-  pattern: '^(sources/[a-f0-9]{64}\\.(gbr|bin|svg)|geometry/[a-f0-9]{64}\\.json)$',
+  pattern: '^(sources/[a-f0-9]{64}\\.(gbr|bin|svg|drl)|geometry/[a-f0-9]{64}\\.json)$',
 };
 const replacement = object({
   id: text,
@@ -240,9 +240,9 @@ const layer = object(
     displayName: text,
     archivePath: text,
     classification: text,
-    classificationSource: choices('attribute', 'filename', 'manual', 'unknown'),
+    classificationSource: choices('attribute', 'content', 'filename', 'manual', 'unknown'),
     source: reference,
-    sourceFormat: choices('gerber', 'svg'),
+    sourceFormat: choices('gerber', 'svg', 'excellon'),
     sourceUnits: choices('mm', 'in', null),
     attributes,
     interpretationOptions: { type: 'object' },

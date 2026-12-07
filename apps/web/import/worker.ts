@@ -1,7 +1,8 @@
-import type { Interpretation } from '@gerber-studio/gerber-interpreter';
+import type { ProcessingProgress } from '@gerber-studio/geometry';
 import { replacementInWorker } from '../artwork/replacement-worker';
 import { svgInterpretation } from '../artwork/svg';
 import type { WorkerRequest, WorkerResponse } from '../workers/protocol';
+import type { ImportInterpretation } from './contracts';
 import { recordReceipt } from './timing';
 
 export interface GerberWorkerTiming {
@@ -9,7 +10,7 @@ export interface GerberWorkerTiming {
   readonly finishedAt: number;
 }
 
-type TimedGerberInterpretation = Interpretation & {
+type TimedGerberInterpretation = ImportInterpretation & {
   processingMs: number;
   workerTiming?: GerberWorkerTiming;
 };
@@ -135,5 +136,3 @@ export function processInWorker(
   };
   return run(true);
 }
-
-import type { ProcessingProgress } from '@gerber-studio/geometry';
