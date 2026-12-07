@@ -5,16 +5,19 @@ import { resolveShapes, selectionItems } from '@gerber-studio/geometry';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { createElement } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { LibraryPanel } from '../../apps/web/library/LibraryPanel';
 import { currentRevision, emptyLibrary, libraryGeometry } from '../../apps/web/library/model';
 import { loadLibrary, saveLibrary } from '../../apps/web/library/repository';
 import type { LibraryJob } from '../../apps/web/library/worker';
-import { executeReplacementJob } from '../../apps/web/workers/replacement';
+import { runReplacementJob } from '../../apps/web/workers/replacement';
+import { initialiseSvgWasm } from '../svg-wasm-setup';
+
+beforeAll(initialiseSvgWasm);
 
 vi.mock('../../apps/web/library/LibraryPreview', () => ({ LibraryPreview: () => null }));
 vi.mock('../../apps/web/artwork/replacement-worker', () => ({
-  replacementInWorker: vi.fn(async (job) => executeReplacementJob(job)),
+  replacementInWorker: vi.fn((job) => runReplacementJob(job)),
 }));
 vi.mock('../../apps/web/library/worker', async () => {
   const { encodeLibrary, decodeLibrary } = await import('../../apps/web/library/codec');
@@ -358,7 +361,10 @@ it.each([
     const state = await loadLibrary(),
       entry = state.entries[0];
     if (!entry) throw new Error('Missing persisted entry');
-    expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(area, 8);
+    expect(currentRevision(entry).geometry.areaMm2).toBeCloseTo(
+      area,
+      filename.endsWith('.svg') ? 5 : 8,
+    );
     expect(currentRevision(entry).notes).toBe('Fine pitch fixture');
     fireEvent.change(screen.getByPlaceholderText('Name, notes or tags'), {
       target: { value: 'fine connector' },

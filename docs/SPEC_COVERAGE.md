@@ -198,6 +198,8 @@ Current edited canonical contours export on an FS66 metric or inch grid, with ex
 
 Filled SVG imports into aligned layer and replacement flows with explicit source-format persistence. SVG units/viewBox/transforms/fill rules and bounded curve sampling are separate from Gerber conformance. Unsupported content fails explicitly; analytical and unrelated raster evidence covers the documented bounded subset in docs/VECTOR_INTERCHANGE.md. No Gerber interpretation support is expanded.
 
+7 December follow-up uses usvg through WebAssembly for static SVG normalisation, stroke outlines, local references and clipping. Gerber Studio's labelled artwork and outline SVGs retain validated board coordinates, layer groups and resolved contour data on re-import. See the [SVG fixture register](REFERENCE_FIXTURES.md#svg-vector-normalisation--2026-12-07) and [interchange limits](VECTOR_INTERCHANGE.md#svg-artwork).
+
 ## Gerber replacement source — 14 October 2026
 
 The normal interpreter now admits Gerber into pattern replacement without expanding Gerber geometry support. Resolved source units/holes and recorded compatibility settings remain authoritative; unknown geometry/errors/empty input fail before replacement. Approved F004/F006 plus actual saved-project/Worker/native-download checks verify the bounded adapter. SVG curve approximation and Gerber output scope remain separately documented in docs/VECTOR_INTERCHANGE.md.

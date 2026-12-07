@@ -20,6 +20,7 @@ export async function exportBatch(
   layers: readonly BoardLayer<GeometryDocument>[],
   requestedOptions: BatchOptions,
   progress: (message: string) => void = () => {},
+  checkSvg?: (source: string) => Promise<void>,
 ): Promise<Uint8Array> {
   // Application PDFs are always opaque black, regardless of imported display colours or caller preferences.
   const options =
@@ -43,7 +44,11 @@ export async function exportBatch(
       return exportGerberLayers(selected, options.gerberProfile, (message) =>
         warnings.push((selected.length === 1 ? selected[0]?.displayName + ' — ' : '') + message),
       );
-    if (options.format === 'svg') return exportSvgLayers(selected, options.svg);
+    if (options.format === 'svg') {
+      const source = exportSvgLayers(selected, options.svg);
+      await checkSvg?.(source);
+      return source;
+    }
     if (options.format === 'dxf') return exportDxfLayers(selected, options.dxf);
     if (options.format !== 'pdf') throw new Error('Unsupported batch export format.');
     // Load the PDF dependency only for PDF exports; serial iteration bounds simultaneous document memory.

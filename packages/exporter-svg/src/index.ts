@@ -11,6 +11,7 @@ export interface SvgOptions {
   readonly units?: 'mm' | 'in';
   readonly marginMm?: number;
   readonly strokeWidthMm?: number;
+  readonly preserveBoard?: boolean;
 }
 export interface SvgLayer {
   readonly id: string;
@@ -114,11 +115,29 @@ export function exportSvgLayers(layers: readonly SvgLayer[], options: SvgOptions
           : geometry.contours
               .map((c) => `<path data-depth="${c.depth}" d="${contourPath(c)}"/>`)
               .join('');
-      return `<g id="layer-${index}" data-source-id="${escapeXml(layer.id)}" opacity="${layer.opacity}" ${style}><title>${escapeXml(layer.displayName)}</title>${paths}</g>`;
+      const metadata = options.preserveBoard
+        ? `<metadata>${escapeXml(
+            JSON.stringify({
+              shapes: [],
+              contours: geometry.contours,
+              contourParents: geometry.contourParents,
+              boundsMm: geometry.boundsMm,
+              areaMm2: geometry.areaMm2,
+              holes: geometry.holes,
+              components: geometry.components,
+              toleranceMm: geometry.toleranceMm,
+              approximated: geometry.approximated,
+            }),
+          )}</metadata>`
+        : '';
+      return `<g id="layer-${index}" data-source-id="${escapeXml(layer.id)}" opacity="${layer.opacity}" ${style}><title>${escapeXml(layer.displayName)}</title>${metadata}${paths}</g>`;
     })
     .join('');
   // Flip Y once; the negated top bound places world-mm artwork in the SVG viewport.
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width / divisor}${units}" height="${height / divisor}${units}" viewBox="${b.min.x - pad} ${-b.max.y - pad} ${width} ${height}"><g transform="scale(1,-1)" fill-rule="evenodd">${groups}</g></svg>\n`;
+  const board = options.preserveBoard
+    ? ` data-gerber-studio-svg="1" data-mode="${mode}" data-margin-mm="${margin}" data-stroke-mm="${stroke}"`
+    : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width / divisor}${units}" height="${height / divisor}${units}" viewBox="${b.min.x - pad} ${-b.max.y - pad} ${width} ${height}"${board}><g transform="scale(1,-1)" fill-rule="evenodd">${groups}</g></svg>\n`;
 }
 export function exportSvg(geometry: GeometryDocument, options: SvgOptions = {}): string {
   return exportSvgLayers(

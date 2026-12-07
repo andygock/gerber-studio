@@ -1,0 +1,23 @@
+[package]
+name = "gerber-studio-svg-wasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+roxmltree = "0.21"
+serde_json = "1"
+simplecss = "0.2"
+svgtypes = "0.16"
+usvg = { version = "=0.50.0", default-features = false, features = ["text"] }
+wasm-bindgen = "0.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = "debuginfo"

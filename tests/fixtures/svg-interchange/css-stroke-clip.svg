@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="10mm" viewBox="0 0 20 10">
+  <style>.part { fill: none; stroke: black; stroke-width: 2; stroke-linecap: square }</style>
+  <defs>
+    <line id="span" x1="0" y1="0" x2="4" y2="0" class="part"/>
+    <clipPath id="crop"><rect x="2" y="1" width="4" height="4"/></clipPath>
+  </defs>
+  <g clip-path="url(#crop)"><use href="#span" x="3" y="3"/></g>
+</svg>

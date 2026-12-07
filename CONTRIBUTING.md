@@ -16,6 +16,12 @@ pnpm build
 
 The product tests exercise the parser, geometry, exporters, workers and simulated UI. The parser package check packs it and installs it into an isolated offline consumer. The reference checks verify registered hashes and approval records. SVG and DXF checks compare production output with independent geometry and DXF read-back. These commands run without browser automation.
 
+## SVG WebAssembly maintenance
+
+The web build uses the tracked files in `apps/web/artwork/generated-svg-wasm`. Routine pnpm development and builds use those files directly. To rebuild the bridge, install Rust 1.99.0 with the `wasm32-unknown-unknown` target and wasm-pack 0.15.0, then run `node tools/svg-wasm/rebuild.mjs` from the repository root.
+
+Upgrade usvg deliberately by reviewing its release notes, changing the exact dependency in `tools/svg-wasm/Cargo.toml`, and updating `tools/svg-wasm/Cargo.lock`. Review the resolved dependency licences, regenerate the glue and binary together, and run the SVG WASM tests, reference export tests and production web build. For a normaliser upgrade, compare bounds, area, contour ownership and rejection diagnostics against the existing fixtures before publishing the new binary.
+
 ## Import load benchmark
 
 Run `pnpm bench:load` for a quick comparison using four BeagleBone Black layers covering copper, solder mask, paste and silkscreen. By default, each case runs once. Add `--full` to use all 13 [sample files](samples/README.md) and allow several minutes. For a before-and-after comparison, use `--runs 5 --warmups 1` with the same profile on both revisions.

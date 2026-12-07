@@ -694,6 +694,7 @@ function resolveInteraction(
   onProgress?: ProgressReporter,
   includeShapes = true,
   maxVertices = DEFAULT_MAX_GEOMETRY_VERTICES,
+  regionFill = Clipper.PolyFillType.pftEvenOdd,
 ): GeometryDocument {
   const only = exposures[0],
     single = only ? prepared.get(only.shape) : undefined;
@@ -805,11 +806,11 @@ function resolveInteraction(
       continue;
     }
     if (compatible || normalise) {
-      // Resolve EvenOdd within each region. The oriented outer and hole paths then
+      // Resolve the fill rule within each region. The oriented outer and hole paths then
       // contribute winding 1 inside material and 0 outside, even where regions overlap.
       const batch = normalise
         ? Clipper.Clipper.ClosedPathsFromPolyTree(
-            clip([], operand, Clipper.ClipType.ctUnion, Clipper.PolyFillType.pftEvenOdd),
+            clip([], operand, Clipper.ClipType.ctUnion, regionFill),
           )
         : operand;
       if (!batch.length) {
@@ -823,9 +824,7 @@ function resolveInteraction(
       apply(
         operand,
         exposure.polarity,
-        exposure.shape.kind === 'region'
-          ? Clipper.PolyFillType.pftEvenOdd
-          : Clipper.PolyFillType.pftNonZero,
+        exposure.shape.kind === 'region' ? regionFill : Clipper.PolyFillType.pftNonZero,
       );
       completed++;
     }
@@ -969,6 +968,33 @@ function resolveInteraction(
   });
 }
 export const DEFAULT_MAX_EXPANDED_EXPOSURES = 10_000;
+
+/** Resolve flat SVG subpaths together, retaining their original signed winding through clipping. */
+export function resolveWindingRegion(
+  subpaths: readonly (readonly (readonly [number, number])[])[],
+  rule: 'evenodd' | 'nonzero',
+): GeometryDocument {
+  if (subpaths.reduce((count, path) => count + path.length, 0) > DEFAULT_MAX_GEOMETRY_VERTICES)
+    throw new Error('Winding region exceeds the geometry vertex limit.');
+  const shape: Shape = {
+    kind: 'region',
+    contours: subpaths.map((path) => path.map(([x, y]) => [x, y, 0])),
+  };
+  const contours = shapeContours(shape);
+  const bounds = unionBounds(contours.map(contourBounds));
+  if (!bounds) return resolveExposures([]);
+  const paths = subpaths.map((path) =>
+    path.map(([x, y]) => ({ X: scaledCoordinate(x), Y: scaledCoordinate(y) })),
+  );
+  return resolveInteraction(
+    [{ shape, polarity: 'dark' }],
+    new Map([[shape, { contours, paths, bounds }]]),
+    undefined,
+    false,
+    DEFAULT_MAX_GEOMETRY_VERTICES,
+    rule === 'evenodd' ? Clipper.PolyFillType.pftEvenOdd : Clipper.PolyFillType.pftNonZero,
+  );
+}
 
 /** Partition the complete exposure sequence, including clear operands and later bridges.
  * A clipping-grid margin keeps bounds that can quantise to the same point in one group.

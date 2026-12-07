@@ -10,7 +10,8 @@ import { newArtworkLayer } from '../../apps/web/artwork/layers';
 import { replacementLayer, replayReplacements } from '../../apps/web/artwork/operations';
 import { ReplacementPanel } from '../../apps/web/artwork/ReplacementPanel';
 import type { PatternSelection } from '../../apps/web/viewer/usePatternSelection';
-import { executeReplacementJob, type ReplacementJob } from '../../apps/web/workers/replacement';
+import { type ReplacementJob, runReplacementJob } from '../../apps/web/workers/replacement';
+import { initialiseSvgWasm } from '../svg-wasm-setup';
 
 const delayed = vi.hoisted(() => ({
   hold: false,
@@ -22,12 +23,13 @@ vi.mock('../../apps/web/artwork/replacement-worker', () => ({
     delayed.signal = signal;
     if (delayed.hold)
       return new Promise((resolve) => {
-        delayed.resolve = () => resolve(executeReplacementJob(job));
+        delayed.resolve = () => resolve(runReplacementJob(job));
       });
-    return Promise.resolve(executeReplacementJob(job));
+    return runReplacementJob(job);
   }),
 }));
 beforeAll(() => {
+  initialiseSvgWasm();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -174,7 +176,7 @@ describe('pattern replacement user workflow', () => {
         ]
       )[2];
       expect(JSON.parse(operation.recipe).format).toBe(format);
-      expect(operation.inserted.areaMm2).toBe(48);
+      expect(operation.inserted.areaMm2).toBeCloseTo(48, format === 'svg' ? 5 : 8);
       expect(operation.inserted.holes).toBe(1);
       const modified = replacementLayer(layer, [operation], replayReplacements(base, [operation]));
       ui.rerender(

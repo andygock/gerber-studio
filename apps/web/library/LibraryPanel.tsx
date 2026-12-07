@@ -8,7 +8,6 @@ import type { DxfInputUnits } from '../artwork/dxf/units';
 import { artworkSubset } from '../artwork/geometry';
 import { geometryCentre } from '../artwork/replacement';
 import { replacementInWorker } from '../artwork/replacement-worker';
-import { svgTree } from '../artwork/svg';
 import { gerberOptions, isDiagnosticVisible } from '../import/config';
 import { defaultPreferences } from '../preferences/settings';
 import { handleDeleteKey } from '../ui/delete-shortcut';
@@ -342,7 +341,6 @@ export function LibraryPanel({
           kind: 'read',
           text,
           format,
-          ...(format === 'svg' ? { svg: svgTree(text) } : {}),
           ...(format === 'gbr' ? { options: gerberOptions } : {}),
         },
         signal,

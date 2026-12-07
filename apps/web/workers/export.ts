@@ -41,14 +41,27 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
           exportCentroidMapSvg(layers, points, sourceName, side, request.layout),
         );
       }
+    } else if ('kind' in request && request.kind === 'svg') {
+      const { exportSvgLayers } = await import('@gerber-studio/exporter-svg');
+      const { validateSvgExport } = await import('../artwork/svg-wasm');
+      const source = exportSvgLayers(request.layers, request.options);
+      await validateSvgExport(source);
+      bytes = new TextEncoder().encode(source);
     } else if ('kind' in request) {
       send({ kind: 'progress', message: 'Exporting vector PDF' });
       const { exportPdfLayers } = await import('@gerber-studio/exporter-pdf');
       // The application printing policy also applies at the Worker boundary, independently of modal defaults.
       bytes = await exportPdfLayers(request.layers, { ...request.options, appearance: 'black' });
     } else {
-      bytes = await exportBatch(request.layers, request.options, (message) =>
-        send({ kind: 'progress', message }),
+      const checkSvg =
+        request.options.format === 'svg'
+          ? (await import('../artwork/svg-wasm')).validateSvgExport
+          : undefined;
+      bytes = await exportBatch(
+        request.layers,
+        request.options,
+        (message) => send({ kind: 'progress', message }),
+        checkSvg,
       );
     }
     // Transfer the finished PDF/ZIP buffer back without cloning; no subsequent work reuses this buffer.

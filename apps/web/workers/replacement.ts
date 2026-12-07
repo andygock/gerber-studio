@@ -71,7 +71,7 @@ import {
   type StencilBatch,
   type StencilSetup,
 } from '../artwork/stencil-rules';
-import { readSvg, type SvgNode } from '../artwork/svg';
+import type { ImportedSvg } from '../artwork/svg-wasm';
 import type { ArtworkSelection } from '../artwork/types';
 import { gerberOptions, isDiagnosticVisible } from '../import/config';
 import { type DcodeSettings, previewDcode } from '../library/dcodes';
@@ -228,13 +228,13 @@ export type ReplacementJob =
   | {
       readonly kind: 'read';
       readonly text: string;
-      readonly svg?: SvgNode;
       readonly format?: 'dxf' | 'svg' | 'gbr';
+      readonly separateSvgLayers?: boolean;
       readonly options?: InterpretationOptions;
     }
   | {
       readonly kind: 'import';
-      // Workspace-only option; saved replacement/SVG/library nesting contracts remain strict.
+      // The workspace can explicitly merge touching DXF outlines before admitting them as material.
       readonly mergeTouchingOuter?: boolean;
       readonly dxfSettings?: DxfImportSettings;
       readonly pattern: DxfPattern;
@@ -262,7 +262,7 @@ export type ReplacementResult<T extends ReplacementJob> = T extends { kind: 'dxf
   : T extends { kind: 'stencilAssignments' }
     ? StencilAssignmentPreview
     : T extends { kind: 'read' }
-      ? DxfPattern
+      ? ImportedSvg
       : T extends { kind: 'stencilModification' | 'stencilBatch' | 'stencilFeedback' }
         ? StencilModificationPreview
         : T extends { kind: 'simplifyDxf' }
@@ -288,7 +288,7 @@ export type ReplacementResponse =
       readonly kind: 'result';
       readonly result:
         | DxfGerber
-        | DxfPattern
+        | ImportedSvg
         | DxfSimplification
         | GeometryDocument
         | ReplacementPreview
@@ -641,8 +641,8 @@ export function executeReplacementJob(
         diagnostics: result.diagnostics,
       };
     }
-    if (job.format === 'svg' && !job.svg) throw new Error('SVG XML tree required.');
-    return job.svg ? readSvg(job.svg) : readDxf(job.text);
+    if (job.format === 'svg') throw new Error('SVG requires the WebAssembly Worker reader.');
+    return readDxf(job.text);
   }
   if (job.kind === 'import') {
     // Physical vector artwork cannot be rescaled by changing a DXF header-unit override.
@@ -687,14 +687,26 @@ export function executeReplacementJob(
   if (job.kind === 'replay') return replayReplacements(job.base, job.operations);
   throw new Error('Unknown artwork job.');
 }
+
+export async function runReplacementJob(
+  job: ReplacementJob,
+  onPreview?: (result: StencilVisualPreview) => void,
+): Promise<ReplacementResult<ReplacementJob>> {
+  if (job.kind === 'read' && job.format === 'svg') {
+    const { readSvgWithWasm } = await import('../artwork/svg-wasm');
+    return readSvgWithWasm(job.text, !job.separateSvgLayers);
+  }
+  return executeReplacementJob(job, onPreview);
+}
+
 if (typeof self !== 'undefined')
-  self.onmessage = (event: MessageEvent<{ requestId: number; job: ReplacementJob }>) => {
+  self.onmessage = async (event: MessageEvent<{ requestId: number; job: ReplacementJob }>) => {
     const { requestId, job } = event.data;
     try {
       self.postMessage({
         requestId,
         kind: 'result',
-        result: executeReplacementJob(job, (result) => {
+        result: await runReplacementJob(job, (result) => {
           self.postMessage({ requestId, kind: 'preview', result } satisfies ReplacementResponse);
         }),
       } satisfies ReplacementResponse);

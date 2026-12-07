@@ -1,6 +1,6 @@
 # Drag-and-drop import and aligned multi-Gerber layer model
 
-Import Gerber, SVG and supported ZIP archives through the file picker or by dropping files into the workspace. Each accepted artwork source becomes a separate, editable layer in shared board coordinates.
+Import Gerber, SVG and supported ZIP archives through the file picker or by dropping files into the workspace. Each accepted artwork source becomes an editable layer in shared board coordinates. Gerber Studio's grouped SVGs restore their individual exported layers.
 
 When Gerber interpretation skips an unimplemented command, the layer retains a source-located warning and the preview is provisional. Gerber export reports the provisional artwork, and registration or netlist checks report affected results as inconclusive. Replacement sources require complete interpretation.
 
@@ -122,4 +122,4 @@ Archive import and export Workers terminate on cancellation. ZIP exports use ind
 
 ## SVG layer input — 14 October 2026
 
-The same multiple picker/drop route now admits filled SVG artwork through a bounded vector Worker. SVG physical dimensions and viewport origin define its world-mm frame (Y-up); no per-layer origin fitting occurs. SVG source/XML is historical input, with sourceFormat and no Gerber syntax/provenance. Projects preserve both geometry and XML. Supported input and explicit conversion requirements: docs/VECTOR_INTERCHANGE.md. Gerber alignment and independent state remain unchanged.
+The picker and drop routes use the same SVG Worker as aperture libraries and pattern replacement. External SVG uses a physical viewport datum with Y-up board coordinates. Gerber Studio exports carry the original board datum. Projects preserve the original SVG text and the resolved geometry. [SVG artwork features and limits](VECTOR_INTERCHANGE.md#svg-artwork).

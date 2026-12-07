@@ -80,8 +80,10 @@ export function replacementInWorker<T extends ReplacementJob>(
       else if ('output' in result) {
         freezeGeometry(result.input);
         freezeGeometry(result.output);
-      } else if ('entities' in result && result.geometry) freezeGeometry(result.geometry);
-      else if ('removed' in result) {
+      } else if ('entities' in result) {
+        if (result.geometry) freezeGeometry(result.geometry);
+        for (const layer of result.svgLayers ?? []) freezeGeometry(layer.geometry);
+      } else if ('removed' in result) {
         for (const key of ['geometry', 'removed', 'inserted', 'unchanged', 'removalMask'] as const)
           freezeGeometry(result[key]);
         if (result.sourcePattern) freezeGeometry(result.sourcePattern);

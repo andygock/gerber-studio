@@ -1,7 +1,7 @@
 'use client';
 
 import { type DxfOptions, exportDxfLayers } from '@gerber-studio/exporter-dxf';
-import { exportSvgLayers, type SvgOptions } from '@gerber-studio/exporter-svg';
+import type { SvgOptions } from '@gerber-studio/exporter-svg';
 import {
   freezeGeometry,
   type GeometryDocument,
@@ -48,6 +48,7 @@ import {
   exportInWorker,
   exportMapInWorker,
   exportPdfInWorker,
+  exportSvgInWorker,
   type MapExportRequest,
 } from '../export/worker';
 import { expandArchives } from '../import/archive';
@@ -1199,7 +1200,7 @@ export default function Home() {
     );
     void publishReplacementOperations(layer, operations, 'Toggle pattern replacement');
   };
-  const settings: SvgOptions = { mode: svgMode, units: svgUnits };
+  const settings: SvgOptions = { mode: svgMode, units: svgUnits, preserveBoard: true };
   const dxfSettings: DxfOptions = { mode: dxfMode, units: dxfUnits };
   // An explicit per-layer export includes that layer even when hidden; grouped exports honour visibility.
   const save = (id: string, type: 'svg' | 'dxf' | 'pdf' | 'gbr') => {
@@ -1214,22 +1215,16 @@ export default function Home() {
       void savePdf([{ ...layer, visible: true }], name);
       return;
     }
+    if (type === 'svg') {
+      void saveSvg([{ ...layer, visible: true }], name);
+      return;
+    }
     try {
       const data =
         type === 'gbr'
           ? exportGerberLayers([{ ...layer, visible: true }], gerberProfile, setStatus)
-          : type === 'svg'
-            ? exportSvgLayers([{ ...layer, visible: true }], settings)
-            : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
-      download(
-        data,
-        name,
-        type === 'svg'
-          ? 'image/svg+xml'
-          : type === 'gbr'
-            ? 'application/vnd.gerber'
-            : 'application/dxf',
-      );
+          : exportDxfLayers([{ ...layer, visible: true }], dxfSettings);
+      download(data, name, type === 'gbr' ? 'application/vnd.gerber' : 'application/dxf');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Export failed.');
     }
@@ -1240,6 +1235,10 @@ export default function Home() {
       savePdf(board.layers, null);
       return;
     }
+    if (type === 'svg') {
+      void saveSvg(board.layers, `board-${svgMode}.svg`);
+      return;
+    }
     try {
       if (type === 'gbr')
         download(
@@ -1247,8 +1246,6 @@ export default function Home() {
           'board.gbr',
           'application/vnd.gerber',
         );
-      else if (type === 'svg')
-        download(exportSvgLayers(board.layers, settings), `board-${svgMode}.svg`, 'image/svg+xml');
       else
         download(
           exportDxfLayers(board.layers, dxfSettings),
@@ -1299,6 +1296,15 @@ export default function Home() {
   };
   const savePdf = (layers: readonly BoardLayer<GeometryDocument>[], name: string | null) => {
     setPdfExport({ kind: 'file', layers: exportSnapshot(layers), name });
+  };
+  const saveSvg = (layers: readonly BoardLayer<GeometryDocument>[], name: string) => {
+    const request = { layers: exportSnapshot(layers), options: settings };
+    return runExport(
+      (signal) => exportSvgInWorker(request, signal),
+      name,
+      'image/svg+xml',
+      `SVG exported: ${name}`,
+    );
   };
   const saveZip = () => {
     const request = {

@@ -1,4 +1,5 @@
 import type { PdfOptions } from '@gerber-studio/exporter-pdf';
+import type { SvgOptions } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { abortError } from '../import/worker';
@@ -13,6 +14,10 @@ export interface PdfRequest {
   kind: 'pdf';
   layers: readonly BoardLayer<GeometryDocument>[];
   options: PdfOptions;
+}
+export interface SvgRequest extends Pick<BatchRequest, 'layers'> {
+  readonly kind: 'svg';
+  readonly options: SvgOptions;
 }
 export interface StencilReportRequest {
   readonly kind: 'stencilReport';
@@ -29,7 +34,12 @@ export interface MapExportRequest extends Pick<BatchRequest, 'layers'> {
   readonly layout?: import('../pick-and-place/leader-map').MapLeaderLayout;
   readonly pdf?: MapPdfOptions;
 }
-export type ExportRequest = BatchRequest | PdfRequest | StencilReportRequest | MapExportRequest;
+export type ExportRequest =
+  | BatchRequest
+  | PdfRequest
+  | SvgRequest
+  | StencilReportRequest
+  | MapExportRequest;
 export function exportMapInWorker(
   request: Omit<MapExportRequest, 'kind'>,
   signal: AbortSignal,
@@ -60,6 +70,12 @@ export function exportPdfInWorker(
   progress: (message: string) => void,
 ): Promise<Uint8Array> {
   return runExportWorker({ kind: 'pdf', ...request }, signal, progress);
+}
+export function exportSvgInWorker(
+  request: Omit<SvgRequest, 'kind'>,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  return runExportWorker({ kind: 'svg', ...request }, signal, () => {});
 }
 function runExportWorker(
   request: ExportRequest,

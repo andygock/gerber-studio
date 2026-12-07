@@ -33,7 +33,6 @@ import {
   referenceInstance,
 } from './replacement';
 import { replacementInWorker } from './replacement-worker';
-import { svgTree } from './svg';
 import type { ArtworkEditing } from './types';
 
 // Overlay ownership is the exact layer geometry snapshot, not just a reusable layer ID.
@@ -481,7 +480,6 @@ export function ReplacementPanel({
             text: source,
             format: sourceFormat,
             ...(sourceFormat === 'gbr' ? { options: gerberOptions } : {}),
-            ...(sourceFormat === 'svg' ? { svg: svgTree(source) } : {}),
           },
           signal,
         );
@@ -652,7 +650,6 @@ export function ReplacementPanel({
               ...(recipe.format === 'gbr'
                 ? { options: recipe.interpretationOptions ?? gerberOptions }
                 : {}),
-              ...(recipe.format === 'svg' ? { svg: svgTree(recipe.text) } : {}),
             },
             signal,
           ),

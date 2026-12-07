@@ -1,5 +1,17 @@
 # Independently verified reference fixtures
 
+## SVG vector normalisation — 2026-12-07
+
+Codex authored and reviewed [css-stroke-clip.svg](../tests/fixtures/svg-interchange/css-stroke-clip.svg). LF SHA-256 `ccbf1fe7f64e755d1b91dcfcd094d4510412258da58f798d239e9233502e26b3`. A 4 mm horizontal segment at (3, −3) mm with a 2 mm square-capped stroke covers X 2–8 mm and Y −4 to −2 mm. A clipping rectangle restricts X to 2–6 mm and leaves the Y interval unchanged. The result has area 8 mm². Acceptance tolerances are 5 × 10⁻⁶ mm and 5 × 10⁻⁶ mm² for this fixture.
+
+The inline regressions additionally derive 6 mm² and 4 mm² for two overlapping squares under nonzero and evenodd fill, 4.5 mm² for a self-crossing path, and 4 mm² for two 2 × 1 mm dashes. The nested symbol uses a 5 mm square with four 1 mm-radius corners, giving 21 + π mm² before curve approximation. Round-trip comparisons check exact canonical bounds and preservation of both overlapping layers.
+
+For the text check, Codex read the bundled DejaVu Sans 2.37 TrueType `head`, `cmap`, `loca` and `glyf` tables independently of usvg. At 4 mm per em and baseline (2, −7) mm, the `H` bounds follow from X 201–1339 and Y 0–1493 font units at 2048 units per em. The `O` has an outer contour and one counter. A 4 mm inherited font size gives 32 mm² for a 2 em × 1 em rectangle. The regressions use 5 × 10⁻⁶ mm for the straight-edge glyph coordinates and 5 × 10⁻⁶ mm² for the rectangle area.
+
+The [regular face](../apps/web/artwork/svg-fonts/DejaVuSans.ttf) has SHA-256 `7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954`. The text-on-path regression allows 0.05 mm for position along its straight baseline and verifies that the approximation diagnostic survives import.
+
+The dense SVG regression takes 190,000 collinear 0.0001 mm steps along one side of a rectangle and expects 19 × 2 mm bounds and 38 mm² of material. The subdivided side exercises the import budget while the analytical rectangle defines its physical result.
+
 ## Annotated supplier DXF — 2026-12-07
 
 Codex authored [annotated-mm.dxf](../tests/fixtures/dxf-supplier/annotated-mm.dxf) in ezdxf 1.4.3 and reopened the ASCII AC1027 drawing with a clean audit. LF SHA-256 `391a446409b449cdc105a234101d7909d614d3866ecfc8ef1fa30774b443036c`. Elementary circle, affine, and trapezoid calculations give the following expectations. Use 10⁻⁹ mm for analytic coordinates and 10⁻⁹ mm² for analytic areas.

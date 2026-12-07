@@ -1,7 +1,8 @@
 import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
 import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
-import { type ImportInterpretation, interpretSvgTree, svgTree } from '../artwork/svg';
+import { type ImportInterpretation, svgInterpretation } from '../artwork/svg';
+import type { ImportedSvgLayer } from '../artwork/svg-wasm';
 import { layerPalette } from '../layers/colour';
 import { classifyLayer } from './classification';
 import { gerberOptions, importLimits, maxImportWorkers } from './config';
@@ -20,7 +21,18 @@ export interface ImportFile {
 type TimedImportInterpretation = ImportInterpretation & {
   processingMs?: number;
   workerTiming?: GerberWorkerTiming;
+  svgLayers?: readonly ImportedSvgLayer[];
 };
+
+async function interpretSvg(source: string): Promise<TimedImportInterpretation> {
+  const { readSvgWithWasm } = await import('../artwork/svg-wasm');
+  const result = await readSvgWithWasm(source, false);
+  if (!result.geometry) throw new Error('SVG has no artwork.');
+  return {
+    ...svgInterpretation(result.geometry, result.diagnostics),
+    ...(result.svgLayers && { svgLayers: result.svgLayers }),
+  };
+}
 
 export const emptyBoard: BoardDocument<GeometryDocument> = {
   id: 'board',
@@ -76,6 +88,7 @@ export async function importFiles(
   let completed = 0,
     next = 0;
   const layers: BoardLayer<GeometryDocument>[] = new Array(files.length);
+  const svgLayers: (readonly ImportedSvgLayer[] | undefined)[] = new Array(files.length);
   const read = async ({
     file,
     index,
@@ -164,7 +177,7 @@ export async function importFiles(
         const interpreted: TimedImportInterpretation = options.process
           ? await options.process(source, file, index)
           : file.name.toLowerCase().endsWith('.svg')
-            ? interpretSvgTree(svgTree(source))
+            ? await interpretSvg(source)
             : interpretGerber(source, gerberOptions);
         const processedAt = performance.now();
         const { parseResult, diagnostics, geometry, sourceUnits } = interpreted;
@@ -203,6 +216,7 @@ export async function importFiles(
         };
         if (!geometry) return layer;
         const finishedAt = performance.now();
+        svgLayers[index] = interpreted.svgLayers;
         const { batchTiming } = options;
         const requestedAt = batchTiming?.requestedAt ?? queuedAt;
         const phases = [
@@ -257,7 +271,44 @@ export async function importFiles(
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, consume));
-  return layers;
+  const expanded: BoardLayer<GeometryDocument>[] = [];
+  for (const [index, layer] of layers.entries()) {
+    const groups = svgLayers[index];
+    if (!groups?.length) {
+      expanded.push(layer);
+      continue;
+    }
+    // Keep the file-order reservations for the rest of the batch. All groups from one SVG are admitted together.
+    const remaining = Math.min(
+      layers.length - index - 1,
+      importLimits.files - firstIndex - index - 1,
+    );
+    if (firstIndex + expanded.length + groups.length + remaining > importLimits.files) {
+      expanded.push({
+        ...layer,
+        geometry: null,
+        boundsMm: null,
+        state: 'error',
+        diagnostics: [
+          {
+            severity: 'error',
+            code: 'RESOURCE_LIMIT',
+            message: 'The board SVG layer group exceeds the remaining layer capacity.',
+          },
+        ],
+      });
+      continue;
+    }
+    for (const [groupIndex, group] of groups.entries()) {
+      expanded.push({
+        ...layer,
+        ...group,
+        id: groupIndex ? makeId() : layer.id,
+        boundsMm: group.geometry.boundsMm,
+      });
+    }
+  }
+  return expanded;
 }
 // Bounds include hidden layers so changing visibility does not redefine the board extent.
 export function withLayers(
