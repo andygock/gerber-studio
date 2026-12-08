@@ -1,45 +1,13 @@
 import { type GeometryDocument, resolveExposures, selectionItems } from '@gerber-studio/geometry';
+import { newArtworkLayer, nextArtworkLayerName } from '@gerber-studio/project/artwork/new-layer';
 import type { BoardLayer } from '@gerber-studio/shared';
 import { importLimits } from '../import/config';
-import { availableLayerColour } from '../layers/colour';
 import { artworkSubset, pasteArtwork } from './geometry';
 import { mergeArtworkSubsets } from './move';
 import { bakeReplacements } from './operations';
 import type { ArtworkSelection } from './types';
 
-export function nextArtworkLayerName(layers: readonly BoardLayer<GeometryDocument>[]): string {
-  let number = 1;
-  const names = new Set(layers.map((layer) => layer.displayName));
-  while (names.has(`Layer ${number}`)) number++;
-  return `Layer ${number}`;
-}
-
-// Session-created layers contain resolved material only; do not fabricate Gerber source or parser provenance.
-export function newArtworkLayer(
-  id: string,
-  name: string,
-  geometry: GeometryDocument = resolveExposures([]),
-  layers: readonly BoardLayer<GeometryDocument>[] = [],
-): BoardLayer<GeometryDocument> {
-  return {
-    id,
-    sourceName: name,
-    displayName: name,
-    source: '',
-    sourceUnits: 'mm',
-    attributes: {},
-    diagnostics: [],
-    state: 'ready',
-    parseResult: null,
-    geometry,
-    boundsMm: geometry.boundsMm,
-    visible: true,
-    viewMode: 'filled',
-    colour: availableLayerColour(layers),
-    opacity: 1,
-    artworkEdited: true,
-  };
-}
+export { newArtworkLayer, nextArtworkLayerName };
 
 // Prepare all affected layers together. Referenced transfers can supply the Worker-resolved destination.
 export function transferToNewLayer(

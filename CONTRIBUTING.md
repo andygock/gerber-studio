@@ -8,6 +8,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:parser-package
+pnpm test:mcp
 pnpm test:reference
 pnpm test:svg
 pnpm test:dxf
@@ -15,7 +16,7 @@ pnpm test:vector-roundtrip
 pnpm build
 ```
 
-The product tests exercise the parser, geometry, exporters, workers and simulated UI. The parser package check packs it and installs it into an isolated offline consumer. The reference checks verify registered hashes and approval records. SVG and DXF checks compare production output with independent geometry and DXF read-back. These commands run without browser automation.
+The product tests exercise the parser, geometry, exporters, workers and simulated UI. The parser package check packs it and installs it into an isolated offline consumer. The reference checks verify registered hashes and approval records. SVG and DXF checks compare production output with independent geometry and DXF read-back. The MCP suite launches the compiled sidecar over stdio and checks its saved files with the shared project codec. These commands run without browser automation.
 
 ## Sample vector round trips
 
@@ -43,8 +44,9 @@ The benchmark starts with in-memory `File` objects and runs the app's import ada
 
 ## Structure
 
+- `apps/mcp` contains the local stdio sidecar. See the [MCP setup and tool contract](docs/MCP.md).
 - `apps/web` contains the Next.js workspace and Workers. Follow the [CSS Modules and desktop workspace guidance](docs/STYLING.md).
-- `packages` contains reusable components of the conversion pipeline. Keep the Gerber syntax parser independent of interpretation and rendering. Preview and exporters share the same resolved geometry.
+- `packages` contains reusable components of the conversion pipeline. Keep the Gerber syntax parser independent of interpretation and rendering. Preview and exporters share the same resolved geometry. The project package also shares the archive codec and replay operations between the browser and Node adapters.
 - `tests/fixtures` contains input and reference data. Independently establish the expected geometry before changing a golden, and document the method, tolerance, review and hashes in the [fixture register](docs/REFERENCE_FIXTURES.md).
 
 Report reproducible issues with a small synthetic file where possible. Include the expected physical dimensions, original units, relevant diagnostics and the application or exporter that exhibits the issue.

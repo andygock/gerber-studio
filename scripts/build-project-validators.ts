@@ -1,7 +1,13 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import Ajv from 'ajv';
 import standaloneCode from 'ajv/dist/standalone/index.js';
-import { projectSchemas } from '../apps/web/project/schema';
+
+const source = new URL('../packages/project/src/generated/', import.meta.url);
+const output = new URL('../packages/project/dist/generated/', import.meta.url);
+mkdirSync(source, { recursive: true });
+mkdirSync(output, { recursive: true });
+copyFileSync(new URL('../gerber.config.ts', import.meta.url), new URL('gerber-config.ts', source));
+const { projectSchemas } = await import('../packages/project/src/project/schema');
 
 // Bundle ordinary functions for both the UI and workers so project admission works under a strict CSP.
 const ajv = new Ajv({ strict: false, inlineRefs: false, code: { source: true } });
@@ -11,11 +17,9 @@ for (const [name, schema] of Object.entries(projectSchemas)) {
   exportsByName[name] = name;
 }
 
-const directory = new URL('../apps/web/project/dist/', import.meta.url);
-mkdirSync(directory, { recursive: true });
-writeFileSync(new URL('validators.cjs', directory), standaloneCode(ajv, exportsByName));
+writeFileSync(new URL('validators.cjs', output), standaloneCode(ajv, exportsByName));
 writeFileSync(
-  new URL('validators.d.cts', directory),
+  new URL('validators.d.cts', source),
   [
     "import type { ValidateFunction } from 'ajv';",
     ...Object.keys(projectSchemas).map((name) => `export const ${name}: ValidateFunction;`),

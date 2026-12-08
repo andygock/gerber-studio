@@ -1,3 +1,4 @@
+import type { MeasurementKind } from '@gerber-studio/project/project/pins';
 import type { PointMm } from '@gerber-studio/shared';
 import { Tooltip } from '../ui/Tooltip';
 import { CoordinateField } from './CoordinateField';
@@ -8,7 +9,7 @@ import { distanceSummary, type SnapTarget } from './measurements';
 import { PinnedMeasurements } from './PinnedMeasurements';
 import type { PinnedMeasurement } from './pinned-measurements';
 
-export type MeasurementKind = 'point' | 'centre' | 'clearance';
+export type { MeasurementKind };
 // Present world-mm measurements from the viewer; clearance uses boundary witnesses rather than picked centroids.
 export function MeasurementPanel({
   active,

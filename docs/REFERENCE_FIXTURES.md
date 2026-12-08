@@ -604,3 +604,21 @@ For pin registration, a 2 mm diameter clear centred on the 1 mm diameter attribu
 | --- | --- |
 | Mixed profile with horizontal cut-in | `8243d28bdbd966e5cf4ba558b51b6bba76da628ce3f31d68b6568b814b40e422` |
 | Copper with fully erased component pad | `682b0506deba9a96f49d724aab7232b173b7955e924fa6170548e7a2375d709b` |
+
+### Local MCP project workflows
+
+The stdio integration test reuses Andy’s 2026-10-11 approval and source hashes for F004 and A001. It saves the F005 rectangle as a paste layer alongside the F004 ring and F006 inch circle. The source files retain their registered contents. Reviewed by Codex on 2026-12-08 against the fixture register and the following independent calculations.
+
+- A 20 × 10 mm rectangle starting at (2, 4) mm reaches (22, 14) mm and has 200 mm² of material with zero holes. A 2 mm radius circle has area 4π mm², checked within 10⁻¹⁰ mm².
+- The F005 rectangle has area 6 × 4 = 24 mm². A 5% area reduction leaves 22.8 mm², checked within 10⁻⁵ mm². The predicted extrema are (25.4 ± 3√0.95, 12.7 ± 2√0.95) mm, checked within 10⁻⁶ mm.
+- F004 remains a 48 mm² ring with one hole. F006 retains its inch source and centre at (25.4, 12.7) mm. The original board bounds are (1, 1)–(28.4, 15.24) mm, checked within 10⁻⁹ mm. Both unedited layer geometries match the originals after saving and reopening.
+
+The Node project round trip uses the same F004 source to check persistence through the browser Worker save adapter. The saved aperture edit and drawing definitions replay to the same material after reopening.
+
+#### Aperture search, patterns and batch edits
+
+The stdio test constructs a paste layer using the F005 dimensions and centre. It adds a second 6 × 4 mm flash 10 mm to the right, a 2 × 1 mm rectangle another 10 mm to the right, and a radius 1 mm circle a further 10 mm to the right. The synthetic source SHA-256 is `759272c12049e77e468b705017b032da91ed274ff757189d03bc783fb44ee41c`. Codex reviewed the calculations on 2026-12-09 using closed-form areas and translations. The approved F004 and F006 sources remain the accompanying layers.
+
+- The two D10 rectangles have a combined area of 48 mm². Reducing each by 5% leaves 45.6 mm². The retained rectangle and circle bring the layer to 47.6 + π mm², within 2 × 10⁻⁵ mm².
+- The library annulus has radii 1 and 0.5 mm, area 0.75π mm² and one hole. A 90° rotation carries its (0.5, 0) mm centre offset to (0, 0.5) mm. Area is checked within 10⁻¹⁰ mm² and placed bounds within 10⁻⁹ mm.
+- A 0.75 mm inset on each side reduces a 6 × 4 mm rectangle to 4.5 × 2.5 mm, or 11.25 mm² within 10⁻⁸ mm². The same inset consumes the 2 × 1 mm rectangle, so the batch should report it as skipped and retain its original material.

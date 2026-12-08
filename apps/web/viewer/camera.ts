@@ -1,3 +1,4 @@
+import { type Camera, initialCamera } from '@gerber-studio/project/project/camera';
 import type { BoundsMm, PointMm } from '@gerber-studio/shared';
 
 // Viewport sizes and pointer positions use CSS pixels, independent of the canvas backing resolution.
@@ -5,12 +6,7 @@ export interface Viewport {
   readonly width: number;
   readonly height: number;
 }
-// Camera centre is world millimetres; scale converts millimetres to CSS pixels.
-export interface Camera {
-  readonly centre: PointMm;
-  readonly pixelsPerMm: number;
-}
-export const initialCamera: Camera = { centre: { x: 0, y: 0 }, pixelsPerMm: 1 };
+export { type Camera, initialCamera };
 export function fitCamera(bounds: BoundsMm | null, viewport: Viewport, padding = 24): Camera {
   if (!bounds) return initialCamera;
   // Reserve padding in CSS pixels on each side, protect empty extents and clamp extreme zoom scales.

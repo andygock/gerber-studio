@@ -1,6 +1,6 @@
-import { freezeGeometry, type GeometryDocument, unionBounds } from '@gerber-studio/geometry';
+import { freezeGeometry, type GeometryDocument } from '@gerber-studio/geometry';
 import { interpretGerber } from '@gerber-studio/gerber-interpreter';
-import type { BoardDocument, BoardLayer } from '@gerber-studio/shared';
+import type { BoardLayer } from '@gerber-studio/shared';
 import { svgInterpretation } from '../artwork/svg';
 import type { ImportedSvgLayer } from '../artwork/svg-wasm';
 import { layerPalette } from '../layers/colour';
@@ -36,12 +36,7 @@ async function interpretSvg(source: string): Promise<TimedImportInterpretation> 
   };
 }
 
-export const emptyBoard: BoardDocument<GeometryDocument> = {
-  id: 'board',
-  worldUnits: 'mm',
-  layers: [],
-  boundsMm: null,
-};
+export { emptyBoard } from '@gerber-studio/project/board';
 
 // Admission policy lives in root gerber.config.ts and is validated by import/config.ts.
 export { importLimits } from './config';
@@ -325,12 +320,7 @@ export async function importFiles(
   }
   return expanded;
 }
-// Bounds include hidden layers so changing visibility does not redefine the board extent.
-export function withLayers(
-  layers: readonly BoardLayer<GeometryDocument>[],
-): BoardDocument<GeometryDocument> {
-  return { ...emptyBoard, layers, boundsMm: unionBounds(layers.map((layer) => layer.boundsMm)) };
-}
+export { withLayers } from '@gerber-studio/project/board';
 /** Drop and picker both use this conversion, retaining repeated names and ordering. */
 export function selectedFiles(files: ArrayLike<ImportFile>): readonly ImportFile[] {
   return Array.from(files);

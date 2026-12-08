@@ -12,3 +12,5 @@ test-results/
 *.tsbuildinfo
 tests/fixtures/official/downloads/
 reference/
+
+/packages/project/src/generated/

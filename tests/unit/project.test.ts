@@ -88,7 +88,7 @@ it('loads and runs all generated validators with string compilation disabled', (
   execFileSync(process.execPath, [
     '--disallow-code-generation-from-strings',
     '-e',
-    "const {validManifest, validRecipe, validGeometry} = require('./apps/web/project/dist/validators.cjs'); for (const validate of [validManifest, validRecipe, validGeometry]) if (validate({}) || !validate.errors?.length) throw Error('Expected validation errors');",
+    "const {validManifest, validRecipe, validGeometry} = require('./packages/project/dist/generated/validators.cjs'); for (const validate of [validManifest, validRecipe, validGeometry]) if (validate({}) || !validate.errors?.length) throw Error('Expected validation errors');",
   ]);
 });
 
@@ -581,7 +581,7 @@ describe('versioned compressed project persistence', () => {
     // Both raw archives fit. Use exactly one hydrated string's charge to exercise the boundary
     // without allocating a production-sized project or mutating the live configuration.
     vi.resetModules();
-    vi.doMock('../../gerber.config', () => ({
+    vi.doMock('../../packages/project/dist/generated/gerber-config.js', () => ({
       default: {
         ...configuration,
         project: { ...configuration.project, total: operation.recipe.length * 2 },
@@ -597,7 +597,7 @@ describe('versioned compressed project persistence', () => {
       await expect(codec.encodeProject(distinct)).rejects.toThrow('Hydrated replacement recipes');
       await expect(codec.decodeProject(encoded)).rejects.toThrow('Hydrated replacement recipes');
     } finally {
-      vi.doUnmock('../../gerber.config');
+      vi.doUnmock('../../packages/project/dist/generated/gerber-config.js');
       vi.resetModules();
     }
   });

@@ -1,8 +1,8 @@
 import { exportSvgLayers } from '@gerber-studio/exporter-svg';
 import type { GeometryDocument } from '@gerber-studio/geometry';
+import { validateDocument } from '@gerber-studio/project/project/geometry-admission';
 import { SaxesParser } from 'saxes';
 import { importLimits } from '../import/config';
-import { validateDocument } from '../project/geometry-admission';
 import type { DxfPattern } from './dxf';
 import initialise, {
   check_svg_export,

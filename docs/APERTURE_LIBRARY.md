@@ -46,6 +46,8 @@ Idle library views refresh when another tab or tool saves. Active drafts remain 
 
 Project files carry their own exact replacement geometry, settings and replay baseline. Reopening or adjusting a project works without access to the library. Editing/deleting a library entry does not alter an existing project. Ordinary artwork exports continue to use the same canonical material as preview; original Gerber command/aperture preservation is not promised.
 
+The local MCP sidecar can search a backup and preview a pinned pattern or eligible stencil preset against explicitly selected openings. See [MCP library workflows](MCP.md#apply-a-library-pattern-or-stencil-preset).
+
 ## Drafts and navigation
 
 Save/Cancel remain in the bottom bar while editing shape details. Changing to another shape, importing, creating or reloading asks before discarding unsaved work; **Keep editing** retains the draft. Switching view tabs or **Return to artwork** keeps drafts available in this session. Closing/reloading the page warns about unsaved drafts; drafts are not durable storage. Incompatible concurrent library changes still require an explicit reload before saving.

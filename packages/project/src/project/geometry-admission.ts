@@ -7,7 +7,7 @@ import {
   unionBounds,
   validateContourParents,
 } from '@gerber-studio/geometry';
-import { validGeometry } from './dist/validators.cjs';
+import { validGeometry } from '../generated/validators.cjs';
 
 const fail = (message: string): never => {
   throw new Error(message);

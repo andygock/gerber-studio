@@ -2,9 +2,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { containsPoint } from '@gerber-studio/geometry';
+import { validateDocument } from '@gerber-studio/project/project/geometry-admission';
 import { describe, expect, it } from 'vitest';
 import { readDxf, resolveDxf } from '../../apps/web/artwork/dxf';
-import { validateDocument } from '../../apps/web/project/geometry-admission';
 import manifest from '../fixtures/stencil/manifest.json';
 
 const drawing = (name: string) => readFileSync(`tests/fixtures/stencil/${name}.dxf`, 'utf8');

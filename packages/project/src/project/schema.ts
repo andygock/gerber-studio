@@ -1,5 +1,5 @@
-import { gerberOptions, importLimits } from '../import/config';
-import { centroidLimits } from '../pick-and-place/model';
+import { gerberOptions, importLimits } from '../import/config.js';
+import { centroidLimits } from './centroids.js';
 
 // Resource bounds follow root gerber.config.ts, so increasing import policy also permits project round-trips.
 // The on-disk schema is deliberately separate from React/runtime types. Unknown optional fields are

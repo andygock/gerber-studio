@@ -1,4 +1,4 @@
-import { DEFAULT_PDF_OUTLINE_WIDTH_MM } from '@gerber-studio/exporter-pdf/outline';
+import { defaultExportSettings } from '@gerber-studio/project/project/settings';
 import { defaultMapPdfArrowheads, type MapPdfArrowheads } from '../pick-and-place/map-pdf-options';
 import type { ProjectSettings } from '../project/codec';
 import { defaultGrid, type GridOptions } from '../viewer/grid';
@@ -11,22 +11,7 @@ import { type SnapMode, snapModes } from '../viewer/snap-geometry';
 
 // Browser preferences contain scalar UI/default choices only; never artwork, filenames or file handles.
 export const preferenceKey = 'gerber-studio.preferences.v1';
-export const defaultExportSettings: ProjectSettings = {
-  svgMode: 'artwork',
-  svgUnits: 'mm',
-  dxfMode: 'outlines',
-  dxfUnits: 'mm',
-  batchFormat: 'svg',
-  arrangement: 'individual',
-  pdf: {
-    mode: 'outlines',
-    pageSize: 'artwork',
-    orientation: 'portrait',
-    scale: 'actual',
-    marginMm: 0,
-    strokeWidthMm: DEFAULT_PDF_OUTLINE_WIDTH_MM,
-  },
-};
+export { defaultExportSettings };
 export interface Preferences {
   navigation: NavigationSettings;
   layerSplit: number;

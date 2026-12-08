@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { projectSchemas } from '../apps/web/project/schema';
+import { projectSchemas } from '@gerber-studio/project/project/schema';
 
 // Publish the same geometry structure admitted by projects, while keeping archive/storage versions separate.
 // Numerical topology and reference integrity still require the runtime validator; JSON Schema is structural.

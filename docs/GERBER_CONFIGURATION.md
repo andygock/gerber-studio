@@ -1,12 +1,12 @@
 # Gerber resource and compatibility configuration
 
-Edit `gerber.config.ts` at the repository root, then rebuild/restart the app. The direct importer and Gerber Worker bundle the same file. This configuration is local; files are not uploaded.
+Edit `gerber.config.ts` at the repository root, then rebuild/restart the app. The project build copies this policy into the shared package used by the direct importer, browser Workers and local MCP sidecar. This configuration is local; files are not uploaded.
 
 ## Resource settings
 
-The commented TypeScript configuration replaces the old JSON file; do not keep a second JSON copy. Each variable is documented beside its value. This is developer-owned build configuration, never code loaded from an imported file/project. `apps/web/import/config.ts` validates and freezes it for UI, direct imports and Workers. Changing it requires rebuilding/restarting, including Worker bundles.
+The commented TypeScript configuration replaces the old JSON file; do not keep a second JSON copy. Each variable is documented beside its value. This is developer-owned build configuration, never code loaded from an imported file/project. `packages/project/src/import/config.ts` validates and freezes it for both adapters. Rebuild and restart the web app or MCP sidecar after changing it.
 
-All count/byte budgets must be positive safe integers. Unknown keys, non-object groups, zero, fractions, negative and non-finite values fail validation. Missing interpretation fields use portable defaults; omitted app groups/fields use the shipped root policy. Packages never import the app configuration and use per-call options so concurrent imports cannot change each other's policy.
+All count/byte budgets must be positive safe integers. Unknown keys, non-object groups, zero, fractions, negative and non-finite values fail validation. Missing interpretation fields use portable defaults; omitted app groups/fields use the shipped root policy. The standalone parser, interpreter and geometry packages use per-call options so concurrent imports cannot change each other's policy.
 
 MB means 1,000,000 bytes. To admit a larger source, raise both `imports.bytes` and `maxSourceLength`, then check the independent command, expanded-operation, geometry and archive budgets. Increased limits can increase memory/time. Numerical tolerances and clipping arithmetic are not configurable resource caps.
 

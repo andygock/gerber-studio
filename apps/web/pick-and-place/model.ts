@@ -1,32 +1,12 @@
-import type { BoundsMm, PointMm } from '@gerber-studio/shared';
+import {
+  type Centroid,
+  type CentroidSet,
+  type CentroidSourceRow,
+  centroidLimits,
+} from '@gerber-studio/project/project/centroids';
+import type { BoundsMm } from '@gerber-studio/shared';
 
-export const centroidLimits = {
-  files: 8,
-  rows: 5_000,
-  columns: 128,
-  fields: 16,
-  fieldLength: 256,
-  fileBytes: 8 * 1024 * 1024,
-  coordinateMm: 1_000_000,
-};
-
-// Keep source positions when blank rows are dropped or a quoted field spans several lines.
-export type CentroidSourceRow = { cells: string[]; line: number };
-
-// Positions are world millimetres with Y up. Headings are anticlockwise from +X.
-export interface Centroid {
-  readonly designator: string;
-  readonly position: PointMm;
-  readonly angle: number | null;
-  readonly fields: readonly { label: string; value: string }[];
-}
-
-export interface CentroidSet {
-  readonly id: string;
-  readonly name: string;
-  readonly visible: boolean;
-  readonly points: readonly Centroid[];
-}
+export { type Centroid, type CentroidSet, type CentroidSourceRow, centroidLimits };
 
 export const noCentroidSets: readonly CentroidSet[] = [];
 export const normaliseHeading = (degrees: number) => ((degrees % 360) + 360) % 360;

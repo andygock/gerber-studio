@@ -10,8 +10,8 @@ import configuration from '../../gerber.config';
 const square = '%FSLAX66Y66*%%MOMM*%%ADD10R,1X1*%D10*X0Y0D03*M02*';
 
 afterEach(() => {
-  vi.doUnmock('../../gerber.config');
-  vi.doUnmock('../../apps/web/project/dist/validators.cjs');
+  vi.doUnmock('../../packages/project/dist/generated/gerber-config.js');
+  vi.doUnmock('../../packages/project/dist/generated/validators.cjs');
   vi.resetModules();
 });
 
@@ -64,7 +64,7 @@ describe('resource configuration', () => {
   });
 
   it('can restore geometry allowances for stencil findings through bundled configuration', async () => {
-    vi.doMock('../../gerber.config', () => ({
+    vi.doMock('../../packages/project/dist/generated/gerber-config.js', () => ({
       default: { ...configuration, stencilChecksUseGeometryTolerance: true },
     }));
     const { checkStencil, defaultStencilProfile } = await import(
@@ -175,15 +175,15 @@ describe('resource configuration', () => {
   it('uses the root config for actual importer, ZIP defaults and project schema limits', async () => {
     // A rebuild also compiles validators from the new policy. Keep this simulation in memory
     // so other test workers continue using the installed project's standalone validators.
-    vi.doMock('../../apps/web/project/dist/validators.cjs', async () => {
-      const { projectSchemas } = await import('../../apps/web/project/schema');
+    vi.doMock('../../packages/project/dist/generated/validators.cjs', async () => {
+      const { projectSchemas } = await import('@gerber-studio/project/project/schema');
       const ajv = new Ajv({ strict: false, inlineRefs: false });
       return Object.fromEntries(
         Object.entries(projectSchemas).map(([name, schema]) => [name, ajv.compile(schema)]),
       );
     });
     vi.resetModules();
-    vi.doMock('../../gerber.config', () => ({
+    vi.doMock('../../packages/project/dist/generated/gerber-config.js', () => ({
       default: {
         ...configuration,
         imports: { files: 40, bytes: 1_100_000, totalBytes: 9_000_000 },
@@ -242,7 +242,7 @@ describe('resource configuration', () => {
     // Model rebuilding with lower parser policy: canonical artwork must not hide a truncated AST.
     for (const budget of [{ maxSourceLength: source.length - 1 }, { maxCommands: 1 }]) {
       vi.resetModules();
-      vi.doMock('../../gerber.config', () => ({
+      vi.doMock('../../packages/project/dist/generated/gerber-config.js', () => ({
         default: {
           ...configuration,
           imports: { ...configuration.imports, bytes: 1_100_000 },

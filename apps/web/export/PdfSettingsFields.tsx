@@ -1,9 +1,8 @@
-import type { PdfOptions } from '@gerber-studio/exporter-pdf';
+import type { PdfPrintSettings } from '@gerber-studio/project/project/settings';
 import { useState } from 'react';
 import styles from './ExportSettingsDialog.module.css';
 
-// The app prints opaque black only; colour/opacity remain a standalone exporter capability, not a UI setting.
-export type PdfPrintSettings = Required<Omit<PdfOptions, 'appearance'>>;
+export type { PdfPrintSettings };
 
 export function PdfOutlineWidthField({
   width,

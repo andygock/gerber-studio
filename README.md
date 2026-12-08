@@ -21,6 +21,7 @@ Open [the local workspace](http://localhost:3000). Drop [the two synthetic examp
 - [Prepare a stencil](docs/STENCIL_PREPARATION.md) with pad adjustments, window panes, design checks and a reusable [aperture library](docs/APERTURE_LIBRARY.md).
 - Export SVG, DXF, PDF or Gerber. Check the [format limits](docs/VECTOR_INTERCHANGE.md) and [Gerber coverage](docs/SPEC_COVERAGE.md) before using an export downstream.
 - [Save and reopen a local project](docs/PROJECT_FILES.md) to preserve the working artwork, layer settings and measurements.
+- [Use the local MCP sidecar](docs/MCP.md) to create editable drawings and preview stencil aperture reductions from an MCP client.
 
 Browser downloads save exports and projects. The aperture library and workspace preferences use browser storage. Back up library entries from the Library before clearing site data.
 

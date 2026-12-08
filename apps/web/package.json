@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm -w build:validators && next dev",
-    "build": "pnpm -w build:validators && next build",
+    "dev": "pnpm --filter @gerber-studio/project build && next dev",
+    "build": "next build",
     "start": "next start",
-    "typecheck": "pnpm -w build:validators && tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@gerber-studio/exporter-dxf": "workspace:*",
@@ -16,9 +16,9 @@
     "@gerber-studio/geometry": "workspace:*",
     "@gerber-studio/gerber-interpreter": "workspace:*",
     "@gerber-studio/gerber-parser": "workspace:*",
+    "@gerber-studio/project": "workspace:*",
     "@gerber-studio/renderer": "workspace:*",
     "@gerber-studio/shared": "workspace:*",
-    "ajv": "8.20.0",
     "fflate": "0.8.3",
     "next": "16.4.6",
     "react": "19.3.1",
